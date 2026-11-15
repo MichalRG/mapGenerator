@@ -1,6 +1,15 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import type { Brush } from '../../map/brush';
+import {
+  MAX_PROJECT_FILE_BYTES,
+  PROJECT_FILE_TOO_LARGE_REASON,
+  parseProjectFile,
+  projectFileName,
+  serializeProject,
+} from '../../map/project-file';
 import { EditorStore } from '../editor-store';
+import { FileDownload } from '../file-download';
+import { PngEncoder } from '../png-export';
 import { TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
 
 interface ToolButton extends ToolDef {
@@ -9,6 +18,18 @@ interface ToolButton extends ToolDef {
 
 function swatch(brush: Brush | null): string | null {
   return (brush && brushCatalogEntry(brush)?.color) ?? null;
+}
+
+const OPEN_PREFIX = 'Could not open file: ';
+const OVERSIZED_MESSAGE = `${OPEN_PREFIX}${PROJECT_FILE_TOO_LARGE_REASON}.`;
+
+function reason(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  return text.trim() === '' ? 'unknown error' : text;
+}
+
+function sentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 function group(label: string, kind: ToolDef['group']): { label: string; tools: ToolButton[] } {
@@ -26,6 +47,89 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 export class Toolbar {
   readonly store = inject(EditorStore);
   readonly groups = [group('View', 'view'), group('Terrain', 'terrain'), group('Biomes', 'biome')];
+
+  private readonly downloader = inject(FileDownload);
+  private readonly encoder = inject(PngEncoder);
+  private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
+
+  /** The Open/Save/Export error shown as role="alert" in the menu bar, or null. */
+  readonly message = signal<string | null>(null);
+  // Bumped by every Open, New and successful load, so only the latest pending read is applied.
+  private readToken = 0;
+
+  newMap(): void {
+    this.readToken++;
+    this.message.set(null);
+    this.store.newProject();
+  }
+
+  openPicker(): void {
+    this.fileInput().nativeElement.click();
+  }
+
+  onFileChosen(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    // Cleared so that choosing the same file again fires another change event.
+    input.value = '';
+    if (file) void this.openFile(file);
+  }
+
+  /** Reads, validates and loads a project file. Never rejects; failures become the message. */
+  async openFile(file: Blob): Promise<void> {
+    const token = ++this.readToken;
+    try {
+      if (file.size > MAX_PROJECT_FILE_BYTES) {
+        this.message.set(OVERSIZED_MESSAGE);
+        return;
+      }
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        if (token === this.readToken) this.message.set(`${OPEN_PREFIX}the file could not be read.`);
+        return;
+      }
+      if (token !== this.readToken) return;
+      const result = parseProjectFile(text);
+      if (result.ok) {
+        this.readToken++;
+        this.message.set(null);
+        try {
+          this.store.loadProject(result.project);
+        } catch (e) {
+          // The token is already bumped, so report here: a failing projectReplaced subscriber
+          // (for example the canvas raster rebuild) must not fail silently.
+          this.message.set(OPEN_PREFIX + sentence(reason(e)));
+        }
+      } else {
+        this.message.set(OPEN_PREFIX + sentence(result.error));
+      }
+    } catch (e) {
+      if (token === this.readToken) this.message.set(OPEN_PREFIX + sentence(reason(e)));
+    }
+  }
+
+  save(): void {
+    try {
+      const project = this.store.project;
+      const blob = new Blob([serializeProject(project)], { type: 'application/json' });
+      this.downloader.download(blob, projectFileName(project.settings.name, 'json'));
+    } catch (e) {
+      this.message.set(`Could not save file: ${sentence(reason(e))}`);
+    }
+  }
+
+  /** Never rejects; an encoding or download failure becomes the message. */
+  async exportPng(): Promise<void> {
+    try {
+      const project = this.store.project;
+      const blob = await this.encoder.encode(project);
+      this.downloader.download(blob, projectFileName(project.settings.name, 'png'));
+    } catch (e) {
+      this.message.set(`Could not export PNG: ${sentence(reason(e))}`);
+    }
+  }
 
   onBrushSize(event: Event): void {
     const input = event.target as HTMLInputElement;

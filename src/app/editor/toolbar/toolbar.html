@@ -1,8 +1,16 @@
 <nav class="menu-bar" aria-label="Menu bar">
   <div class="menu-actions">
+    <button type="button" (click)="newMap()">New</button>
+    <button type="button" (click)="openPicker()">Open</button>
+    <button type="button" (click)="save()">Save</button>
+    <button type="button" (click)="exportPng()">Export PNG</button>
     <button type="button" [disabled]="!store.canUndo()" (click)="store.undo()">Undo</button>
     <button type="button" [disabled]="!store.canRedo()" (click)="store.redo()">Redo</button>
   </div>
+  <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileChosen($event)" />
+  @if (message(); as text) {
+    <p role="alert" class="message" [attr.title]="text">{{ text }}</p>
+  }
   <div class="menu-view">
     <button type="button" (click)="store.zoomOut()">Zoom out</button>
     <button type="button" (click)="store.zoomIn()">Zoom in</button>

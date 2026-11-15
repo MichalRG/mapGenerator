@@ -31,6 +31,14 @@
   margin-left: auto;
 }
 
+.message {
+  margin: 0 0 0 0.5rem;
+  color: #ff9b8f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .zoom {
   min-width: 3.5rem;
   text-align: right;
