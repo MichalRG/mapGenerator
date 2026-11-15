@@ -39,6 +39,13 @@ export class MapCanvas {
   private stage: Stage | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private subscription: Subscription | null = null;
+  private replacedSubscription: Subscription | null = null;
+  // Raster state, rebuilt for each project; null while the canvas is unsupported or not built yet.
+  private offscreen: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private imageData: ImageData | null = null;
+  private image: InstanceType<typeof KonvaImage> | null = null;
+  private layer: InstanceType<typeof Konva.Layer> | null = null;
   private readonly removers: (() => void)[] = [];
   private destroyed = false;
 
@@ -61,7 +68,36 @@ export class MapCanvas {
       this.stage.batchDraw();
     });
 
+    // Subscribed here, not in init(), so a replacement also resets interaction under jsdom.
+    this.replacedSubscription = this.store.projectReplaced.subscribe(() => this.onProjectReplaced());
+
     inject(DestroyRef).onDestroy(() => this.teardown());
+  }
+
+  private onProjectReplaced(): void {
+    this.stopInteraction();
+    this.spacePan.reset();
+    // The store has already fitted the view; the view effect applies it to the stage.
+    if (this.stage && this.ctx) this.rebuildRaster();
+  }
+
+  /** Sizes the offscreen raster and the displayed image for the current project and renders it all. */
+  private rebuildRaster(): void {
+    const { offscreen, ctx, image, layer } = this;
+    if (!offscreen || !ctx || !image || !layer) return;
+    const project = this.store.project;
+    // Drop the old ImageData first: if allocation below throws, regionChanged redraws do nothing
+    // instead of writing the new project into a buffer sized for the old one.
+    this.imageData = null;
+    // Resizing clears the canvas; the ImageData is created afterwards with the new size.
+    offscreen.width = project.columns;
+    offscreen.height = project.rows;
+    const imageData = ctx.createImageData(project.columns, project.rows);
+    renderCells(project, imageData);
+    ctx.putImageData(imageData, 0, 0);
+    this.imageData = imageData;
+    image.size({ width: project.width, height: project.height });
+    layer.batchDraw();
   }
 
   onKeydown(e: KeyboardEvent): void {
@@ -87,19 +123,13 @@ export class MapCanvas {
       return;
     }
     const host = this.container().nativeElement;
-    const project = this.store.project;
 
     const offscreen = document.createElement('canvas');
-    offscreen.width = project.columns;
-    offscreen.height = project.rows;
     const ctx = offscreen.getContext('2d');
     if (!ctx) {
       this.unsupported.set(true);
       return;
     }
-    const imageData = ctx.createImageData(project.columns, project.rows);
-    renderCells(project, imageData);
-    ctx.putImageData(imageData, 0, 0);
 
     const stage = new Konva.Stage({
       container: host,
@@ -107,15 +137,22 @@ export class MapCanvas {
       height: host.clientHeight,
     });
     const layer = new Konva.Layer({ imageSmoothingEnabled: false, listening: false });
-    layer.add(
-      new KonvaImage({ image: offscreen, width: project.width, height: project.height }),
-    );
+    const image = new KonvaImage({ image: offscreen });
+    layer.add(image);
     stage.add(layer);
     this.stage = stage;
+    this.offscreen = offscreen;
+    this.ctx = ctx;
+    this.layer = layer;
+    this.image = image;
+    this.rebuildRaster();
 
+    // Reads the current project and ImageData, so it keeps working after a replacement.
     this.subscription = this.store.regionChanged.subscribe((rect: CellRect) => {
-      renderCells(project, imageData, rect);
-      ctx.putImageData(
+      const imageData = this.imageData;
+      if (!this.ctx || !imageData) return;
+      renderCells(this.store.project, imageData, rect);
+      this.ctx.putImageData(
         imageData,
         0,
         0,
@@ -124,7 +161,7 @@ export class MapCanvas {
         rect.maxCol - rect.minCol + 1,
         rect.maxRow - rect.minRow + 1,
       );
-      layer.batchDraw();
+      this.layer?.batchDraw();
     });
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -244,6 +281,13 @@ export class MapCanvas {
     this.resizeObserver = null;
     this.subscription?.unsubscribe();
     this.subscription = null;
+    this.replacedSubscription?.unsubscribe();
+    this.replacedSubscription = null;
+    this.offscreen = null;
+    this.ctx = null;
+    this.imageData = null;
+    this.image = null;
+    this.layer = null;
     this.stage?.destroy();
     this.stage = null;
   }

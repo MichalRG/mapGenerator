@@ -10,7 +10,7 @@ import {
   type ViewTransform,
 } from '../map/coordinates';
 import { EditHistory, StrokeRecorder } from '../map/history';
-import { createMapProject, type CellRect } from '../map/map-project';
+import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
 import { DEFAULT_TOOL_ID, TOOLS, type ToolDef, type ToolId } from './tools';
 
 function isFinitePoint(p: Point | null | undefined): p is Point {
@@ -20,8 +20,14 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
 export class EditorStore {
-  readonly project = createMapProject();
-  private readonly history = new EditHistory();
+  // A signal, so computed values such as coordinateText follow a replaced project.
+  private readonly projectState = signal<MapProject>(createMapProject());
+  private history = new EditHistory();
+
+  /** The current project. Replaced as a whole by newProject and loadProject. */
+  get project(): MapProject {
+    return this.projectState();
+  }
 
   private recorder: StrokeRecorder | null = null;
   // Captured at beginStroke so a tool or size change mid-stroke cannot switch brushes or widths.
@@ -31,6 +37,10 @@ export class EditorStore {
 
   private readonly regionSubject = new Subject<CellRect>();
   readonly regionChanged: Observable<CellRect> = this.regionSubject.asObservable();
+
+  private readonly projectReplacedSubject = new Subject<MapProject>();
+  /** Emits once per replacement, after the store already reflects the new project and view. */
+  readonly projectReplaced: Observable<MapProject> = this.projectReplacedSubject.asObservable();
 
   private readonly activeToolIdState = signal<ToolId>(DEFAULT_TOOL_ID);
   readonly activeToolId = this.activeToolIdState.asReadonly();
@@ -153,6 +163,29 @@ export class EditorStore {
     this.endStroke();
     this.emit(this.history.redo(this.project));
     this.syncHistory();
+  }
+
+  /** Replaces the map with a fresh default all-Sea map and a fresh undo history. */
+  newProject(): void {
+    this.replaceProject(createMapProject());
+  }
+
+  /** Installs an already validated project as-is, with a fresh undo history. */
+  loadProject(project: MapProject): void {
+    this.replaceProject(project);
+  }
+
+  private replaceProject(project: MapProject): void {
+    // Drop an in-progress stroke without pushing it: its recorder is bound to the old project.
+    this.recorder = null;
+    this.strokeBrush = null;
+    this.lastPoint = null;
+    this.projectState.set(project);
+    this.history = new EditHistory();
+    this.syncHistory();
+    this.setPointer(null);
+    this.resetView();
+    this.projectReplacedSubject.next(project);
   }
 
   private paintSegment(from: Point, to: Point): void {
