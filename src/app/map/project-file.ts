@@ -1,0 +1,301 @@
+import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
+import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject } from './map-project';
+
+/**
+ * Versioned JSON project files. Pure TypeScript: no DOM, Angular or Konva.
+ * Opened files are untrusted, so parseProjectFile validates everything and builds a brand-new
+ * MapProject from validated primitives only.
+ */
+
+export const PROJECT_FILE_FORMAT = 'fantasy-map-generator/project';
+export const PROJECT_FILE_VERSION = 1;
+export const MAX_PROJECT_FILE_BYTES = 16 * 1024 * 1024;
+/** Reason given for a file over MAX_PROJECT_FILE_BYTES; derived from the limit so the two cannot drift. */
+export const PROJECT_FILE_TOO_LARGE_REASON = `the file is larger than ${MAX_PROJECT_FILE_BYTES / (1024 * 1024)} MiB`;
+export const MAX_PROJECT_NAME_LENGTH = 200;
+
+export type ProjectFileResult = { ok: true; project: MapProject } | { ok: false; error: string };
+
+const FILE_KEYS = [
+  'format',
+  'version',
+  'width',
+  'height',
+  'cellSize',
+  'columns',
+  'rows',
+  'terrain',
+  'biome',
+  'symbols',
+  'paths',
+  'labels',
+  'settings',
+] as const;
+const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
+const SLOTS = ['symbols', 'paths', 'labels'] as const;
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const PAD = 61; // '='
+const ENCODE = new Uint8Array(64);
+const DECODE = new Int16Array(128).fill(-1);
+for (let i = 0; i < 64; i++) {
+  const code = ALPHABET.charCodeAt(i);
+  ENCODE[i] = code;
+  DECODE[code] = i;
+}
+// String.fromCharCode is applied to bounded chunks only, never to the whole output.
+const CHUNK = 0x8000;
+
+function allowedCodes(entries: readonly { code: number }[]): Uint8Array {
+  const table = new Uint8Array(256);
+  for (const entry of entries) table[entry.code] = 1;
+  return table;
+}
+const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
+const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
+
+function base64Length(byteLength: number): number {
+  return 4 * Math.ceil(byteLength / 3);
+}
+
+function encodeBase64(bytes: Uint8Array): string {
+  const out = new Uint8Array(base64Length(bytes.length));
+  let o = 0;
+  let i = 0;
+  const full = bytes.length - (bytes.length % 3);
+  for (; i < full; i += 3) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    out[o++] = ENCODE[(n >> 18) & 63];
+    out[o++] = ENCODE[(n >> 12) & 63];
+    out[o++] = ENCODE[(n >> 6) & 63];
+    out[o++] = ENCODE[n & 63];
+  }
+  const rest = bytes.length - full;
+  if (rest > 0) {
+    const n = (bytes[i] << 16) | (rest === 2 ? bytes[i + 1] << 8 : 0);
+    out[o++] = ENCODE[(n >> 18) & 63];
+    out[o++] = ENCODE[(n >> 12) & 63];
+    out[o++] = rest === 2 ? ENCODE[(n >> 6) & 63] : PAD;
+    out[o++] = PAD;
+  }
+  const parts: string[] = [];
+  for (let start = 0; start < out.length; start += CHUNK) {
+    parts.push(String.fromCharCode.apply(null, out.subarray(start, start + CHUNK) as unknown as number[]));
+  }
+  return parts.join('');
+}
+
+function sextet(text: string, index: number): number {
+  const code = text.charCodeAt(index);
+  return code < 128 ? DECODE[code] : -1;
+}
+
+/**
+ * Decodes canonical RFC 4648 base64 of exactly `byteLength` bytes, or returns null.
+ * The length is checked before anything else, so huge bad inputs are rejected cheaply.
+ */
+function decodeBase64(text: string, byteLength: number): Uint8Array | null {
+  if (text.length !== base64Length(byteLength)) return null;
+  const rest = byteLength % 3;
+  const padding = rest === 0 ? 0 : 3 - rest;
+  for (let k = text.length - padding; k < text.length; k++) {
+    if (text.charCodeAt(k) !== PAD) return null;
+  }
+  const out = new Uint8Array(byteLength);
+  const full = byteLength - rest;
+  let i = 0;
+  let o = 0;
+  for (; o < full; i += 4) {
+    const a = sextet(text, i);
+    const b = sextet(text, i + 1);
+    const c = sextet(text, i + 2);
+    const d = sextet(text, i + 3);
+    if ((a | b | c | d) < 0) return null;
+    const n = (a << 18) | (b << 12) | (c << 6) | d;
+    out[o++] = (n >> 16) & 255;
+    out[o++] = (n >> 8) & 255;
+    out[o++] = n & 255;
+  }
+  if (rest > 0) {
+    const a = sextet(text, i);
+    const b = sextet(text, i + 1);
+    const c = rest === 2 ? sextet(text, i + 2) : 0;
+    if ((a | b | c) < 0) return null;
+    const n = (a << 18) | (b << 12) | (c << 6);
+    // Canonical encodings have zero bits after the last byte.
+    if ((rest === 1 ? n & 0xffff : n & 0xff) !== 0) return null;
+    out[o++] = (n >> 16) & 255;
+    if (rest === 2) out[o++] = (n >> 8) & 255;
+  }
+  return out;
+}
+
+export function serializeProject(project: MapProject): string {
+  const file = {
+    format: PROJECT_FILE_FORMAT,
+    version: PROJECT_FILE_VERSION,
+    width: project.width,
+    height: project.height,
+    cellSize: CELL_SIZE,
+    columns: Math.ceil(project.width / CELL_SIZE),
+    rows: Math.ceil(project.height / CELL_SIZE),
+    terrain: encodeBase64(project.terrain),
+    biome: encodeBase64(project.biome),
+    symbols: [...project.symbols],
+    paths: [...project.paths],
+    labels: [...project.labels],
+    settings: { name: project.settings.name },
+  };
+  return JSON.stringify(file);
+}
+
+class Rejection {
+  constructor(readonly message: string) {}
+}
+
+function reject(message: string): never {
+  throw new Rejection(message);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
+function own(obj: Record<string, unknown>, key: string): unknown {
+  return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
+}
+
+function quoteKey(key: string): string {
+  return JSON.stringify(key.length > 100 ? `${key.slice(0, 100)}…` : key);
+}
+
+function dimension(obj: Record<string, unknown>, field: 'width' | 'height'): number {
+  const value = own(obj, field);
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_MAP_DIMENSION) {
+    reject(`${field} must be an integer from 1 to ${MAX_MAP_DIMENSION}`);
+  }
+  return value;
+}
+
+function raster(obj: Record<string, unknown>, field: 'terrain' | 'biome', cells: number): Uint8Array {
+  const value = own(obj, field);
+  if (typeof value !== 'string') reject(`${field} must be a base64 string`);
+  if (value.length !== base64Length(cells)) {
+    reject(`${field} must be canonical base64 of ${cells} bytes`);
+  }
+  const bytes = decodeBase64(value, cells);
+  if (!bytes) reject(`${field} is not canonical base64`);
+  return bytes;
+}
+
+function parseOrReject(text: string): MapProject {
+  if (text.length > MAX_PROJECT_FILE_BYTES) reject(PROJECT_FILE_TOO_LARGE_REASON);
+
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    reject('the file is not valid JSON');
+  }
+
+  if (!isPlainObject(value) || own(value, 'format') !== PROJECT_FILE_FORMAT) {
+    reject('the file is not a Fantasy Map Generator project');
+  }
+  const obj = value;
+
+  // The version is checked before unknown keys, so a file from a newer version that adds keys
+  // is reported as an unsupported version. Reading it with own() never touches the prototype.
+  const version = own(obj, 'version');
+  if (version !== PROJECT_FILE_VERSION) {
+    reject(
+      typeof version === 'number'
+        ? `unsupported project version ${version}`
+        : 'unsupported project version',
+    );
+  }
+
+  for (const key of Object.keys(obj)) {
+    if (!FILE_KEY_SET.has(key)) reject(`the file has an unknown key ${quoteKey(key)}`);
+  }
+
+  const width = dimension(obj, 'width');
+  const height = dimension(obj, 'height');
+  if (own(obj, 'cellSize') !== CELL_SIZE) reject(`cellSize must be ${CELL_SIZE}`);
+  const columns = Math.ceil(width / CELL_SIZE);
+  const rows = Math.ceil(height / CELL_SIZE);
+  if (own(obj, 'columns') !== columns) reject(`columns must be ${columns} for a width of ${width}`);
+  if (own(obj, 'rows') !== rows) reject(`rows must be ${rows} for a height of ${height}`);
+
+  const cells = columns * rows;
+  const terrain = raster(obj, 'terrain', cells);
+  const biome = raster(obj, 'biome', cells);
+  for (let i = 0; i < cells; i++) {
+    if (TERRAIN_ALLOWED[terrain[i]] !== 1) reject(`terrain has an unknown code ${terrain[i]}`);
+  }
+  for (let i = 0; i < cells; i++) {
+    if (BIOME_ALLOWED[biome[i]] !== 1) reject(`biome has an unknown code ${biome[i]}`);
+    if (terrain[i] !== TerrainCode.Land && biome[i] !== BiomeCode.None) {
+      reject('biome must be None on cells whose terrain is not Land');
+    }
+  }
+
+  for (const slot of SLOTS) {
+    const items = own(obj, slot);
+    if (!Array.isArray(items)) reject(`${slot} must be an array`);
+    if (items.length > 0) reject(`${slot} are not supported by this version`);
+  }
+
+  const settings = own(obj, 'settings');
+  if (!isPlainObject(settings)) reject('settings must be an object');
+  for (const key of Object.keys(settings)) {
+    if (key !== 'name') reject(`settings has an unknown key ${quoteKey(key)}`);
+  }
+  const name = own(settings, 'name');
+  if (typeof name !== 'string') reject('settings.name must be a string');
+  if (name.length > MAX_PROJECT_NAME_LENGTH) {
+    reject(`settings.name must be at most ${MAX_PROJECT_NAME_LENGTH} characters`);
+  }
+
+  return {
+    version: MAP_PROJECT_VERSION,
+    width,
+    height,
+    cellSize: CELL_SIZE,
+    columns,
+    rows,
+    terrain,
+    biome,
+    symbols: [],
+    paths: [],
+    labels: [],
+    settings: { name },
+  };
+}
+
+/** Never throws: every problem, including unexpected ones, becomes { ok: false }. */
+export function parseProjectFile(text: string): ProjectFileResult {
+  try {
+    if (typeof text !== 'string') return { ok: false, error: 'the file is not valid JSON' };
+    return { ok: true, project: parseOrReject(text) };
+  } catch (e) {
+    if (e instanceof Rejection) return { ok: false, error: e.message };
+    return { ok: false, error: 'the file could not be read as a project' };
+  }
+}
+
+/** A safe download name derived from the map name, for example 'untitled-map.json'. */
+export function projectFileName(name: string, extension: 'json' | 'png'): string {
+  let base = String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  base = base.slice(0, 100).replace(/-+$/, '');
+  if (base === '') base = 'untitled-map';
+  return `${base}.${extension}`;
+}
