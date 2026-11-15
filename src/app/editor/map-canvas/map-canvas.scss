@@ -1,0 +1,20 @@
+:host {
+  display: block;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #10283f;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.fallback {
+  position: relative;
+  margin: 1rem;
+  color: #fff;
+}
