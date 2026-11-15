@@ -1,5 +1,6 @@
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject } from './map-project';
+import { MAX_SYMBOLS, MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isSymbolKind, type PlacedSymbol } from './symbols';
 
 /**
  * Versioned JSON project files. Pure TypeScript: no DOM, Angular or Konva.
@@ -32,7 +33,9 @@ const FILE_KEYS = [
   'settings',
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
-const SLOTS = ['symbols', 'paths', 'labels'] as const;
+// Slots that must still be empty arrays in this version; symbols are validated by parseSymbols.
+const SLOTS = ['paths', 'labels'] as const;
+const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'x', 'y', 'scale']);
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const PAD = 61; // '='
@@ -141,7 +144,8 @@ export function serializeProject(project: MapProject): string {
     rows: Math.ceil(project.height / CELL_SIZE),
     terrain: encodeBase64(project.terrain),
     biome: encodeBase64(project.biome),
-    symbols: [...project.symbols],
+    // New plain objects with a fixed key order, so runtime-only properties never reach the file.
+    symbols: project.symbols.map((s) => ({ kind: s.kind, x: s.x, y: s.y, scale: s.scale })),
     paths: [...project.paths],
     labels: [...project.labels],
     settings: { name: project.settings.name },
@@ -191,6 +195,38 @@ function raster(obj: Record<string, unknown>, field: 'terrain' | 'biome', cells:
   const bytes = decodeBase64(value, cells);
   if (!bytes) reject(`${field} is not canonical base64`);
   return bytes;
+}
+
+function inRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+/** Validates the untrusted symbols slot and rebuilds every entry from validated primitives. */
+function parseSymbols(obj: Record<string, unknown>, width: number, height: number): PlacedSymbol[] {
+  const items = own(obj, 'symbols');
+  if (!Array.isArray(items)) reject('symbols must be an array');
+  if (items.length > MAX_SYMBOLS) reject(`symbols must have at most ${MAX_SYMBOLS} entries`);
+  const symbols: PlacedSymbol[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const item: unknown = items[i];
+    const at = `symbols[${i}]`;
+    if (!isPlainObject(item)) reject(`${at} must be an object`);
+    for (const key of Object.keys(item)) {
+      if (!SYMBOL_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+    }
+    const kind = own(item, 'kind');
+    if (!isSymbolKind(kind)) reject(`${at}.kind must be a known symbol kind`);
+    const x = own(item, 'x');
+    if (!inRange(x, 0, width)) reject(`${at}.x must be a number from 0 to ${width}`);
+    const y = own(item, 'y');
+    if (!inRange(y, 0, height)) reject(`${at}.y must be a number from 0 to ${height}`);
+    const scale = own(item, 'scale');
+    if (!inRange(scale, MIN_SYMBOL_SCALE, MAX_SYMBOL_SCALE)) {
+      reject(`${at}.scale must be a number from ${MIN_SYMBOL_SCALE} to ${MAX_SYMBOL_SCALE}`);
+    }
+    symbols.push({ kind, x, y, scale });
+  }
+  return symbols;
 }
 
 function parseOrReject(text: string): MapProject {
@@ -244,6 +280,7 @@ function parseOrReject(text: string): MapProject {
     }
   }
 
+  const symbols = parseSymbols(obj, width, height);
   for (const slot of SLOTS) {
     const items = own(obj, slot);
     if (!Array.isArray(items)) reject(`${slot} must be an array`);
@@ -270,7 +307,7 @@ function parseOrReject(text: string): MapProject {
     rows,
     terrain,
     biome,
-    symbols: [],
+    symbols,
     paths: [],
     labels: [],
     settings: { name },
