@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "default_timeout_seconds": 600,
+  "required_suites": [
+    "unit",
+    "build"
+  ],
+  "checks": [
+    {
+      "name": "unit",
+      "suite": "unit",
+      "cwd": ".",
+      "argv": [
+        "npm",
+        "test",
+        "--",
+        "--watch=false"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "build",
+      "suite": "build",
+      "cwd": ".",
+      "argv": [
+        "npx",
+        "--no-install",
+        "ng",
+        "build"
+      ],
+      "timeout_seconds": 900
+    }
+  ]
+}
