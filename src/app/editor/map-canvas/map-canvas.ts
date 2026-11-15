@@ -15,23 +15,9 @@ import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import type { CellRect } from '../../map/map-project';
 import { renderCells } from '../../map/raster-renderer';
 import { EditorStore } from '../editor-store';
-import { isTypingTarget } from '../shortcuts';
+import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
 
 type Stage = InstanceType<typeof Konva.Stage>;
-
-function isSpace(e: KeyboardEvent): boolean {
-  return e.key === ' ' || e.code === 'Space';
-}
-
-// Space activates a focused button on keyup. Cancelling it would break keyboard activation,
-// and treating it as the pan modifier would re-fire the button after a Space+drag.
-function isSpaceActivated(target: EventTarget | null): boolean {
-  if (typeof target !== 'object' || target === null) return false;
-  const el = target as { tagName?: unknown; getAttribute?: unknown };
-  const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
-  if (tag === 'BUTTON' || tag === 'SUMMARY') return true;
-  return typeof el.getAttribute === 'function' && (target as Element).getAttribute('role') === 'button';
-}
 
 @Component({
   selector: 'app-map-canvas',
@@ -56,7 +42,8 @@ export class MapCanvas {
   private readonly removers: (() => void)[] = [];
   private destroyed = false;
 
-  private spaceHeld = false;
+  // Space+drag pans with any tool, also while a toolbar button has focus (see space-pan.ts).
+  private readonly spacePan = new SpacePan();
   private panning = false;
   private stroking = false;
   private lastScreen: Point | null = null;
@@ -78,17 +65,16 @@ export class MapCanvas {
   }
 
   onKeydown(e: KeyboardEvent): void {
-    if (!isSpace(e) || isTypingTarget(e.target) || isSpaceActivated(e.target)) return;
-    this.spaceHeld = true;
-    e.preventDefault();
+    if (this.spacePan.keydown(e) === 'hold-prevent') e.preventDefault();
   }
 
   onKeyup(e: KeyboardEvent): void {
-    if (isSpace(e)) this.spaceHeld = false;
+    // After a Space-pan, cancelling the keyup keeps a focused button from being pressed.
+    if (this.spacePan.keyup(e)) e.preventDefault();
   }
 
   onBlur(): void {
-    this.spaceHeld = false;
+    this.spacePan.reset();
     this.stopInteraction();
   }
 
@@ -200,18 +186,27 @@ export class MapCanvas {
     if (this.isOtherPointer(e)) return;
     const p = this.localPoint(e);
     if (!p) return;
-    if (e.button === 1 || (e.button === 0 && (this.spaceHeld || this.store.activeToolId() === 'pan'))) {
-      this.stopInteraction();
+    const spaceDrag = (e.button === 0 || e.button === 1) && this.spacePan.held;
+    const decision = this.spacePan.pointerDown(e.button, this.store.activeToolId());
+    if (decision === 'ignore') return;
+    this.stopInteraction();
+    this.activePointerId = e.pointerId;
+    if (decision === 'pan') {
       this.panning = true;
       this.lastScreen = p;
-      this.activePointerId = e.pointerId;
+      if (spaceDrag) this.blurSpaceActivatedFocus();
       return;
     }
-    if (e.button !== 0) return;
-    this.stopInteraction();
     this.stroking = true;
-    this.activePointerId = e.pointerId;
     this.store.beginStroke(screenToMap(this.store.view(), p));
+  }
+
+  /** Defence in depth: a focused button must not be pressed by the Space release after a pan. */
+  private blurSpaceActivatedFocus(): void {
+    const active = document.activeElement as { blur?: unknown } | null;
+    if (isSpaceActivatedTarget(active) && typeof active?.blur === 'function') {
+      (active as HTMLElement).blur();
+    }
   }
 
   private onPointerEnd(e: PointerEvent): void {
