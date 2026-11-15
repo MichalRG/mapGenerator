@@ -38,16 +38,64 @@
 </aside>
 
 <aside class="properties" aria-label="Properties">
-  <div class="field">
-    <label for="brush-size">Brush size</label>
-    <input
-      id="brush-size"
-      type="number"
-      step="1"
-      min="4"
-      max="256"
-      [value]="store.brushRadius()"
-      (change)="onBrushSize($event)"
-    />
-  </div>
+  @if (brushToolActive()) {
+    <div class="field">
+      <label for="brush-size">Brush size</label>
+      <input
+        id="brush-size"
+        type="number"
+        step="1"
+        min="4"
+        max="256"
+        [value]="store.brushRadius()"
+        (change)="onBrushSize($event)"
+      />
+    </div>
+  }
+  @if (placeToolActive()) {
+    <div class="scale">
+      <label for="symbol-scale">Symbol scale</label>
+      <input
+        id="symbol-scale"
+        type="range"
+        min="0.25"
+        max="4"
+        step="0.05"
+        [value]="store.symbolScale()"
+        (input)="onSymbolScale($event)"
+      />
+      <input
+        type="number"
+        aria-label="Symbol scale value"
+        min="0.25"
+        max="4"
+        step="0.05"
+        [value]="store.symbolScale()"
+        (change)="onSymbolScale($event)"
+      />
+    </div>
+    <div role="radiogroup" aria-label="Symbol palette" class="palette">
+      @for (item of palette; track item.kind) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-label]="item.label"
+          [attr.aria-checked]="store.activeSymbolKind() === item.kind"
+          [attr.title]="item.label"
+          (click)="store.selectSymbolKind(item.kind)"
+        >
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            @for (path of item.paths; track $index) {
+              <path
+                [attr.d]="path.d"
+                [attr.fill]="path.fill"
+                [attr.stroke]="path.stroke"
+                [attr.stroke-width]="path.width"
+              />
+            }
+          </svg>
+        </button>
+      }
+    </div>
+  }
 </aside>

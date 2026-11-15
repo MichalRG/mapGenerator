@@ -125,3 +125,39 @@ input {
   background: #1f1f1f;
   color: inherit;
 }
+
+.scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.scale label,
+.scale [type='range'] {
+  width: 100%;
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(4, 2.4rem);
+  gap: 0.125rem;
+}
+
+.palette button {
+  padding: 0.125rem;
+  background: #e8dcc0;
+}
+
+.palette button:hover:not(:disabled) {
+  background: #f6ecd4;
+}
+
+.palette svg {
+  display: block;
+  width: 100%;
+}
+
+.palette [aria-checked='true'] {
+  outline: 2px solid #4f86b8;
+}

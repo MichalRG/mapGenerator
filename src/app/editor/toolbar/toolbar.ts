@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import type { Brush } from '../../map/brush';
 import {
   MAX_PROJECT_FILE_BYTES,
@@ -7,10 +7,12 @@ import {
   projectFileName,
   serializeProject,
 } from '../../map/project-file';
+import { SYMBOL_CATALOG } from '../../map/symbols';
+import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
 import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
-import { TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
+import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -36,7 +38,7 @@ function sentence(text: string): string {
 function group(label: string, kind: ToolDef['group']): { label: string; tools: ToolButton[] } {
   return {
     label,
-    tools: TOOLS.filter((t) => t.group === kind).map((t) => ({ ...t, color: swatch(t.brush) })),
+    tools: ALL_TOOLS.filter((t) => t.group === kind).map((t) => ({ ...t, color: swatch(t.brush) })),
   };
 }
 
@@ -47,7 +49,21 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 })
 export class Toolbar {
   readonly store = inject(EditorStore);
-  readonly groups = [group('View', 'view'), group('Terrain', 'terrain'), group('Biomes', 'biome')];
+  readonly groups = [
+    group('View', 'view'),
+    group('Terrain', 'terrain'),
+    group('Biomes', 'biome'),
+    group('Symbols', 'symbol'),
+  ];
+  /** Symbol palette items with their inline SVG thumbnail paths, in catalog order. */
+  readonly palette = SYMBOL_CATALOG.map((e) => ({ kind: e.kind, label: e.label, paths: symbolThumbnail(e) }));
+  /** Brush size shows only for terrain and biome brushes. */
+  readonly brushToolActive = computed(() => {
+    const group = this.store.activeTool().group;
+    return group === 'terrain' || group === 'biome';
+  });
+  /** Symbol scale and the palette show only for Place symbol. */
+  readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
 
   private readonly downloader = inject(FileDownload);
   private readonly encoder = inject(PngEncoder);
@@ -141,5 +157,12 @@ export class Toolbar {
     this.store.setBrushRadius(input.value);
     // A rejected value leaves the signal unchanged, so Angular would not rewrite the DOM itself.
     input.value = String(this.store.brushRadius());
+  }
+
+  onSymbolScale(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setSymbolScale(input.value);
+    // As for Brush size: a rejected or unchanged value would otherwise stay in the DOM.
+    input.value = String(this.store.symbolScale());
   }
 }

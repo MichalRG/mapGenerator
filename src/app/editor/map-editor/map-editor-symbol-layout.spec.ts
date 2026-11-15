@@ -1,0 +1,162 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SYMBOL_CATALOG } from '../../map/symbols';
+import { EditorStore } from '../editor-store';
+import { SYMBOL_TOOLS, TOOLS } from '../tools';
+import { MapEditor } from './map-editor';
+
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  await fixture.whenStable();
+  fixture.detectChanges();
+  await fixture.whenStable();
+}
+
+describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)', () => {
+  let fixture: ComponentFixture<MapEditor>;
+  let store: EditorStore;
+  let root: HTMLElement;
+
+  beforeEach(async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
+    await TestBed.configureTestingModule({ imports: [MapEditor] }).compileComponents();
+    fixture = TestBed.createComponent(MapEditor);
+    root = fixture.nativeElement as HTMLElement;
+    await settle(fixture);
+    store = fixture.debugElement.injector.get(EditorStore);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const text = (el: Element): string => el.textContent?.trim() ?? '';
+  const all = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root): T[] =>
+    Array.from(scope.querySelectorAll<T>(selector));
+  const one = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root): T => {
+    const found = all<T>(selector, scope);
+    expect(found.length, `expected exactly one ${selector}`).toBe(1);
+    return found[0];
+  };
+  const tools = (): HTMLElement => one('[aria-label="Tools"]');
+  const properties = (): HTMLElement => one('[aria-label="Properties"]');
+  const pressed = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]');
+  const palettes = (): HTMLElement[] => all('[role="radiogroup"][aria-label="Symbol palette"]');
+
+  async function useTool(id: Parameters<EditorStore['selectTool']>[0]): Promise<void> {
+    store.selectTool(id);
+    await settle(fixture);
+  }
+
+  describe('Tools strip', () => {
+    it('lists the TOOLS labels followed by the SYMBOL_TOOLS labels as the app-wide aria-pressed buttons', () => {
+      expect(pressed().map(text)).toEqual([...TOOLS, ...SYMBOL_TOOLS].map((t) => t.label));
+    });
+
+    it('keeps every aria-pressed button inside the Tools strip', () => {
+      const strip = tools();
+      for (const b of pressed()) {
+        expect(b.closest('[aria-label="Tools"]'), text(b)).toBe(strip);
+      }
+    });
+
+    it('gives every button in the Tools strip an aria-pressed attribute', () => {
+      for (const b of all<HTMLButtonElement>('button', tools())) {
+        expect(b.hasAttribute('aria-pressed'), text(b)).toBe(true);
+      }
+    });
+
+    it('holds one Symbols group after the View, Terrain and Biomes groups', () => {
+      const strip = tools();
+      const labels = all('[role="group"]', strip).map((g) => g.getAttribute('aria-label'));
+      expect(labels).toEqual(['View', 'Terrain', 'Biomes', 'Symbols']);
+      const group = one('[role="group"][aria-label="Symbols"]', strip);
+      expect(all<HTMLButtonElement>('button', group).map(text)).toEqual([
+        'Place symbol',
+        'Select symbol',
+        'Erase symbol',
+      ]);
+      for (const b of all<HTMLButtonElement>('button', group)) {
+        expect(b.getAttribute('type')).toBe('button');
+        expect(b.closest('app-toolbar'), text(b)).toBeTruthy();
+      }
+    });
+
+    it('renders each symbol tool label exactly once app-wide', () => {
+      for (const tool of SYMBOL_TOOLS) {
+        expect(all<HTMLButtonElement>('button').filter((b) => text(b) === tool.label).length, tool.label).toBe(1);
+      }
+    });
+
+    it('marks only the active tool pressed after a click on a symbol tool button', async () => {
+      const button = all<HTMLButtonElement>('button', tools()).find((b) => text(b) === 'Erase symbol');
+      button?.click();
+      await settle(fixture);
+      expect(store.activeToolId()).toBe('erase-symbol');
+      expect(pressed().filter((b) => b.getAttribute('aria-pressed') === 'true').map(text)).toEqual(['Erase symbol']);
+    });
+  });
+
+  describe('Properties panel and status bar', () => {
+    it('renders the palette only inside the Properties panel and only while Place symbol is active', async () => {
+      expect(palettes().length).toBe(0);
+      await useTool('place-symbol');
+      expect(palettes().length).toBe(1);
+      expect(palettes()[0].closest('[aria-label="Properties"]')).toBe(properties());
+      expect(palettes()[0].closest('[aria-label="Tools"]')).toBeNull();
+      await useTool('select-symbol');
+      expect(palettes().length).toBe(0);
+      await useTool('erase-symbol');
+      expect(palettes().length).toBe(0);
+      await useTool('pan');
+      expect(palettes().length).toBe(0);
+      await useTool('place-symbol');
+      expect(palettes().length).toBe(1);
+      await useTool('forest');
+      expect(palettes().length).toBe(0);
+    });
+
+    it('keeps Brush size exactly once for brush tools and removes it for the symbol tools and Pan', async () => {
+      expect(all('#brush-size').length).toBe(1);
+      for (const id of ['place-symbol', 'select-symbol', 'erase-symbol', 'pan'] as const) {
+        await useTool(id);
+        expect(all('#brush-size').length, id).toBe(0);
+      }
+      await useTool('hills');
+      expect(all('#brush-size').length).toBe(1);
+    });
+
+    it('does not count the palette radios as aria-pressed buttons', async () => {
+      await useTool('place-symbol');
+      expect(all('[role="radio"]').length).toBe(SYMBOL_CATALOG.length);
+      expect(pressed().length).toBe(TOOLS.length + SYMBOL_TOOLS.length);
+      for (const radio of all('[role="radio"]')) {
+        expect(radio.hasAttribute('aria-pressed')).toBe(false);
+      }
+    });
+
+    it('shows the symbol status texts in the status bar', async () => {
+      const status = (): string => text(one('[data-testid="status"]'));
+      await useTool('place-symbol');
+      expect(status()).toBe('Place symbol: Mountain · Scale 1');
+      await useTool('select-symbol');
+      expect(status()).toBe('Select symbol');
+      await useTool('erase-symbol');
+      expect(status()).toBe('Erase symbol');
+    });
+
+    it('updates the status bar when a palette button and the scale box change', async () => {
+      await useTool('place-symbol');
+      const radio = all<HTMLButtonElement>('[role="radio"]').find((b) => b.getAttribute('aria-label') === 'Tower');
+      radio?.click();
+      await settle(fixture);
+      const box = one<HTMLInputElement>('input[aria-label="Symbol scale value"]');
+      box.value = '2.5';
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle(fixture);
+      expect(text(one('[data-testid="status"]'))).toBe('Place symbol: Tower · Scale 2.5');
+    });
+
+    it('shows no buttons in the Properties panel for brush tools', () => {
+      expect(all('button', properties())).toEqual([]);
+    });
+  });
+});
