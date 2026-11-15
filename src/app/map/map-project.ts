@@ -1,0 +1,85 @@
+import { BiomeCode, TerrainCode } from './catalog';
+
+export const MAP_PROJECT_VERSION = 1;
+export const DEFAULT_MAP_WIDTH = 2048;
+export const DEFAULT_MAP_HEIGHT = 2048;
+export const MAX_MAP_DIMENSION = 8192;
+export const CELL_SIZE = 4;
+
+export interface MapSettings {
+  name: string;
+}
+
+export interface MapProject {
+  version: 1;
+  width: number;
+  height: number;
+  cellSize: number;
+  columns: number;
+  rows: number;
+  // 1 byte per cell keeps a 2048 map at 256 KB per layer; S2 serializes these rasters.
+  terrain: Uint8Array;
+  biome: Uint8Array;
+  symbols: unknown[];
+  paths: unknown[];
+  labels: unknown[];
+  settings: MapSettings;
+}
+
+/** Inclusive cell bounds. */
+export interface CellRect {
+  minCol: number;
+  minRow: number;
+  maxCol: number;
+  maxRow: number;
+}
+
+function checkDimension(name: 'width' | 'height', value: unknown): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value <= 0 ||
+    value > MAX_MAP_DIMENSION
+  ) {
+    throw new RangeError(
+      `Invalid map ${name}: ${String(value)} (expected an integer from 1 to ${MAX_MAP_DIMENSION})`,
+    );
+  }
+  return value;
+}
+
+export function createMapProject(options: { width?: number; height?: number } = {}): MapProject {
+  const width = checkDimension('width', options.width ?? DEFAULT_MAP_WIDTH);
+  const height = checkDimension('height', options.height ?? DEFAULT_MAP_HEIGHT);
+  const columns = Math.ceil(width / CELL_SIZE);
+  const rows = Math.ceil(height / CELL_SIZE);
+  // Explicit fills make it clear that a new map is all Sea/None, independent of the codes being 0.
+  const terrain = new Uint8Array(columns * rows).fill(TerrainCode.Sea);
+  const biome = new Uint8Array(columns * rows).fill(BiomeCode.None);
+  return {
+    version: MAP_PROJECT_VERSION,
+    width,
+    height,
+    cellSize: CELL_SIZE,
+    columns,
+    rows,
+    terrain,
+    biome,
+    symbols: [],
+    paths: [],
+    labels: [],
+    settings: { name: 'Untitled map' },
+  };
+}
+
+export function unionRect(a: CellRect | null, b: CellRect): CellRect {
+  if (!a) {
+    return { minCol: b.minCol, minRow: b.minRow, maxCol: b.maxCol, maxRow: b.maxRow };
+  }
+  return {
+    minCol: Math.min(a.minCol, b.minCol),
+    minRow: Math.min(a.minRow, b.minRow),
+    maxCol: Math.max(a.maxCol, b.maxCol),
+    maxRow: Math.max(a.maxRow, b.maxRow),
+  };
+}
