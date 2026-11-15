@@ -12,12 +12,15 @@ export type ToolId =
   | 'forest'
   | 'snow'
   | 'swamp'
-  | 'hills';
+  | 'hills'
+  | 'place-symbol'
+  | 'select-symbol'
+  | 'erase-symbol';
 
 export interface ToolDef {
   id: ToolId;
   label: string;
-  group: 'view' | 'terrain' | 'biome';
+  group: 'view' | 'terrain' | 'biome' | 'symbol';
   brush: Brush | null;
 }
 
@@ -55,3 +58,16 @@ export const TOOLS: readonly ToolDef[] = [
 ];
 
 export const DEFAULT_TOOL_ID: ToolId = 'land';
+
+/** Symbol tools, kept apart from TOOLS so the terrain and biome tool list stays unchanged. */
+export const SYMBOL_TOOLS: readonly ToolDef[] = [
+  { id: 'place-symbol', label: 'Place symbol', group: 'symbol', brush: null },
+  { id: 'select-symbol', label: 'Select symbol', group: 'symbol', brush: null },
+  { id: 'erase-symbol', label: 'Erase symbol', group: 'symbol', brush: null },
+];
+
+/**
+ * Every selectable tool: TOOLS followed by SYMBOL_TOOLS. The store and the toolbar both use this list,
+ * so they cannot drift apart. Look ids up with find, never through an object index.
+ */
+export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS];
