@@ -1,42 +1,119 @@
+// The host disappears from layout so the menu bar and both asides become MapEditor grid items.
 :host {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem;
-  border-bottom: 1px solid #ccc;
-  background: #f5f2ea;
+  display: contents;
 }
 
-.group {
+.menu-bar,
+.tools,
+.properties {
+  background: #2b2b2b;
+  color: #e6e6e6;
+  font-size: 0.875rem;
+}
+
+.menu-bar {
+  grid-area: menu;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid #1a1a1a;
+}
+
+.menu-actions,
+.menu-view {
+  display: flex;
   align-items: center;
   gap: 0.25rem;
 }
 
+.menu-view {
+  margin-left: auto;
+}
+
+.zoom {
+  min-width: 3.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 9.5rem;
+  padding: 0.5rem;
+  overflow-y: auto;
+  border-right: 1px solid #1a1a1a;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.group-label {
+  color: #9a9a9a;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.properties {
+  grid-area: props;
+  width: 11rem;
+  padding: 0.5rem;
+  overflow-y: auto;
+  border-left: 1px solid #1a1a1a;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 button {
   padding: 0.25rem 0.5rem;
-  border: 1px solid #999;
+  border: 1px solid #4a4a4a;
   border-radius: 4px;
-  background: #fff;
+  background: #3a3a3a;
+  color: inherit;
   cursor: pointer;
+  text-align: left;
+}
+
+button:hover:not(:disabled) {
+  background: #464646;
 }
 
 button:disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: 0.4;
 }
 
 .tool {
-  border-left: 0.6rem solid var(--swatch, #999);
+  border-left: 0.6rem solid var(--swatch, #777);
 }
 
 .is-active {
   background: #2d5d8a;
-  border-color: #1b3a57;
+  border-color: #4f86b8;
   color: #fff;
+}
+
+.is-active:hover:not(:disabled) {
+  background: #356c9e;
 }
 
 input {
   width: 4.5rem;
+  padding: 0.125rem 0.25rem;
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  background: #1f1f1f;
+  color: inherit;
 }

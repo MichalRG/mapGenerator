@@ -1,16 +1,31 @@
 :host {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'menu menu menu'
+    'tools canvas props'
+    'status status status';
   flex: 1;
   min-height: 0;
+  background: #1e1e1e;
+}
+
+app-map-canvas {
+  grid-area: canvas;
+  min-width: 0;
+  min-height: 0;
+  background: #1e1e1e;
 }
 
 .status {
+  grid-area: status;
   display: flex;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.25rem 0.5rem;
-  border-top: 1px solid #ccc;
-  background: #f5f2ea;
+  border-top: 1px solid #1a1a1a;
+  background: #2b2b2b;
+  color: #cfcfcf;
   font-size: 0.875rem;
 }

@@ -2,10 +2,16 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  background: #1e1e1e;
+  color: #e6e6e6;
 }
 
 h1 {
   margin: 0;
-  padding: 0.5rem;
-  font-size: 1.25rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #d8d8d8;
+  background: #232323;
+  border-bottom: 1px solid #1a1a1a;
 }

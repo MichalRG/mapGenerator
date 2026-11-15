@@ -1,0 +1,365 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { App } from '../../app';
+import { fitView } from '../../map/coordinates';
+import { EditorStore } from '../editor-store';
+import { TOOLS } from '../tools';
+
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  await fixture.whenStable();
+  fixture.detectChanges();
+  await fixture.whenStable();
+}
+
+const MENU_LABELS = ['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view'];
+const FORBIDDEN_LABELS = ['New', 'Open', 'Save', 'Export PNG', 'Menu', 'Import', 'Theme', 'Assets', 'Help'];
+
+describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
+  let fixture: ComponentFixture<App>;
+  let store: EditorStore;
+  let root: HTMLElement;
+
+  beforeEach(async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
+    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+    fixture = TestBed.createComponent(App);
+    root = fixture.nativeElement as HTMLElement;
+    await settle(fixture);
+    store = fixture.debugElement.query(By.css('app-map-editor')).injector.get(EditorStore);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const text = (el: Element): string => el.textContent?.trim() ?? '';
+  const all = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root): T[] =>
+    Array.from(scope.querySelectorAll<T>(selector));
+  const buttonsByText = (label: string): HTMLButtonElement[] =>
+    all<HTMLButtonElement>('button').filter((b) => text(b) === label);
+  const one = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root): T => {
+    const found = all<T>(selector, scope);
+    expect(found.length, `expected exactly one ${selector}`).toBe(1);
+    return found[0];
+  };
+  const menuBar = (): HTMLElement => one('[aria-label="Menu bar"]');
+  const tools = (): HTMLElement => one('[aria-label="Tools"]');
+  const properties = (): HTMLElement => one('[aria-label="Properties"]');
+  const toolButtons = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]');
+  const group = (label: string): HTMLElement =>
+    one(`[role="group"][aria-label="${label}"]`);
+  const labelsIn = (scope: ParentNode): string[] =>
+    all<HTMLButtonElement>('button[aria-pressed]', scope).map(text);
+
+  function paint(): void {
+    store.selectTool('land');
+    store.beginStroke({ x: 1000, y: 1000 });
+    store.endStroke();
+  }
+
+  describe('menu bar', () => {
+    it('is one nav.menu-bar inside app-toolbar', () => {
+      const bar = menuBar();
+      expect(bar.matches('nav.menu-bar')).toBe(true);
+      expect(bar.closest('app-toolbar')).toBeTruthy();
+    });
+
+    it('holds Undo, Redo, Zoom out, Zoom in, Reset view in this DOM order', () => {
+      expect(all<HTMLButtonElement>('button', menuBar()).map(text)).toEqual(MENU_LABELS);
+    });
+
+    it('uses plain type=button buttons without aria-pressed', () => {
+      for (const b of all<HTMLButtonElement>('button', menuBar())) {
+        expect(b.getAttribute('type')).toBe('button');
+        expect(b.hasAttribute('aria-pressed')).toBe(false);
+      }
+    });
+
+    it('shows the zoom percentage once and keeps it in step with the store', async () => {
+      const zoom = one('[data-testid="zoom"]', menuBar());
+      expect(one('[data-testid="zoom"]')).toBe(zoom);
+      expect(text(zoom)).toBe(store.zoomText());
+      expect(text(zoom)).toBe('100%');
+
+      store.setViewportSize(800, 600);
+      store.zoomIn();
+      await settle(fixture);
+      expect(text(zoom)).toBe(store.zoomText());
+      expect(text(zoom)).toBe('125%');
+
+      store.zoomOut();
+      store.zoomOut();
+      await settle(fixture);
+      expect(text(zoom)).toBe('80%');
+    });
+
+    it('does not make the zoom percentage a button or a tool', () => {
+      const zoom = one('[data-testid="zoom"]');
+      expect(zoom.closest('button')).toBeNull();
+      expect(zoom.hasAttribute('aria-pressed')).toBe(false);
+    });
+
+    it('disables Undo and Redo in a new editor', () => {
+      expect(buttonsByText('Undo')[0].disabled).toBe(true);
+      expect(buttonsByText('Redo')[0].disabled).toBe(true);
+    });
+
+    it('enables Undo after a stroke that changes cells', async () => {
+      paint();
+      await settle(fixture);
+      expect(buttonsByText('Undo')[0].disabled).toBe(false);
+      expect(buttonsByText('Redo')[0].disabled).toBe(true);
+    });
+
+    it('does not contain the tool groups or the brush size', () => {
+      const bar = menuBar();
+      expect(all('[role="group"]', bar)).toEqual([]);
+      expect(bar.querySelector('#brush-size')).toBeNull();
+    });
+  });
+
+  describe('menu bar actions', () => {
+    it('Zoom in and Zoom out change the scale like store.zoomIn() and store.zoomOut()', async () => {
+      store.setViewportSize(800, 600);
+      store.resetView();
+      const reference = new EditorStore();
+      reference.setViewportSize(800, 600);
+      reference.resetView();
+
+      buttonsByText('Zoom in')[0].click();
+      reference.zoomIn();
+      await settle(fixture);
+      expect(store.view().scale).toBe(reference.view().scale);
+
+      buttonsByText('Zoom out')[0].click();
+      reference.zoomOut();
+      await settle(fixture);
+      expect(store.view().scale).toBe(reference.view().scale);
+    });
+
+    it('Reset view fits the map to the viewport', async () => {
+      store.setViewportSize(800, 600);
+      store.panBy(200, 100);
+      store.zoomIn();
+      buttonsByText('Reset view')[0].click();
+      await settle(fixture);
+      expect(store.view()).toEqual(fitView(store.project.width, store.project.height, 800, 600));
+      expect(text(one('[data-testid="zoom"]'))).toBe(store.zoomText());
+    });
+
+    it('Undo and Redo perform store.undo() and store.redo()', async () => {
+      paint();
+      await settle(fixture);
+      expect(store.project.terrain.some((v) => v !== 0)).toBe(true);
+
+      buttonsByText('Undo')[0].click();
+      await settle(fixture);
+      expect(store.canUndo()).toBe(false);
+      expect(store.canRedo()).toBe(true);
+      expect(store.project.terrain.every((v) => v === 0)).toBe(true);
+
+      buttonsByText('Redo')[0].click();
+      await settle(fixture);
+      expect(store.canUndo()).toBe(true);
+      expect(store.canRedo()).toBe(false);
+      expect(store.project.terrain.some((v) => v !== 0)).toBe(true);
+    });
+  });
+
+  describe('Tools strip', () => {
+    it('is one aside.tools inside app-toolbar', () => {
+      const strip = tools();
+      expect(strip.matches('aside.tools')).toBe(true);
+      expect(strip.closest('app-toolbar')).toBeTruthy();
+    });
+
+    it('contains the View, Terrain and Biomes groups, each once, and nowhere else', () => {
+      for (const label of ['View', 'Terrain', 'Biomes']) {
+        expect(group(label).closest('[aria-label="Tools"]')).toBe(tools());
+      }
+    });
+
+    it('keeps View to Pan only, with no zoom or reset buttons', () => {
+      expect(labelsIn(group('View'))).toEqual(['Pan']);
+      expect(all('button', group('View')).map(text)).toEqual(['Pan']);
+    });
+
+    it('lists Land, Water and Sea under Terrain and the biome tools under Biomes in TOOLS order', () => {
+      expect(labelsIn(group('Terrain'))).toEqual(['Land', 'Water', 'Sea']);
+      expect(labelsIn(group('Biomes'))).toEqual(
+        TOOLS.filter((t) => t.group === 'biome').map((t) => t.label),
+      );
+    });
+
+    it('holds only tool buttons: no Undo, Redo or zoom buttons and no brush size', () => {
+      const labels = all<HTMLButtonElement>('button', tools()).map(text);
+      expect(labels).toEqual(TOOLS.map((t) => t.label));
+      expect(tools().querySelector('#brush-size')).toBeNull();
+    });
+
+    it('has exactly the TOOLS labels as aria-pressed buttons in the whole app, in order', () => {
+      expect(toolButtons().map(text)).toEqual(TOOLS.map((t) => t.label));
+      for (const b of toolButtons()) {
+        expect(b.getAttribute('type')).toBe('button');
+        expect(b.closest('[aria-label="Tools"]')).toBe(tools());
+      }
+    });
+
+    it('presses exactly one tool, initially Land, with the is-active class on the same button', () => {
+      const pressed = toolButtons().filter((b) => b.getAttribute('aria-pressed') === 'true');
+      expect(pressed.map(text)).toEqual(['Land']);
+      expect(toolButtons().filter((b) => b.classList.contains('is-active'))).toEqual(pressed);
+    });
+
+    it('selects a tool on click and moves the pressed state', async () => {
+      for (const tool of TOOLS) {
+        const button = toolButtons().find((b) => text(b) === tool.label) as HTMLButtonElement;
+        button.click();
+        await settle(fixture);
+        expect(store.activeToolId()).toBe(tool.id);
+        const pressed = toolButtons().filter((b) => b.getAttribute('aria-pressed') === 'true');
+        expect(pressed.map(text)).toEqual([tool.label]);
+        expect(toolButtons().filter((b) => b.classList.contains('is-active'))).toEqual(pressed);
+      }
+    });
+  });
+
+  describe('Properties panel', () => {
+    function input(): HTMLInputElement {
+      return one<HTMLInputElement>('input#brush-size');
+    }
+
+    function type(value: string): void {
+      const el = input();
+      el.value = value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    it('is one aside.properties inside app-toolbar', () => {
+      const panel = properties();
+      expect(panel.matches('aside.properties')).toBe(true);
+      expect(panel.closest('app-toolbar')).toBeTruthy();
+    });
+
+    it('contains the Brush size label and the bounded number input showing 32', () => {
+      const panel = properties();
+      expect(text(one('label[for="brush-size"]', panel))).toBe('Brush size');
+      const el = one<HTMLInputElement>('input#brush-size', panel);
+      expect(el.type).toBe('number');
+      expect(el.getAttribute('step')).toBe('1');
+      expect(el.getAttribute('min')).toBe('4');
+      expect(el.getAttribute('max')).toBe('256');
+      expect(el.value).toBe('32');
+    });
+
+    it('has no tool buttons and no menu buttons', () => {
+      expect(all('button', properties())).toEqual([]);
+    });
+
+    it('applies a valid value and shows it in the status bar', async () => {
+      type('100');
+      await settle(fixture);
+      expect(store.brushRadius()).toBe(100);
+      expect(input().value).toBe('100');
+      expect(text(one('[data-testid="status"]'))).toBe('Terrain brush: Land · Size 100');
+    });
+
+    it('clamps above the maximum and below the minimum, writing the value back', async () => {
+      type('1000');
+      await settle(fixture);
+      expect(store.brushRadius()).toBe(256);
+      expect(input().value).toBe('256');
+      type('1');
+      await settle(fixture);
+      expect(store.brushRadius()).toBe(4);
+      expect(input().value).toBe('4');
+    });
+
+    it('restores the previous value for empty or invalid input', async () => {
+      type('50');
+      await settle(fixture);
+      type('');
+      await settle(fixture);
+      expect(store.brushRadius()).toBe(50);
+      expect(input().value).toBe('50');
+      type('abc');
+      await settle(fixture);
+      expect(store.brushRadius()).toBe(50);
+      expect(input().value).toBe('50');
+    });
+  });
+
+  describe('single instances and out-of-scope controls', () => {
+    it('renders each control, tool and landmark exactly once', () => {
+      for (const label of [...MENU_LABELS, ...TOOLS.map((t) => t.label)]) {
+        expect(buttonsByText(label).length, `button ${label}`).toBe(1);
+      }
+      expect(all('#brush-size').length).toBe(1);
+      expect(all('h1').length).toBe(1);
+      expect(all('[data-testid="zoom"]').length).toBe(1);
+      expect(all('[data-testid="status"]').length).toBe(1);
+      expect(all('[data-testid="coordinates"]').length).toBe(1);
+      expect(all('app-toolbar').length).toBe(1);
+      expect(all('app-map-canvas').length).toBe(1);
+    });
+
+    it('has no New, Open, Save, Export PNG, Menu, Import, Theme, Assets or Help control', () => {
+      const interactive = all('button, a, [role="button"], [role="menuitem"], [role="tab"]');
+      const labels = interactive.map(text);
+      for (const forbidden of FORBIDDEN_LABELS) {
+        expect(labels, `${forbidden} must not exist in S2a`).not.toContain(forbidden);
+      }
+      expect(all('[role="menu"], [role="menuitem"], input[type="file"]')).toEqual([]);
+    });
+
+    it('has no layer list, visibility toggle or symbol palette', () => {
+      expect(all('input[type="checkbox"]')).toEqual([]);
+      const named = all('[aria-label]').map((el) => el.getAttribute('aria-label') ?? '');
+      for (const label of named) {
+        expect(label).not.toMatch(/layer|palette|symbol|visib/i);
+      }
+      for (const el of all('[data-testid]')) {
+        expect(el.getAttribute('data-testid')).not.toMatch(/layer|palette|symbol|visib/i);
+      }
+    });
+
+    it('does not duplicate the Tools or Properties landmarks', () => {
+      expect(all('[aria-label="Menu bar"]').length).toBe(1);
+      expect(all('[aria-label="Tools"]').length).toBe(1);
+      expect(all('[aria-label="Properties"]').length).toBe(1);
+    });
+  });
+
+  describe('shell and status bar', () => {
+    it('keeps the h1, the editor and its three child components', () => {
+      expect(text(one('h1'))).toContain('Fantasy Map Generator');
+      one('app-map-editor');
+      one('app-toolbar');
+      one('app-map-canvas');
+    });
+
+    it('shows the initial status and coordinates and keeps following the store', async () => {
+      expect(text(one('[data-testid="status"]'))).toBe('Terrain brush: Land · Size 32');
+      expect(text(one('[data-testid="coordinates"]'))).toBe('—');
+      store.selectTool('forest');
+      store.setBrushRadius(80);
+      store.setPointer({ x: 100.7, y: 5.2 });
+      await settle(fixture);
+      expect(text(one('[data-testid="status"]'))).toBe('Biome brush: Forest · Size 80');
+      expect(text(one('[data-testid="coordinates"]'))).toBe('x: 100, y: 5');
+    });
+
+    it('places the status bar and the canvas outside the menu bar, Tools strip and Properties panel', () => {
+      const status = one('[data-testid="status"]');
+      const canvas = one('app-map-canvas');
+      for (const region of [menuBar(), tools(), properties()]) {
+        expect(region.contains(status)).toBe(false);
+        expect(region.contains(canvas)).toBe(false);
+      }
+    });
+
+    it('renders the canvas fallback under jsdom without throwing', () => {
+      expect(root.textContent).toContain('Canvas rendering is not available in this browser.');
+    });
+  });
+});

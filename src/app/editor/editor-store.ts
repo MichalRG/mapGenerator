@@ -43,6 +43,8 @@ export class EditorStore {
 
   private readonly viewState = signal<ViewTransform>({ x: 0, y: 0, scale: 1 });
   readonly view = this.viewState.asReadonly();
+  /** Zoom percentage: screen pixels per map unit, rounded to a whole percent. */
+  readonly zoomText = computed(() => `${Math.round(this.view().scale * 100)}%`);
   private viewportWidth = 0;
   private viewportHeight = 0;
 
