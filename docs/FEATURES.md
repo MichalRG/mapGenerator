@@ -9,13 +9,16 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Menu bar** (dark, across the top): **New**, **Open**, **Save**, **Export PNG**, **Undo**, **Redo**,
   then at its right end **Zoom out**, **Zoom in**, **Reset view** and the zoom percentage (for example
   `100%`). File errors appear as a message in the menu bar.
-- **Tools strip** (left column): the **View** group (Pan), the **Terrain** group (Land, Water, Sea)
-  and the **Biomes** group (the biome brushes).
+- **Tools strip** (left column): the **View** group (Pan), the **Terrain** group (Land, Water, Sea),
+  the **Biomes** group (the biome brushes) and the **Symbols** group (Place symbol, Select symbol,
+  Erase symbol).
 - **Map canvas** in the dark centre, between the Tools strip and the Properties panel.
-- **Properties panel** (right column): **Brush size**.
+- **Properties panel** (right column): **Brush size** while a terrain or biome brush is active;
+  **Symbol scale** (slider and number box) and the **Symbol palette** while Place symbol is active;
+  nothing for Pan, Select symbol and Erase symbol.
 - **Status bar** across the bottom.
 
-## Activated features (S1, S2a, S2b, S3a)
+## Activated features (S1, S2a, S2b, S3)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -36,15 +39,25 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Snow biome brush | **Snow** button (Tools strip, Biomes group) | `src/app/editor/tools.ts`, `src/app/editor/editor-store.ts`, `src/app/map/brush.ts` |
 | Swamp biome brush | **Swamp** button (Tools strip, Biomes group) | `src/app/editor/tools.ts`, `src/app/editor/editor-store.ts`, `src/app/map/brush.ts` |
 | Hills biome brush | **Hills** button (Tools strip, Biomes group) | `src/app/editor/tools.ts`, `src/app/editor/editor-store.ts`, `src/app/map/brush.ts` |
-| Brush size | **Brush size** number input in the Properties panel (4–256 map units, default 32; invalid values are rejected) | `src/app/editor/toolbar/toolbar.ts`, `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`setBrushRadius`), `src/app/map/brush.ts` (`normalizeBrushRadius`) |
+| Brush size | **Brush size** number input in the Properties panel, shown only while a terrain or biome brush is active (4–256 map units, default 32; invalid values are rejected) | `src/app/editor/toolbar/toolbar.ts`, `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`setBrushRadius`), `src/app/map/brush.ts` (`normalizeBrushRadius`) |
 | New | **New** button in the menu bar (first button). Replaces the map at once, without confirmation, with a fresh 2048 × 2048 all-Sea map; starts a fresh undo history, fits the view, clears any error message and cancels a pending Open. If replacing the map fails, the current map is kept and the error message `Could not start a new map: …` is shown instead (S3a) | `src/app/editor/toolbar/toolbar.ts` (`newMap`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`newProject`, `projectReplaced`), `src/app/editor/map-canvas/map-canvas.ts` |
 | Open | **Open** button in the menu bar; opens the browser file picker (a hidden file input accepting `.json`). A valid project file replaces the map (including its symbols, S3a), is fitted to the view and starts a fresh undo history. An invalid file is rejected and leaves the map, history and view unchanged. Choosing the same file again opens it again; only the latest choice is applied | `src/app/editor/toolbar/toolbar.ts` (`openPicker`, `onFileChosen`, `openFile`), `src/app/editor/toolbar/toolbar.html`, `src/app/map/project-file.ts` (`parseProjectFile`), `src/app/editor/editor-store.ts` (`loadProject`, `projectReplaced`), `src/app/editor/map-canvas/map-canvas.ts` |
 | Save | **Save** button in the menu bar; downloads the map, including its symbols (S3a), as a JSON project file named after the map (`untitled-map.json` by default). No keyboard shortcut | `src/app/editor/toolbar/toolbar.ts` (`save`), `src/app/editor/toolbar/toolbar.html`, `src/app/map/project-file.ts` (`serializeProject`, `projectFileName`), `src/app/editor/file-download.ts` |
 | Export PNG | **Export PNG** button in the menu bar; downloads the map as a PNG at 1 pixel per map unit (2048 × 2048 for the default map), each 4 × 4 cell as a sharp block (`untitled-map.png` by default), with the project's symbols drawn on top in placement order (S3a) | `src/app/editor/toolbar/toolbar.ts` (`exportPng`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/png-export.ts`, `src/app/map/raster-renderer.ts` (`renderMapImage`), `src/app/map/symbol-render.ts` (`drawSymbols`), `src/app/map/project-file.ts` (`projectFileName`), `src/app/editor/file-download.ts` |
 | New/Open/Save/Export error message | Shown in the menu bar, between the file and undo buttons and the view controls, as a `role="alert"` message starting `Could not start a new map: ` (New, when replacing the map fails), `Could not open file: `, `Could not save file: ` or `Could not export PNG: ` (for example `Could not export PNG: the symbols could not be drawn.`). Removed by New and by a successful Open | `src/app/editor/toolbar/toolbar.ts` (`message`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss` |
-| Undo / Redo | **Undo** / **Redo** buttons in the menu bar (disabled when there is nothing to undo or redo) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`undo`, `redo`), `src/app/map/history.ts` |
+| Undo / Redo | **Undo** / **Redo** buttons in the menu bar (disabled when there is nothing to undo or redo). Strokes and symbol edits share one history (see below) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`undo`, `redo`), `src/app/map/project-history.ts`, `src/app/map/history.ts` |
 | Undo/redo keyboard shortcuts | Ctrl/Cmd+Z undo; Ctrl/Cmd+Shift+Z or Ctrl+Y redo; ignored while typing in an input, textarea, select or editable text | `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/shortcuts.ts` |
-| Status bar | Always visible at the bottom, below the map; shows the active tool, terrain/biome and brush size (for example `Terrain brush: Land · Size 32`) | `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-editor/map-editor.html`, `src/app/editor/map-editor/map-editor.scss`, `src/app/editor/editor-store.ts` (`statusText`) |
+| Status bar | Always visible at the bottom, below the map; shows the active tool, terrain/biome and brush size (for example `Terrain brush: Land · Size 32`); for the symbol tools `Place symbol: Mountain · Scale 1`, `Select symbol` or `Erase symbol` | `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-editor/map-editor.html`, `src/app/editor/map-editor/map-editor.scss`, `src/app/editor/editor-store.ts` (`statusText`) |
+| Place symbol | **Place symbol** button (Tools strip, Symbols group), then click on the map: one symbol of the palette's kind at the current Symbol scale per press, centred on the pointer. Presses outside the map, and presses once the map holds 10000 symbols, place nothing. Each placement is one undo step | `src/app/editor/tools.ts` (`SYMBOL_TOOLS`), `src/app/editor/editor-store.ts` (`placeSymbol`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbols.ts` (`isInsideMap`, `MAX_SYMBOLS`) |
+| Select symbol | **Select symbol** button (Tools strip, Symbols group), then press on a symbol to select the topmost one there (a dashed outline marks it on screen only); press on empty map to deselect. Drag to move it: it keeps the grab offset and its centre is clamped to the map. A move is one undo step, and only if the position changed. Switching tools, undo, redo, New and Open clear the selection | `src/app/editor/editor-store.ts` (`selectSymbolAt`, `dragSymbol`, `endSymbolDrag`, `selectedSymbolIndex`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbols.ts` (`hitTestSymbol`, `clampToMap`) |
+| Erase symbol | **Erase symbol** button (Tools strip, Symbols group), then press on a symbol: removes the topmost one under the pointer, one per press, one undo step each (undo puts it back at its place in the drawing order) | `src/app/editor/editor-store.ts` (`eraseSymbolAt`), `src/app/editor/map-canvas/map-canvas.ts` |
+| Symbol layer | The map canvas draws the project's symbols above the terrain in placement order, following pan and zoom; it is redrawn on every symbol change and on New/Open. Space+drag and middle-drag still pan with every symbol tool | `src/app/editor/map-canvas/map-canvas.ts` (Konva symbol layer), `src/app/map/symbol-render.ts` (`drawSymbols`) |
+| Symbol palette | Properties panel while Place symbol is active: a `role="radiogroup"` **Symbol palette** with one thumbnail button per catalog kind (see the catalog below); click one to choose the kind to place (default Mountain) | `src/app/editor/toolbar/toolbar.ts` (`palette`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/editor-store.ts` (`selectSymbolKind`, `activeSymbolKind`), `src/app/map/symbol-render.ts` (`symbolThumbnail`) |
+| Symbol scale | Properties panel while Place symbol is active: the **Symbol scale** slider and the **Symbol scale value** number box (0.25–4, step 0.05, default 1; invalid values are rejected). It applies to new placements only; placed symbols keep their scale. The kind and scale are kept across New and Open and are not saved in files | `src/app/editor/toolbar/toolbar.ts` (`onSymbolScale`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`setSymbolScale`, `symbolScale`), `src/app/map/symbols.ts` (`normalizeSymbolScale`) |
+| Delete / Backspace | With Select symbol active and a symbol selected, Delete or Backspace deletes it as one undo step. Ignored with Ctrl, Meta or Alt held and while typing in an input, textarea, select or editable text | `src/app/editor/map-editor/map-editor.ts` (`onKeydown`), `src/app/editor/shortcuts.ts` (`isSymbolDeleteKey`), `src/app/editor/editor-store.ts` (`deleteSelectedSymbol`) |
+| Symbol undo/redo | Placing, moving, erasing and deleting symbols share one undo/redo history with the terrain and biome strokes, undone and redone in strict order and capped together at 100 steps (the oldest is dropped) | `src/app/map/project-history.ts` (`ProjectHistory`), `src/app/editor/editor-store.ts` |
+| Symbols in project files | Save writes the placed symbols; Open loads them (see the file format below) | `src/app/map/project-file.ts`, `src/app/editor/toolbar/toolbar.ts` |
+| Symbols in PNG export | Export PNG draws the symbols on top of the terrain in placement order; the selection outline is never exported | `src/app/editor/png-export.ts`, `src/app/map/symbol-render.ts` (`drawSymbols`) |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -52,8 +65,8 @@ The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
 ## Core modules
 
 These modules are pure TypeScript with no Angular, Konva or DOM dependency. All were added in S1a
-except `space-pan.ts` (S2a), `project-file.ts` (S2b), and `symbols.ts`, `symbol-art.ts` and
-`symbol-render.ts` (S3a).
+except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.ts` and
+`symbol-render.ts` (S3a), and `project-history.ts` (S3b).
 
 | Path | What it does | Status |
 | --- | --- | --- |
@@ -61,20 +74,21 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), and `symbols.ts`, `symbol-
 | `src/app/map/map-project.ts` | Versioned map project model: terrain and biome rasters, a typed `symbols` slot of `PlacedSymbol` `{kind, x, y, scale}` entries (empty in a new map), still-empty `paths`/`labels` slots and settings; `createMapProject`, `CellRect`, `unionRect`. | active (used by `editor-store.ts`) |
 | `src/app/map/coordinates.ts` | Map coordinate system (top-left origin) and pan/zoom math: screen↔map conversion, zoom clamping, zoom at cursor, fit to view, cell index, coordinate readout text. | active (used by `editor-store.ts` and `map-canvas.ts`) |
 | `src/app/map/brush.ts` | Brush types, brush radius normalization, paint rules and gap-free stroke rasterization clipped to the map. | active (used by `editor-store.ts`) |
-| `src/app/map/history.ts` | Per-stroke diff recording and bounded undo/redo history. | active (used by `editor-store.ts`) |
+| `src/app/map/history.ts` | Per-stroke diff recording (`StrokeRecorder`, `EditPatch`, `applyPatch`) and the stroke-only `EditHistory`. | active (`StrokeRecorder` used by `editor-store.ts`, `applyPatch` by `project-history.ts`) |
+| `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100) for stroke entries and symbol add, move and delete entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region or a symbols change). Entries hold copies of the symbols. | active (used by `editor-store.ts`) |
 | `src/app/map/raster-renderer.ts` | Raster colour renderer that writes cell colours into a pixel buffer, with dirty-region updates; `renderMapImage` (S2b) renders the whole map at 1 pixel per map unit with sharp 4 × 4 cells for PNG export. | active (used by `map-canvas.ts` and `png-export.ts`) |
 | `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`) |
-| `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`, `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | implemented, not yet activated in the UI (S3b activates them); the catalog lookups are already used by `project-file.ts` |
-| `src/app/map/symbol-art.ts` | Original ink-outline and flat-colour vector artwork for every catalog kind, as pure path data in a 64 × 64 design box (`PathCommand`, `SymbolShape`, `SymbolArt`, `INK`). | implemented, not yet activated in the UI (S3b activates them) |
-| `src/app/map/symbol-render.ts` | Shared canvas drawing (`drawSymbol`, `drawSymbols`, no Path2D or images) and palette thumbnail path data (`symbolThumbnail`, `SYMBOL_VIEWBOX`). | implemented, not yet activated in the UI (S3b activates them); `drawSymbols` is already used by `png-export.ts` |
-| `src/app/editor/shortcuts.ts` | Undo/redo keyboard shortcut mapping that ignores keys typed into form fields. | active (used by `map-editor.ts` and `space-pan.ts`) |
+| `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`, `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | active (used by `editor-store.ts`, `toolbar.ts`, `map-canvas.ts` and `project-file.ts`) |
+| `src/app/map/symbol-art.ts` | Original ink-outline and flat-colour vector artwork for every catalog kind, as pure path data in a 64 × 64 design box (`PathCommand`, `SymbolShape`, `SymbolArt`, `INK`). | active (through `SYMBOL_CATALOG`) |
+| `src/app/map/symbol-render.ts` | Shared canvas drawing (`drawSymbol`, `drawSymbols`, no Path2D or images) and palette thumbnail path data (`symbolThumbnail`, `SYMBOL_VIEWBOX`). | active (`drawSymbols` used by `map-canvas.ts` and `png-export.ts`, `symbolThumbnail` by `toolbar.ts`) |
+| `src/app/editor/shortcuts.ts` | Undo/redo keyboard shortcut mapping and `isSymbolDeleteKey` (Delete/Backspace without Ctrl, Meta or Alt), both ignoring keys typed into form fields. | active (used by `map-editor.ts` and `space-pan.ts`) |
 | `src/app/editor/space-pan.ts` | Space-as-pan-modifier state: decides pan or paint on pointer down, and whether to cancel the Space key default so a focused button is not pressed after a Space+drag. | active (used by `map-canvas.ts`) |
 
 Key constants:
 
 - `CELL_SIZE` = 4 map units per raster cell, so a 2048 × 2048 map is a 512 × 512 grid.
 - Default map size 2048 × 2048; maximum dimension 8192.
-- `MAX_HISTORY` = 100 undo steps.
+- `MAX_HISTORY` = 100 undo steps, shared by strokes and symbol edits.
 - Brush radius 4–256 map units, default 32.
 - Zoom 0.05–16, step 1.25.
 - Symbol design box 64 map units at scale 1; symbol scale 0.25–4, default 1, step 0.05; at most 10000 symbols per project.
@@ -128,12 +142,12 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
   of the terrain in placement order; if they cannot be drawn, the message ends with
   `the symbols could not be drawn.`
 
-## Symbols (S3a: core only)
+## Symbols
 
-S3a adds the symbol model, the catalog, its artwork, drawing and the file format. Save/Open and
-Export PNG already carry symbols, but symbols are **not yet shown on the map canvas and cannot yet be
-placed, selected or erased in the UI**; S3b activates that. A file with symbols can be opened, saved
-again and exported as PNG (where the symbols appear).
+S3a added the symbol model, the catalog, its artwork, drawing and the file format; S3b activated
+them in the UI: the Symbols group in the Tools strip, the Symbol palette and Symbol scale in the
+Properties panel, the symbol layer on the map canvas, the Delete/Backspace key and symbol undo/redo
+in the shared history. Symbols have no rotation or flip, and placed symbols are not rescaled.
 
 Symbol catalog (`SYMBOL_CATALOG` in `src/app/map/symbols.ts`; kind and label, in palette order):
 
@@ -166,8 +180,8 @@ The layout follows the owner's reference arrangement (S2a). The finished look is
 - **Parchment look** (textured land and sea, smooth ink-outlined coastlines with ripple lines, a
   decorative border frame and a compass rose) comes after the P0 slices as the P1 **Themes** work,
   built on top of the S5 coastline rendering. Until then the map uses flat catalog colours.
-- **Symbols** arrive in S3 as original hand-drawn-style vector path data built into the app and drawn on
-  the canvas (S3a adds the data and drawing; S3b shows and places them on the map).
+- **Symbols** (S3) are original hand-drawn-style vector path data built into the app, placed, moved
+  and erased on the map canvas and drawn into PNG exports.
 - **Importing the owner's own PNG/SVG asset packs** is the P1 **Asset packs** work.
 - No third-party artwork, textures or other assets are copied into the app.
 
@@ -175,12 +189,6 @@ The layout follows the owner's reference arrangement (S2a). The finished look is
 
 | Slice | Feature | Status |
 | --- | --- | --- |
-| S3b | Symbol tools in the Tools strip (Place symbol, Select symbol, Erase symbol) | not yet activated |
-| S3b | Symbols palette in the Properties panel | not yet activated |
-| S3b | Symbol scale control in the Properties panel | not yet activated |
-| S3b | Symbol layer on the map canvas | not yet activated |
-| S3b | Delete/Backspace deletes the selected symbol | not yet activated |
-| S3b | Undo/redo of placing, moving and deleting symbols | not yet activated |
 | S4 | Rivers | not yet activated |
 | S4 | Roads | not yet activated |
 | S4 | Labels | not yet activated |

@@ -10,10 +10,13 @@ import {
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
 import Konva from 'konva/lib/Core';
+import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import type { CellRect } from '../../map/map-project';
 import { renderCells } from '../../map/raster-renderer';
+import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
+import { drawSymbols } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
 
@@ -46,6 +49,9 @@ export class MapCanvas {
   private imageData: ImageData | null = null;
   private image: InstanceType<typeof KonvaImage> | null = null;
   private layer: InstanceType<typeof Konva.Layer> | null = null;
+  // Symbols are drawn above the raster through the shared drawSymbols, redrawn on symbolsChanged.
+  private symbolLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private symbolSubscription: Subscription | null = null;
   private readonly removers: (() => void)[] = [];
   private destroyed = false;
 
@@ -53,6 +59,8 @@ export class MapCanvas {
   private readonly spacePan = new SpacePan();
   private panning = false;
   private stroking = false;
+  // Whether the current press is a Select symbol drag (place and erase act once on press).
+  private symbolDragging = false;
   private lastScreen: Point | null = null;
   // Only the pointer that started a pan or stroke drives it; other pointers (multi-touch, pen + mouse) are ignored.
   private activePointerId: number | null = null;
@@ -79,6 +87,23 @@ export class MapCanvas {
     this.spacePan.reset();
     // The store has already fitted the view; the view effect applies it to the stage.
     if (this.stage && this.ctx) this.rebuildRaster();
+    this.symbolLayer?.batchDraw();
+  }
+
+  /** Draws every symbol in array order, then an on-screen-only outline around the selected one. */
+  private drawSymbolLayer(ctx: CanvasRenderingContext2D): void {
+    const symbols = this.store.project.symbols;
+    drawSymbols(ctx, symbols);
+    const selected = symbols[this.store.selectedSymbolIndex()];
+    if (!selected) return;
+    const s = this.store.view().scale || 1;
+    const half = (SYMBOL_DESIGN_SIZE / 2) * selected.scale;
+    ctx.save();
+    ctx.setLineDash([6 / s, 4 / s]);
+    ctx.lineWidth = 1.5 / s;
+    ctx.strokeStyle = '#ffd34d';
+    ctx.strokeRect(selected.x - half, selected.y - half, half * 2, half * 2);
+    ctx.restore();
   }
 
   /** Sizes the offscreen raster and the displayed image for the current project and renders it all. */
@@ -140,6 +165,16 @@ export class MapCanvas {
     const image = new KonvaImage({ image: offscreen });
     layer.add(image);
     stage.add(layer);
+    const symbolLayer = new Konva.Layer({ listening: false });
+    symbolLayer.add(
+      new Shape({
+        listening: false,
+        perfectDrawEnabled: false,
+        sceneFunc: (con) => this.drawSymbolLayer(con._context),
+      }),
+    );
+    stage.add(symbolLayer);
+    this.symbolLayer = symbolLayer;
     this.stage = stage;
     this.offscreen = offscreen;
     this.ctx = ctx;
@@ -163,6 +198,8 @@ export class MapCanvas {
       );
       this.layer?.batchDraw();
     });
+
+    this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.symbolLayer?.batchDraw());
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -233,8 +270,22 @@ export class MapCanvas {
       if (this.spacePan.pannedDuringHold) this.blurSpaceActivatedFocus();
       return;
     }
+    const mapPoint = screenToMap(this.store.view(), p);
+    const tool = this.store.activeToolId();
+    switch (tool) {
+      case 'place-symbol':
+        this.store.placeSymbol(mapPoint);
+        return;
+      case 'select-symbol':
+        this.store.selectSymbolAt(mapPoint);
+        this.symbolDragging = true;
+        return;
+      case 'erase-symbol':
+        this.store.eraseSymbolAt(mapPoint);
+        return;
+    }
     this.stroking = true;
-    this.store.beginStroke(screenToMap(this.store.view(), p));
+    this.store.beginStroke(mapPoint);
   }
 
   /** Defence in depth: a focused button must not be pressed by the Space release after a pan. */
@@ -260,6 +311,7 @@ export class MapCanvas {
     const mapPoint = screenToMap(this.store.view(), p);
     this.store.setPointer(mapPoint);
     if (this.stroking) this.store.extendStroke(mapPoint);
+    if (this.symbolDragging) this.store.dragSymbol(mapPoint);
   }
 
   private stopInteraction(): void {
@@ -269,6 +321,10 @@ export class MapCanvas {
     if (this.stroking) {
       this.stroking = false;
       this.store.endStroke();
+    }
+    if (this.symbolDragging) {
+      this.symbolDragging = false;
+      this.store.endSymbolDrag();
     }
   }
 
@@ -280,6 +336,8 @@ export class MapCanvas {
     this.resizeObserver = null;
     this.subscription?.unsubscribe();
     this.subscription = null;
+    this.symbolSubscription?.unsubscribe();
+    this.symbolSubscription = null;
     this.replacedSubscription?.unsubscribe();
     this.replacedSubscription = null;
     this.offscreen = null;
@@ -287,6 +345,7 @@ export class MapCanvas {
     this.imageData = null;
     this.image = null;
     this.layer = null;
+    this.symbolLayer = null;
     this.stage?.destroy();
     this.stage = null;
   }
