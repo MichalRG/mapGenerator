@@ -1,7 +1,7 @@
 # Fantasy Map Generator
 
 A browser-based fantasy map editor built with Angular 21 (standalone components, strict TypeScript, SCSS).
-This is the project skeleton only; the map editor features come in later work.
+See [docs/FEATURES.md](docs/FEATURES.md) for which features are active, how to activate them and where they are implemented.
 
 ## Requirements
 
