@@ -1,0 +1,37 @@
+@for (group of groups; track group.label) {
+  <div role="group" [attr.aria-label]="group.label" class="group">
+    @for (tool of group.tools; track tool.id) {
+      <button
+        type="button"
+        class="tool"
+        [attr.aria-pressed]="store.activeToolId() === tool.id"
+        [class.is-active]="store.activeToolId() === tool.id"
+        [style.--swatch]="tool.color"
+        (click)="store.selectTool(tool.id)"
+      >{{ tool.label }}</button>
+    }
+    @if (group.label === 'View') {
+      <button type="button" (click)="store.zoomIn()">Zoom in</button>
+      <button type="button" (click)="store.zoomOut()">Zoom out</button>
+      <button type="button" (click)="store.resetView()">Reset view</button>
+    }
+  </div>
+}
+
+<div class="group">
+  <label for="brush-size">Brush size</label>
+  <input
+    id="brush-size"
+    type="number"
+    step="1"
+    min="4"
+    max="256"
+    [value]="store.brushRadius()"
+    (change)="onBrushSize($event)"
+  />
+</div>
+
+<div class="group">
+  <button type="button" [disabled]="!store.canUndo()" (click)="store.undo()">Undo</button>
+  <button type="button" [disabled]="!store.canRedo()" (click)="store.redo()">Redo</button>
+</div>

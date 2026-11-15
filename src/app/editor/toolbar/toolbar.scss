@@ -1,0 +1,42 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem;
+  border-bottom: 1px solid #ccc;
+  background: #f5f2ea;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+button {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #999;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.tool {
+  border-left: 0.6rem solid var(--swatch, #999);
+}
+
+.is-active {
+  background: #2d5d8a;
+  border-color: #1b3a57;
+  color: #fff;
+}
+
+input {
+  width: 4.5rem;
+}
