@@ -1,5 +1,5 @@
 import { BIOME_TYPES, BiomeCode, CatalogEntry, TERRAIN_TYPES, TerrainCode } from './catalog';
-import type { CellRect, MapProject } from './map-project';
+import { CELL_SIZE, type CellRect, type MapProject } from './map-project';
 
 /** A browser canvas pixel-data object satisfies this shape structurally, so this module stays DOM-free. */
 export interface PixelBuffer {
@@ -57,6 +57,37 @@ export function renderCells(project: MapProject, buffer: PixelBuffer, rect?: Cel
       data[o + 1] = g;
       data[o + 2] = b;
       data[o + 3] = 255;
+    }
+  }
+}
+
+/**
+ * Renders the whole map at 1 pixel per map unit into a width × height buffer, each cell as a sharp
+ * CELL_SIZE × CELL_SIZE block. The last cell column and row are cropped when the map size is not a
+ * multiple of the cell size. A buffer of the wrong size is left untouched.
+ */
+export function renderMapImage(project: MapProject, buffer: PixelBuffer): void {
+  const { width, height, columns, terrain, biome } = project;
+  const cellSize = CELL_SIZE;
+  const data = buffer.data;
+  const rowBytes = width * 4;
+  if (buffer.width !== width || buffer.height !== height || data.length < rowBytes * height) return;
+
+  for (let y = 0; y < height; y += cellSize) {
+    const cellRow = y / cellSize;
+    const start = y * rowBytes;
+    for (let x = 0; x < width; x++) {
+      const idx = cellRow * columns + Math.floor(x / cellSize);
+      const [r, g, b] = cellColor(terrain[idx], biome[idx]);
+      const o = start + x * 4;
+      data[o] = r;
+      data[o + 1] = g;
+      data[o + 2] = b;
+      data[o + 3] = 255;
+    }
+    const lines = Math.min(cellSize, height - y);
+    for (let dy = 1; dy < lines; dy++) {
+      data.copyWithin(start + dy * rowBytes, start, start + rowBytes);
     }
   }
 }
