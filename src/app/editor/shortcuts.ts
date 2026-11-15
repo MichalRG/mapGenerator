@@ -27,3 +27,12 @@ export function shortcutAction(
   }
   return null;
 }
+
+/** Delete or Backspace with no Ctrl, Meta or Alt held, outside a typing target: delete the selected symbol. */
+export function isSymbolDeleteKey(
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'>,
+): boolean {
+  if (e.key !== 'Delete' && e.key !== 'Backspace') return false;
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  return !isTypingTarget(e.target);
+}
