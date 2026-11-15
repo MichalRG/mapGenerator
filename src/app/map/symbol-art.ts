@@ -1,0 +1,266 @@
+import type { SymbolKind } from './symbols';
+
+/**
+ * Built-in symbol artwork as pure vector data. Pure TypeScript: no DOM, Angular or Konva.
+ * Every symbol is drawn in a 64 x 64 design box (origin top-left, base near y = 56) in an
+ * ink-outline and flat-colour style. The artwork was authored for this app; it is not traced
+ * from or based on any third-party asset.
+ */
+
+export type PathCommand =
+  | readonly ['M', number, number]
+  | readonly ['L', number, number]
+  | readonly ['Q', number, number, number, number]
+  | readonly ['C', number, number, number, number, number, number]
+  | readonly ['Z'];
+
+export interface SymbolShape {
+  readonly path: readonly PathCommand[];
+  /** Flat fill colour (#rrggbb), or null for an outline-only shape. */
+  readonly fill: string | null;
+  /** Stroke colour (#rrggbb), or null for a fill-only shape. */
+  readonly stroke: string | null;
+  /** Stroke width in design units; 2 when absent. */
+  readonly width?: number;
+}
+
+export type SymbolArt = readonly SymbolShape[];
+
+/** The ink colour of every outline. */
+export const INK = '#2b2118';
+
+const STONE = '#b9ad98';
+const STONE_LIGHT = '#a99d88';
+const ROCK_SHADOW = '#8f8370';
+const SNOW = '#f4efe4';
+const CONIFER = '#4f6b3a';
+const CONIFER_TOP = '#5d7c45';
+const FOLIAGE = '#6f8f4e';
+const TRUNK = '#6b4a2b';
+const ROOF = '#a5503a';
+const THATCH = '#8a6a3e';
+const WALL = '#d8ccb0';
+const WALL_SHADE = '#cfc2a4';
+const MARBLE = '#e6dcc4';
+const DARK = '#4a3a2c';
+const CANVAS = '#c9a46a';
+const FLAME = '#d9893a';
+const HULL = '#8a5a3b';
+const SAIL = '#efe6d0';
+const WATER = '#7d9bb0';
+
+const M = (x: number, y: number): PathCommand => ['M', x, y];
+const L = (x: number, y: number): PathCommand => ['L', x, y];
+const Q = (cx: number, cy: number, x: number, y: number): PathCommand => ['Q', cx, cy, x, y];
+const Z: PathCommand = ['Z'];
+
+function shape(path: PathCommand[], fill: string | null, stroke: string | null, width?: number): SymbolShape {
+  return width === undefined ? { path, fill, stroke } : { path, fill, stroke, width };
+}
+
+const mountain: SymbolArt = [
+  shape([M(6, 56), L(22, 26), L(32, 10), L(44, 28), L(58, 56), Z], STONE, INK, 2),
+  shape([M(32, 10), L(44, 28), L(58, 56), L(36, 56), Q(38, 40, 32, 10), Z], ROCK_SHADOW, null),
+  shape([M(25, 21), L(32, 10), L(39, 21), Q(35, 19, 32, 23), Q(29, 19, 25, 21), Z], SNOW, INK, 1.5),
+  shape([M(6, 56), L(22, 26), L(32, 10), L(44, 28), L(58, 56)], null, INK, 2),
+  shape([M(40, 40), L(46, 44), M(42, 48), L(49, 52), M(4, 56), L(60, 56)], null, INK, 1.2),
+];
+
+const mountainRange: SymbolArt = [
+  shape([M(30, 54), L(44, 18), L(60, 54), Z], STONE_LIGHT, INK, 2),
+  shape([M(4, 54), L(18, 24), L(32, 54), Z], STONE_LIGHT, INK, 2),
+  shape([M(14, 58), L(32, 12), L(50, 58), Z], STONE, INK, 2.2),
+  shape([M(32, 12), L(50, 58), L(36, 58), Q(36, 34, 32, 12), Z], ROCK_SHADOW, null),
+  shape([M(27, 24), L(32, 12), L(37, 24), Q(34, 22, 32, 26), Q(30, 22, 27, 24), Z], SNOW, INK, 1.4),
+  shape([M(40, 44), L(45, 48), M(42, 52), L(47, 55), M(48, 34), L(52, 40), M(14, 58), L(32, 12), L(50, 58)], null, INK, 1.2),
+];
+
+const conifer: SymbolArt = [
+  shape([M(29, 46), L(29, 58), L(35, 58), L(35, 46), Z], TRUNK, INK, 1.5),
+  shape([M(12, 48), L(32, 22), L(52, 48), Q(32, 52, 12, 48), Z], CONIFER, INK, 2),
+  shape([M(17, 36), L(32, 14), L(47, 36), Q(32, 40, 17, 36), Z], CONIFER, INK, 2),
+  shape([M(22, 24), L(32, 6), L(42, 24), Q(32, 27, 22, 24), Z], CONIFER_TOP, INK, 2),
+  shape([M(26, 42), L(30, 39), M(36, 31), L(40, 34), M(30, 20), L(33, 18)], null, INK, 1.2),
+];
+
+const deciduous: SymbolArt = [
+  shape([M(28, 40), L(27, 58), L(37, 58), L(36, 40), Z], TRUNK, INK, 1.5),
+  shape(
+    [
+      M(14, 34),
+      Q(8, 22, 18, 16),
+      Q(22, 6, 34, 8),
+      Q(46, 6, 50, 18),
+      Q(58, 26, 52, 36),
+      Q(50, 46, 38, 44),
+      Q(32, 50, 24, 44),
+      Q(12, 46, 14, 34),
+      Z,
+    ],
+    FOLIAGE,
+    INK,
+    2,
+  ),
+  shape([M(20, 38), Q(28, 42, 34, 38), Q(42, 42, 48, 34)], null, INK, 1.2),
+  shape([M(26, 22), Q(30, 18, 34, 22), M(38, 28), Q(42, 25, 45, 29), M(18, 28), Q(21, 26, 23, 29)], null, INK, 1.2),
+  shape([M(20, 58), L(44, 58)], null, INK, 1.5),
+];
+
+const castle: SymbolArt = [
+  shape([M(15, 18), L(15, 8), L(21, 10.5), L(15, 13)], ROOF, INK, 1.2),
+  shape(
+    [M(8, 58), L(8, 18), L(11, 18), L(11, 21), L(14, 21), L(14, 18), L(17, 18), L(17, 21), L(20, 21), L(20, 18), L(22, 18), L(22, 58), Z],
+    WALL,
+    INK,
+    2,
+  ),
+  shape(
+    [M(42, 58), L(42, 18), L(44, 18), L(44, 21), L(47, 21), L(47, 18), L(50, 18), L(50, 21), L(53, 21), L(53, 18), L(56, 18), L(56, 58), Z],
+    WALL,
+    INK,
+    2,
+  ),
+  shape(
+    [M(22, 58), L(22, 30), L(26, 30), L(26, 27), L(30, 27), L(30, 30), L(34, 30), L(34, 27), L(38, 27), L(38, 30), L(42, 30), L(42, 58), Z],
+    WALL_SHADE,
+    INK,
+    2,
+  ),
+  shape([M(28, 58), L(28, 48), Q(32, 42, 36, 48), L(36, 58), Z], DARK, INK, 1.5),
+  shape([M(15, 28), L(15, 33), M(49, 28), L(49, 33), M(31, 36), L(33, 36)], null, INK, 1.5),
+];
+
+const bastion: SymbolArt = [
+  shape([M(32, 12), L(40, 24), L(56, 26), L(46, 38), L(50, 54), L(32, 46), L(14, 54), L(18, 38), L(8, 26), L(24, 24), Z], STONE, INK, 2),
+  shape([M(32, 22), L(42, 30), L(38, 42), L(26, 42), L(22, 30), Z], WALL, INK, 1.5),
+  shape([M(29, 30), L(35, 30), L(35, 37), L(29, 37), Z], ROOF, INK, 1.2),
+  shape([M(24, 24), L(22, 30), M(40, 24), L(42, 30), M(46, 38), L(38, 42), M(18, 38), L(26, 42), M(32, 46), L(32, 42)], null, INK, 1.2),
+];
+
+const tower: SymbolArt = [
+  shape([M(24, 58), L(26, 24), L(38, 24), L(40, 58), Z], WALL, INK, 2),
+  shape([M(21, 25), L(32, 6), L(43, 25), Q(32, 28, 21, 25), Z], ROOF, INK, 2),
+  shape([M(29, 58), L(29, 51), Q(32, 47, 35, 51), L(35, 58), Z], DARK, INK, 1.4),
+  shape([M(32, 31), L(32, 36), M(30, 42), L(30, 45), M(34, 42), L(34, 45)], null, INK, 1.5),
+  shape([M(25, 46), Q(28, 45, 30, 46), M(35, 34), Q(37, 33, 38.5, 34)], null, INK, 1),
+];
+
+const city: SymbolArt = [
+  shape(
+    [M(8, 44), L(8, 30), L(18, 30), L(18, 44), Z, M(26, 44), L(26, 18), L(36, 18), L(36, 44), Z, M(42, 44), L(42, 28), L(56, 28), L(56, 44), Z],
+    WALL,
+    INK,
+    1.6,
+  ),
+  shape([M(6, 31), L(13, 22), L(20, 31), Z, M(24, 19), L(31, 4), L(38, 19), Z, M(40, 29), L(49, 20), L(58, 29), Z], ROOF, INK, 1.6),
+  shape([M(4, 58), L(4, 44), Q(32, 38, 60, 44), L(60, 58), Z], WALL_SHADE, INK, 2),
+  shape([M(28, 58), L(28, 52), Q(32, 48, 36, 52), L(36, 58), Z], DARK, INK, 1.4),
+  shape([M(13, 35), L(13, 38), M(31, 26), L(31, 30), M(49, 33), L(49, 36)], null, INK, 1.4),
+  shape([M(10, 46), L(10, 50), M(20, 44.5), L(20, 49), M(44, 44.5), L(44, 49), M(54, 46), L(54, 50)], null, INK, 1),
+];
+
+const village: SymbolArt = [
+  shape([M(8, 56), L(8, 40), L(28, 40), L(28, 56), Z], WALL, INK, 1.8),
+  shape([M(5, 41), L(18, 28), L(31, 41), Z], THATCH, INK, 1.8),
+  shape([M(34, 56), L(34, 44), L(54, 44), L(54, 56), Z], WALL, INK, 1.8),
+  shape([M(31, 45), L(44, 34), L(57, 45), Z], ROOF, INK, 1.8),
+  shape([M(15, 56), L(15, 48), L(21, 48), L(21, 56), Z, M(42, 56), L(42, 50), L(46, 50), L(46, 56), Z], DARK, INK, 1.2),
+  shape([M(12, 37), L(16, 33), M(20, 33), L(24, 37), M(48, 39), L(48, 35), L(51, 35), L(51, 41), M(4, 57), L(60, 57)], null, INK, 1.2),
+];
+
+const camp: SymbolArt = [
+  shape([M(8, 54), L(28, 18), L(48, 54), Q(28, 50, 8, 54), Z], CANVAS, INK, 2),
+  shape([M(28, 18), L(23, 51), Q(28, 49, 33, 51), Z], DARK, INK, 1.4),
+  shape([M(28, 18), L(28, 11)], null, INK, 1.6),
+  shape([M(46, 58), L(58, 54), M(46, 54), L(58, 58)], null, TRUNK, 2.5),
+  shape([M(52, 54), Q(47, 48, 51, 44), Q(52, 48, 54, 46), Q(57, 50, 52, 54), Z], FLAME, INK, 1.2),
+  shape([M(4, 57), L(44, 57)], null, INK, 1.2),
+];
+
+const ruins: SymbolArt = [
+  shape(
+    [M(12, 56), L(12, 30), Q(12, 16, 26, 16), Q(40, 16, 40, 30), L(40, 56), L(34, 56), L(34, 31), Q(34, 23, 26, 23), Q(18, 23, 18, 31), L(18, 56), Z],
+    STONE,
+    INK,
+    2,
+  ),
+  shape([M(46, 56), L(46, 36), L(49, 33), L(51, 37), L(54, 34), L(54, 56), Z], WALL, INK, 1.8),
+  shape([M(2, 58), Q(1, 54, 4, 53), L(10, 53), Q(12, 55.5, 10, 58), Z], STONE, INK, 1.5),
+  shape([M(20, 58), Q(22, 54, 26, 55), Q(29, 56, 28, 58), Z], ROCK_SHADOW, INK, 1.2),
+  shape([M(24, 16), L(27, 21), L(25, 23), M(48, 40), L(48, 54), M(52, 40), L(52, 54), M(14, 40), L(16, 42)], null, INK, 1.2),
+  shape([M(2, 58), L(62, 58)], null, INK, 1.4),
+];
+
+const port: SymbolArt = [
+  shape([M(2, 52), Q(10, 49, 18, 52), Q(26, 55, 34, 52), Q(42, 49, 50, 52), Q(58, 55, 62, 52), L(62, 60), L(2, 60), Z], WATER, null),
+  shape([M(6, 40), L(6, 28), L(13, 21), L(20, 28), L(20, 40), Z], WALL, INK, 1.5),
+  shape([M(4, 40), L(34, 40), L(34, 44), L(4, 44), Z], HULL, INK, 1.6),
+  shape([M(8, 44), L(8, 56), M(18, 44), L(18, 56), M(28, 44), L(28, 56)], null, INK, 2),
+  shape([M(38, 46), L(62, 46), Q(58, 54, 50, 54), Q(42, 54, 38, 46), Z], HULL, INK, 1.6),
+  shape([M(50, 44), L(50, 22), L(60, 42), Z], SAIL, INK, 1.4),
+  shape([M(50, 46), L(50, 20), M(11, 32), L(15, 32)], null, INK, 1.5),
+  shape([M(6, 57), Q(9, 55, 12, 57), M(40, 58), Q(43, 56, 46, 58)], null, INK, 1),
+];
+
+const temple: SymbolArt = [
+  shape([M(6, 58), L(58, 58), L(58, 54), L(54, 54), L(54, 50), L(10, 50), L(10, 54), L(6, 54), Z], STONE, INK, 1.8),
+  shape(
+    [
+      M(14, 50), L(14, 28), L(19, 28), L(19, 50), Z,
+      M(24, 50), L(24, 28), L(29, 28), L(29, 50), Z,
+      M(35, 50), L(35, 28), L(40, 28), L(40, 50), Z,
+      M(45, 50), L(45, 28), L(50, 28), L(50, 50), Z,
+    ],
+    MARBLE,
+    INK,
+    1.5,
+  ),
+  shape([M(10, 28), L(54, 28), L(54, 23), L(10, 23), Z], WALL, INK, 1.6),
+  shape([M(8, 23), L(32, 8), L(56, 23), Z], WALL, INK, 1.8),
+  shape([M(28, 18), L(36, 18), M(16.5, 31), L(16.5, 47), M(26.5, 31), L(26.5, 47), M(37.5, 31), L(37.5, 47), M(47.5, 31), L(47.5, 47)], null, INK, 1),
+];
+
+const cave: SymbolArt = [
+  shape([M(4, 58), Q(6, 40, 16, 34), Q(22, 20, 34, 22), Q(48, 18, 54, 32), Q(62, 42, 60, 58), Z], STONE_LIGHT, INK, 2),
+  shape([M(54, 32), Q(62, 42, 60, 58), L(48, 58), Q(52, 44, 54, 32), Z], ROCK_SHADOW, null),
+  shape([M(20, 58), Q(20, 40, 32, 38), Q(44, 40, 44, 58), Z], INK, INK, 1.6),
+  shape([M(14, 44), L(18, 47), M(26, 28), L(30, 30), M(44, 28), L(47, 31)], null, INK, 1.2),
+  shape([M(2, 58), L(62, 58)], null, INK, 1.4),
+];
+
+const ship: SymbolArt = [
+  shape([M(2, 58), Q(8, 55, 14, 58), Q(20, 61, 26, 58), M(38, 58), Q(44, 55, 50, 58), Q(56, 61, 62, 58)], null, WATER, 1.6),
+  shape([M(6, 42), L(58, 42), Q(54, 54, 40, 54), L(22, 54), Q(10, 54, 6, 42), Z], HULL, INK, 2),
+  shape([M(32, 42), L(32, 6), M(58, 42), L(63, 36)], null, INK, 2),
+  shape([M(20, 14), Q(32, 18, 44, 14), L(46, 34), Q(32, 38, 18, 34), Z], SAIL, INK, 1.6),
+  shape([M(32, 6), L(40, 8), L(32, 10), Z], ROOF, INK, 1),
+  shape([M(10, 47), L(54, 47)], null, INK, 1.1),
+];
+
+const bridge: SymbolArt = [
+  shape([M(2, 50), Q(12, 47, 22, 50), Q(32, 53, 42, 50), Q(52, 47, 62, 50), L(62, 60), L(2, 60), Z], WATER, null),
+  shape([M(4, 34), L(60, 34), L(60, 52), L(48, 52), Q(48, 40, 32, 40), Q(16, 40, 16, 52), L(4, 52), Z], STONE, INK, 2),
+  shape([M(4, 30), L(60, 30), L(60, 34), L(4, 34), Z], WALL, INK, 1.6),
+  shape([M(10, 38), L(10, 44), M(54, 38), L(54, 44), M(24, 34), L(24, 37), M(40, 34), L(40, 37)], null, INK, 1.2),
+  shape([M(20, 56), Q(26, 54, 32, 56), Q(38, 58, 44, 56)], null, INK, 1),
+];
+
+/** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
+export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
+  mountain,
+  'mountain-range': mountainRange,
+  conifer,
+  deciduous,
+  castle,
+  bastion,
+  tower,
+  city,
+  village,
+  camp,
+  ruins,
+  port,
+  temple,
+  cave,
+  ship,
+  bridge,
+};
