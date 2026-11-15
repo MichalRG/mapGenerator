@@ -84,8 +84,8 @@ describe('createMapProject custom sizes', () => {
     a.terrain[0] = TerrainCode.Land;
     a.biome[0] = BiomeCode.Forest;
     (a.symbols as unknown[]).push({});
-    a.paths.push({});
-    a.labels.push({});
+    (a.paths as unknown[]).push({});
+    (a.labels as unknown[]).push({});
     a.settings.name = 'Changed';
     expect(b.terrain[0]).toBe(TerrainCode.Sea);
     expect(b.biome[0]).toBe(BiomeCode.None);

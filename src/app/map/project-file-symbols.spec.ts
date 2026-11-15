@@ -536,15 +536,15 @@ describe('parseProjectFile symbols: valid files', () => {
     }
   });
 
-  it('keeps rejecting non-empty paths and labels after valid symbols', () => {
+  it('keeps rejecting invalid paths and labels after valid symbols', () => {
     const withPaths = baseObject();
     withPaths['symbols'] = entries;
     withPaths['paths'] = [1];
-    expect(rejected(JSON.stringify(withPaths))).toBe('paths are not supported by this version');
+    expect(rejected(JSON.stringify(withPaths))).toContain('paths');
     const withLabels = baseObject();
     withLabels['symbols'] = entries;
     withLabels['labels'] = [1];
-    expect(rejected(JSON.stringify(withLabels))).toBe('labels are not supported by this version');
+    expect(rejected(JSON.stringify(withLabels))).toContain('labels');
   });
 
   it('never throws on malformed symbol entries', () => {

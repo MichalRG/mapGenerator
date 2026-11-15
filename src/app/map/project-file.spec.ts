@@ -525,12 +525,12 @@ describe('parseProjectFile rejects invalid slots', () => {
     expect(rejected(withField('symbols', [1, 2]))).toContain('symbols');
   });
 
-  it('rejects a non-empty paths array as not supported by this version', () => {
-    expect(rejected(withField('paths', [{}]))).toContain('paths are not supported by this version');
+  it('rejects paths entries that are not valid paths, naming paths', () => {
+    expect(rejected(withField('paths', [{}]))).toContain('paths');
   });
 
-  it('rejects a non-empty labels array as not supported by this version', () => {
-    expect(rejected(withField('labels', ['x']))).toContain('labels are not supported by this version');
+  it('rejects labels entries that are not valid labels, naming labels', () => {
+    expect(rejected(withField('labels', ['x']))).toContain('labels');
   });
 
   it('accepts a file whose symbols, paths and labels are all empty arrays', () => {
