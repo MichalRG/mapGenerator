@@ -520,9 +520,9 @@ describe('parseProjectFile rejects invalid slots', () => {
     }
   });
 
-  it('rejects a non-empty symbols array as not supported by this version', () => {
-    expect(rejected(withField('symbols', [{}]))).toContain('symbols are not supported by this version');
-    expect(rejected(withField('symbols', [1, 2]))).toContain('symbols are not supported by this version');
+  it('rejects symbols entries that are not valid placed symbols, naming symbols', () => {
+    expect(rejected(withField('symbols', [{}]))).toContain('symbols');
+    expect(rejected(withField('symbols', [1, 2]))).toContain('symbols');
   });
 
   it('rejects a non-empty paths array as not supported by this version', () => {
@@ -696,7 +696,7 @@ describe('parseProjectFile result shape', () => {
     const a = accepted(text);
     const b = accepted(text);
     a.terrain[0] = 1;
-    a.symbols.push('x');
+    (a.symbols as unknown[]).push('x');
     a.settings.name = 'changed';
     expect(b.terrain[0]).not.toBe(1);
     expect(b.symbols).toEqual([]);

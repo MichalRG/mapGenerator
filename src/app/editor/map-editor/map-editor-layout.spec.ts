@@ -192,14 +192,21 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       );
     });
 
-    it('holds only tool buttons: no Undo, Redo or zoom buttons and no brush size', () => {
-      const labels = all<HTMLButtonElement>('button', tools()).map(text);
-      expect(labels).toEqual(TOOLS.map((t) => t.label));
+    it('holds only tool buttons, starting with TOOLS: no Undo, Redo or zoom buttons and no brush size', () => {
+      const buttons = all<HTMLButtonElement>('button', tools());
+      const labels = buttons.map(text);
+      expect(labels.slice(0, TOOLS.length)).toEqual(TOOLS.map((t) => t.label));
+      for (const b of buttons) {
+        expect(b.hasAttribute('aria-pressed'), text(b)).toBe(true);
+      }
+      for (const action of ['Undo', 'Redo', 'Zoom in', 'Zoom out', 'Reset view']) {
+        expect(labels).not.toContain(action);
+      }
       expect(tools().querySelector('#brush-size')).toBeNull();
     });
 
-    it('has exactly the TOOLS labels as aria-pressed buttons in the whole app, in order', () => {
-      expect(toolButtons().map(text)).toEqual(TOOLS.map((t) => t.label));
+    it('starts the aria-pressed buttons with the TOOLS labels in order, all inside the Tools strip', () => {
+      expect(toolButtons().map(text).slice(0, TOOLS.length)).toEqual(TOOLS.map((t) => t.label));
       for (const b of toolButtons()) {
         expect(b.getAttribute('type')).toBe('button');
         expect(b.closest('[aria-label="Tools"]')).toBe(tools());
@@ -313,14 +320,14 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       expect(all('[role="menu"], [role="menuitem"]')).toEqual([]);
     });
 
-    it('has no layer list, visibility toggle or symbol palette', () => {
+    it('has no layer list or visibility toggle', () => {
       expect(all('input[type="checkbox"]')).toEqual([]);
       const named = all('[aria-label]').map((el) => el.getAttribute('aria-label') ?? '');
       for (const label of named) {
-        expect(label).not.toMatch(/layer|palette|symbol|visib/i);
+        expect(label).not.toMatch(/layer|visib/i);
       }
       for (const el of all('[data-testid]')) {
-        expect(el.getAttribute('data-testid')).not.toMatch(/layer|palette|symbol|visib/i);
+        expect(el.getAttribute('data-testid')).not.toMatch(/layer|visib/i);
       }
     });
 

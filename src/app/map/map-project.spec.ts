@@ -83,7 +83,7 @@ describe('createMapProject custom sizes', () => {
     const b = createMapProject({ width: 16, height: 16 });
     a.terrain[0] = TerrainCode.Land;
     a.biome[0] = BiomeCode.Forest;
-    a.symbols.push({});
+    (a.symbols as unknown[]).push({});
     a.paths.push({});
     a.labels.push({});
     a.settings.name = 'Changed';

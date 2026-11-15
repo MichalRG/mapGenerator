@@ -45,9 +45,11 @@ describe('Toolbar', () => {
   }
 
   describe('tool buttons', () => {
-    it('renders one button per tool in TOOLS order with the tool label as text', () => {
+    it('renders one button per tool, starting in TOOLS order with the tool label as text', () => {
       const buttons = toolButtons();
-      expect(buttons.map((b) => b.textContent?.trim())).toEqual(TOOLS.map((t) => t.label));
+      expect(buttons.slice(0, TOOLS.length).map((b) => b.textContent?.trim())).toEqual(
+        TOOLS.map((t) => t.label),
+      );
       for (const b of buttons) {
         expect(b.getAttribute('type')).toBe('button');
       }
