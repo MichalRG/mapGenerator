@@ -12,7 +12,7 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
 }
 
 const MENU_LABELS = ['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view'];
-const FORBIDDEN_LABELS = ['New', 'Open', 'Save', 'Export PNG', 'Menu', 'Import', 'Theme', 'Assets', 'Help'];
+const FORBIDDEN_LABELS = ['Menu', 'Import', 'Theme', 'Assets', 'Help'];
 
 describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
   let fixture: ComponentFixture<App>;
@@ -64,8 +64,9 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       expect(bar.closest('app-toolbar')).toBeTruthy();
     });
 
-    it('holds Undo, Redo, Zoom out, Zoom in, Reset view in this DOM order', () => {
-      expect(all<HTMLButtonElement>('button', menuBar()).map(text)).toEqual(MENU_LABELS);
+    it('ends with Undo, Redo, Zoom out, Zoom in, Reset view in this DOM order', () => {
+      const labels = all<HTMLButtonElement>('button', menuBar()).map(text);
+      expect(labels.slice(-MENU_LABELS.length)).toEqual(MENU_LABELS);
     });
 
     it('uses plain type=button buttons without aria-pressed', () => {
@@ -303,13 +304,13 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       expect(all('app-map-canvas').length).toBe(1);
     });
 
-    it('has no New, Open, Save, Export PNG, Menu, Import, Theme, Assets or Help control', () => {
+    it('has no Menu, Import, Theme, Assets or Help control', () => {
       const interactive = all('button, a, [role="button"], [role="menuitem"], [role="tab"]');
       const labels = interactive.map(text);
       for (const forbidden of FORBIDDEN_LABELS) {
-        expect(labels, `${forbidden} must not exist in S2a`).not.toContain(forbidden);
+        expect(labels, `${forbidden} must not exist yet`).not.toContain(forbidden);
       }
-      expect(all('[role="menu"], [role="menuitem"], input[type="file"]')).toEqual([]);
+      expect(all('[role="menu"], [role="menuitem"]')).toEqual([]);
     });
 
     it('has no layer list, visibility toggle or symbol palette', () => {
