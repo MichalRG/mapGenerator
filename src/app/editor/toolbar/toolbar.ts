@@ -21,6 +21,7 @@ function swatch(brush: Brush | null): string | null {
 }
 
 const OPEN_PREFIX = 'Could not open file: ';
+const NEW_PREFIX = 'Could not start a new map: ';
 const OVERSIZED_MESSAGE = `${OPEN_PREFIX}${PROJECT_FILE_TOO_LARGE_REASON}.`;
 
 function reason(e: unknown): string {
@@ -60,7 +61,11 @@ export class Toolbar {
   newMap(): void {
     this.readToken++;
     this.message.set(null);
-    this.store.newProject();
+    try {
+      this.store.newProject();
+    } catch (e) {
+      this.message.set(NEW_PREFIX + sentence(reason(e)));
+    }
   }
 
   openPicker(): void {
@@ -98,8 +103,8 @@ export class Toolbar {
         try {
           this.store.loadProject(result.project);
         } catch (e) {
-          // The token is already bumped, so report here: a failing projectReplaced subscriber
-          // (for example the canvas raster rebuild) must not fail silently.
+          // The token is already bumped, so report a synchronous loadProject failure here.
+          // RxJS 7 reports projectReplaced subscriber errors asynchronously, so those never reach this catch.
           this.message.set(OPEN_PREFIX + sentence(reason(e)));
         }
       } else {

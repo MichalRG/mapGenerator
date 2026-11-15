@@ -223,7 +223,6 @@ export class MapCanvas {
     if (this.isOtherPointer(e)) return;
     const p = this.localPoint(e);
     if (!p) return;
-    const spaceDrag = (e.button === 0 || e.button === 1) && this.spacePan.held;
     const decision = this.spacePan.pointerDown(e.button, this.store.activeToolId());
     if (decision === 'ignore') return;
     this.stopInteraction();
@@ -231,7 +230,7 @@ export class MapCanvas {
     if (decision === 'pan') {
       this.panning = true;
       this.lastScreen = p;
-      if (spaceDrag) this.blurSpaceActivatedFocus();
+      if (this.spacePan.pannedDuringHold) this.blurSpaceActivatedFocus();
       return;
     }
     this.stroking = true;
