@@ -9,6 +9,7 @@ import {
   type Point,
   type ViewTransform,
 } from '../map/coordinates';
+import { validateGenerationOptions } from '../map/generation-options';
 import { StrokeRecorder } from '../map/history';
 import { hitTestLabel } from '../map/label-geometry';
 import {
@@ -43,7 +44,7 @@ import {
   type PathKind,
   type PlacedPath,
 } from '../map/paths';
-import { ProjectHistory, type HistoryEffect } from '../map/project-history';
+import { ProjectHistory, packCells, type HistoryEffect } from '../map/project-history';
 import {
   DEFAULT_SYMBOL_KIND,
   DEFAULT_SYMBOL_SCALE,
@@ -54,8 +55,12 @@ import {
   isSymbolKind,
   normalizeSymbolScale,
   symbolEntry,
+  type PlacedSymbol,
   type SymbolKind,
 } from '../map/symbols';
+import type { GenerationClient } from './generation-client';
+import { checkGenerationResult, type CheckedGenerationResult } from './generation-result';
+import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
 import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, type ToolDef, type ToolId } from './tools';
 
@@ -134,6 +139,21 @@ export interface LabelEditing extends LabelStreams {
   setLabelLetterSpacing(input: unknown): void;
 }
 
+/** How a generateMap call ended. */
+export type GenerationOutcome = 'applied' | 'invalid' | 'busy' | 'failed' | 'stale';
+
+/** The landmass generation members of EditorStore (S5a2; the Generate controls bind to them in S5b). */
+export interface MapGeneration {
+  /** True while a generation request for the current project is pending. */
+  readonly generating: Signal<boolean>;
+  /** Why the last generation was not (fully) applied, or ''. */
+  readonly generationMessage: Signal<string>;
+  /** Generates a landmass in the worker and applies it as one undo step. Never rejects. */
+  generateMap(options: unknown): Promise<GenerationOutcome>;
+  /** Uses client for later generations; null restores the default, lazily created worker client. */
+  setGenerationClient(client: GenerationClient | null): void;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -144,6 +164,18 @@ interface LabelDrag {
 const DEFAULT_LABEL_TEXT = 'New label';
 const LABEL_TEXT_MESSAGE = 'Label not placed: enter a label text first.';
 const LABEL_LIMIT_MESSAGE = `Label not placed: the map already has ${String(MAX_LABELS)} labels.`;
+
+const GENERATION_FAILED_MESSAGE = 'Map not generated: the generator failed.';
+const GENERATION_INVALID_RESULT_MESSAGE = 'Map not generated: the generator returned an invalid result.';
+const GENERATION_LIMIT_MESSAGE = `Map generated without some decorations: the map already has ${String(MAX_SYMBOLS)} symbols.`;
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
 
 type LabelStyle = Pick<PlacedLabel, 'size' | 'font' | 'bold' | 'italic' | 'color' | 'halo' | 'letterSpacing'>;
 
@@ -180,7 +212,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
-export class EditorStore implements PathEditing, LabelEditing {
+export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
@@ -261,6 +293,15 @@ export class EditorStore implements PathEditing, LabelEditing {
   private readonly labelMessageState = signal('');
   readonly labelMessage = this.labelMessageState.asReadonly();
   private labelDrag: LabelDrag | null = null;
+
+  private readonly generatingState = signal(false);
+  readonly generating = this.generatingState.asReadonly();
+  private readonly generationMessageState = signal('');
+  readonly generationMessage = this.generationMessageState.asReadonly();
+  private customGenerationClient: GenerationClient | null = null;
+  private defaultGenerationClient: GenerationClient | null = null;
+  // A unique token per pending request for the current project; New and Open clear it.
+  private pendingGeneration: object | null = null;
 
   private readonly brushRadiusState = signal(DEFAULT_BRUSH_RADIUS);
   readonly brushRadius = this.brushRadiusState.asReadonly();
@@ -855,6 +896,110 @@ export class EditorStore implements PathEditing, LabelEditing {
     this.setLabelSelection(-1);
   }
 
+  setGenerationClient(client: GenerationClient | null): void {
+    this.customGenerationClient = client;
+  }
+
+  generateMap(options: unknown): Promise<GenerationOutcome> {
+    if (this.pendingGeneration) return Promise.resolve('busy');
+    const validated = validateGenerationOptions(options);
+    if (!validated.ok) {
+      this.generationMessageState.set('Map not generated: ' + validated.reason);
+      return Promise.resolve('invalid');
+    }
+    const token = {};
+    const project = this.project;
+    this.pendingGeneration = token;
+    this.generatingState.set(true);
+    this.generationMessageState.set('');
+
+    let request: Promise<unknown>;
+    try {
+      const client =
+        this.customGenerationClient ?? (this.defaultGenerationClient ??= createDefaultGenerationClient());
+      request = Promise.resolve(
+        client.generate({ options: validated.options, width: project.width, height: project.height }),
+      );
+    } catch (error) {
+      request = Promise.reject(error);
+    }
+    return request
+      .then(
+        (result) => this.finishGeneration(token, project, result),
+        () => this.failGeneration(token, project),
+      )
+      .catch(() => this.failGeneration(token, project));
+  }
+
+  private isCurrentGeneration(token: object, project: MapProject): boolean {
+    return this.pendingGeneration === token && this.project === project;
+  }
+
+  private failGeneration(token: object, project: MapProject): GenerationOutcome {
+    if (!this.isCurrentGeneration(token, project)) return 'stale';
+    this.pendingGeneration = null;
+    this.generatingState.set(false);
+    this.generationMessageState.set(GENERATION_FAILED_MESSAGE);
+    return 'failed';
+  }
+
+  /** Applies a result for the current project as one undo step, after checking it completely. */
+  private finishGeneration(token: object, project: MapProject, result: unknown): GenerationOutcome {
+    if (!this.isCurrentGeneration(token, project)) return 'stale';
+    const checked = checkGenerationResult(result, project);
+    this.pendingGeneration = null;
+    this.generatingState.set(false);
+    if (!checked) {
+      this.generationMessageState.set(GENERATION_INVALID_RESULT_MESSAGE);
+      return 'failed';
+    }
+
+    try {
+      return this.applyGeneration(project, checked);
+    } catch {
+      // Not expected for a checked result; report it as a failure rather than as 'stale'.
+      this.generationMessageState.set(GENERATION_FAILED_MESSAGE);
+      return 'failed';
+    }
+  }
+
+  /**
+   * Applies a checked result as one undo step. If anything throws before the history entry is
+   * pushed, the rasters and symbols are restored to their state after the undo preparation.
+   */
+  private applyGeneration(project: MapProject, checked: CheckedGenerationResult): GenerationOutcome {
+    this.prepareHistoryStep();
+    const room = Math.max(0, MAX_SYMBOLS - project.symbols.length);
+    const accepted: PlacedSymbol[] = checked.symbols.slice(0, room);
+    const message = checked.symbols.length > room ? GENERATION_LIMIT_MESSAGE : '';
+    const before = packCells(project.terrain, project.biome);
+    const after = packCells(checked.terrain, checked.biome);
+    if (accepted.length === 0 && sameBytes(before, after)) {
+      this.generationMessageState.set(message);
+      return 'applied';
+    }
+
+    const insertIndex = project.symbols.length;
+    try {
+      project.terrain.set(checked.terrain);
+      project.biome.set(checked.biome);
+      project.symbols.push(...accepted.map((s) => ({ kind: s.kind, x: s.x, y: s.y, scale: s.scale })));
+      this.history.push({ type: 'generate', before, after, insertIndex, symbols: accepted });
+    } catch (error) {
+      for (let i = 0; i < before.length; i++) {
+        project.terrain[i] = before[i] >> 3;
+        project.biome[i] = before[i] & 7;
+      }
+      project.symbols.length = insertIndex;
+      throw error;
+    }
+    this.syncHistory();
+    this.regionSubject.next({ minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 });
+    if (accepted.length > 0) this.symbolsSubject.next();
+    this.generationMessageState.set(message);
+    return 'applied';
+  }
+
   /** Replaces the map with a fresh default all-Sea map and a fresh undo history. */
   newProject(): void {
     this.replaceProject(createMapProject());
@@ -881,6 +1026,10 @@ export class EditorStore implements PathEditing, LabelEditing {
     this.labelDrag = null;
     this.selectedLabelIndexState.set(-1);
     this.labelMessageState.set('');
+    // A pending generation becomes stale: its result never touches the new project.
+    this.pendingGeneration = null;
+    this.generatingState.set(false);
+    this.generationMessageState.set('');
     this.projectState.set(project);
     this.history = new ProjectHistory();
     this.syncHistory();
@@ -913,6 +1062,10 @@ export class EditorStore implements PathEditing, LabelEditing {
         return;
       case 'labels':
         this.labelsSubject.next();
+        return;
+      case 'generate':
+        this.regionSubject.next(effect.rect);
+        if (effect.symbols) this.symbolsSubject.next();
         return;
     }
   }
