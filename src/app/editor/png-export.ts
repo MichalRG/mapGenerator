@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
 import type { MapProject } from '../map/map-project';
+import { drawPaths } from '../map/path-render';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols } from '../map/symbol-render';
 
-/** Encodes the map and its symbols as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
+/** Encodes the map, its paths and its symbols as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
   async encode(project: MapProject): Promise<Blob> {
@@ -22,8 +23,15 @@ export class PngEncoder {
     }
     renderMapImage(project, image);
     ctx.putImageData(image, 0, 0);
-    // Symbols go on top of the terrain at 1 px per map unit, in placement order. A symbol-free map
-    // touches no context member besides createImageData and putImageData.
+    // Paths go on the terrain and symbols on top of them, both at 1 px per map unit in array order.
+    // A map without paths or symbols touches no context member besides createImageData and putImageData.
+    if (project.paths.length > 0) {
+      try {
+        drawPaths(ctx, project.paths);
+      } catch {
+        throw new Error('the paths could not be drawn');
+      }
+    }
     if (project.symbols.length > 0) {
       try {
         drawSymbols(ctx, project.symbols);

@@ -58,6 +58,8 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Symbol undo/redo | Placing, moving, erasing and deleting symbols share one undo/redo history with the terrain and biome strokes, undone and redone in strict order and capped together at 100 steps (the oldest is dropped) | `src/app/map/project-history.ts` (`ProjectHistory`), `src/app/editor/editor-store.ts` |
 | Symbols in project files | Save writes the placed symbols; Open loads them (see the file format below) | `src/app/map/project-file.ts`, `src/app/editor/toolbar/toolbar.ts` |
 | Symbols in PNG export | Export PNG draws the symbols on top of the terrain in placement order; the selection outline is never exported | `src/app/editor/png-export.ts`, `src/app/map/symbol-render.ts` (`drawSymbols`) |
+| Paths in project files (S4a1) | Save writes the project's rivers, roads and sea routes and Open loads them (see the file format below). No UI can draw paths yet (S4a2), so only files that already contain paths carry them | `src/app/map/project-file.ts` |
+| Paths in PNG export (S4a1) | Export PNG draws the project's paths after the terrain and below the symbols, in array order, in flat colours (rivers blue and tapering, roads dark ink, sea routes dashed) | `src/app/editor/png-export.ts`, `src/app/map/path-render.ts` (`drawPaths`) |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -66,21 +68,25 @@ The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
 
 These modules are pure TypeScript with no Angular, Konva or DOM dependency. All were added in S1a
 except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.ts` and
-`symbol-render.ts` (S3a), and `project-history.ts` (S3b).
+`symbol-render.ts` (S3a), `project-history.ts` (S3b), and `paths.ts`, `path-geometry.ts` and
+`path-render.ts` (S4a1).
 
 | Path | What it does | Status |
 | --- | --- | --- |
 | `src/app/map/catalog.ts` | Terrain codes (Sea, Water, Land) and biome codes (None, Grass/Plains, Sand/Desert, Rocks, Forest, Snow, Swamp, Hills), with ids, labels and colours. | active (used by `tools.ts`, the toolbar colour swatches and the renderer) |
-| `src/app/map/map-project.ts` | Versioned map project model: terrain and biome rasters, a typed `symbols` slot of `PlacedSymbol` `{kind, x, y, scale}` entries (empty in a new map), still-empty `paths`/`labels` slots and settings; `createMapProject`, `CellRect`, `unionRect`. | active (used by `editor-store.ts`) |
+| `src/app/map/map-project.ts` | Versioned map project model: terrain and biome rasters, a typed `symbols` slot of `PlacedSymbol` `{kind, x, y, scale}` entries (empty in a new map), a typed `paths` slot of `PlacedPath` `{kind, width, points}` entries (empty in a new map), a still-empty `labels` slot and settings; `createMapProject`, `CellRect`, `unionRect`. | active (used by `editor-store.ts`) |
 | `src/app/map/coordinates.ts` | Map coordinate system (top-left origin) and pan/zoom math: screen↔map conversion, zoom clamping, zoom at cursor, fit to view, cell index, coordinate readout text. | active (used by `editor-store.ts` and `map-canvas.ts`) |
 | `src/app/map/brush.ts` | Brush types, brush radius normalization, paint rules and gap-free stroke rasterization clipped to the map. | active (used by `editor-store.ts`) |
 | `src/app/map/history.ts` | Per-stroke diff recording (`StrokeRecorder`, `EditPatch`, `applyPatch`) and the stroke-only `EditHistory`. | active (`StrokeRecorder` used by `editor-store.ts`, `applyPatch` by `project-history.ts`) |
-| `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100) for stroke entries and symbol add, move and delete entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region or a symbols change). Entries hold copies of the symbols. | active (used by `editor-store.ts`) |
+| `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100) for stroke entries, symbol add, move and delete entries and (S4a1) path add, delete and edit entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region, a symbols change or a paths change). Entries hold deep copies; undoing or redoing a path edit replaces the path with a fresh copy. | active for strokes and symbols (used by `editor-store.ts`); path entries are implemented, not yet activated in the UI (S4a2 activates them) |
 | `src/app/map/raster-renderer.ts` | Raster colour renderer that writes cell colours into a pixel buffer, with dirty-region updates; `renderMapImage` (S2b) renders the whole map at 1 pixel per map unit with sharp 4 × 4 cells for PNG export. | active (used by `map-canvas.ts` and `png-export.ts`) |
-| `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`) |
+| `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols and paths, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`) |
 | `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`, `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | active (used by `editor-store.ts`, `toolbar.ts`, `map-canvas.ts` and `project-file.ts`) |
 | `src/app/map/symbol-art.ts` | Original ink-outline and flat-colour vector artwork for every catalog kind, as pure path data in a 64 × 64 design box (`PathCommand`, `SymbolShape`, `SymbolArt`, `INK`). | active (through `SYMBOL_CATALOG`) |
 | `src/app/map/symbol-render.ts` | Shared canvas drawing (`drawSymbol`, `drawSymbols`, no Path2D or images) and palette thumbnail path data (`symbolThumbnail`, `SYMBOL_VIEWBOX`). | active (`drawSymbols` used by `map-canvas.ts` and `png-export.ts`, `symbolThumbnail` by `toolbar.ts`) |
+| `src/app/map/paths.ts` | Path model and constants (`PlacedPath` `{kind, width, points}`, `PathKind` and `PATH_KINDS` river, road, sea-route, `DEFAULT_PATH_KIND` river, width 1–32 default 4 step 1, 2–500 points per path, `MAX_PATHS` 2000, hit tolerance 6 px, handle radius 8 px, draft point spacing 4 px, `RIVER_SOURCE_WIDTH_RATIO` 0.4), the frozen `PATH_CATALOG` (River, Road, Sea route), prototype-safe `pathEntry` and `isPathKind`, and `normalizePathWidth`. | implemented, not yet activated in the UI (S4a2 activates them); used by `project-file.ts`, `project-history.ts` and `path-render.ts` |
+| `src/app/map/path-geometry.ts` | Curve geometry: uniform Catmull-Rom through the control points as cubic Bezier segments (`pathSegments`, `CubicSegment`), sampling (`samplePath`, `PATH_SAMPLES_PER_SEGMENT` 16), `distanceToPath`, `hitTestPath` (topmost path within width / 2 plus 6 screen pixels) and `hitTestHandle` (nearest control point within 8 screen pixels, ties to the later point). | implemented, not yet activated in the UI (S4a2 activates them); used by `path-render.ts` |
+| `src/app/map/path-render.ts` | Shared flat-colour path drawing (`drawPath`, `drawPaths`, `PathContext`, no Path2D): rivers in `RIVER_COLOR` blue, widening from 0.4 × width at the first point (the source) to the full width at the last; roads as solid `ROAD_COLOR` dark ink; sea routes dashed (`seaRouteDash`) in `SEA_ROUTE_COLOR`. | implemented, not yet activated in the UI (S4a2 activates them); `drawPaths` used by `png-export.ts` |
 | `src/app/editor/shortcuts.ts` | Undo/redo keyboard shortcut mapping and `isSymbolDeleteKey` (Delete/Backspace without Ctrl, Meta or Alt), both ignoring keys typed into form fields. | active (used by `map-editor.ts` and `space-pan.ts`) |
 | `src/app/editor/space-pan.ts` | Space-as-pan-modifier state: decides pan or paint on pointer down, and whether to cancel the Space key default so a focused button is not pressed after a Space+drag. | active (used by `map-canvas.ts`) |
 
@@ -88,10 +94,11 @@ Key constants:
 
 - `CELL_SIZE` = 4 map units per raster cell, so a 2048 × 2048 map is a 512 × 512 grid.
 - Default map size 2048 × 2048; maximum dimension 8192.
-- `MAX_HISTORY` = 100 undo steps, shared by strokes and symbol edits.
+- `MAX_HISTORY` = 100 undo steps, shared by strokes, symbol edits and path edits.
 - Brush radius 4–256 map units, default 32.
 - Zoom 0.05–16, step 1.25.
 - Symbol design box 64 map units at scale 1; symbol scale 0.25–4, default 1, step 0.05; at most 10000 symbols per project.
+- Path width 1–32 map units, default 4, step 1; 2–500 control points per path; at most 2000 paths per project.
 
 Paint rules:
 
@@ -127,8 +134,24 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
   `symbols[i].kind must be a known symbol kind`, `symbols[i].x must be a number from 0 to <width>`,
   `symbols[i].y must be a number from 0 to <height>` and `symbols[i].scale must be a number from 0.25 to 4`.
   Save writes each symbol with exactly those four keys.
-- `paths` and `labels` are arrays and must be empty in this version (S4 will define their contents;
-  files saved now stay valid).
+- `paths` (S4a1) is an array of at most 2000 paths, drawn in array order (later entries on top). Each
+  entry is exactly `{ "kind", "width", "points" }` and each point exactly `{ "x", "y" }`: `kind` is
+  `river`, `road` or `sea-route`; `width` is any finite number from 1 to 32 (kept exactly, also when
+  not whole); `points` has from 2 to 500 control points in drawing order (a river's first point is its
+  source), with `x` a number from 0 to `width` and `y` a number from 0 to `height`, bounds included.
+  Files saved earlier with an empty `paths` array stay valid. Paths are checked after the symbols, in
+  order, and the first problem is reported: `paths must be an array`,
+  `paths must have at most 2000 entries`, then for path *i* `paths[i] must be an object`,
+  `paths[i] has an unknown key "…"`, `paths[i].kind must be a known path kind`,
+  `paths[i].width must be a number from 1 to 32`, `paths[i].points must be an array`,
+  `paths[i].points must have from 2 to 500 entries`, and for point *j*
+  `paths[i].points[j] must be an object`, `paths[i].points[j] has an unknown key "…"`,
+  `paths[i].points[j].x must be a number from 0 to <width>` and
+  `paths[i].points[j].y must be a number from 0 to <height>`. Save writes each path and point with
+  exactly those keys. Note: projects near the limits (2000 paths × 500 points) can exceed the 16 MiB
+  file limit; such a project would save but not reopen.
+- `labels` is an array and must still be empty in this version (S4b will define its contents):
+  `labels must be an array`, `labels are not supported by this version`.
 - `settings` is exactly `{ "name": ... }`, a string of at most 200 characters.
 - Unknown top-level keys and unknown `settings` keys are rejected, and so are files larger than 16 MiB.
 - Open validates everything before changing anything. A rejected file shows the error message and
@@ -138,8 +161,10 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
   characters, `untitled-map` when nothing is left, then `.json` or `.png`.
 - PNG export draws 1 pixel per map unit, each 4 × 4 cell as one sharp block; the last cell column and
   row are cropped when the size is not a multiple of 4. There is no size cap; if the browser cannot
-  draw or encode the image, the error message is shown instead. The project's symbols are drawn on top
-  of the terrain in placement order; if they cannot be drawn, the message ends with
+  draw or encode the image, the error message is shown instead. The project's paths (S4a1) are drawn
+  after the terrain and below the symbols, in array order at 1 pixel per map unit; if they cannot be
+  drawn, the message ends with `the paths could not be drawn.` and no symbols are drawn. The symbols
+  are then drawn on top in placement order; if they cannot be drawn, the message ends with
   `the symbols could not be drawn.`
 
 ## Symbols
@@ -189,8 +214,11 @@ The layout follows the owner's reference arrangement (S2a). The finished look is
 
 | Slice | Feature | Status |
 | --- | --- | --- |
-| S4 | Rivers | not yet activated |
-| S4 | Roads | not yet activated |
-| S4 | Labels | not yet activated |
+| S4a2 | Rivers, roads and sea routes: the Draw path, Select path and Erase path tools in the Tools strip | not yet activated (the core modules exist, see above) |
+| S4a2 | Path kind and Path width controls in the Properties panel | not yet activated |
+| S4a2 | Path layer on the map canvas (with the selected path and its control points highlighted) | not yet activated |
+| S4a2 | Path keys (Enter finishes, Escape cancels, Delete/Backspace deletes the selected path) | not yet activated |
+| S4a2 | Path undo/redo in the editor (the history entries exist in `project-history.ts`) | not yet activated |
+| S4b | Labels | not yet activated |
 | S5 | Landmass generation (continents and islands) | not yet activated |
 | S5 | Coastline rendering | not yet activated |
