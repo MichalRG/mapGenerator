@@ -13,6 +13,9 @@ import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
+import { labelBounds } from '../../map/label-geometry';
+import { drawLabels } from '../../map/label-render';
+import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
 import type { CellRect } from '../../map/map-project';
 import { samplePath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
@@ -20,6 +23,7 @@ import { renderCells } from '../../map/raster-renderer';
 import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { drawSymbols } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
+import { isTypingTarget } from '../shortcuts';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
 
 type Stage = InstanceType<typeof Konva.Stage>;
@@ -57,6 +61,9 @@ export class MapCanvas {
   // Paths sit between the raster and the symbols, with the draft and on-screen-only selection handles.
   private pathLayer: InstanceType<typeof Konva.Layer> | null = null;
   private pathSubscription: Subscription | null = null;
+  // Labels sit above the symbols, drawn through the shared drawLabels, with an on-screen-only outline.
+  private labelLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private labelSubscription: Subscription | null = null;
   private readonly removers: (() => void)[] = [];
   private destroyed = false;
 
@@ -68,6 +75,8 @@ export class MapCanvas {
   private symbolDragging = false;
   // Whether the current press is a Select path drag.
   private pathDragging = false;
+  // Whether the current press is a Select label drag.
+  private labelDragging = false;
   private lastScreen: Point | null = null;
   // Only the pointer that started a pan or stroke drives it; other pointers (multi-touch, pen + mouse) are ignored.
   private activePointerId: number | null = null;
@@ -96,6 +105,25 @@ export class MapCanvas {
     if (this.stage && this.ctx) this.rebuildRaster();
     this.symbolLayer?.batchDraw();
     this.pathLayer?.batchDraw();
+    // The store drops the label selection silently, so redraw to remove a stale outline.
+    this.labelLayer?.batchDraw();
+  }
+
+  /** Draws every label in array order, then an on-screen-only outline around the selected one. */
+  private drawLabelLayer(ctx: CanvasRenderingContext2D): void {
+    const labels = this.store.project.labels;
+    drawLabels(ctx, labels);
+    const selected = labels[this.store.selectedLabelIndex()];
+    if (!selected) return;
+    const s = this.store.view().scale || 1;
+    const b = labelBounds(selected);
+    const pad = LABEL_HIT_TOLERANCE_PX / s;
+    ctx.save();
+    ctx.setLineDash([6 / s, 4 / s]);
+    ctx.lineWidth = 1.5 / s;
+    ctx.strokeStyle = '#ffd34d';
+    ctx.strokeRect(b.left - pad, b.top - pad, b.width + pad * 2, b.height + pad * 2);
+    ctx.restore();
   }
 
   /** Draws the paths, the draft preview and, on screen only, the selected path's highlight and handles. */
@@ -234,6 +262,16 @@ export class MapCanvas {
     );
     stage.add(symbolLayer);
     this.symbolLayer = symbolLayer;
+    const labelLayer = new Konva.Layer({ listening: false });
+    labelLayer.add(
+      new Shape({
+        listening: false,
+        perfectDrawEnabled: false,
+        sceneFunc: (con) => this.drawLabelLayer(con._context),
+      }),
+    );
+    stage.add(labelLayer);
+    this.labelLayer = labelLayer;
     this.stage = stage;
     this.offscreen = offscreen;
     this.ctx = ctx;
@@ -260,6 +298,7 @@ export class MapCanvas {
 
     this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.symbolLayer?.batchDraw());
     this.pathSubscription = this.store.pathsChanged.subscribe(() => this.pathLayer?.batchDraw());
+    this.labelSubscription = this.store.labelsChanged.subscribe(() => this.labelLayer?.batchDraw());
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -323,6 +362,8 @@ export class MapCanvas {
     if (!p) return;
     const decision = this.spacePan.pointerDown(e.button, this.store.activeToolId());
     if (decision === 'ignore') return;
+    // Ends a pending text edit first, so its blur commit runs before any routing or drag start.
+    this.blurTypingFocus();
     this.stopInteraction();
     this.activePointerId = e.pointerId;
     if (decision === 'pan') {
@@ -354,6 +395,16 @@ export class MapCanvas {
       case 'erase-path':
         this.store.erasePathAt(mapPoint);
         return;
+      case 'add-label':
+        this.store.placeLabel(mapPoint);
+        return;
+      case 'select-label':
+        this.store.selectLabelAt(mapPoint);
+        this.labelDragging = true;
+        return;
+      case 'erase-label':
+        this.store.eraseLabelAt(mapPoint);
+        return;
     }
     this.stroking = true;
     this.store.beginStroke(mapPoint);
@@ -364,6 +415,17 @@ export class MapCanvas {
     if (e.button !== 0 || this.spacePan.held) return;
     if (this.store.activeToolId() !== 'draw-path') return;
     this.store.finishPath();
+  }
+
+  /**
+   * Blurs a focused text, number, select or checkbox field, so a pending Properties edit (for example
+   * typed label text) commits through its blur handler before the press acts. Typed text is never lost.
+   */
+  private blurTypingFocus(): void {
+    const active = document.activeElement as (Element & { blur?: unknown }) | null;
+    if (isTypingTarget(active) && typeof active?.blur === 'function') {
+      (active as HTMLElement).blur();
+    }
   }
 
   /** Defence in depth: a focused button must not be pressed by the Space release after a pan. */
@@ -391,6 +453,7 @@ export class MapCanvas {
     if (this.stroking) this.store.extendStroke(mapPoint);
     if (this.symbolDragging) this.store.dragSymbol(mapPoint);
     if (this.pathDragging) this.store.dragPath(mapPoint);
+    if (this.labelDragging) this.store.dragLabel(mapPoint);
   }
 
   private stopInteraction(): void {
@@ -410,6 +473,10 @@ export class MapCanvas {
       this.pathDragging = false;
       this.store.endPathDrag();
     }
+    if (this.labelDragging) {
+      this.labelDragging = false;
+      this.store.endLabelDrag();
+    }
   }
 
   private teardown(): void {
@@ -424,6 +491,8 @@ export class MapCanvas {
     this.symbolSubscription = null;
     this.pathSubscription?.unsubscribe();
     this.pathSubscription = null;
+    this.labelSubscription?.unsubscribe();
+    this.labelSubscription = null;
     this.replacedSubscription?.unsubscribe();
     this.replacedSubscription = null;
     this.offscreen = null;
@@ -433,6 +502,7 @@ export class MapCanvas {
     this.layer = null;
     this.symbolLayer = null;
     this.pathLayer = null;
+    this.labelLayer = null;
     this.stage?.destroy();
     this.stage = null;
   }
