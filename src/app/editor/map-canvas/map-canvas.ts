@@ -14,6 +14,8 @@ import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import type { CellRect } from '../../map/map-project';
+import { samplePath } from '../../map/path-geometry';
+import { drawPaths } from '../../map/path-render';
 import { renderCells } from '../../map/raster-renderer';
 import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { drawSymbols } from '../../map/symbol-render';
@@ -52,6 +54,9 @@ export class MapCanvas {
   // Symbols are drawn above the raster through the shared drawSymbols, redrawn on symbolsChanged.
   private symbolLayer: InstanceType<typeof Konva.Layer> | null = null;
   private symbolSubscription: Subscription | null = null;
+  // Paths sit between the raster and the symbols, with the draft and on-screen-only selection handles.
+  private pathLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private pathSubscription: Subscription | null = null;
   private readonly removers: (() => void)[] = [];
   private destroyed = false;
 
@@ -61,6 +66,8 @@ export class MapCanvas {
   private stroking = false;
   // Whether the current press is a Select symbol drag (place and erase act once on press).
   private symbolDragging = false;
+  // Whether the current press is a Select path drag.
+  private pathDragging = false;
   private lastScreen: Point | null = null;
   // Only the pointer that started a pan or stroke drives it; other pointers (multi-touch, pen + mouse) are ignored.
   private activePointerId: number | null = null;
@@ -88,6 +95,48 @@ export class MapCanvas {
     // The store has already fitted the view; the view effect applies it to the stage.
     if (this.stage && this.ctx) this.rebuildRaster();
     this.symbolLayer?.batchDraw();
+    this.pathLayer?.batchDraw();
+  }
+
+  /** Draws the paths, the draft preview and, on screen only, the selected path's highlight and handles. */
+  private drawPathLayer(ctx: CanvasRenderingContext2D): void {
+    const store = this.store;
+    const paths = store.project.paths;
+    drawPaths(ctx, paths);
+    const s = store.view().scale || 1;
+    const draft = store.draftPath();
+    if (draft && draft.length > 0) {
+      if (draft.length >= 2) {
+        drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }]);
+      }
+      ctx.save();
+      ctx.fillStyle = '#ffd34d';
+      for (const q of draft) {
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 3 / s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    const selected = paths[store.selectedPathIndex()];
+    if (!selected) return;
+    ctx.save();
+    ctx.strokeStyle = '#ffd34d';
+    ctx.lineWidth = 2 / s;
+    ctx.setLineDash([]);
+    const line = samplePath(selected.points);
+    ctx.beginPath();
+    line.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 1.5 / s;
+    for (const q of selected.points) {
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, 6 / s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** Draws every symbol in array order, then an on-screen-only outline around the selected one. */
@@ -165,6 +214,16 @@ export class MapCanvas {
     const image = new KonvaImage({ image: offscreen });
     layer.add(image);
     stage.add(layer);
+    const pathLayer = new Konva.Layer({ listening: false });
+    pathLayer.add(
+      new Shape({
+        listening: false,
+        perfectDrawEnabled: false,
+        sceneFunc: (con) => this.drawPathLayer(con._context),
+      }),
+    );
+    stage.add(pathLayer);
+    this.pathLayer = pathLayer;
     const symbolLayer = new Konva.Layer({ listening: false });
     symbolLayer.add(
       new Shape({
@@ -200,6 +259,7 @@ export class MapCanvas {
     });
 
     this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.symbolLayer?.batchDraw());
+    this.pathSubscription = this.store.pathsChanged.subscribe(() => this.pathLayer?.batchDraw());
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -217,6 +277,7 @@ export class MapCanvas {
     this.listen(host, 'pointermove', (e) => this.onPointerMove(e as PointerEvent));
     this.listen(host, 'pointerup', (e) => this.onPointerEnd(e as PointerEvent));
     this.listen(host, 'pointercancel', (e) => this.onPointerEnd(e as PointerEvent));
+    this.listen(host, 'dblclick', (e) => this.onDoubleClick(e as MouseEvent));
     this.listen(host, 'pointerleave', (e) => {
       this.onPointerEnd(e as PointerEvent);
       this.store.setPointer(null);
@@ -283,9 +344,26 @@ export class MapCanvas {
       case 'erase-symbol':
         this.store.eraseSymbolAt(mapPoint);
         return;
+      case 'draw-path':
+        this.store.addPathPoint(mapPoint);
+        return;
+      case 'select-path':
+        this.store.selectPathAt(mapPoint);
+        this.pathDragging = true;
+        return;
+      case 'erase-path':
+        this.store.erasePathAt(mapPoint);
+        return;
     }
     this.stroking = true;
     this.store.beginStroke(mapPoint);
+  }
+
+  /** A primary double-click under Draw path finishes the draft; Space-held or other-button ones pan. */
+  private onDoubleClick(e: MouseEvent): void {
+    if (e.button !== 0 || this.spacePan.held) return;
+    if (this.store.activeToolId() !== 'draw-path') return;
+    this.store.finishPath();
   }
 
   /** Defence in depth: a focused button must not be pressed by the Space release after a pan. */
@@ -312,6 +390,7 @@ export class MapCanvas {
     this.store.setPointer(mapPoint);
     if (this.stroking) this.store.extendStroke(mapPoint);
     if (this.symbolDragging) this.store.dragSymbol(mapPoint);
+    if (this.pathDragging) this.store.dragPath(mapPoint);
   }
 
   private stopInteraction(): void {
@@ -326,6 +405,11 @@ export class MapCanvas {
       this.symbolDragging = false;
       this.store.endSymbolDrag();
     }
+    // Ends a path drag only; the Draw path draft survives presses, releases and blur.
+    if (this.pathDragging) {
+      this.pathDragging = false;
+      this.store.endPathDrag();
+    }
   }
 
   private teardown(): void {
@@ -338,6 +422,8 @@ export class MapCanvas {
     this.subscription = null;
     this.symbolSubscription?.unsubscribe();
     this.symbolSubscription = null;
+    this.pathSubscription?.unsubscribe();
+    this.pathSubscription = null;
     this.replacedSubscription?.unsubscribe();
     this.replacedSubscription = null;
     this.offscreen = null;
@@ -346,6 +432,7 @@ export class MapCanvas {
     this.image = null;
     this.layer = null;
     this.symbolLayer = null;
+    this.pathLayer = null;
     this.stage?.destroy();
     this.stage = null;
   }
