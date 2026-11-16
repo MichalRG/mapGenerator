@@ -1,4 +1,5 @@
 import type { Point } from './coordinates';
+import { parseNumericInput } from './numeric-input';
 
 /**
  * Rivers, roads and sea routes: editable curved paths through control points.
@@ -63,14 +64,7 @@ export function isPathKind(value: unknown): value is PathKind {
 
 /** Rounds to a whole width within MIN..MAX_PATH_WIDTH; anything unusable returns `previous`. */
 export function normalizePathWidth(input: unknown, previous: number): number {
-  let value: number;
-  if (typeof input === 'number') {
-    value = input;
-  } else if (typeof input === 'string' && input.trim() !== '') {
-    value = Number(input);
-  } else {
-    return previous;
-  }
-  if (!Number.isFinite(value)) return previous;
+  const value = parseNumericInput(input);
+  if (value === null) return previous;
   return Math.min(MAX_PATH_WIDTH, Math.max(MIN_PATH_WIDTH, Math.round(value)));
 }

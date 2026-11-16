@@ -1,5 +1,6 @@
 import type { Point } from './coordinates';
 import type { MapProject } from './map-project';
+import { parseNumericInput } from './numeric-input';
 import { SYMBOL_ART, type SymbolArt } from './symbol-art';
 
 /**
@@ -91,13 +92,8 @@ export function isSymbolKind(value: unknown): value is SymbolKind {
  * Blank, non-numeric or non-finite input keeps `previous`.
  */
 export function normalizeSymbolScale(input: unknown, previous: number): number {
-  if (typeof input === 'string') {
-    if (input.trim() === '') return previous;
-  } else if (typeof input !== 'number') {
-    return previous;
-  }
-  const n = Number(input);
-  if (!Number.isFinite(n)) return previous;
+  const n = parseNumericInput(input);
+  if (n === null) return previous;
   const snapped = Number((Math.round(n / SYMBOL_SCALE_STEP) * SYMBOL_SCALE_STEP).toFixed(2));
   return Math.min(MAX_SYMBOL_SCALE, Math.max(MIN_SYMBOL_SCALE, snapped));
 }
