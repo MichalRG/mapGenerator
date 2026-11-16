@@ -1,0 +1,76 @@
+import type { Point } from './coordinates';
+
+/**
+ * Rivers, roads and sea routes: editable curved paths through control points.
+ * Pure TypeScript: no DOM, Angular or Konva.
+ */
+
+export const PATH_KINDS = ['river', 'road', 'sea-route'] as const;
+
+export type PathKind = (typeof PATH_KINDS)[number];
+
+export const DEFAULT_PATH_KIND: PathKind = 'river';
+
+/** A path on the map: a smooth curve through its control points, in map units (origin top-left). */
+export interface PlacedPath {
+  kind: PathKind;
+  width: number;
+  points: Point[];
+}
+
+export const MIN_PATH_WIDTH = 1;
+export const MAX_PATH_WIDTH = 32;
+export const DEFAULT_PATH_WIDTH = 4;
+export const PATH_WIDTH_STEP = 1;
+export const MIN_PATH_POINTS = 2;
+export const MAX_PATH_POINTS = 500;
+/** Most paths one project may hold. */
+export const MAX_PATHS = 2000;
+/** Screen pixels beyond a path's half-width that still hit it. */
+export const PATH_HIT_TOLERANCE_PX = 6;
+/** Screen-pixel radius of a control-point handle. */
+export const PATH_HANDLE_RADIUS_PX = 8;
+/** A draft press closer than this many screen pixels to the previous point adds no point. */
+export const PATH_MIN_POINT_SPACING_PX = 4;
+/** A river is this fraction of its width at its first point (the source). */
+export const RIVER_SOURCE_WIDTH_RATIO = 0.4;
+
+export interface PathCatalogEntry {
+  readonly kind: PathKind;
+  readonly label: string;
+}
+
+const LABELS: Readonly<Record<PathKind, string>> = {
+  river: 'River',
+  road: 'Road',
+  'sea-route': 'Sea route',
+};
+
+export const PATH_CATALOG: readonly PathCatalogEntry[] = Object.freeze(
+  PATH_KINDS.map((kind) => Object.freeze({ kind, label: LABELS[kind] })),
+);
+
+// A Map, so lookups never reach Object.prototype names such as 'toString' or '__proto__'.
+const BY_KIND: ReadonlyMap<string, PathCatalogEntry> = new Map(PATH_CATALOG.map((e) => [e.kind, e]));
+
+export function pathEntry(kind: unknown): PathCatalogEntry | undefined {
+  return typeof kind === 'string' ? BY_KIND.get(kind) : undefined;
+}
+
+export function isPathKind(value: unknown): value is PathKind {
+  return pathEntry(value) !== undefined;
+}
+
+/** Rounds to a whole width within MIN..MAX_PATH_WIDTH; anything unusable returns `previous`. */
+export function normalizePathWidth(input: unknown, previous: number): number {
+  let value: number;
+  if (typeof input === 'number') {
+    value = input;
+  } else if (typeof input === 'string' && input.trim() !== '') {
+    value = Number(input);
+  } else {
+    return previous;
+  }
+  if (!Number.isFinite(value)) return previous;
+  return Math.min(MAX_PATH_WIDTH, Math.max(MIN_PATH_WIDTH, Math.round(value)));
+}
