@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, signal, type Signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { DEFAULT_BRUSH_RADIUS, normalizeBrushRadius, rasterizeSegment, type Brush } from '../map/brush';
 import {
@@ -11,6 +11,20 @@ import {
 } from '../map/coordinates';
 import { StrokeRecorder } from '../map/history';
 import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
+import { hitTestHandle, hitTestPath } from '../map/path-geometry';
+import {
+  DEFAULT_PATH_KIND,
+  DEFAULT_PATH_WIDTH,
+  MAX_PATHS,
+  MAX_PATH_POINTS,
+  MIN_PATH_POINTS,
+  PATH_MIN_POINT_SPACING_PX,
+  isPathKind,
+  normalizePathWidth,
+  pathEntry,
+  type PathKind,
+  type PlacedPath,
+} from '../map/paths';
 import { ProjectHistory, type HistoryEffect } from '../map/project-history';
 import {
   DEFAULT_SYMBOL_KIND,
@@ -34,13 +48,56 @@ interface SymbolDrag {
   origin: Point;
 }
 
+/** A Select path drag: one control point or the whole path, with a deep copy of the path at the press. */
+interface PathDrag {
+  mode: 'point' | 'whole';
+  index: number;
+  pointIndex: number;
+  start: Point;
+  before: PlacedPath;
+}
+
+/** The path editing members of EditorStore (S4a2). */
+export interface PathEditing {
+  /** The open Draw path draft (a new array on every change), or null. */
+  readonly draftPath: Signal<readonly Point[] | null>;
+  addPathPoint(p: Point): void;
+  finishPath(): boolean;
+  cancelPath(): boolean;
+  selectPathAt(p: Point): void;
+  dragPath(p: Point): void;
+  endPathDrag(): void;
+  erasePathAt(p: Point): void;
+  deleteSelectedPath(): boolean;
+  selectPathKind(kind: unknown): void;
+  setPathWidth(input: unknown): void;
+  readonly activePathKind: Signal<PathKind>;
+  readonly pathWidth: Signal<number>;
+  /** Index into project.paths of the selected path, or -1 for none. */
+  readonly selectedPathIndex: Signal<number>;
+  /** Emits after every path, draft, path-style or path-selection change. */
+  readonly pathsChanged: Observable<void>;
+}
+
+function copyPoints(points: readonly Point[]): Point[] {
+  return points.map((q) => ({ x: q.x, y: q.y }));
+}
+
+function copyPath(p: PlacedPath): PlacedPath {
+  return { kind: p.kind, width: p.width, points: copyPoints(p.points) };
+}
+
+function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
+  return a.length === b.length && a.every((q, i) => q.x === b[i].x && q.y === b[i].y);
+}
+
 function isFinitePoint(p: Point | null | undefined): p is Point {
   return !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
-export class EditorStore {
+export class EditorStore implements PathEditing {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
@@ -86,6 +143,18 @@ export class EditorStore {
   readonly selectedSymbolIndex = this.selectedSymbolIndexState.asReadonly();
   private symbolDrag: SymbolDrag | null = null;
 
+  private readonly pathsSubject = new Subject<void>();
+  readonly pathsChanged: Observable<void> = this.pathsSubject.asObservable();
+  private readonly activePathKindState = signal<PathKind>(DEFAULT_PATH_KIND);
+  readonly activePathKind = this.activePathKindState.asReadonly();
+  private readonly pathWidthState = signal(DEFAULT_PATH_WIDTH);
+  readonly pathWidth = this.pathWidthState.asReadonly();
+  private readonly selectedPathIndexState = signal(-1);
+  readonly selectedPathIndex = this.selectedPathIndexState.asReadonly();
+  private readonly draftPathState = signal<readonly Point[] | null>(null);
+  readonly draftPath = this.draftPathState.asReadonly();
+  private pathDrag: PathDrag | null = null;
+
   private readonly brushRadiusState = signal(DEFAULT_BRUSH_RADIUS);
   readonly brushRadius = this.brushRadiusState.asReadonly();
 
@@ -117,6 +186,11 @@ export class EditorStore {
       const label = symbolEntry(this.activeSymbolKind())?.label ?? this.activeSymbolKind();
       return `${tool.label}: ${label} · Scale ${String(this.symbolScale())}`;
     }
+    if (tool.group === 'path') {
+      if (tool.id !== 'draw-path') return tool.label;
+      const label = pathEntry(this.activePathKind())?.label ?? this.activePathKind();
+      return `${tool.label}: ${label} · Width ${String(this.pathWidth())}`;
+    }
     const kind = tool.group === 'terrain' ? 'Terrain brush' : 'Biome brush';
     return `${kind}: ${tool.label} · Size ${size}`;
   });
@@ -124,10 +198,178 @@ export class EditorStore {
   selectTool(id: ToolId): void {
     const tool = ALL_TOOLS.find((t) => t.id === id);
     if (!tool) return;
-    // A tool switch ends a drag like a release.
+    // A tool switch ends a drag like a release, and finishes a draft unless Draw path stays active.
     this.endSymbolDrag();
+    this.endPathDrag();
+    if (tool.id !== 'draw-path' && this.draftPath()) this.finishPath();
     this.activeToolIdState.set(tool.id);
     if (tool.id !== 'select-symbol') this.setSelection(-1);
+    if (tool.id !== 'select-path') this.setPathSelection(-1);
+  }
+
+  /** Draw path: appends a point inside the map to the draft, starting one if needed. */
+  addPathPoint(p: Point): void {
+    if (this.activeToolId() !== 'draw-path' || !isFinitePoint(p)) return;
+    if (!isInsideMap(this.project, p)) return;
+    const draft = this.draftPath();
+    const point = { x: p.x, y: p.y };
+    if (!draft) {
+      if (this.project.paths.length >= MAX_PATHS) return;
+      this.draftPathState.set([point]);
+      this.pathsSubject.next();
+      return;
+    }
+    if (draft.length >= MAX_PATH_POINTS) return;
+    const last = draft[draft.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) <= PATH_MIN_POINT_SPACING_PX / this.viewScale()) return;
+    this.draftPathState.set([...draft, point]);
+    this.pathsSubject.next();
+  }
+
+  /** Ends the draft: a valid one becomes a path (one undo entry). Returns whether a draft existed. */
+  finishPath(): boolean {
+    const draft = this.draftPath();
+    if (!draft) return false;
+    this.draftPathState.set(null);
+    const paths = this.project.paths;
+    if (draft.length >= MIN_PATH_POINTS && paths.length < MAX_PATHS) {
+      const path: PlacedPath = {
+        kind: this.activePathKind(),
+        width: this.pathWidth(),
+        points: copyPoints(draft),
+      };
+      paths.push(path);
+      this.history.push({ type: 'path-add', index: paths.length - 1, path });
+      this.syncHistory();
+    }
+    this.pathsSubject.next();
+    return true;
+  }
+
+  /** Discards the draft. Returns whether a draft existed. */
+  cancelPath(): boolean {
+    if (!this.draftPath()) return false;
+    this.draftPathState.set(null);
+    this.pathsSubject.next();
+    return true;
+  }
+
+  /** Select path: drags a handle of the selected path, or selects the topmost path under the point. */
+  selectPathAt(p: Point): void {
+    if (this.activeToolId() !== 'select-path' || !isFinitePoint(p)) return;
+    this.endPathDrag();
+    const scale = this.viewScale();
+    const start = { x: p.x, y: p.y };
+    const selectedIndex = this.selectedPathIndex();
+    const selected = this.project.paths[selectedIndex];
+    if (selected) {
+      const pointIndex = hitTestHandle(selected.points, p, scale);
+      if (pointIndex >= 0) {
+        this.pathDrag = { mode: 'point', index: selectedIndex, pointIndex, start, before: copyPath(selected) };
+        return;
+      }
+    }
+    const index = hitTestPath(this.project.paths, p, scale);
+    this.setPathSelection(index);
+    if (index < 0) return;
+    const path = this.project.paths[index];
+    // Selecting loads the path's style into the controls (no history entry).
+    this.activePathKindState.set(path.kind);
+    this.pathWidthState.set(normalizePathWidth(path.width, this.pathWidth()));
+    this.pathDrag = { mode: 'whole', index, pointIndex: -1, start, before: copyPath(path) };
+  }
+
+  /** Moves the dragged control point or the whole path by the pointer delta, kept inside the map. */
+  dragPath(p: Point): void {
+    const drag = this.pathDrag;
+    if (!drag || !isFinitePoint(p)) return;
+    const path = this.project.paths[drag.index];
+    if (!path) return;
+    const dx = p.x - drag.start.x;
+    const dy = p.y - drag.start.y;
+    const before = drag.before.points;
+    if (drag.mode === 'point') {
+      const origin = before[drag.pointIndex];
+      if (!origin || !path.points[drag.pointIndex]) return;
+      path.points[drag.pointIndex] = clampToMap(this.project, { x: origin.x + dx, y: origin.y + dy });
+    } else {
+      const xs = before.map((q) => q.x);
+      const ys = before.map((q) => q.y);
+      const cx = Math.min(Math.max(dx, -Math.min(...xs)), this.project.width - Math.max(...xs));
+      const cy = Math.min(Math.max(dy, -Math.min(...ys)), this.project.height - Math.max(...ys));
+      path.points = before.map((q) => ({ x: q.x + cx, y: q.y + cy }));
+    }
+    this.pathsSubject.next();
+  }
+
+  /** Ends a path drag, committing one edit entry only if a point changed. */
+  endPathDrag(): void {
+    const drag = this.pathDrag;
+    if (!drag) return;
+    this.pathDrag = null;
+    const path = this.project.paths[drag.index];
+    if (!path || samePoints(path.points, drag.before.points)) return;
+    this.history.push({ type: 'path-edit', index: drag.index, before: drag.before, after: copyPath(path) });
+    this.syncHistory();
+  }
+
+  /** Erase path: removes the topmost path under the point as one undo entry. */
+  erasePathAt(p: Point): void {
+    if (this.activeToolId() !== 'erase-path' || !isFinitePoint(p)) return;
+    const index = hitTestPath(this.project.paths, p, this.viewScale());
+    if (index < 0) return;
+    this.removePath(index);
+  }
+
+  /** Deletes the selected path while Select path is active. Returns whether it deleted one. */
+  deleteSelectedPath(): boolean {
+    if (this.activeToolId() !== 'select-path') return false;
+    const index = this.selectedPathIndex();
+    if (!this.project.paths[index]) return false;
+    this.endPathDrag();
+    this.selectedPathIndexState.set(-1);
+    this.removePath(index);
+    return true;
+  }
+
+  /** Sets the path kind default; under Select path it also restyles the selected path. */
+  selectPathKind(kind: unknown): void {
+    if (!isPathKind(kind)) return;
+    this.endPathDrag();
+    const changed = this.activePathKind() !== kind;
+    this.activePathKindState.set(kind);
+    this.applyPathStyle({ kind }, changed);
+  }
+
+  /** Sets the path width default; under Select path it also restyles the selected path. */
+  setPathWidth(input: unknown): void {
+    const width = normalizePathWidth(input, NaN);
+    if (Number.isNaN(width)) return;
+    this.endPathDrag();
+    const changed = this.pathWidth() !== width;
+    this.pathWidthState.set(width);
+    this.applyPathStyle({ width }, changed);
+  }
+
+  private applyPathStyle(style: { kind?: PathKind; width?: number }, defaultChanged: boolean): void {
+    const tool = this.activeToolId();
+    if (tool === 'draw-path') {
+      if (defaultChanged && this.draftPath()) this.pathsSubject.next();
+      return;
+    }
+    if (tool !== 'select-path') return;
+    const index = this.selectedPathIndex();
+    const path = this.project.paths[index];
+    if (!path) return;
+    const kind = style.kind ?? path.kind;
+    const width = style.width ?? path.width;
+    if (kind === path.kind && width === path.width) return;
+    const before = copyPath(path);
+    const after: PlacedPath = { ...copyPath(path), kind, width };
+    this.project.paths[index] = after;
+    this.history.push({ type: 'path-edit', index, before, after });
+    this.syncHistory();
+    this.pathsSubject.next();
   }
 
   selectSymbolKind(kind: unknown): void {
@@ -283,19 +525,25 @@ export class EditorStore {
   }
 
   undo(): void {
-    this.endStroke();
-    this.endSymbolDrag();
-    this.setSelection(-1);
+    this.prepareHistoryStep();
     this.applyEffect(this.history.undo(this.project));
     this.syncHistory();
   }
 
   redo(): void {
-    this.endStroke();
-    this.endSymbolDrag();
-    this.setSelection(-1);
+    this.prepareHistoryStep();
     this.applyEffect(this.history.redo(this.project));
     this.syncHistory();
+  }
+
+  /** Finishes a draft and ends every interaction before one undo or redo step. */
+  private prepareHistoryStep(): void {
+    if (this.draftPath()) this.finishPath();
+    this.endStroke();
+    this.endSymbolDrag();
+    this.endPathDrag();
+    this.setSelection(-1);
+    this.setPathSelection(-1);
   }
 
   /** Replaces the map with a fresh default all-Sea map and a fresh undo history. */
@@ -316,6 +564,10 @@ export class EditorStore {
     // Likewise drop a symbol drag and the selection silently; projectReplaced tells the canvas.
     this.symbolDrag = null;
     this.selectedSymbolIndexState.set(-1);
+    // The path draft, drag and selection too, without pathsChanged.
+    this.draftPathState.set(null);
+    this.pathDrag = null;
+    this.selectedPathIndexState.set(-1);
     this.projectState.set(project);
     this.history = new ProjectHistory();
     this.syncHistory();
@@ -336,8 +588,37 @@ export class EditorStore {
 
   private applyEffect(effect: HistoryEffect): void {
     if (!effect) return;
-    if (effect.type === 'region') this.regionSubject.next(effect.rect);
-    else this.symbolsSubject.next();
+    switch (effect.type) {
+      case 'region':
+        this.regionSubject.next(effect.rect);
+        return;
+      case 'symbols':
+        this.symbolsSubject.next();
+        return;
+      case 'paths':
+        this.pathsSubject.next();
+        return;
+    }
+  }
+
+  /** Sets the path selection, emitting pathsChanged only if it changed. */
+  private setPathSelection(index: number): void {
+    if (this.selectedPathIndex() === index) return;
+    this.selectedPathIndexState.set(index);
+    this.pathsSubject.next();
+  }
+
+  private removePath(index: number): void {
+    const [path] = this.project.paths.splice(index, 1);
+    this.history.push({ type: 'path-delete', index, path });
+    this.syncHistory();
+    this.pathsSubject.next();
+  }
+
+  /** The view scale, or 1 when it is not a usable positive number. */
+  private viewScale(): number {
+    const scale = this.view().scale;
+    return Number.isFinite(scale) && scale > 0 ? scale : 1;
   }
 
   /** Sets the selection, emitting symbolsChanged only if it changed. */
