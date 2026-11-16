@@ -1,5 +1,14 @@
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject } from './map-project';
+import {
+  MAX_PATHS,
+  MAX_PATH_POINTS,
+  MAX_PATH_WIDTH,
+  MIN_PATH_POINTS,
+  MIN_PATH_WIDTH,
+  isPathKind,
+  type PlacedPath,
+} from './paths';
 import { MAX_SYMBOLS, MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isSymbolKind, type PlacedSymbol } from './symbols';
 
 /**
@@ -33,9 +42,11 @@ const FILE_KEYS = [
   'settings',
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
-// Slots that must still be empty arrays in this version; symbols are validated by parseSymbols.
-const SLOTS = ['paths', 'labels'] as const;
+// Slots that must still be empty arrays in this version; symbols and paths have their own parsers.
+const SLOTS = ['labels'] as const;
 const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'x', 'y', 'scale']);
+const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points']);
+const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const PAD = 61; // '='
@@ -146,7 +157,11 @@ export function serializeProject(project: MapProject): string {
     biome: encodeBase64(project.biome),
     // New plain objects with a fixed key order, so runtime-only properties never reach the file.
     symbols: project.symbols.map((s) => ({ kind: s.kind, x: s.x, y: s.y, scale: s.scale })),
-    paths: [...project.paths],
+    paths: project.paths.map((p) => ({
+      kind: p.kind,
+      width: p.width,
+      points: p.points.map((q) => ({ x: q.x, y: q.y })),
+    })),
     labels: [...project.labels],
     settings: { name: project.settings.name },
   };
@@ -229,6 +244,49 @@ function parseSymbols(obj: Record<string, unknown>, width: number, height: numbe
   return symbols;
 }
 
+/** Validates the untrusted paths slot and rebuilds every path and point from validated primitives. */
+function parsePaths(obj: Record<string, unknown>, width: number, height: number): PlacedPath[] {
+  const items = own(obj, 'paths');
+  if (!Array.isArray(items)) reject('paths must be an array');
+  if (items.length > MAX_PATHS) reject(`paths must have at most ${MAX_PATHS} entries`);
+  const paths: PlacedPath[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const item: unknown = items[i];
+    const at = `paths[${i}]`;
+    if (!isPlainObject(item)) reject(`${at} must be an object`);
+    for (const key of Object.keys(item)) {
+      if (!PATH_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+    }
+    const kind = own(item, 'kind');
+    if (!isPathKind(kind)) reject(`${at}.kind must be a known path kind`);
+    const pathWidth = own(item, 'width');
+    if (!inRange(pathWidth, MIN_PATH_WIDTH, MAX_PATH_WIDTH)) {
+      reject(`${at}.width must be a number from ${MIN_PATH_WIDTH} to ${MAX_PATH_WIDTH}`);
+    }
+    const rawPoints = own(item, 'points');
+    if (!Array.isArray(rawPoints)) reject(`${at}.points must be an array`);
+    if (rawPoints.length < MIN_PATH_POINTS || rawPoints.length > MAX_PATH_POINTS) {
+      reject(`${at}.points must have from ${MIN_PATH_POINTS} to ${MAX_PATH_POINTS} entries`);
+    }
+    const points: PlacedPath['points'] = [];
+    for (let j = 0; j < rawPoints.length; j++) {
+      const point: unknown = rawPoints[j];
+      const pat = `${at}.points[${j}]`;
+      if (!isPlainObject(point)) reject(`${pat} must be an object`);
+      for (const key of Object.keys(point)) {
+        if (!POINT_KEY_SET.has(key)) reject(`${pat} has an unknown key ${quoteKey(key)}`);
+      }
+      const x = own(point, 'x');
+      if (!inRange(x, 0, width)) reject(`${pat}.x must be a number from 0 to ${width}`);
+      const y = own(point, 'y');
+      if (!inRange(y, 0, height)) reject(`${pat}.y must be a number from 0 to ${height}`);
+      points.push({ x, y });
+    }
+    paths.push({ kind, width: pathWidth, points });
+  }
+  return paths;
+}
+
 function parseOrReject(text: string): MapProject {
   if (text.length > MAX_PROJECT_FILE_BYTES) reject(PROJECT_FILE_TOO_LARGE_REASON);
 
@@ -281,6 +339,7 @@ function parseOrReject(text: string): MapProject {
   }
 
   const symbols = parseSymbols(obj, width, height);
+  const paths = parsePaths(obj, width, height);
   for (const slot of SLOTS) {
     const items = own(obj, slot);
     if (!Array.isArray(items)) reject(`${slot} must be an array`);
@@ -308,7 +367,7 @@ function parseOrReject(text: string): MapProject {
     terrain,
     biome,
     symbols,
-    paths: [],
+    paths,
     labels: [],
     settings: { name },
   };

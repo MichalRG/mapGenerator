@@ -1,10 +1,11 @@
 import type { Point } from './coordinates';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
 import type { CellRect, MapProject } from './map-project';
+import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
 
 /**
- * One undo/redo history for terrain and biome strokes and symbol edits, capped together.
+ * One undo/redo history for terrain and biome strokes, symbol edits and path edits, capped together.
  * Pure TypeScript: no DOM, Angular or Konva.
  */
 
@@ -12,13 +13,20 @@ export type HistoryEntry =
   | { type: 'stroke'; patch: EditPatch }
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
   | { type: 'symbol-move'; index: number; from: Point; to: Point }
-  | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol };
+  | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
+  | { type: 'path-add'; index: number; path: PlacedPath }
+  | { type: 'path-delete'; index: number; path: PlacedPath }
+  | { type: 'path-edit'; index: number; before: PlacedPath; after: PlacedPath };
 
-/** What an undo or redo changed: a raster region, the symbols, or nothing (empty stack). */
-export type HistoryEffect = { type: 'region'; rect: CellRect } | { type: 'symbols' } | null;
+/** What an undo or redo changed: a raster region, the symbols, the paths, or nothing (empty stack). */
+export type HistoryEffect = { type: 'region'; rect: CellRect } | { type: 'symbols' } | { type: 'paths' } | null;
 
 function copySymbol(s: PlacedSymbol): PlacedSymbol {
   return { kind: s.kind, x: s.x, y: s.y, scale: s.scale };
+}
+
+function copyPath(p: PlacedPath): PlacedPath {
+  return { kind: p.kind, width: p.width, points: p.points.map((q) => ({ x: q.x, y: q.y })) };
 }
 
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
@@ -35,6 +43,16 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
         index: entry.index,
         from: { x: entry.from.x, y: entry.from.y },
         to: { x: entry.to.x, y: entry.to.y },
+      };
+    case 'path-add':
+    case 'path-delete':
+      return { type: entry.type, index: entry.index, path: copyPath(entry.path) };
+    case 'path-edit':
+      return {
+        type: 'path-edit',
+        index: entry.index,
+        before: copyPath(entry.before),
+        after: copyPath(entry.after),
       };
   }
 }
@@ -62,6 +80,20 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       }
       return { type: 'symbols' };
     }
+    case 'path-add':
+      if (direction === 'undo') project.paths.splice(entry.index, 1);
+      else project.paths.splice(entry.index, 0, copyPath(entry.path));
+      return { type: 'paths' };
+    case 'path-delete':
+      if (direction === 'undo') project.paths.splice(entry.index, 0, copyPath(entry.path));
+      else project.paths.splice(entry.index, 1);
+      return { type: 'paths' };
+    case 'path-edit':
+      // Replaced with a fresh copy, never changed in place, so no caller-held object is touched.
+      if (entry.index < project.paths.length) {
+        project.paths[entry.index] = copyPath(direction === 'undo' ? entry.before : entry.after);
+      }
+      return { type: 'paths' };
   }
 }
 
