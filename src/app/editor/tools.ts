@@ -18,12 +18,15 @@ export type ToolId =
   | 'erase-symbol'
   | 'draw-path'
   | 'select-path'
-  | 'erase-path';
+  | 'erase-path'
+  | 'add-label'
+  | 'select-label'
+  | 'erase-label';
 
 export interface ToolDef {
   id: ToolId;
   label: string;
-  group: 'view' | 'terrain' | 'biome' | 'symbol' | 'path';
+  group: 'view' | 'terrain' | 'biome' | 'symbol' | 'path' | 'label';
   brush: Brush | null;
 }
 
@@ -76,8 +79,15 @@ export const PATH_TOOLS: readonly ToolDef[] = [
   { id: 'erase-path', label: 'Erase path', group: 'path', brush: null },
 ];
 
+/** Label tools (S4b2a), kept apart from the other groups; the Toolbar shows them from S4b2b. */
+export const LABEL_TOOLS: readonly ToolDef[] = [
+  { id: 'add-label', label: 'Add label', group: 'label', brush: null },
+  { id: 'select-label', label: 'Select label', group: 'label', brush: null },
+  { id: 'erase-label', label: 'Erase label', group: 'label', brush: null },
+];
+
 /**
- * Every selectable tool: TOOLS, then SYMBOL_TOOLS, then PATH_TOOLS. The store and the toolbar both use this list,
+ * Every selectable tool: TOOLS, then SYMBOL_TOOLS, PATH_TOOLS and LABEL_TOOLS. The store and the toolbar both use this list,
  * so they cannot drift apart. Look ids up with find, never through an object index.
  */
-export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS];
+export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...LABEL_TOOLS];
