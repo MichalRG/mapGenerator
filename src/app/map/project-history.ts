@@ -20,7 +20,36 @@ export type HistoryEntry =
   | { type: 'path-edit'; index: number; before: PlacedPath; after: PlacedPath }
   | { type: 'label-add'; index: number; label: PlacedLabel }
   | { type: 'label-delete'; index: number; label: PlacedLabel }
-  | { type: 'label-edit'; index: number; before: PlacedLabel; after: PlacedLabel };
+  | { type: 'label-edit'; index: number; before: PlacedLabel; after: PlacedLabel }
+  | GenerateHistoryEntry;
+
+/**
+ * One landmass generation: the packed cells ((terrain << 3) | biome, one byte per cell) before and
+ * after it, and the decorations it inserted at insertIndex. Costs 2 bytes per cell.
+ */
+export interface GenerateHistoryEntry {
+  type: 'generate';
+  before: Uint8Array;
+  after: Uint8Array;
+  insertIndex: number;
+  symbols: PlacedSymbol[];
+}
+
+/** The effect of undoing or redoing a generation: the full-map rect, and whether symbols changed. */
+export interface GenerateHistoryEffect {
+  type: 'generate';
+  rect: CellRect;
+  symbols: boolean;
+}
+
+/** Packs each cell as (terrain << 3) | biome into a fresh array. */
+export function packCells(terrain: Uint8Array, biome: Uint8Array): Uint8Array {
+  const packed = new Uint8Array(terrain.length);
+  for (let i = 0; i < packed.length; i++) {
+    packed[i] = ((terrain[i] & 7) << 3) | (biome[i] & 7);
+  }
+  return packed;
+}
 
 /** What an undo or redo changed: a raster region, the symbols, the paths, the labels, or nothing (empty stack). */
 export type HistoryEffect =
@@ -28,6 +57,7 @@ export type HistoryEffect =
   | { type: 'symbols' }
   | { type: 'paths' }
   | { type: 'labels' }
+  | GenerateHistoryEffect
   | null;
 
 function copySymbol(s: PlacedSymbol): PlacedSymbol {
@@ -88,6 +118,14 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
         before: copyLabel(entry.before),
         after: copyLabel(entry.after),
       };
+    case 'generate':
+      return {
+        type: 'generate',
+        before: entry.before.slice(),
+        after: entry.after.slice(),
+        insertIndex: entry.insertIndex,
+        symbols: entry.symbols.map(copySymbol),
+      };
   }
 }
 
@@ -142,6 +180,25 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         project.labels[entry.index] = copyLabel(direction === 'undo' ? entry.before : entry.after);
       }
       return { type: 'labels' };
+    case 'generate': {
+      const packed = direction === 'undo' ? entry.before : entry.after;
+      if (packed.length === project.terrain.length && packed.length === project.biome.length) {
+        for (let i = 0; i < packed.length; i++) {
+          const v = packed[i];
+          project.terrain[i] = v >> 3;
+          project.biome[i] = v & 7;
+        }
+      }
+      if (entry.symbols.length > 0) {
+        if (direction === 'undo') project.symbols.splice(entry.insertIndex, entry.symbols.length);
+        else project.symbols.splice(entry.insertIndex, 0, ...entry.symbols.map(copySymbol));
+      }
+      return {
+        type: 'generate',
+        rect: { minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 },
+        symbols: entry.symbols.length > 0,
+      };
+    }
   }
 }
 
