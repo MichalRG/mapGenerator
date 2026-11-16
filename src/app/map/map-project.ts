@@ -1,4 +1,5 @@
 import { BiomeCode, TerrainCode } from './catalog';
+import type { PlacedLabel } from './labels';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
 
@@ -24,7 +25,7 @@ export interface MapProject {
   biome: Uint8Array;
   symbols: PlacedSymbol[];
   paths: PlacedPath[];
-  labels: unknown[];
+  labels: PlacedLabel[];
   settings: MapSettings;
 }
 

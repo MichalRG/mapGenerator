@@ -1,4 +1,16 @@
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
+import {
+  MAX_LABELS,
+  MAX_LABEL_LETTER_SPACING,
+  MAX_LABEL_SIZE,
+  MAX_LABEL_TEXT_LENGTH,
+  MIN_LABEL_LETTER_SPACING,
+  MIN_LABEL_SIZE,
+  isLabelColor,
+  isLabelFont,
+  isLabelText,
+  type PlacedLabel,
+} from './labels';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject } from './map-project';
 import {
   MAX_PATHS,
@@ -42,11 +54,22 @@ const FILE_KEYS = [
   'settings',
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
-// Slots that must still be empty arrays in this version; symbols and paths have their own parsers.
-const SLOTS = ['labels'] as const;
 const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'x', 'y', 'scale']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
+// letterSpacing is optional when reading (absent means 0) and always written.
+const LABEL_KEY_SET: ReadonlySet<string> = new Set([
+  'text',
+  'x',
+  'y',
+  'size',
+  'font',
+  'bold',
+  'italic',
+  'color',
+  'halo',
+  'letterSpacing',
+]);
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const PAD = 61; // '='
@@ -162,7 +185,18 @@ export function serializeProject(project: MapProject): string {
       width: p.width,
       points: p.points.map((q) => ({ x: q.x, y: q.y })),
     })),
-    labels: [...project.labels],
+    labels: project.labels.map((l) => ({
+      text: l.text,
+      x: l.x,
+      y: l.y,
+      size: l.size,
+      font: l.font,
+      bold: l.bold,
+      italic: l.italic,
+      color: l.color,
+      halo: l.halo,
+      letterSpacing: l.letterSpacing,
+    })),
     settings: { name: project.settings.name },
   };
   return JSON.stringify(file);
@@ -287,6 +321,54 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number)
   return paths;
 }
 
+/** Validates the untrusted labels slot and rebuilds every entry from validated primitives. */
+function parseLabels(obj: Record<string, unknown>, width: number, height: number): PlacedLabel[] {
+  const items = own(obj, 'labels');
+  if (!Array.isArray(items)) reject('labels must be an array');
+  if (items.length > MAX_LABELS) reject(`labels must have at most ${MAX_LABELS} entries`);
+  const labels: PlacedLabel[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const item: unknown = items[i];
+    const at = `labels[${i}]`;
+    if (!isPlainObject(item)) reject(`${at} must be an object`);
+    for (const key of Object.keys(item)) {
+      if (!LABEL_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+    }
+    const text = own(item, 'text');
+    if (!isLabelText(text)) {
+      reject(`${at}.text must be a non-blank single line of at most ${MAX_LABEL_TEXT_LENGTH} characters`);
+    }
+    const x = own(item, 'x');
+    if (!inRange(x, 0, width)) reject(`${at}.x must be a number from 0 to ${width}`);
+    const y = own(item, 'y');
+    if (!inRange(y, 0, height)) reject(`${at}.y must be a number from 0 to ${height}`);
+    const size = own(item, 'size');
+    if (!inRange(size, MIN_LABEL_SIZE, MAX_LABEL_SIZE)) {
+      reject(`${at}.size must be a number from ${MIN_LABEL_SIZE} to ${MAX_LABEL_SIZE}`);
+    }
+    const font = own(item, 'font');
+    if (!isLabelFont(font)) reject(`${at}.font must be a known label font`);
+    const bold = own(item, 'bold');
+    if (typeof bold !== 'boolean') reject(`${at}.bold must be a boolean`);
+    const italic = own(item, 'italic');
+    if (typeof italic !== 'boolean') reject(`${at}.italic must be a boolean`);
+    const color = own(item, 'color');
+    if (!isLabelColor(color)) reject(`${at}.color must be a known label color`);
+    const halo = own(item, 'halo');
+    if (typeof halo !== 'boolean') reject(`${at}.halo must be a boolean`);
+    // JSON has no undefined, so undefined here means the optional key is absent.
+    const rawSpacing = own(item, 'letterSpacing');
+    const letterSpacing = rawSpacing === undefined ? 0 : rawSpacing;
+    if (!inRange(letterSpacing, MIN_LABEL_LETTER_SPACING, MAX_LABEL_LETTER_SPACING)) {
+      reject(
+        `${at}.letterSpacing must be a number from ${MIN_LABEL_LETTER_SPACING} to ${MAX_LABEL_LETTER_SPACING}`,
+      );
+    }
+    labels.push({ text, x, y, size, font, bold, italic, color, halo, letterSpacing });
+  }
+  return labels;
+}
+
 function parseOrReject(text: string): MapProject {
   if (text.length > MAX_PROJECT_FILE_BYTES) reject(PROJECT_FILE_TOO_LARGE_REASON);
 
@@ -340,11 +422,7 @@ function parseOrReject(text: string): MapProject {
 
   const symbols = parseSymbols(obj, width, height);
   const paths = parsePaths(obj, width, height);
-  for (const slot of SLOTS) {
-    const items = own(obj, slot);
-    if (!Array.isArray(items)) reject(`${slot} must be an array`);
-    if (items.length > 0) reject(`${slot} are not supported by this version`);
-  }
+  const labels = parseLabels(obj, width, height);
 
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
@@ -368,7 +446,7 @@ function parseOrReject(text: string): MapProject {
     biome,
     symbols,
     paths,
-    labels: [],
+    labels,
     settings: { name },
   };
 }
