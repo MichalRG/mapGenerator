@@ -22,7 +22,13 @@ export class MapEditor {
     if (action === null) {
       // Each key is prevented only when the store reports that it actually did something.
       if (isSymbolDeleteKey(e)) {
-        if (this.store.deleteSelectedSymbol() || this.store.deleteSelectedPath()) e.preventDefault();
+        if (
+          this.store.deleteSelectedSymbol() ||
+          this.store.deleteSelectedPath() ||
+          this.store.deleteSelectedLabel()
+        ) {
+          e.preventDefault();
+        }
         return;
       }
       if (isPathFinishKey(e)) {
