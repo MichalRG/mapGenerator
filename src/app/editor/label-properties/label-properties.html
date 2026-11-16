@@ -1,0 +1,65 @@
+<div class="field text">
+  <label for="label-text">Label text</label>
+  <input
+    id="label-text"
+    type="text"
+    [attr.maxlength]="maxTextLength"
+    [value]="store.labelText()"
+    (keydown.enter)="onTextEnter($event)"
+    (keydown.escape)="revertText($event)"
+    (blur)="onTextBlur($event)"
+  />
+</div>
+<div class="field">
+  <label for="label-size">Size</label>
+  <input
+    id="label-size"
+    type="number"
+    [attr.min]="minSize"
+    [attr.max]="maxSize"
+    [attr.step]="sizeStep"
+    [value]="store.labelSize()"
+    (change)="onSize($event)"
+  />
+</div>
+<div class="field">
+  <label for="label-font">Font</label>
+  <select id="label-font" (change)="onFont($event)">
+    @for (f of fonts; track f.id) {
+      <option [value]="f.id" [selected]="store.labelFont() === f.id">{{ f.label }}</option>
+    }
+  </select>
+</div>
+<div class="field">
+  <label for="label-bold">Bold</label>
+  <input id="label-bold" type="checkbox" [checked]="store.labelBold()" (change)="onBold($event)" />
+</div>
+<div class="field">
+  <label for="label-italic">Italic</label>
+  <input id="label-italic" type="checkbox" [checked]="store.labelItalic()" (change)="onItalic($event)" />
+</div>
+<div class="field">
+  <label for="label-color">Colour</label>
+  <select id="label-color" (change)="onColor($event)">
+    @for (c of colors; track c.id) {
+      <option [value]="c.id" [selected]="store.labelColor() === c.id">{{ c.label }}</option>
+    }
+  </select>
+</div>
+<div class="field">
+  <label for="label-halo">Halo</label>
+  <input id="label-halo" type="checkbox" [checked]="store.labelHalo()" (change)="onHalo($event)" />
+</div>
+<div class="field">
+  <label for="label-letter-spacing">Letter spacing</label>
+  <input
+    id="label-letter-spacing"
+    type="number"
+    [attr.min]="minSpacing"
+    [attr.max]="maxSpacing"
+    [attr.step]="spacingStep"
+    [value]="store.labelLetterSpacing()"
+    (change)="onLetterSpacing($event)"
+  />
+</div>
+<p role="status" data-testid="label-message" class="message">{{ store.labelMessage() }}</p>

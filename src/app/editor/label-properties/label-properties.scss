@@ -1,0 +1,35 @@
+@use '../properties-fields' as fields;
+
+:host {
+  display: block;
+}
+
+// The same field rules as the Toolbar's Properties controls, from one shared partial.
+@include fields.field-layout;
+
+// The text field takes the full panel width under its label.
+.text {
+  flex-wrap: wrap;
+}
+
+@include fields.field-controls;
+
+.text input {
+  width: 100%;
+}
+
+input[type='checkbox'] {
+  width: auto;
+}
+
+// The status line stays rendered while empty, so screen readers keep it as a live region and
+// announce a message added later; only its spacing collapses.
+.message {
+  margin: 0.5rem 0 0;
+  color: #ffcf8f;
+  font-size: 0.75rem;
+}
+
+.message:empty {
+  margin: 0;
+}

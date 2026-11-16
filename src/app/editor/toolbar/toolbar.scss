@@ -1,3 +1,5 @@
+@use '../properties-fields' as fields;
+
 // The host disappears from layout so the menu bar and both asides become MapEditor grid items.
 :host {
   display: contents;
@@ -77,17 +79,7 @@
   border-left: 1px solid #1a1a1a;
 }
 
-.field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-// Spaces only stacked fields (Path kind above Path width); a lone Brush size field keeps its layout.
-.field + .field {
-  margin-top: 0.5rem;
-}
+@include fields.field-layout;
 
 button {
   padding: 0.25rem 0.5rem;
@@ -122,21 +114,7 @@ button:disabled {
   background: #356c9e;
 }
 
-input,
-select {
-  width: 4.5rem;
-  padding: 0.125rem 0.25rem;
-  border: 1px solid #4a4a4a;
-  border-radius: 4px;
-  background: #1f1f1f;
-  color: inherit;
-}
-
-// Wide enough for the longest Path kind option ('Sea route') plus the dropdown arrow.
-select {
-  width: auto;
-  min-width: 6rem;
-}
+@include fields.field-controls;
 
 .scale {
   display: flex;

@@ -1,0 +1,121 @@
+import { Component, inject } from '@angular/core';
+import {
+  LABEL_COLOR_CATALOG,
+  LABEL_FONT_CATALOG,
+  LABEL_LETTER_SPACING_STEP,
+  LABEL_SIZE_STEP,
+  MAX_LABEL_LETTER_SPACING,
+  MAX_LABEL_SIZE,
+  MAX_LABEL_TEXT_LENGTH,
+  MIN_LABEL_LETTER_SPACING,
+  MIN_LABEL_SIZE,
+} from '../../map/labels';
+import { EditorStore } from '../editor-store';
+
+/**
+ * The label controls of the Properties panel. The Toolbar renders this only while a label tool is
+ * active. Every control shows the store signals; with a label selected a commit edits that label as
+ * one undo step, otherwise it sets the text and style for new labels.
+ *
+ * Every handler writes the store value back to the element: a rejected or no-op commit leaves the
+ * signal unchanged, so Angular would not rewrite the DOM itself.
+ */
+@Component({
+  selector: 'app-label-properties',
+  templateUrl: './label-properties.html',
+  styleUrl: './label-properties.scss',
+})
+export class LabelProperties {
+  readonly store = inject(EditorStore);
+  readonly fonts = LABEL_FONT_CATALOG;
+  readonly colors = LABEL_COLOR_CATALOG;
+  readonly maxTextLength = MAX_LABEL_TEXT_LENGTH;
+  readonly minSize = MIN_LABEL_SIZE;
+  readonly maxSize = MAX_LABEL_SIZE;
+  readonly sizeStep = LABEL_SIZE_STEP;
+  readonly minSpacing = MIN_LABEL_LETTER_SPACING;
+  readonly maxSpacing = MAX_LABEL_LETTER_SPACING;
+  readonly spacingStep = LABEL_LETTER_SPACING_STEP;
+
+  /**
+   * Enter commits the text; typing alone never does. Enter then blur re-commits a no-op. An Enter
+   * that confirms an IME composition (CJK input and similar) belongs to the composition, so it does
+   * not commit a half-composed value.
+   */
+  onTextEnter(event: Event): void {
+    if (isImeKey(event)) return;
+    this.commitText(event);
+  }
+
+  /**
+   * Leaving the field commits the text. When the whole browser window loses focus (for example on
+   * alt-tab) the field stays the document's active element, so nothing is committed then: the
+   * edit stays pending in the field, which gets focus back with the window, and the next Enter,
+   * blur or canvas press commits it.
+   */
+  onTextBlur(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input.ownerDocument.activeElement === input) return;
+    this.commitText(event);
+  }
+
+  /** Escape drops the pending edit and commits nothing; an Escape that cancels an IME composition is left alone. */
+  revertText(event: Event): void {
+    if (isImeKey(event)) return;
+    (event.target as HTMLInputElement).value = this.store.labelText();
+  }
+
+  private commitText(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelText(input.value);
+    input.value = this.store.labelText();
+  }
+
+  onSize(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelSize(input.value);
+    input.value = String(this.store.labelSize());
+  }
+
+  onLetterSpacing(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelLetterSpacing(input.value);
+    input.value = String(this.store.labelLetterSpacing());
+  }
+
+  onFont(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setLabelFont(select.value);
+    select.value = this.store.labelFont();
+  }
+
+  onColor(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setLabelColor(select.value);
+    select.value = this.store.labelColor();
+  }
+
+  onBold(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelBold(input.checked);
+    input.checked = this.store.labelBold();
+  }
+
+  onItalic(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelItalic(input.checked);
+    input.checked = this.store.labelItalic();
+  }
+
+  onHalo(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelHalo(input.checked);
+    input.checked = this.store.labelHalo();
+  }
+}
+
+/** A key event that is part of an IME composition (keyCode 229 covers browsers that clear isComposing early). */
+function isImeKey(event: Event): boolean {
+  const e = event as KeyboardEvent;
+  return e.isComposing === true || e.keyCode === 229;
+}

@@ -11,6 +11,7 @@ import { PATH_CATALOG } from '../../map/paths';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
+import { LabelProperties } from '../label-properties/label-properties';
 import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
 import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
@@ -45,6 +46,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 
 @Component({
   selector: 'app-toolbar',
+  imports: [LabelProperties],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss'
 })
@@ -56,6 +58,7 @@ export class Toolbar {
     group('Biomes', 'biome'),
     group('Symbols', 'symbol'),
     group('Paths', 'path'),
+    group('Labels', 'label'),
   ];
   /** Path kinds for the Path kind select, in catalog order. */
   readonly pathKinds = PATH_CATALOG;
@@ -68,6 +71,8 @@ export class Toolbar {
     const group = this.store.activeTool().group;
     return group === 'terrain' || group === 'biome';
   });
+  /** The label controls show for all three label tools, and only for them. */
+  readonly labelToolActive = computed(() => this.store.activeTool().group === 'label');
   /** Symbol scale and the palette show only for Place symbol. */
   readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
 

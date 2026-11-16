@@ -1,0 +1,36 @@
+// Shared Properties-panel field styles. Emulated encapsulation scopes each component's rules,
+// so the Toolbar and LabelProperties stylesheets both include these mixins instead of copying them.
+
+// A label and its control on one row.
+@mixin field-layout {
+  .field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  // Spaces only stacked fields (Path kind above Path width); a lone Brush size field keeps its layout.
+  .field + .field {
+    margin-top: 0.5rem;
+  }
+}
+
+// The number, text and select inputs.
+@mixin field-controls {
+  input,
+  select {
+    width: 4.5rem;
+    padding: 0.125rem 0.25rem;
+    border: 1px solid #4a4a4a;
+    border-radius: 4px;
+    background: #1f1f1f;
+    color: inherit;
+  }
+
+  // Wide enough for the longest Path kind option ('Sea route') plus the dropdown arrow.
+  select {
+    width: auto;
+    min-width: 6rem;
+  }
+}
