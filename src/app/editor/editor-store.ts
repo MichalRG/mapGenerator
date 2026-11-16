@@ -79,6 +79,12 @@ export interface PathEditing {
   readonly pathsChanged: Observable<void>;
 }
 
+/** Label change streams. S4b1 has no label operations; S4b2 adds the label edits that use them. */
+export interface LabelStreams {
+  /** Emits after a labels history effect (undo or redo of a label entry). */
+  readonly labelsChanged: Observable<void>;
+}
+
 function copyPoints(points: readonly Point[]): Point[] {
   return points.map((q) => ({ x: q.x, y: q.y }));
 }
@@ -97,7 +103,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
-export class EditorStore implements PathEditing {
+export class EditorStore implements PathEditing, LabelStreams {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
@@ -145,6 +151,8 @@ export class EditorStore implements PathEditing {
 
   private readonly pathsSubject = new Subject<void>();
   readonly pathsChanged: Observable<void> = this.pathsSubject.asObservable();
+  private readonly labelsSubject = new Subject<void>();
+  readonly labelsChanged: Observable<void> = this.labelsSubject.asObservable();
   private readonly activePathKindState = signal<PathKind>(DEFAULT_PATH_KIND);
   readonly activePathKind = this.activePathKindState.asReadonly();
   private readonly pathWidthState = signal(DEFAULT_PATH_WIDTH);
@@ -597,6 +605,9 @@ export class EditorStore implements PathEditing {
         return;
       case 'paths':
         this.pathsSubject.next();
+        return;
+      case 'labels':
+        this.labelsSubject.next();
         return;
     }
   }

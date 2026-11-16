@@ -77,24 +77,29 @@ The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
 These modules are pure TypeScript with no Angular, Konva or DOM dependency. All were added in S1a
 except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.ts` and
 `symbol-render.ts` (S3a), `project-history.ts` (S3b), and `paths.ts`, `path-geometry.ts` and
-`path-render.ts` (S4a1).
+`path-render.ts` (S4a1), and `labels.ts`, `label-geometry.ts` and
+`label-render.ts` (S4b1).
 
 | Path | What it does | Status |
 | --- | --- | --- |
 | `src/app/map/catalog.ts` | Terrain codes (Sea, Water, Land) and biome codes (None, Grass/Plains, Sand/Desert, Rocks, Forest, Snow, Swamp, Hills), with ids, labels and colours. | active (used by `tools.ts`, the toolbar colour swatches and the renderer) |
-| `src/app/map/map-project.ts` | Versioned map project model: terrain and biome rasters, a typed `symbols` slot of `PlacedSymbol` `{kind, x, y, scale}` entries (empty in a new map), a typed `paths` slot of `PlacedPath` `{kind, width, points}` entries (empty in a new map), a still-empty `labels` slot and settings; `createMapProject`, `CellRect`, `unionRect`. | active (used by `editor-store.ts`; symbols and paths are edited in the UI) |
+| `src/app/map/map-project.ts` | Versioned map project model: terrain and biome rasters, a typed `symbols` slot of `PlacedSymbol` `{kind, x, y, scale}` entries (empty in a new map), a typed `paths` slot of `PlacedPath` `{kind, width, points}` entries (empty in a new map), a typed `labels` slot of `PlacedLabel` `{text, x, y, size, font, bold, italic, color, halo, letterSpacing}` entries (S4b1; empty in a new map) and settings; `createMapProject`, `CellRect`, `unionRect`. | active (used by `editor-store.ts`; symbols and paths are edited in the UI) |
 | `src/app/map/coordinates.ts` | Map coordinate system (top-left origin) and pan/zoom math: screen↔map conversion, zoom clamping, zoom at cursor, fit to view, cell index, coordinate readout text. | active (used by `editor-store.ts` and `map-canvas.ts`) |
 | `src/app/map/brush.ts` | Brush types, brush radius normalization, paint rules and gap-free stroke rasterization clipped to the map. | active (used by `editor-store.ts`) |
 | `src/app/map/history.ts` | Per-stroke diff recording (`StrokeRecorder`, `EditPatch`, `applyPatch`) and the stroke-only `EditHistory`. | active (`StrokeRecorder` used by `editor-store.ts`, `applyPatch` by `project-history.ts`) |
-| `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100) for stroke entries, symbol add, move and delete entries and (S4a1) path add, delete and edit entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region, a symbols change or a paths change). Entries hold deep copies; undoing or redoing a path edit replaces the path with a fresh copy. | active for strokes, symbols and paths (used by `editor-store.ts`, which routes each effect to `regionChanged`, `symbolsChanged` or `pathsChanged`) |
+| `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100) for stroke entries, symbol add, move and delete entries, (S4a1) path add, delete and edit entries and (S4b1) label add, delete and edit entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region, a symbols change, a paths change or a labels change). Entries hold deep copies; undoing or redoing a path or label edit replaces the element with a fresh copy. | active for strokes, symbols and paths (used by `editor-store.ts`, which routes each effect to `regionChanged`, `symbolsChanged`, `pathsChanged` or (S4b1) `labelsChanged`, declared in the exported `LabelStreams` interface); label entries are implemented, not yet activated in the UI (S4b2 activates them) |
 | `src/app/map/raster-renderer.ts` | Raster colour renderer that writes cell colours into a pixel buffer, with dirty-region updates; `renderMapImage` (S2b) renders the whole map at 1 pixel per map unit with sharp 4 × 4 cells for PNG export. | active (used by `map-canvas.ts` and `png-export.ts`) |
-| `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols and paths, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`; paths drawn in the editor are saved and opened) |
+| `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols, paths and (S4b1) labels, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`; paths drawn in the editor are saved and opened) |
 | `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`, `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | active (used by `editor-store.ts`, `toolbar.ts`, `map-canvas.ts` and `project-file.ts`) |
 | `src/app/map/symbol-art.ts` | Original ink-outline and flat-colour vector artwork for every catalog kind, as pure path data in a 64 × 64 design box (`PathCommand`, `SymbolShape`, `SymbolArt`, `INK`). | active (through `SYMBOL_CATALOG`) |
 | `src/app/map/symbol-render.ts` | Shared canvas drawing (`drawSymbol`, `drawSymbols`, no Path2D or images) and palette thumbnail path data (`symbolThumbnail`, `SYMBOL_VIEWBOX`). | active (`drawSymbols` used by `map-canvas.ts` and `png-export.ts`, `symbolThumbnail` by `toolbar.ts`) |
+| `src/app/map/numeric-input.ts` | `parseNumericInput`: the one rule for numeric editor input (a finite number or a non-blank numeric string, otherwise null so the previous value is kept), shared by `normalizeSymbolScale`, `normalizePathWidth`, `normalizeLabelSize` and `normalizeLabelLetterSpacing`. | active (used by `symbols.ts` and `paths.ts`; `labels.ts` uses it too, not yet activated in the UI) |
 | `src/app/map/paths.ts` | Path model and constants (`PlacedPath` `{kind, width, points}`, `PathKind` and `PATH_KINDS` river, road, sea-route, `DEFAULT_PATH_KIND` river, width 1–32 default 4 step 1, 2–500 points per path, `MAX_PATHS` 2000, hit tolerance 6 px, handle radius 8 px, draft point spacing 4 px, `RIVER_SOURCE_WIDTH_RATIO` 0.4), the frozen `PATH_CATALOG` (River, Road, Sea route), prototype-safe `pathEntry` and `isPathKind`, and `normalizePathWidth`. | active (used by `editor-store.ts`, `toolbar.ts`, `project-file.ts`, `project-history.ts` and `path-render.ts`) |
 | `src/app/map/path-geometry.ts` | Curve geometry: uniform Catmull-Rom through the control points as cubic Bezier segments (`pathSegments`, `CubicSegment`), sampling (`samplePath`, `PATH_SAMPLES_PER_SEGMENT` 16), `distanceToPath`, `hitTestPath` (topmost path within width / 2 plus 6 screen pixels) and `hitTestHandle` (nearest control point within 8 screen pixels, ties to the later point). | active (`hitTestPath` and `hitTestHandle` used by `editor-store.ts`, `samplePath` by `map-canvas.ts` and `path-render.ts`) |
 | `src/app/map/path-render.ts` | Shared flat-colour path drawing (`drawPath`, `drawPaths`, `PathContext`, no Path2D): rivers in `RIVER_COLOR` blue, widening from 0.4 × width at the first point (the source) to the full width at the last; roads as solid `ROAD_COLOR` dark ink; sea routes dashed (`seaRouteDash`) in `SEA_ROUTE_COLOR`. | active (`drawPaths` used by `map-canvas.ts` and `png-export.ts`) |
+| `src/app/map/labels.ts` | Label model and constants (S4b1): `PlacedLabel`, `LabelFont` and `LABEL_FONTS` (`serif`, `sans`), `LabelColor` and `LABEL_COLORS` (`ink`, `sepia`, `red`, `blue`, `green`, `white`), the frozen `LABEL_FONT_CATALOG` (system font stacks only) and `LABEL_COLOR_CATALOG` (fill and halo colours), prototype-safe `labelFontEntry`, `isLabelFont`, `labelColorEntry`, `isLabelColor`, `isLabelText`, `normalizeLabelText`, `normalizeLabelSize`, `normalizeLabelLetterSpacing` and `labelCssFont`. | implemented, not yet activated in the UI (S4b2 activates them); used by `project-file.ts` |
+| `src/app/map/label-geometry.ts` | Approximate label boxes without DOM measuring (`labelBounds`, centred on the anchor, height = size × `LABEL_LINE_HEIGHT` 1.2, width estimated per character from size, font, bold and letter spacing) and `hitTestLabel` (topmost label whose box, grown by 4 screen pixels, contains the point). | implemented, not yet activated in the UI (S4b2 activates them) |
+| `src/app/map/label-render.ts` | Shared label drawing (`drawLabel`, `drawLabels`, `LabelContext`): centred text with `fillText`, plus a round-joined `strokeText` halo (line width 0.16 × size, at least 1) when the halo is on, and canvas `letterSpacing` in pixels. | implemented, not yet activated in the UI (S4b2 activates them); `drawLabels` used by `png-export.ts` |
 | `src/app/editor/shortcuts.ts` | Undo/redo keyboard shortcut mapping, `isSymbolDeleteKey` (Delete/Backspace without Ctrl, Meta or Alt) and (S4a2) `isPathFinishKey` (Enter) and `isPathCancelKey` (Escape), all ignoring keys typed into form fields. | active (used by `map-editor.ts` and `space-pan.ts`) |
 | `src/app/editor/space-pan.ts` | Space-as-pan-modifier state: decides pan or paint on pointer down, and whether to cancel the Space key default so a focused button is not pressed after a Space+drag. | active (used by `map-canvas.ts`) |
 
@@ -102,11 +107,12 @@ Key constants:
 
 - `CELL_SIZE` = 4 map units per raster cell, so a 2048 × 2048 map is a 512 × 512 grid.
 - Default map size 2048 × 2048; maximum dimension 8192.
-- `MAX_HISTORY` = 100 undo steps, shared by strokes, symbol edits and path edits.
+- `MAX_HISTORY` = 100 undo steps, shared by strokes, symbol edits, path edits and label edits.
 - Brush radius 4–256 map units, default 32.
 - Zoom 0.05–16, step 1.25.
 - Symbol design box 64 map units at scale 1; symbol scale 0.25–4, default 1, step 0.05; at most 10000 symbols per project.
 - Path width 1–32 map units, default 4, step 1; 2–500 control points per path; at most 2000 paths per project.
+- Labels (S4b1): text 1–100 characters on one line; size 8–256 map units, default 32, step 1; letter spacing 0–64 map units, default 0, step 1; at most 2000 labels per project; hit tolerance 4 screen pixels; defaults serif font, ink colour, halo on, not bold, not italic.
 
 Paint rules:
 
@@ -161,8 +167,30 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
 - Path editing defaults (S4a2): file points lie within 0..`width` and 0..`height`, and dragged points
   and dragged paths are clamped into the map; finishing a draft never selects the new path; Save and
   Export PNG ignore an unfinished draft.
-- `labels` is an array and must still be empty in this version (S4b will define its contents):
-  `labels must be an array`, `labels are not supported by this version`.
+- `labels` (S4b1) is an array of at most 2000 labels, drawn in array order (later entries on top).
+  Each entry has exactly the keys `text`, `x`, `y`, `size`, `font`, `bold`, `italic`, `color` and
+  `halo`, plus an optional `letterSpacing` (read as 0 when absent; Save always writes it). `text` is
+  1–100 UTF-16 code units, not blank, with no control characters (U+0000–U+001F, U+007F–U+009F) and no
+  line or paragraph separator (U+2028, U+2029), so it is a single line; `x` is a number from 0 to
+  `width` and `y` from 0 to `height` (the text centre in map units); `size` is a number from 8 to 256
+  (fractional values are kept exactly); `font` is `serif` or `sans`; `color` is one of `ink`
+  (`#2b2118`), `sepia` (`#704214`), `red` (`#9b2226`), `blue` (`#1d3f6e`), `green` (`#2d5a27`) or
+  `white` (`#ffffff`), stored by id; the dark colours have a parchment halo (`#f4ecd8`) and white an ink
+  halo; `bold`, `italic` and `halo` are booleans; `letterSpacing` is a number from 0 to 64 (kept
+  exactly). Labels are checked after the paths and before the settings, in order, and the first
+  problem is reported: `labels must be an array`, `labels must have at most 2000 entries`, then for
+  label *i* `labels[i] must be an object`, `labels[i] has an unknown key "…"`,
+  `labels[i].text must be a non-blank single line of at most 100 characters`,
+  `labels[i].x must be a number from 0 to <width>`, `labels[i].y must be a number from 0 to <height>`,
+  `labels[i].size must be a number from 8 to 256`, `labels[i].font must be a known label font`,
+  `labels[i].bold must be a boolean`, `labels[i].italic must be a boolean`,
+  `labels[i].color must be a known label color`, `labels[i].halo must be a boolean` and
+  `labels[i].letterSpacing must be a number from 0 to 64`. Save writes each label with exactly the ten
+  keys in that order. Files saved earlier with an empty `labels` array stay valid and the file version
+  stays 1; builds before S4b1 reject files that contain labels.
+- Labels in S4b1: Save and Open already carry labels and Export PNG draws them, but the editor canvas
+  does not show them and they cannot be added or edited until S4b2. Only hand-edited files can contain
+  labels for now.
 - `settings` is exactly `{ "name": ... }`, a string of at most 200 characters.
 - Unknown top-level keys and unknown `settings` keys are rejected, and so are files larger than 16 MiB.
 - Open validates everything before changing anything. A rejected file shows the error message and
@@ -176,7 +204,9 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
   after the terrain and below the symbols, in array order at 1 pixel per map unit; if they cannot be
   drawn, the message ends with `the paths could not be drawn.` and no symbols are drawn. The symbols
   are then drawn on top in placement order; if they cannot be drawn, the message ends with
-  `the symbols could not be drawn.`
+  `the symbols could not be drawn.` The labels (S4b1) are drawn last, on top of the paths and the
+  symbols, in array order; if they cannot be drawn, the message ends with
+  `the labels could not be drawn.`
 
 ## Symbols
 
@@ -234,6 +264,6 @@ and does not finish the draft.
 
 | Slice | Feature | Status |
 | --- | --- | --- |
-| S4b | Labels | not yet activated |
+| S4b | Labels | S4b1 implemented (model, geometry, drawing, history entries, `labelsChanged`, project files and PNG export); S4b2 activates label editing in the UI (tools, Properties controls, keyboard and the canvas label layer) |
 | S5 | Landmass generation (continents and islands) | not yet activated |
 | S5 | Coastline rendering | not yet activated |

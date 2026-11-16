@@ -1,11 +1,12 @@
 import type { Point } from './coordinates';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
+import type { PlacedLabel } from './labels';
 import type { CellRect, MapProject } from './map-project';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
 
 /**
- * One undo/redo history for terrain and biome strokes, symbol edits and path edits, capped together.
+ * One undo/redo history for terrain and biome strokes, symbol, path and label edits, capped together.
  * Pure TypeScript: no DOM, Angular or Konva.
  */
 
@@ -16,10 +17,18 @@ export type HistoryEntry =
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
   | { type: 'path-add'; index: number; path: PlacedPath }
   | { type: 'path-delete'; index: number; path: PlacedPath }
-  | { type: 'path-edit'; index: number; before: PlacedPath; after: PlacedPath };
+  | { type: 'path-edit'; index: number; before: PlacedPath; after: PlacedPath }
+  | { type: 'label-add'; index: number; label: PlacedLabel }
+  | { type: 'label-delete'; index: number; label: PlacedLabel }
+  | { type: 'label-edit'; index: number; before: PlacedLabel; after: PlacedLabel };
 
-/** What an undo or redo changed: a raster region, the symbols, the paths, or nothing (empty stack). */
-export type HistoryEffect = { type: 'region'; rect: CellRect } | { type: 'symbols' } | { type: 'paths' } | null;
+/** What an undo or redo changed: a raster region, the symbols, the paths, the labels, or nothing (empty stack). */
+export type HistoryEffect =
+  | { type: 'region'; rect: CellRect }
+  | { type: 'symbols' }
+  | { type: 'paths' }
+  | { type: 'labels' }
+  | null;
 
 function copySymbol(s: PlacedSymbol): PlacedSymbol {
   return { kind: s.kind, x: s.x, y: s.y, scale: s.scale };
@@ -27,6 +36,21 @@ function copySymbol(s: PlacedSymbol): PlacedSymbol {
 
 function copyPath(p: PlacedPath): PlacedPath {
   return { kind: p.kind, width: p.width, points: p.points.map((q) => ({ x: q.x, y: q.y })) };
+}
+
+function copyLabel(l: PlacedLabel): PlacedLabel {
+  return {
+    text: l.text,
+    x: l.x,
+    y: l.y,
+    size: l.size,
+    font: l.font,
+    bold: l.bold,
+    italic: l.italic,
+    color: l.color,
+    halo: l.halo,
+    letterSpacing: l.letterSpacing,
+  };
 }
 
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
@@ -53,6 +77,16 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
         index: entry.index,
         before: copyPath(entry.before),
         after: copyPath(entry.after),
+      };
+    case 'label-add':
+    case 'label-delete':
+      return { type: entry.type, index: entry.index, label: copyLabel(entry.label) };
+    case 'label-edit':
+      return {
+        type: 'label-edit',
+        index: entry.index,
+        before: copyLabel(entry.before),
+        after: copyLabel(entry.after),
       };
   }
 }
@@ -94,6 +128,20 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         project.paths[entry.index] = copyPath(direction === 'undo' ? entry.before : entry.after);
       }
       return { type: 'paths' };
+    case 'label-add':
+      if (direction === 'undo') project.labels.splice(entry.index, 1);
+      else project.labels.splice(entry.index, 0, copyLabel(entry.label));
+      return { type: 'labels' };
+    case 'label-delete':
+      if (direction === 'undo') project.labels.splice(entry.index, 0, copyLabel(entry.label));
+      else project.labels.splice(entry.index, 1);
+      return { type: 'labels' };
+    case 'label-edit':
+      // Replaced with a fresh copy, never changed in place, so no caller-held object is touched.
+      if (entry.index < project.labels.length) {
+        project.labels[entry.index] = copyLabel(direction === 'undo' ? entry.before : entry.after);
+      }
+      return { type: 'labels' };
   }
 }
 
