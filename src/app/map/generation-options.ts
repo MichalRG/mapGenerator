@@ -1,0 +1,133 @@
+import { parseNumericInput } from './numeric-input';
+
+/**
+ * Landmass generation options: the style catalog, limits and defaults, the normalizers for
+ * editor inputs and strict validation of untrusted options. Pure TypeScript: no DOM, Angular,
+ * Konva or Worker globals. Must not import landmass.ts (landmass.ts imports this module).
+ */
+
+export const LANDMASS_STYLES = ['continents', 'islands', 'archipelago', 'pangaea'] as const;
+export type LandmassStyle = (typeof LANDMASS_STYLES)[number];
+
+export interface LandmassStyleEntry {
+  readonly id: LandmassStyle;
+  readonly label: string;
+}
+
+const STYLE_LABELS: Readonly<Record<LandmassStyle, string>> = {
+  continents: 'Continents',
+  islands: 'Islands',
+  archipelago: 'Archipelago',
+  pangaea: 'Pangaea',
+};
+
+export const LANDMASS_STYLE_CATALOG: readonly LandmassStyleEntry[] = Object.freeze(
+  LANDMASS_STYLES.map((id) => Object.freeze({ id, label: STYLE_LABELS[id] })),
+);
+
+// A Map, so lookups never reach Object.prototype names such as 'toString' or '__proto__'.
+const BY_ID: ReadonlyMap<string, LandmassStyleEntry> = new Map(LANDMASS_STYLE_CATALOG.map((e) => [e.id, e]));
+
+export function landmassStyleEntry(id: unknown): LandmassStyleEntry | undefined {
+  return typeof id === 'string' ? BY_ID.get(id) : undefined;
+}
+
+export function isLandmassStyle(value: unknown): value is LandmassStyle {
+  return landmassStyleEntry(value) !== undefined;
+}
+
+/** Share of the map that becomes non-Sea (Land plus inland Water). */
+export const MIN_LAND_AMOUNT = 0.1;
+export const MAX_LAND_AMOUNT = 0.7;
+export const DEFAULT_LAND_AMOUNT = 0.4;
+export const LAND_AMOUNT_STEP = 0.05;
+export const MIN_SEED = 0;
+export const MAX_SEED = 4294967295;
+export const DEFAULT_LANDMASS_STYLE: LandmassStyle = 'continents';
+export const DEFAULT_DECORATE = true;
+
+export interface GenerationOptions {
+  seed: number;
+  style: LandmassStyle;
+  landAmount: number;
+  decorate: boolean;
+}
+
+export type GenerationOptionsResult = { ok: true; options: GenerationOptions } | { ok: false; reason: string };
+
+/**
+ * Snaps a requested land amount to LAND_AMOUNT_STEP and clamps it to the land amount range.
+ * Blank, non-numeric or non-finite input keeps `previous`.
+ */
+export function normalizeLandAmount(input: unknown, previous: number): number {
+  const n = parseNumericInput(input);
+  if (n === null) return previous;
+  const snapped = Number((Math.round(n / LAND_AMOUNT_STEP) * LAND_AMOUNT_STEP).toFixed(2));
+  return Math.min(MAX_LAND_AMOUNT, Math.max(MIN_LAND_AMOUNT, snapped));
+}
+
+/**
+ * Rounds a requested seed with Math.round (ties toward +Infinity) and clamps it to the seed
+ * range. Blank, non-numeric or non-finite input keeps `previous`.
+ */
+export function normalizeSeed(input: unknown, previous: number): number {
+  const n = parseNumericInput(input);
+  if (n === null) return previous;
+  return Math.min(MAX_SEED, Math.max(MIN_SEED, Math.round(n)));
+}
+
+const OPTION_KEYS: ReadonlySet<string> = new Set(['seed', 'style', 'landAmount', 'decorate']);
+
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
+/**
+ * Strictly validates untrusted generation options. Only own keys count; unknown keys are
+ * rejected; seed is required, the other fields default. The result is rebuilt from the
+ * validated primitives, so it never aliases the input.
+ */
+export function validateGenerationOptions(input: unknown): GenerationOptionsResult {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return { ok: false, reason: 'options must be an object' };
+  }
+  const obj = input as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (!OPTION_KEYS.has(key)) return { ok: false, reason: `options has an unknown key ${JSON.stringify(key)}` };
+  }
+
+  const seed = hasOwn(obj, 'seed') ? obj['seed'] : undefined;
+  if (typeof seed !== 'number' || !Number.isInteger(seed) || seed < MIN_SEED || seed > MAX_SEED) {
+    return { ok: false, reason: 'seed must be an integer from 0 to 4294967295' };
+  }
+
+  let style: LandmassStyle = DEFAULT_LANDMASS_STYLE;
+  if (hasOwn(obj, 'style')) {
+    const value = obj['style'];
+    if (!isLandmassStyle(value)) {
+      return { ok: false, reason: 'style must be one of continents, islands, archipelago, pangaea' };
+    }
+    style = value;
+  }
+
+  let landAmount = DEFAULT_LAND_AMOUNT;
+  if (hasOwn(obj, 'landAmount')) {
+    const value = obj['landAmount'];
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < MIN_LAND_AMOUNT ||
+      value > MAX_LAND_AMOUNT
+    ) {
+      return { ok: false, reason: 'landAmount must be a number from 0.1 to 0.7' };
+    }
+    landAmount = normalizeLandAmount(value, DEFAULT_LAND_AMOUNT);
+  }
+
+  let decorate = DEFAULT_DECORATE;
+  if (hasOwn(obj, 'decorate')) {
+    const value = obj['decorate'];
+    if (typeof value !== 'boolean') return { ok: false, reason: 'decorate must be true or false' };
+    decorate = value;
+  }
+
+  return { ok: true, options: { seed, style, landAmount, decorate } };
+}
