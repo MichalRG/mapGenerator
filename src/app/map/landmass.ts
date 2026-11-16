@@ -1,0 +1,586 @@
+import { BiomeCode, TerrainCode } from './catalog';
+import { validateGenerationOptions, type GenerationOptions, type LandmassStyle } from './generation-options';
+import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
+import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
+import { createPrng, hash2, type Prng } from './prng';
+import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol } from './symbols';
+
+/**
+ * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
+ * and spaced mountain and tree decoration symbols. Pure TypeScript: no DOM, Angular, Konva or
+ * Worker globals, so S5a2 can run it in a Web Worker.
+ *
+ * Determinism rule: everything that decides the output uses integer hashing, + - * /,
+ * Math.floor, Math.round, Math.min, Math.max and Math.sqrt only (all IEEE correctly rounded).
+ * Elevation and moisture are quantized to integers and only compared afterwards, so the same
+ * options and size give the same bytes in every engine. Decorations come from their own PRNG
+ * stream, drawn only after the rasters are final, so `decorate` never changes the rasters.
+ */
+
+/** Least distance between two decoration centres, in map units. */
+export const DECORATION_MIN_SPACING = 24;
+/** Most decoration symbols one generation adds (within MAX_SYMBOLS). */
+export const MAX_DECORATIONS = 3000;
+
+export interface GeneratedLandmass {
+  columns: number;
+  rows: number;
+  /** Row-major terrain codes, columns * rows long, with its own buffer. */
+  terrain: Uint8Array;
+  /** Row-major biome codes (None on Sea and Water), columns * rows long, with its own buffer. */
+  biome: Uint8Array;
+  symbols: PlacedSymbol[];
+}
+
+interface StyleShape {
+  /** Base noise frequency across the longer map side. */
+  readonly frequency: number;
+  readonly octaves: number;
+  readonly persistence: number;
+  /** Weight of the blob mask against the noise. */
+  readonly maskWeight: number;
+  /**
+   * 'random': minBlobs + floor(PRNG * blobSpread) blobs anywhere inside the margin.
+   * 'grid': one blob per cell of a jittered grid with gridCells cells along the longer side,
+   * each cell left empty with skipChance, so neighbouring islands stay apart.
+   */
+  readonly layout: 'random' | 'grid';
+  readonly minBlobs: number;
+  readonly blobSpread: number;
+  /** 'random': radius range as a share of the shorter map side; 'grid': as a share of the grid cell. */
+  readonly minRadius: number;
+  readonly maxRadius: number;
+  /** 'random': blob centres stay this share of each side away from the edges. */
+  readonly margin: number;
+  readonly gridCells: number;
+  readonly skipChance: number;
+  /** 'grid': how far a centre may move from its cell centre, as a share of the cell. */
+  readonly jitter: number;
+}
+
+const SHAPES: Readonly<Record<LandmassStyle, StyleShape>> = {
+  pangaea: {
+    frequency: 3,
+    octaves: 5,
+    persistence: 0.5,
+    maskWeight: 0.7,
+    layout: 'random',
+    minBlobs: 1,
+    blobSpread: 1,
+    minRadius: 0.5,
+    maxRadius: 0.55,
+    margin: 0.45,
+    gridCells: 0,
+    skipChance: 0,
+    jitter: 0,
+  },
+  continents: {
+    frequency: 2.5,
+    octaves: 5,
+    persistence: 0.45,
+    maskWeight: 0.6,
+    layout: 'random',
+    minBlobs: 2,
+    blobSpread: 3,
+    minRadius: 0.24,
+    maxRadius: 0.32,
+    margin: 0.25,
+    gridCells: 0,
+    skipChance: 0,
+    jitter: 0,
+  },
+  islands: {
+    frequency: 4,
+    octaves: 5,
+    persistence: 0.5,
+    maskWeight: 0.7,
+    layout: 'grid',
+    minBlobs: 0,
+    blobSpread: 0,
+    minRadius: 0.32,
+    maxRadius: 0.45,
+    margin: 0,
+    gridCells: 4,
+    skipChance: 0.15,
+    jitter: 0.2,
+  },
+  archipelago: {
+    frequency: 12,
+    octaves: 4,
+    persistence: 0.5,
+    maskWeight: 0.7,
+    layout: 'grid',
+    minBlobs: 0,
+    blobSpread: 0,
+    minRadius: 0.3,
+    maxRadius: 0.45,
+    margin: 0,
+    gridCells: 11,
+    skipChance: 0.2,
+    jitter: 0.2,
+  },
+};
+
+const STYLE_INDEX: Readonly<Record<LandmassStyle, number>> = {
+  continents: 0,
+  islands: 1,
+  archipelago: 2,
+  pangaea: 3,
+};
+
+const ELEVATION_LEVELS = 65536;
+const MOISTURE_LEVELS = 1024;
+/** Width of the band along the map frame where elevation fades out, as a share of the longer side. */
+const EDGE_FADE = 0.08;
+
+/** Shares of Land, ranked by height from the top, that become Snow, Rocks and Hills. */
+const SNOW_SHARE = 0.03;
+const ROCKS_SHARE = 0.07;
+const HILLS_SHARE = 0.12;
+/** Shares of the remaining Land, ranked by moisture, for the wet and dry biomes. */
+const FOREST_SHARE = 0.35;
+const SWAMP_SHARE = 0.08;
+const DESERT_SHARE = 0.1;
+/** Coast cells in the lowest share of Land heights become beach Sand. */
+const BEACH_HEIGHT_SHARE = 0.25;
+/** Swamps only form in the lowest share of Land heights. */
+const SWAMP_HEIGHT_SHARE = 0.3;
+
+/** Decoration candidates: one per square of this many cells (DECORATION_MIN_SPACING / CELL_SIZE). */
+const DECORATION_SQUARE_CELLS = DECORATION_MIN_SPACING / CELL_SIZE;
+const MOUNTAIN_CHANCE = 0.75;
+const TREE_CHANCE = 0.6;
+
+interface Blob {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+function checkSize(size: unknown): { width: number; height: number } {
+  if (typeof size !== 'object' || size === null) {
+    throw new RangeError('Invalid map size: expected an object with width and height');
+  }
+  const record = size as Record<string, unknown>;
+  return { width: checkDimension('width', record['width']), height: checkDimension('height', record['height']) };
+}
+
+function checkDimension(name: 'width' | 'height', value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0 || value > MAX_MAP_DIMENSION) {
+    throw new RangeError(
+      `Invalid map ${name}: ${String(value)} (expected an integer from 1 to ${MAX_MAP_DIMENSION})`,
+    );
+  }
+  return value;
+}
+
+/**
+ * Generates terrain, biomes and (when options.decorate) decorations for a map of the given
+ * size. Invalid options or size throw a RangeError. Every call returns fresh arrays.
+ */
+export function generateLandmass(options: GenerationOptions, size: { width: number; height: number }): GeneratedLandmass {
+  const checked = validateGenerationOptions(options);
+  if (!checked.ok) throw new RangeError('Invalid generation options: ' + checked.reason);
+  const { seed, style, landAmount, decorate } = checked.options;
+  const { width, height } = checkSize(size);
+
+  const columns = Math.ceil(width / CELL_SIZE);
+  const rows = Math.ceil(height / CELL_SIZE);
+  const cells = columns * rows;
+  const terrain = new Uint8Array(cells).fill(TerrainCode.Sea);
+  const biome = new Uint8Array(cells).fill(BiomeCode.None);
+  if (columns < 3 || rows < 3) return { columns, rows, terrain, biome, symbols: [] };
+
+  const elevation = elevationField(seed, style, columns, rows);
+  const threshold = classifyTerrain(elevation, terrain, columns, rows, landAmount);
+  assignBiomes(seed, elevation, threshold, terrain, biome, columns, rows);
+  const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height) : [];
+  return { columns, rows, terrain, biome, symbols };
+}
+
+function makeBlobs(prng: Prng, shape: StyleShape, spanX: number, spanY: number): Blob[] {
+  const blobs: Blob[] = [];
+  if (shape.layout === 'random') {
+    const count = shape.minBlobs + Math.floor(prng.next() * shape.blobSpread);
+    const shorter = Math.min(spanX, spanY);
+    for (let i = 0; i < count; i++) {
+      const x = spanX * (shape.margin + prng.next() * (1 - 2 * shape.margin));
+      const y = spanY * (shape.margin + prng.next() * (1 - 2 * shape.margin));
+      const radius = shorter * (shape.minRadius + prng.next() * (shape.maxRadius - shape.minRadius));
+      blobs.push({ x, y, radius });
+    }
+    return blobs;
+  }
+  const across = Math.max(1, Math.round(spanX * shape.gridCells));
+  const down = Math.max(1, Math.round(spanY * shape.gridCells));
+  const cellX = spanX / across;
+  const cellY = spanY / down;
+  const cell = Math.min(cellX, cellY);
+  for (let gy = 0; gy < down; gy++) {
+    for (let gx = 0; gx < across; gx++) {
+      // Always draw four values per grid cell, so later cells do not depend on skipped ones.
+      const skip = prng.next();
+      const jx = prng.next();
+      const jy = prng.next();
+      const jr = prng.next();
+      if (skip < shape.skipChance) continue;
+      const x = cellX * (gx + 0.5 + (jx - 0.5) * 2 * shape.jitter);
+      const y = cellY * (gy + 0.5 + (jy - 0.5) * 2 * shape.jitter);
+      const radius = cell * (shape.minRadius + jr * (shape.maxRadius - shape.minRadius));
+      blobs.push({ x, y, radius });
+    }
+  }
+  return blobs;
+}
+
+/** Quantized elevation 0..65535 per cell. The outer ring is 0. */
+function elevationField(seed: number, style: LandmassStyle, columns: number, rows: number): Uint16Array {
+  const shape = SHAPES[style];
+  const noise: Noise2D = createNoise2D(hash2(seed, 1, STYLE_INDEX[style]));
+  const layout = createPrng(hash2(seed, 4, STYLE_INDEX[style]));
+  const longer = Math.max(columns, rows);
+  const spanX = columns / longer;
+  const spanY = rows / longer;
+  const blobs = makeBlobs(layout, shape, spanX, spanY);
+  const noiseWeight = 1 - shape.maskWeight;
+  const out = new Uint16Array(columns * rows);
+  for (let r = 1; r < rows - 1; r++) {
+    const v = (r + 0.5) / longer;
+    for (let c = 1; c < columns - 1; c++) {
+      const u = (c + 0.5) / longer;
+      let e =
+        noiseWeight *
+        fractalNoise2D(noise, u * shape.frequency, v * shape.frequency, shape.octaves, shape.persistence);
+      let mask = 0;
+      for (const b of blobs) {
+        const dx = u - b.x;
+        const dy = v - b.y;
+        if (dx >= b.radius || -dx >= b.radius || dy >= b.radius || -dy >= b.radius) continue;
+        const m = 1 - Math.sqrt(dx * dx + dy * dy) / b.radius;
+        if (m > mask) mask = m;
+      }
+      e += shape.maskWeight * mask;
+      const edge = Math.min(u, v, spanX - u, spanY - v) / EDGE_FADE;
+      if (edge < 1) e *= edge;
+      out[r * columns + c] = Math.min(ELEVATION_LEVELS - 1, Math.max(0, Math.floor(e * (ELEVATION_LEVELS - 1))));
+    }
+  }
+  return out;
+}
+
+/**
+ * Picks the Land threshold whose non-Sea count (Land plus enclosed lakes) is closest to
+ * landAmount of all cells, then marks Land, Sea (non-Land connected to the outer ring) and
+ * Water (enclosed lakes). Returns the threshold.
+ *
+ * At threshold t a cell is Sea exactly when some 4-connected path from the outer ring reaches
+ * it through cells whose elevation is below t. So each cell's spill level (the lowest possible
+ * highest elevation on such a path) decides it for every t at once: the cell is non-Sea exactly
+ * when its spill level is at least t. One priority flood computes the spill levels, a histogram
+ * of them gives the non-Sea count of every threshold, and a single final pass marks the terrain.
+ */
+function classifyTerrain(
+  elevation: Uint16Array,
+  terrain: Uint8Array,
+  columns: number,
+  rows: number,
+  landAmount: number,
+): number {
+  const cells = columns * rows;
+  const goal = Math.round(landAmount * cells);
+  const histogram = spillHistogram(elevation, columns, rows);
+  // nonSea[t] = number of cells whose spill level is at least t (t in 1..ELEVATION_LEVELS).
+  const nonSea = new Float64Array(ELEVATION_LEVELS + 1);
+  let above = 0;
+  for (let level = ELEVATION_LEVELS - 1; level >= 0; level--) {
+    above += histogram[level];
+    nonSea[level] = above;
+  }
+  const count = (threshold: number): number => (threshold >= ELEVATION_LEVELS ? 0 : nonSea[threshold]);
+  // Smallest threshold in [1, ELEVATION_LEVELS] whose non-Sea count is at most the goal.
+  let lo = 1;
+  let hi = ELEVATION_LEVELS;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (count(mid) <= goal) hi = mid;
+    else lo = mid + 1;
+  }
+  let threshold = lo;
+  if (threshold > 1 && count(threshold - 1) - goal < goal - count(threshold)) threshold -= 1;
+  markTerrain(elevation, terrain, columns, rows, threshold, new Int32Array(cells));
+  return threshold;
+}
+
+/**
+ * Histogram of spill levels over all cells: a priority flood from the outer ring with a bucket
+ * queue over the 65536 elevation levels (iterative, memory linear in the cell count). The ring
+ * cells are never Land, so they start at level 0.
+ */
+function spillHistogram(elevation: Uint16Array, columns: number, rows: number): Uint32Array {
+  const cells = columns * rows;
+  const histogram = new Uint32Array(ELEVATION_LEVELS);
+  const visited = new Uint8Array(cells);
+  const next = new Int32Array(cells);
+  const heads = new Int32Array(ELEVATION_LEVELS).fill(-1);
+  let level = 0;
+  const push = (i: number, spill: number): void => {
+    visited[i] = 1;
+    histogram[spill]++;
+    next[i] = heads[spill];
+    heads[spill] = i;
+  };
+  for (let c = 0; c < columns; c++) {
+    if (!visited[c]) push(c, 0);
+    const bottom = (rows - 1) * columns + c;
+    if (!visited[bottom]) push(bottom, 0);
+  }
+  for (let r = 0; r < rows; r++) {
+    const left = r * columns;
+    if (!visited[left]) push(left, 0);
+    const right = left + columns - 1;
+    if (!visited[right]) push(right, 0);
+  }
+  while (level < ELEVATION_LEVELS) {
+    const i = heads[level];
+    if (i < 0) {
+      level++;
+      continue;
+    }
+    heads[level] = next[i];
+    const c = i % columns;
+    if (c > 0 && !visited[i - 1]) push(i - 1, Math.max(level, elevation[i - 1]));
+    if (c < columns - 1 && !visited[i + 1]) push(i + 1, Math.max(level, elevation[i + 1]));
+    if (i >= columns && !visited[i - columns]) push(i - columns, Math.max(level, elevation[i - columns]));
+    if (i < cells - columns && !visited[i + columns]) push(i + columns, Math.max(level, elevation[i + columns]));
+  }
+  return histogram;
+}
+
+/** Writes Land, Sea and Water for one threshold and returns the non-Sea count. */
+function markTerrain(
+  elevation: Uint16Array,
+  terrain: Uint8Array,
+  columns: number,
+  rows: number,
+  threshold: number,
+  queue: Int32Array,
+): number {
+  const cells = columns * rows;
+  for (let i = 0; i < cells; i++) terrain[i] = TerrainCode.Water;
+  for (let r = 1; r < rows - 1; r++) {
+    for (let c = 1; c < columns - 1; c++) {
+      const i = r * columns + c;
+      if (elevation[i] >= threshold) terrain[i] = TerrainCode.Land;
+    }
+  }
+  // Flood Sea from the outer ring through non-Land cells (iterative, no recursion).
+  let head = 0;
+  let tail = 0;
+  const visit = (i: number): void => {
+    if (terrain[i] === TerrainCode.Water) {
+      terrain[i] = TerrainCode.Sea;
+      queue[tail++] = i;
+    }
+  };
+  for (let c = 0; c < columns; c++) {
+    visit(c);
+    visit((rows - 1) * columns + c);
+  }
+  for (let r = 0; r < rows; r++) {
+    visit(r * columns);
+    visit(r * columns + columns - 1);
+  }
+  while (head < tail) {
+    const i = queue[head++];
+    const c = i % columns;
+    if (c > 0) visit(i - 1);
+    if (c < columns - 1) visit(i + 1);
+    if (i >= columns) visit(i - columns);
+    if (i < cells - columns) visit(i + columns);
+  }
+  return cells - tail;
+}
+
+/** Lowest level L such that the cells at or above L hold at most `share` of `total` (L >= 0). */
+function levelForTopShare(histogram: Uint32Array, total: number, share: number): number {
+  const limit = share * total;
+  let above = 0;
+  for (let level = histogram.length - 1; level >= 0; level--) {
+    above += histogram[level];
+    if (above > limit) return level + 1;
+  }
+  return 0;
+}
+
+/** Level L such that the cells below L hold about `share` of `total`. */
+function levelForBottomShare(histogram: Uint32Array, total: number, share: number): number {
+  const limit = share * total;
+  let below = 0;
+  for (let level = 0; level < histogram.length; level++) {
+    below += histogram[level];
+    if (below > limit) return level;
+  }
+  return histogram.length;
+}
+
+function assignBiomes(
+  seed: number,
+  elevation: Uint16Array,
+  threshold: number,
+  terrain: Uint8Array,
+  biome: Uint8Array,
+  columns: number,
+  rows: number,
+): void {
+  const cells = columns * rows;
+  const moistureNoise = createNoise2D(hash2(seed, 2, 0));
+  const longer = Math.max(columns, rows);
+  const moisture = new Uint16Array(cells);
+  const heightHistogram = new Uint32Array(ELEVATION_LEVELS);
+  let land = 0;
+  for (let i = 0; i < cells; i++) {
+    if (terrain[i] !== TerrainCode.Land) continue;
+    const c = i % columns;
+    const r = (i - c) / columns;
+    const m = fractalNoise2D(moistureNoise, ((c + 0.5) / longer) * 4, ((r + 0.5) / longer) * 4, 4, 0.5);
+    moisture[i] = Math.min(MOISTURE_LEVELS - 1, Math.floor(m * MOISTURE_LEVELS));
+    heightHistogram[elevation[i]]++;
+    land++;
+  }
+  if (land === 0) return;
+
+  const snowLevel = Math.max(threshold, levelForTopShare(heightHistogram, land, SNOW_SHARE));
+  const rocksLevel = Math.max(threshold, levelForTopShare(heightHistogram, land, SNOW_SHARE + ROCKS_SHARE));
+  const hillsLevel = Math.max(
+    threshold,
+    levelForTopShare(heightHistogram, land, SNOW_SHARE + ROCKS_SHARE + HILLS_SHARE),
+  );
+  const beachLevel = levelForBottomShare(heightHistogram, land, BEACH_HEIGHT_SHARE);
+  const swampLevel = levelForBottomShare(heightHistogram, land, SWAMP_HEIGHT_SHARE);
+
+  // Moisture bands over the Land below the hills.
+  const moistureHistogram = new Uint32Array(MOISTURE_LEVELS);
+  let lowland = 0;
+  for (let i = 0; i < cells; i++) {
+    if (terrain[i] === TerrainCode.Land && elevation[i] < hillsLevel) {
+      moistureHistogram[moisture[i]]++;
+      lowland++;
+    }
+  }
+  const swampMoisture = levelForTopShare(moistureHistogram, lowland, SWAMP_SHARE);
+  const forestMoisture = levelForTopShare(moistureHistogram, lowland, FOREST_SHARE);
+  const desertMoisture = levelForBottomShare(moistureHistogram, lowland, DESERT_SHARE);
+
+  for (let i = 0; i < cells; i++) {
+    if (terrain[i] !== TerrainCode.Land) continue;
+    const e = elevation[i];
+    const m = moisture[i];
+    let b: number;
+    if (e >= snowLevel) b = BiomeCode.Snow;
+    else if (e >= rocksLevel) b = BiomeCode.Rocks;
+    else if (e >= hillsLevel) b = BiomeCode.Hills;
+    else if (e < beachLevel && touchesSea(terrain, i, columns, cells)) b = BiomeCode.Sand;
+    else if (e < swampLevel && m >= swampMoisture) b = BiomeCode.Swamp;
+    else if (m >= forestMoisture) b = BiomeCode.Forest;
+    else if (m < desertMoisture) b = BiomeCode.Sand;
+    else b = BiomeCode.Grass;
+    biome[i] = b;
+  }
+}
+
+function touchesSea(terrain: Uint8Array, i: number, columns: number, cells: number): boolean {
+  const c = i % columns;
+  return (
+    (c > 0 && terrain[i - 1] === TerrainCode.Sea) ||
+    (c < columns - 1 && terrain[i + 1] === TerrainCode.Sea) ||
+    (i >= columns && terrain[i - columns] === TerrainCode.Sea) ||
+    (i < cells - columns && terrain[i + columns] === TerrainCode.Sea)
+  );
+}
+
+/** A scale that is a multiple of 0.05 inside the symbol scale range, so normalizeSymbolScale keeps it. */
+function stepScale(steps: number): number {
+  const scale = Number((steps * 0.05).toFixed(2));
+  return Math.min(MAX_SYMBOL_SCALE, Math.max(MIN_SYMBOL_SCALE, scale));
+}
+
+/**
+ * Mountains on Rocks, Snow and Hills and trees on Forest: one jittered candidate per
+ * DECORATION_MIN_SPACING square, at cell centres, kept at least DECORATION_MIN_SPACING apart
+ * through a bucket grid, and capped at MAX_DECORATIONS.
+ */
+function placeDecorations(
+  seed: number,
+  elevation: Uint16Array,
+  terrain: Uint8Array,
+  biome: Uint8Array,
+  columns: number,
+  rows: number,
+  width: number,
+  height: number,
+): PlacedSymbol[] {
+  const prng = createPrng(hash2(seed, 3, 0));
+  const map = { width, height };
+  const squaresX = Math.ceil(columns / DECORATION_SQUARE_CELLS);
+  const squaresY = Math.ceil(rows / DECORATION_SQUARE_CELLS);
+  // Bucket side equals the spacing, so any too-close pair lies in the 3 x 3 neighbourhood.
+  const buckets = new Map<number, number[]>();
+  const symbols: PlacedSymbol[] = [];
+  const minSquared = DECORATION_MIN_SPACING * DECORATION_MIN_SPACING;
+
+  const isCrowded = (x: number, y: number): boolean => {
+    const bx = Math.floor(x / DECORATION_MIN_SPACING);
+    const by = Math.floor(y / DECORATION_MIN_SPACING);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const list = buckets.get((by + dy) * (squaresX + 2) + (bx + dx));
+        if (!list) continue;
+        for (const j of list) {
+          const o = symbols[j];
+          const ddx = o.x - x;
+          const ddy = o.y - y;
+          if (ddx * ddx + ddy * ddy < minSquared) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  for (let sy = 0; sy < squaresY; sy++) {
+    for (let sx = 0; sx < squaresX; sx++) {
+      if (symbols.length >= MAX_DECORATIONS) return symbols;
+      // Always draw four values per square, so later squares do not depend on earlier outcomes.
+      const jx = prng.next();
+      const jy = prng.next();
+      const chance = prng.next();
+      const variant = prng.next();
+      const col = sx * DECORATION_SQUARE_CELLS + Math.floor(jx * DECORATION_SQUARE_CELLS);
+      const row = sy * DECORATION_SQUARE_CELLS + Math.floor(jy * DECORATION_SQUARE_CELLS);
+      if (col >= columns || row >= rows) continue;
+      const i = row * columns + col;
+      if (terrain[i] !== TerrainCode.Land) continue;
+      const b = biome[i];
+      let symbol: PlacedSymbol;
+      const x = (col + 0.5) * CELL_SIZE;
+      const y = (row + 0.5) * CELL_SIZE;
+      if (b === BiomeCode.Snow || b === BiomeCode.Rocks || b === BiomeCode.Hills) {
+        if (chance >= MOUNTAIN_CHANCE) continue;
+        const steps = b === BiomeCode.Snow ? 20 : b === BiomeCode.Rocks ? 18 : 14;
+        symbol = { kind: 'mountain', x, y, scale: stepScale(steps + Math.floor(variant * 3)) };
+      } else if (b === BiomeCode.Forest) {
+        if (chance >= TREE_CHANCE) continue;
+        const kind = variant < 0.5 ? 'conifer' : 'deciduous';
+        symbol = { kind, x, y, scale: stepScale(8 + Math.floor(elevation[i] % 5)) };
+      } else {
+        continue;
+      }
+      if (!isInsideMap(map, symbol) || isCrowded(x, y)) continue;
+      const key = Math.floor(y / DECORATION_MIN_SPACING) * (squaresX + 2) + Math.floor(x / DECORATION_MIN_SPACING);
+      const list = buckets.get(key);
+      if (list) list.push(symbols.length);
+      else buckets.set(key, [symbols.length]);
+      symbols.push(symbol);
+    }
+  }
+  return symbols;
+}
