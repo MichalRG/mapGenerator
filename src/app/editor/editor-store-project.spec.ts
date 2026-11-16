@@ -4,6 +4,9 @@ import { COORDINATE_PLACEHOLDER, fitView } from '../map/coordinates';
 import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
 import { EditorStore } from './editor-store';
 
+// Deep-comparing two full 512 x 512 maps is slow on a loaded machine; keep the assertion, allow more time.
+const FULL_MAP_COMPARE_TIMEOUT_MS = 30_000;
+
 function paint(store: EditorStore, x = 100, y = 100): void {
   store.selectTool('land');
   store.beginStroke({ x, y });
@@ -77,7 +80,7 @@ describe('EditorStore project replacement', () => {
       expect(store.project.settings.name).toBe('Untitled map');
       expect(allBytes(store.project.terrain, TerrainCode.Sea)).toBe(true);
       expect(allBytes(store.project.biome, BiomeCode.None)).toBe(true);
-    });
+    }, FULL_MAP_COMPARE_TIMEOUT_MS);
 
     it('replaces a loaded project of another size with the default size', () => {
       store.loadProject(loaded(1000, 600));

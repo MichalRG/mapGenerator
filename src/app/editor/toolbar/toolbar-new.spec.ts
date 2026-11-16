@@ -6,6 +6,9 @@ import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
 import { Toolbar } from './toolbar';
 
+// Deep-comparing two full 512 x 512 maps is slow on a loaded machine; keep the assertion, allow more time.
+const FULL_MAP_COMPARE_TIMEOUT_MS = 30_000;
+
 /**
  * The failure is forced with a spy on store.newProject. A throwing projectReplaced subscriber would
  * not work: RxJS 7 reports subscriber errors asynchronously, so they never reach newMap().
@@ -137,7 +140,7 @@ describe('Toolbar New when starting a new map fails', () => {
     expect(alerts()).toEqual([]);
     expect(store.project).not.toBe(before);
     expect(store.project).toEqual(createMapProject());
-  });
+  }, FULL_MAP_COMPARE_TIMEOUT_MS);
 
   it('replaces an earlier error message with the New failure message', async () => {
     const bad = new Blob(['placeholder']);

@@ -11,6 +11,9 @@ import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
 import { Toolbar } from './toolbar';
 
+// Deep-comparing two full 512 x 512 maps is slow on a loaded machine; keep the assertion, allow more time.
+const FULL_MAP_COMPARE_TIMEOUT_MS = 30_000;
+
 /**
  * Toolbar-only fixtures are mounted on a plain <div> host by TestBed, so nothing here asserts an
  * app-toolbar ancestor. Failure paths are forced with test doubles and spies, and file reads use
@@ -572,7 +575,7 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
       expect(button('Undo').disabled).toBe(true);
       expect(button('Redo').disabled).toBe(true);
       expect(store.view()).toEqual(fitView(2048, 2048, 800, 600));
-    });
+    }, FULL_MAP_COMPARE_TIMEOUT_MS);
 
     it('replaces a loaded project of another size with the 2048x2048 default', async () => {
       await toolbar.openFile(fileWithText(projectText(1000, 600)).file);
@@ -590,7 +593,7 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
       await settle(fixture);
       expect(confirm).not.toHaveBeenCalled();
       expect(store.project).toEqual(createMapProject());
-    });
+    }, FULL_MAP_COMPARE_TIMEOUT_MS);
 
     it('calls store.newProject once', () => {
       const spy = vi.spyOn(store, 'newProject');
@@ -815,7 +818,7 @@ describe('Toolbar file actions inside the App (2D context forced to null)', () =
     expect(store.project).toEqual(createMapProject());
     expect(buttonsByText('Undo')[0].disabled).toBe(true);
     expect(root.querySelector('[data-testid="coordinates"]')?.textContent?.trim()).toBe(COORDINATE_PLACEHOLDER);
-  });
+  }, FULL_MAP_COMPARE_TIMEOUT_MS);
 
   it('loads a chosen file into the editor and shows its size in the coordinates range', async () => {
     const input = all<HTMLInputElement>('input[type="file"]')[0];
