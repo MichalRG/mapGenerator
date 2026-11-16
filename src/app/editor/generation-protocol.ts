@@ -1,0 +1,95 @@
+import { validateGenerationOptions, type GenerationOptions } from '../map/generation-options';
+import { generateLandmass, type GeneratedLandmass } from '../map/landmass';
+import { MAX_MAP_DIMENSION } from '../map/map-project';
+import type { PlacedSymbol } from '../map/symbols';
+import { errorText } from './error-text';
+
+/**
+ * The message protocol between the editor and the landmass generation worker.
+ * Pure TypeScript shared by the worker entry and the specs: no Angular, rxjs, Konva or DOM.
+ */
+
+/** A request posted to the worker. */
+export interface GenerationRequest {
+  id: number;
+  options: unknown;
+  width: number;
+  height: number;
+}
+
+/** The generated rasters and decorations carried by a successful response. */
+export interface GenerationResult {
+  columns: number;
+  rows: number;
+  terrain: Uint8Array;
+  biome: Uint8Array;
+  symbols: PlacedSymbol[];
+}
+
+export type GenerationResponse =
+  | ({ id: number; ok: true } & GenerationResult)
+  | { id: number; ok: false; error: string };
+
+export type LandmassGenerator = (
+  options: GenerationOptions,
+  size: { width: number; height: number },
+) => GeneratedLandmass;
+
+function isMapDimension(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_MAP_DIMENSION;
+}
+
+function readId(message: unknown): number {
+  if (typeof message !== 'object' || message === null || Array.isArray(message)) return -1;
+  if (!Object.prototype.hasOwnProperty.call(message, 'id')) return -1;
+  const id: unknown = (message as { id?: unknown }).id;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id >= 0 ? id : -1;
+}
+
+/**
+ * Answers one worker request. Never throws: invalid ids, options or sizes, and generator failures,
+ * become an error response (id -1 when the message carries no usable id). A success response holds
+ * the generator's own freshly allocated arrays, so the worker can transfer their buffers.
+ */
+export function handleGenerationRequest(
+  message: unknown,
+  generate: LandmassGenerator = generateLandmass,
+): GenerationResponse {
+  let id = -1;
+  try {
+    id = readId(message);
+    if (id < 0) return { id: -1, ok: false, error: 'invalid request: id must be a non-negative integer' };
+    const request = message as Partial<GenerationRequest>;
+
+    const validated = validateGenerationOptions(request.options);
+    if (!validated.ok) return { id, ok: false, error: 'invalid options: ' + validated.reason };
+
+    const width: unknown = request.width;
+    const height: unknown = request.height;
+    if (!isMapDimension(width) || !isMapDimension(height)) {
+      return {
+        id,
+        ok: false,
+        error: `invalid map size: width and height must be integers from 1 to ${MAX_MAP_DIMENSION}`,
+      };
+    }
+
+    let landmass: GeneratedLandmass;
+    try {
+      landmass = generate(validated.options, { width, height });
+    } catch (error) {
+      return { id, ok: false, error: 'the generator failed: ' + errorText(error) };
+    }
+    return {
+      id,
+      ok: true,
+      columns: landmass.columns,
+      rows: landmass.rows,
+      terrain: landmass.terrain,
+      biome: landmass.biome,
+      symbols: landmass.symbols,
+    };
+  } catch (error) {
+    return { id, ok: false, error: 'invalid request: ' + errorText(error) };
+  }
+}
