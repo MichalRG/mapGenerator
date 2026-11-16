@@ -84,6 +84,11 @@
   gap: 0.5rem;
 }
 
+// Spaces only stacked fields (Path kind above Path width); a lone Brush size field keeps its layout.
+.field + .field {
+  margin-top: 0.5rem;
+}
+
 button {
   padding: 0.25rem 0.5rem;
   border: 1px solid #4a4a4a;
@@ -117,13 +122,20 @@ button:disabled {
   background: #356c9e;
 }
 
-input {
+input,
+select {
   width: 4.5rem;
   padding: 0.125rem 0.25rem;
   border: 1px solid #4a4a4a;
   border-radius: 4px;
   background: #1f1f1f;
   color: inherit;
+}
+
+// Wide enough for the longest Path kind option ('Sea route') plus the dropdown arrow.
+select {
+  width: auto;
+  min-width: 6rem;
 }
 
 .scale {

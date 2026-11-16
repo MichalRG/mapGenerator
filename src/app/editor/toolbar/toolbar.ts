@@ -7,6 +7,7 @@ import {
   projectFileName,
   serializeProject,
 } from '../../map/project-file';
+import { PATH_CATALOG } from '../../map/paths';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
@@ -54,7 +55,12 @@ export class Toolbar {
     group('Terrain', 'terrain'),
     group('Biomes', 'biome'),
     group('Symbols', 'symbol'),
+    group('Paths', 'path'),
   ];
+  /** Path kinds for the Path kind select, in catalog order. */
+  readonly pathKinds = PATH_CATALOG;
+  /** Path kind and Path width show for all three path tools. */
+  readonly pathToolActive = computed(() => this.store.activeTool().group === 'path');
   /** Symbol palette items with their inline SVG thumbnail paths, in catalog order. */
   readonly palette = SYMBOL_CATALOG.map((e) => ({ kind: e.kind, label: e.label, paths: symbolThumbnail(e) }));
   /** Brush size shows only for terrain and biome brushes. */
@@ -157,6 +163,19 @@ export class Toolbar {
     this.store.setBrushRadius(input.value);
     // A rejected value leaves the signal unchanged, so Angular would not rewrite the DOM itself.
     input.value = String(this.store.brushRadius());
+  }
+
+  onPathKind(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.selectPathKind(select.value);
+    select.value = this.store.activePathKind();
+  }
+
+  onPathWidth(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setPathWidth(input.value);
+    // As for Brush size: a rejected value reverts to the current width.
+    input.value = String(this.store.pathWidth());
   }
 
   onSymbolScale(event: Event): void {

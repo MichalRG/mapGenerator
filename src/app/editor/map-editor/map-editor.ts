@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { EditorStore } from '../editor-store';
 import { MapCanvas } from '../map-canvas/map-canvas';
-import { isSymbolDeleteKey, shortcutAction } from '../shortcuts';
+import { isPathCancelKey, isPathFinishKey, isSymbolDeleteKey, shortcutAction } from '../shortcuts';
 import { Toolbar } from '../toolbar/toolbar';
 
 @Component({
@@ -20,8 +20,16 @@ export class MapEditor {
   onKeydown(e: KeyboardEvent): void {
     const action = shortcutAction(e);
     if (action === null) {
-      // Prevented only when a selected symbol was actually deleted.
-      if (isSymbolDeleteKey(e) && this.store.deleteSelectedSymbol()) e.preventDefault();
+      // Each key is prevented only when the store reports that it actually did something.
+      if (isSymbolDeleteKey(e)) {
+        if (this.store.deleteSelectedSymbol() || this.store.deleteSelectedPath()) e.preventDefault();
+        return;
+      }
+      if (isPathFinishKey(e)) {
+        if (this.store.finishPath()) e.preventDefault();
+        return;
+      }
+      if (isPathCancelKey(e) && this.store.cancelPath()) e.preventDefault();
       return;
     }
     e.preventDefault();

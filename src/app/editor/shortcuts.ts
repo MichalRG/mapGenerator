@@ -28,11 +28,32 @@ export function shortcutAction(
   return null;
 }
 
-/** Delete or Backspace with no Ctrl, Meta or Alt held, outside a typing target: delete the selected symbol. */
-export function isSymbolDeleteKey(
-  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'>,
-): boolean {
-  if (e.key !== 'Delete' && e.key !== 'Backspace') return false;
+type PlainKeyEvent = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'>;
+
+/** The one shared guard for editing keys: no Ctrl, Meta or Alt held and not aimed at a typing target. */
+function isPlainKeyEvent(e: PlainKeyEvent): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
   return !isTypingTarget(e.target);
+}
+
+/** Delete or Backspace with no Ctrl, Meta or Alt held, outside a typing target: delete the selected symbol. */
+export function isSymbolDeleteKey(e: PlainKeyEvent): boolean {
+  if (e.key !== 'Delete' && e.key !== 'Backspace') return false;
+  return isPlainKeyEvent(e);
+}
+
+type PathKeyEvent = PlainKeyEvent;
+
+function isPlainKey(e: PathKeyEvent, key: string): boolean {
+  return e.key === key && isPlainKeyEvent(e);
+}
+
+/** Enter with no Ctrl, Meta or Alt held, outside a typing target: finish the path draft. */
+export function isPathFinishKey(e: PathKeyEvent): boolean {
+  return isPlainKey(e, 'Enter');
+}
+
+/** Escape with no Ctrl, Meta or Alt held, outside a typing target: cancel the path draft. */
+export function isPathCancelKey(e: PathKeyEvent): boolean {
+  return isPlainKey(e, 'Escape');
 }
