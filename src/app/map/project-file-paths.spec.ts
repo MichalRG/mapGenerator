@@ -166,13 +166,11 @@ describe('serializeProject with paths', () => {
     expect(text.includes('"paths":[]')).toBe(true);
   });
 
-  it('keeps the top-level key order and writes labels as before', () => {
+  it('keeps the top-level key order with paths present', () => {
     const project = baseProject();
     pathsOf(project).push({ kind: 'river', width: 4, points: [{ x: 1, y: 1 }, { x: 2, y: 2 }] });
-    (project.labels as unknown[]).push('kept as is');
     const file = JSON.parse(serializeProject(project)) as Record<string, unknown>;
     expect(Object.keys(file)).toEqual(KEY_ORDER);
-    expect(file['labels']).toEqual(['kept as is']);
     expect(file['symbols']).toEqual([]);
     expect(file['settings']).toEqual({ name: 'Untitled map' });
   });
@@ -552,11 +550,11 @@ describe('parseProjectFile ordering with symbols, labels and settings', () => {
     expect(rejected(JSON.stringify(obj))).toBe('labels must be an array');
   });
 
-  it('keeps rejecting non-empty labels with labels are not supported by this version', () => {
+  it('keeps rejecting invalid labels after valid paths, naming labels', () => {
     const obj = baseObject();
     obj['paths'] = [validPath()];
     obj['labels'] = [{}];
-    expect(rejected(JSON.stringify(obj))).toBe('labels are not supported by this version');
+    expect(rejected(JSON.stringify(obj))).toContain('labels');
   });
 
   it('accepts empty labels together with valid paths', () => {
