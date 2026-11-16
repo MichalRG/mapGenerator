@@ -10,6 +10,24 @@ import {
   type ViewTransform,
 } from '../map/coordinates';
 import { StrokeRecorder } from '../map/history';
+import { hitTestLabel } from '../map/label-geometry';
+import {
+  DEFAULT_LABEL_COLOR,
+  DEFAULT_LABEL_FONT,
+  DEFAULT_LABEL_HALO,
+  DEFAULT_LABEL_LETTER_SPACING,
+  DEFAULT_LABEL_SIZE,
+  MAX_LABELS,
+  isLabelColor,
+  isLabelFont,
+  labelFontEntry,
+  normalizeLabelLetterSpacing,
+  normalizeLabelSize,
+  normalizeLabelText,
+  type LabelColor,
+  type LabelFont,
+  type PlacedLabel,
+} from '../map/labels';
 import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import {
@@ -79,10 +97,69 @@ export interface PathEditing {
   readonly pathsChanged: Observable<void>;
 }
 
-/** Label change streams. S4b1 has no label operations; S4b2 adds the label edits that use them. */
+/** Label change streams. */
 export interface LabelStreams {
-  /** Emits after a labels history effect (undo or redo of a label entry). */
+  /** Emits after every label edit, each drag step, a label-selection change and undo or redo of a label entry. */
   readonly labelsChanged: Observable<void>;
+}
+
+/** The label editing members of EditorStore (S4b2a; the UI binds to them in S4b2b). */
+export interface LabelEditing extends LabelStreams {
+  /** The text and style for the next Add label; selecting a label loads its values here. */
+  readonly labelText: Signal<string>;
+  readonly labelSize: Signal<number>;
+  readonly labelFont: Signal<LabelFont>;
+  readonly labelBold: Signal<boolean>;
+  readonly labelItalic: Signal<boolean>;
+  readonly labelColor: Signal<LabelColor>;
+  readonly labelHalo: Signal<boolean>;
+  readonly labelLetterSpacing: Signal<number>;
+  /** Index into project.labels of the selected label, or -1 for none. */
+  readonly selectedLabelIndex: Signal<number>;
+  /** Why the last Add label press placed nothing, or ''. */
+  readonly labelMessage: Signal<string>;
+  placeLabel(p: Point): void;
+  selectLabelAt(p: Point): void;
+  dragLabel(p: Point): void;
+  endLabelDrag(): void;
+  eraseLabelAt(p: Point): void;
+  deleteSelectedLabel(): boolean;
+  setLabelText(input: unknown): void;
+  setLabelSize(input: unknown): void;
+  setLabelFont(input: unknown): void;
+  setLabelBold(input: unknown): void;
+  setLabelItalic(input: unknown): void;
+  setLabelColor(input: unknown): void;
+  setLabelHalo(input: unknown): void;
+  setLabelLetterSpacing(input: unknown): void;
+}
+
+/** A Select label drag: the label index, the press point and the label anchor at the press. */
+interface LabelDrag {
+  index: number;
+  start: Point;
+  origin: Point;
+}
+
+const DEFAULT_LABEL_TEXT = 'New label';
+const LABEL_TEXT_MESSAGE = 'Label not placed: enter a label text first.';
+const LABEL_LIMIT_MESSAGE = `Label not placed: the map already has ${String(MAX_LABELS)} labels.`;
+
+type LabelStyle = Pick<PlacedLabel, 'size' | 'font' | 'bold' | 'italic' | 'color' | 'halo' | 'letterSpacing'>;
+
+function copyLabel(l: PlacedLabel): PlacedLabel {
+  return {
+    text: l.text,
+    x: l.x,
+    y: l.y,
+    size: l.size,
+    font: l.font,
+    bold: l.bold,
+    italic: l.italic,
+    color: l.color,
+    halo: l.halo,
+    letterSpacing: l.letterSpacing,
+  };
 }
 
 function copyPoints(points: readonly Point[]): Point[] {
@@ -103,7 +180,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
-export class EditorStore implements PathEditing, LabelStreams {
+export class EditorStore implements PathEditing, LabelEditing {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
@@ -163,6 +240,28 @@ export class EditorStore implements PathEditing, LabelStreams {
   readonly draftPath = this.draftPathState.asReadonly();
   private pathDrag: PathDrag | null = null;
 
+  private readonly labelTextState = signal(DEFAULT_LABEL_TEXT);
+  readonly labelText = this.labelTextState.asReadonly();
+  private readonly labelSizeState = signal(DEFAULT_LABEL_SIZE);
+  readonly labelSize = this.labelSizeState.asReadonly();
+  private readonly labelFontState = signal<LabelFont>(DEFAULT_LABEL_FONT);
+  readonly labelFont = this.labelFontState.asReadonly();
+  private readonly labelBoldState = signal(false);
+  readonly labelBold = this.labelBoldState.asReadonly();
+  private readonly labelItalicState = signal(false);
+  readonly labelItalic = this.labelItalicState.asReadonly();
+  private readonly labelColorState = signal<LabelColor>(DEFAULT_LABEL_COLOR);
+  readonly labelColor = this.labelColorState.asReadonly();
+  private readonly labelHaloState = signal(DEFAULT_LABEL_HALO);
+  readonly labelHalo = this.labelHaloState.asReadonly();
+  private readonly labelLetterSpacingState = signal(DEFAULT_LABEL_LETTER_SPACING);
+  readonly labelLetterSpacing = this.labelLetterSpacingState.asReadonly();
+  private readonly selectedLabelIndexState = signal(-1);
+  readonly selectedLabelIndex = this.selectedLabelIndexState.asReadonly();
+  private readonly labelMessageState = signal('');
+  readonly labelMessage = this.labelMessageState.asReadonly();
+  private labelDrag: LabelDrag | null = null;
+
   private readonly brushRadiusState = signal(DEFAULT_BRUSH_RADIUS);
   readonly brushRadius = this.brushRadiusState.asReadonly();
 
@@ -199,6 +298,11 @@ export class EditorStore implements PathEditing, LabelStreams {
       const label = pathEntry(this.activePathKind())?.label ?? this.activePathKind();
       return `${tool.label}: ${label} · Width ${String(this.pathWidth())}`;
     }
+    if (tool.group === 'label') {
+      if (tool.id !== 'add-label') return tool.label;
+      const label = labelFontEntry(this.labelFont())?.label ?? this.labelFont();
+      return `${tool.label}: ${label} · Size ${String(this.labelSize())}`;
+    }
     const kind = tool.group === 'terrain' ? 'Terrain brush' : 'Biome brush';
     return `${kind}: ${tool.label} · Size ${size}`;
   });
@@ -209,10 +313,205 @@ export class EditorStore implements PathEditing, LabelStreams {
     // A tool switch ends a drag like a release, and finishes a draft unless Draw path stays active.
     this.endSymbolDrag();
     this.endPathDrag();
+    this.endLabelDrag();
     if (tool.id !== 'draw-path' && this.draftPath()) this.finishPath();
     this.activeToolIdState.set(tool.id);
+    this.labelMessageState.set('');
     if (tool.id !== 'select-symbol') this.setSelection(-1);
     if (tool.id !== 'select-path') this.setPathSelection(-1);
+    if (tool.id !== 'select-label') this.setLabelSelection(-1);
+  }
+
+  /** Add label: appends one label with the current text and style, centred at a point inside the map. */
+  placeLabel(p: Point): void {
+    if (this.activeToolId() !== 'add-label' || !isFinitePoint(p)) return;
+    if (!isInsideMap(this.project, p)) return;
+    const text = normalizeLabelText(this.labelText());
+    if (text === null) {
+      this.labelMessageState.set(LABEL_TEXT_MESSAGE);
+      return;
+    }
+    const labels = this.project.labels;
+    if (labels.length >= MAX_LABELS) {
+      this.labelMessageState.set(LABEL_LIMIT_MESSAGE);
+      return;
+    }
+    const label: PlacedLabel = { text, x: p.x, y: p.y, ...this.labelStyle() };
+    labels.push(label);
+    // ProjectHistory.push deep-copies every entry, so the live label can be passed as is.
+    this.history.push({ type: 'label-add', index: labels.length - 1, label });
+    this.syncHistory();
+    this.labelMessageState.set('');
+    this.labelsSubject.next();
+  }
+
+  /** Select label: selects the topmost label under the point (or none), loads its style and starts a drag. */
+  selectLabelAt(p: Point): void {
+    if (this.activeToolId() !== 'select-label' || !isFinitePoint(p)) return;
+    this.endLabelDrag();
+    const index = hitTestLabel(this.project.labels, p, this.viewScale());
+    this.setLabelSelection(index);
+    if (index < 0) return;
+    const label = this.project.labels[index];
+    // Selecting loads the label's text and style into the controls (no history entry).
+    this.labelTextState.set(label.text);
+    this.labelSizeState.set(normalizeLabelSize(label.size, this.labelSize()));
+    if (isLabelFont(label.font)) this.labelFontState.set(label.font);
+    this.labelBoldState.set(label.bold === true);
+    this.labelItalicState.set(label.italic === true);
+    if (isLabelColor(label.color)) this.labelColorState.set(label.color);
+    this.labelHaloState.set(label.halo === true);
+    this.labelLetterSpacingState.set(normalizeLabelLetterSpacing(label.letterSpacing, this.labelLetterSpacing()));
+    this.labelDrag = { index, start: { x: p.x, y: p.y }, origin: { x: label.x, y: label.y } };
+  }
+
+  /** Moves the dragged label to its press-time anchor plus the pointer delta, clamped to the map. */
+  dragLabel(p: Point): void {
+    const drag = this.labelDrag;
+    if (!drag || !isFinitePoint(p)) return;
+    const label = this.project.labels[drag.index];
+    if (!label) return;
+    const next = clampToMap(this.project, {
+      x: drag.origin.x + (p.x - drag.start.x),
+      y: drag.origin.y + (p.y - drag.start.y),
+    });
+    label.x = next.x;
+    label.y = next.y;
+    this.labelsSubject.next();
+  }
+
+  /** Ends a label drag, committing one edit entry only if the position changed. */
+  endLabelDrag(): void {
+    const drag = this.labelDrag;
+    if (!drag) return;
+    this.labelDrag = null;
+    const label = this.project.labels[drag.index];
+    if (!label || (label.x === drag.origin.x && label.y === drag.origin.y)) return;
+    const before = { ...copyLabel(label), x: drag.origin.x, y: drag.origin.y };
+    this.history.push({ type: 'label-edit', index: drag.index, before, after: label });
+    this.syncHistory();
+  }
+
+  /** Erase label: removes the topmost label under the point as one undo entry. */
+  eraseLabelAt(p: Point): void {
+    if (this.activeToolId() !== 'erase-label' || !isFinitePoint(p)) return;
+    const index = hitTestLabel(this.project.labels, p, this.viewScale());
+    if (index < 0) return;
+    this.removeLabel(index);
+  }
+
+  /** Deletes the selected label while Select label is active. Returns whether it deleted one. */
+  deleteSelectedLabel(): boolean {
+    if (this.activeToolId() !== 'select-label') return false;
+    const index = this.selectedLabelIndex();
+    if (!this.project.labels[index]) return false;
+    this.endLabelDrag();
+    this.selectedLabelIndexState.set(-1);
+    this.removeLabel(index);
+    return true;
+  }
+
+  /**
+   * Sets the text for new labels, or edits the selected label's text. Without a selection an unusable
+   * text sets '' (Add label then places nothing); with a selection it is rejected. Non-strings are ignored.
+   */
+  setLabelText(input: unknown): void {
+    if (typeof input !== 'string') return;
+    const text = normalizeLabelText(input);
+    const label = this.selectedLabelForEdit();
+    if (!label) {
+      this.labelTextState.set(text ?? '');
+      return;
+    }
+    if (text === null) {
+      this.labelTextState.set(label.text);
+      return;
+    }
+    this.labelTextState.set(text);
+    this.applyLabelEdit({ text });
+  }
+
+  setLabelSize(input: unknown): void {
+    const size = normalizeLabelSize(input, NaN);
+    if (Number.isNaN(size)) return;
+    this.styleLabel(() => this.labelSizeState.set(size), { size });
+  }
+
+  setLabelLetterSpacing(input: unknown): void {
+    const letterSpacing = normalizeLabelLetterSpacing(input, NaN);
+    if (Number.isNaN(letterSpacing)) return;
+    this.styleLabel(() => this.labelLetterSpacingState.set(letterSpacing), { letterSpacing });
+  }
+
+  setLabelFont(input: unknown): void {
+    if (!isLabelFont(input)) return;
+    this.styleLabel(() => this.labelFontState.set(input), { font: input });
+  }
+
+  setLabelColor(input: unknown): void {
+    if (!isLabelColor(input)) return;
+    this.styleLabel(() => this.labelColorState.set(input), { color: input });
+  }
+
+  setLabelBold(input: unknown): void {
+    if (typeof input !== 'boolean') return;
+    this.styleLabel(() => this.labelBoldState.set(input), { bold: input });
+  }
+
+  setLabelItalic(input: unknown): void {
+    if (typeof input !== 'boolean') return;
+    this.styleLabel(() => this.labelItalicState.set(input), { italic: input });
+  }
+
+  setLabelHalo(input: unknown): void {
+    if (typeof input !== 'boolean') return;
+    this.styleLabel(() => this.labelHaloState.set(input), { halo: input });
+  }
+
+  /**
+   * Sets one default; with a selected label it edits that field. applyLabelEdit ends an open drag
+   * first, but only when the value really changes.
+   */
+  private styleLabel(setDefault: () => void, patch: Partial<LabelStyle>): void {
+    setDefault();
+    this.applyLabelEdit(patch);
+  }
+
+  private labelStyle(): LabelStyle {
+    return {
+      size: this.labelSize(),
+      font: this.labelFont(),
+      bold: this.labelBold(),
+      italic: this.labelItalic(),
+      color: this.labelColor(),
+      halo: this.labelHalo(),
+      letterSpacing: this.labelLetterSpacing(),
+    };
+  }
+
+  /** The selected label while Select label is active, or null. */
+  private selectedLabelForEdit(): PlacedLabel | null {
+    if (this.activeToolId() !== 'select-label') return null;
+    return this.project.labels[this.selectedLabelIndex()] ?? null;
+  }
+
+  /** Edits the selected label as one label-edit entry, only if a patched field differs. */
+  private applyLabelEdit(patch: Partial<PlacedLabel>): void {
+    const index = this.selectedLabelIndex();
+    const current = this.selectedLabelForEdit();
+    if (!current) return;
+    const keys = Object.keys(patch) as (keyof PlacedLabel)[];
+    if (!keys.some((k) => current[k] !== patch[k])) return;
+    // Only a real change ends an open drag (as its own entry), so a repeated value never commits a move early.
+    this.endLabelDrag();
+    const label = this.project.labels[index];
+    if (!label) return;
+    const before = copyLabel(label);
+    const after: PlacedLabel = { ...before, ...patch };
+    this.project.labels[index] = after;
+    this.history.push({ type: 'label-edit', index, before, after });
+    this.syncHistory();
+    this.labelsSubject.next();
   }
 
   /** Draw path: appends a point inside the map to the draft, starting one if needed. */
@@ -550,8 +849,10 @@ export class EditorStore implements PathEditing, LabelStreams {
     this.endStroke();
     this.endSymbolDrag();
     this.endPathDrag();
+    this.endLabelDrag();
     this.setSelection(-1);
     this.setPathSelection(-1);
+    this.setLabelSelection(-1);
   }
 
   /** Replaces the map with a fresh default all-Sea map and a fresh undo history. */
@@ -576,6 +877,10 @@ export class EditorStore implements PathEditing, LabelStreams {
     this.draftPathState.set(null);
     this.pathDrag = null;
     this.selectedPathIndexState.set(-1);
+    // The label drag, selection and message too, without labelsChanged; the label controls are kept.
+    this.labelDrag = null;
+    this.selectedLabelIndexState.set(-1);
+    this.labelMessageState.set('');
     this.projectState.set(project);
     this.history = new ProjectHistory();
     this.syncHistory();
@@ -624,6 +929,20 @@ export class EditorStore implements PathEditing, LabelStreams {
     this.history.push({ type: 'path-delete', index, path });
     this.syncHistory();
     this.pathsSubject.next();
+  }
+
+  /** Sets the label selection, emitting labelsChanged only if it changed. */
+  private setLabelSelection(index: number): void {
+    if (this.selectedLabelIndex() === index) return;
+    this.selectedLabelIndexState.set(index);
+    this.labelsSubject.next();
+  }
+
+  private removeLabel(index: number): void {
+    const [label] = this.project.labels.splice(index, 1);
+    this.history.push({ type: 'label-delete', index, label });
+    this.syncHistory();
+    this.labelsSubject.next();
   }
 
   /** The view scale, or 1 when it is not a usable positive number. */
