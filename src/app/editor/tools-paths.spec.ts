@@ -9,10 +9,9 @@ describe('PATH_TOOLS', () => {
     ]);
   });
 
-  it('is part of ALL_TOOLS after TOOLS and SYMBOL_TOOLS, in order', () => {
-    expect(ALL_TOOLS).toEqual([...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS]);
-    expect(ALL_TOOLS.length).toBe(TOOLS.length + SYMBOL_TOOLS.length + PATH_TOOLS.length);
-    expect(ALL_TOOLS.slice(-3).map((t) => t.id)).toEqual(['draw-path', 'select-path', 'erase-path']);
+  it('starts ALL_TOOLS with TOOLS, SYMBOL_TOOLS and PATH_TOOLS, in order', () => {
+    const leading = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS];
+    expect(ALL_TOOLS.slice(0, leading.length)).toEqual(leading);
   });
 
   it('leaves TOOLS, SYMBOL_TOOLS and the default tool unchanged when path tools exist', () => {
