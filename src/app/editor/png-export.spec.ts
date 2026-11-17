@@ -37,7 +37,10 @@ describe('PngEncoder', () => {
       return image;
     });
     putImageData = vi.fn<(image: FakeImage, x: number, y: number) => void>();
-    const context = { createImageData, putImageData };
+    // Any other context member (for example the coastline drawing calls) is accepted as a no-op.
+    const context = new Proxy({ createImageData, putImageData } as Record<PropertyKey, unknown>, {
+      get: (target, key) => (key in target ? target[key] : () => undefined),
+    });
     getContext = vi
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockImplementation((() => context) as unknown as HTMLCanvasElement['getContext']);
