@@ -24,10 +24,23 @@ export type HistoryEntry =
   | GenerateHistoryEntry;
 
 /**
- * One landmass generation: the packed cells ((terrain << 3) | biome, one byte per cell) before and
- * after it, and the decorations it inserted at insertIndex. Costs 2 bytes per cell.
+ * The symbols, paths and labels a keep-off dialog generation removed before inserting its
+ * decorations (S5d). Each array holds the whole slot as it was, in order; absent means nothing of
+ * that kind was removed. Undo restores them at index 0 after removing the decorations; redo removes
+ * the first removedX.length items again.
  */
-export interface GenerateHistoryEntry {
+export interface GenerateRemovedItems {
+  removedSymbols?: PlacedSymbol[];
+  removedPaths?: PlacedPath[];
+  removedLabels?: PlacedLabel[];
+}
+
+/**
+ * One landmass generation: the packed cells ((terrain << 3) | biome, one byte per cell) before and
+ * after it, the decorations it inserted at insertIndex and, optionally, the items it removed
+ * (GenerateRemovedItems). Costs 2 bytes per cell plus the copies of the items.
+ */
+export interface GenerateHistoryEntry extends GenerateRemovedItems {
   type: 'generate';
   before: Uint8Array;
   after: Uint8Array;
@@ -35,11 +48,17 @@ export interface GenerateHistoryEntry {
   symbols: PlacedSymbol[];
 }
 
-/** The effect of undoing or redoing a generation: the full-map rect, and whether symbols changed. */
+/**
+ * The effect of undoing or redoing a generation: the full-map rect, whether symbols changed
+ * (decorations or removed symbols), and, only for entries with removal fields, whether paths and
+ * labels changed.
+ */
 export interface GenerateHistoryEffect {
   type: 'generate';
   rect: CellRect;
   symbols: boolean;
+  paths?: boolean;
+  labels?: boolean;
 }
 
 /** Packs each cell as (terrain << 3) | biome into a fresh array. */
@@ -118,15 +137,31 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
         before: copyLabel(entry.before),
         after: copyLabel(entry.after),
       };
-    case 'generate':
-      return {
+    case 'generate': {
+      const copy: GenerateHistoryEntry = {
         type: 'generate',
         before: entry.before.slice(),
         after: entry.after.slice(),
         insertIndex: entry.insertIndex,
         symbols: entry.symbols.map(copySymbol),
       };
+      if (entry.removedSymbols) copy.removedSymbols = entry.removedSymbols.map(copySymbol);
+      if (entry.removedPaths) copy.removedPaths = entry.removedPaths.map(copyPath);
+      if (entry.removedLabels) copy.removedLabels = entry.removedLabels.map(copyLabel);
+      return copy;
+    }
   }
+}
+
+/** Inserts fresh copies of items at index, one by one, so no call spreads thousands of arguments. */
+function insertCopies<T>(target: T[], index: number, items: readonly T[], copy: (item: T) => T): void {
+  const tail = target.splice(index);
+  for (const item of items) target.push(copy(item));
+  for (const item of tail) target.push(item);
+}
+
+function hasRemovalFields(entry: GenerateHistoryEntry): boolean {
+  return entry.removedSymbols !== undefined || entry.removedPaths !== undefined || entry.removedLabels !== undefined;
 }
 
 function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 'redo'): HistoryEffect {
@@ -182,6 +217,20 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       return { type: 'labels' };
     case 'generate': {
       const packed = direction === 'undo' ? entry.before : entry.after;
+      const removedSymbols = entry.removedSymbols ?? [];
+      const removedPaths = entry.removedPaths ?? [];
+      const removedLabels = entry.removedLabels ?? [];
+      if (direction === 'undo') {
+        // Remove the decorations first, then put the removed items back in front, as fresh copies.
+        if (entry.symbols.length > 0) project.symbols.splice(entry.insertIndex, entry.symbols.length);
+        if (removedSymbols.length > 0) insertCopies(project.symbols, 0, removedSymbols, copySymbol);
+        if (removedPaths.length > 0) insertCopies(project.paths, 0, removedPaths, copyPath);
+        if (removedLabels.length > 0) insertCopies(project.labels, 0, removedLabels, copyLabel);
+      } else {
+        if (removedSymbols.length > 0) project.symbols.splice(0, removedSymbols.length);
+        if (removedPaths.length > 0) project.paths.splice(0, removedPaths.length);
+        if (removedLabels.length > 0) project.labels.splice(0, removedLabels.length);
+      }
       if (packed.length === project.terrain.length && packed.length === project.biome.length) {
         for (let i = 0; i < packed.length; i++) {
           const v = packed[i];
@@ -189,15 +238,19 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
           project.biome[i] = v & 7;
         }
       }
-      if (entry.symbols.length > 0) {
-        if (direction === 'undo') project.symbols.splice(entry.insertIndex, entry.symbols.length);
-        else project.symbols.splice(entry.insertIndex, 0, ...entry.symbols.map(copySymbol));
+      if (direction === 'redo' && entry.symbols.length > 0) {
+        insertCopies(project.symbols, entry.insertIndex, entry.symbols, copySymbol);
       }
-      return {
+      const effect: GenerateHistoryEffect = {
         type: 'generate',
         rect: { minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 },
-        symbols: entry.symbols.length > 0,
+        symbols: entry.symbols.length > 0 || removedSymbols.length > 0,
       };
+      if (hasRemovalFields(entry)) {
+        effect.paths = removedPaths.length > 0;
+        effect.labels = removedLabels.length > 0;
+      }
+      return effect;
     }
   }
 }
