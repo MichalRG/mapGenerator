@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
 import { drawCoastline } from '../map/coastline-render';
 import { drawLabels } from '../map/label-render';
+import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../map/map-decorations';
+import { drawCompassRose, drawFrameLines, drawFrameMargin } from '../map/map-decorations-render';
 import type { MapProject } from '../map/map-project';
 import { buildPaperLook, type PaperLook } from '../map/paper-look';
 import { drawPaperGrain } from '../map/paper-look-render';
@@ -11,6 +13,8 @@ import { drawSymbols } from '../map/symbol-render';
 import { projectTheme } from '../map/themes';
 
 const PAPER_FAILED = 'the paper texture could not be drawn';
+const FRAME_FAILED = 'the border frame could not be drawn';
+const COMPASS_FAILED = 'the compass rose could not be drawn';
 
 /** Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
 @Injectable({ providedIn: 'root' })
@@ -89,11 +93,37 @@ export class PngEncoder {
         throw new Error('the symbols could not be drawn');
       }
     }
+    // Map decorations (P1 THEME T3): compass, margin paper, labels, frame lines. With both off, or on a
+    // map whose smaller side is under 128 units, nothing new is drawn.
+    const frameOn = projectBorderFrame(project);
+    const frame = frameOn ? frameLayout(project) : null;
+    const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
+    if (compass) {
+      try {
+        drawCompassRose(ctx, compass, theme);
+      } catch {
+        throw new Error(COMPASS_FAILED);
+      }
+    }
+    if (frame) {
+      try {
+        drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
+      } catch {
+        throw new Error(FRAME_FAILED);
+      }
+    }
     if (project.labels.length > 0) {
       try {
         drawLabels(ctx, project.labels);
       } catch {
         throw new Error('the labels could not be drawn');
+      }
+    }
+    if (frame) {
+      try {
+        drawFrameLines(ctx, frame, theme);
+      } catch {
+        throw new Error(FRAME_FAILED);
       }
     }
 
