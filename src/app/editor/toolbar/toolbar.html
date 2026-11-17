@@ -4,6 +4,7 @@
     <button type="button" (click)="openPicker()">Open</button>
     <button type="button" (click)="save()">Save</button>
     <button type="button" (click)="exportPng()">Export PNG</button>
+    <button #generateButton type="button" (click)="store.openGenerateDialog()">Generate…</button>
     <button type="button" [disabled]="!store.canUndo()" (click)="store.undo()">Undo</button>
     <button type="button" [disabled]="!store.canRedo()" (click)="store.redo()">Redo</button>
   </div>
@@ -124,3 +125,7 @@
     <app-label-properties />
   }
 </aside>
+
+@if (store.generateDialogOpen()) {
+  <app-generate-dialog (closed)="onGenerateClosed()" />
+}

@@ -11,6 +11,7 @@ import { PATH_CATALOG } from '../../map/paths';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
+import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
 import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
@@ -46,7 +47,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 
 @Component({
   selector: 'app-toolbar',
-  imports: [LabelProperties],
+  imports: [LabelProperties, GenerateDialog],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss'
 })
@@ -79,6 +80,7 @@ export class Toolbar {
   private readonly downloader = inject(FileDownload);
   private readonly encoder = inject(PngEncoder);
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
+  private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
 
   /** The Open/Save/Export error shown as role="alert" in the menu bar, or null. */
   readonly message = signal<string | null>(null);
@@ -181,6 +183,11 @@ export class Toolbar {
     this.store.setPathWidth(input.value);
     // As for Brush size: a rejected value reverts to the current width.
     input.value = String(this.store.pathWidth());
+  }
+
+  /** The dialog already closed itself in the store; the focus returns to the Generate… button. */
+  onGenerateClosed(): void {
+    this.generateButton().nativeElement.focus();
   }
 
   onSymbolScale(event: Event): void {
