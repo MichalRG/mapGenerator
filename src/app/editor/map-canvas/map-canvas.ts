@@ -17,7 +17,7 @@ import { drawCoastline } from '../../map/coastline-render';
 import { buildPaperLook, type PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
-import { labelBounds } from '../../map/label-geometry';
+import { labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
 import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
@@ -281,13 +281,22 @@ export class MapCanvas {
     const selected = labels[this.store.selectedLabelIndex()];
     if (!selected) return;
     const s = this.store.view().scale || 1;
-    const b = labelBounds(selected);
     const pad = LABEL_HIT_TOLERANCE_PX / s;
     ctx.save();
     ctx.setLineDash([6 / s, 4 / s]);
     ctx.lineWidth = 1.5 / s;
     ctx.strokeStyle = '#ffd34d';
-    ctx.strokeRect(b.left - pad, b.top - pad, b.width + pad * 2, b.height + pad * 2);
+    if (labelArc(selected)) {
+      // A curved label: the outline follows its annular sector (C1).
+      const outline = labelOutline(selected, pad);
+      ctx.beginPath();
+      outline.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      const b = labelBounds(selected);
+      ctx.strokeRect(b.left - pad, b.top - pad, b.width + pad * 2, b.height + pad * 2);
+    }
     ctx.restore();
   }
 

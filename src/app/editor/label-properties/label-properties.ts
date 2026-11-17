@@ -1,12 +1,15 @@
 import { Component, inject } from '@angular/core';
 import {
   LABEL_COLOR_CATALOG,
+  LABEL_CURVE_STEP,
   LABEL_FONT_CATALOG,
   LABEL_LETTER_SPACING_STEP,
   LABEL_SIZE_STEP,
+  MAX_LABEL_CURVE,
   MAX_LABEL_LETTER_SPACING,
   MAX_LABEL_SIZE,
   MAX_LABEL_TEXT_LENGTH,
+  MIN_LABEL_CURVE,
   MIN_LABEL_LETTER_SPACING,
   MIN_LABEL_SIZE,
 } from '../../map/labels';
@@ -36,6 +39,9 @@ export class LabelProperties {
   readonly minSpacing = MIN_LABEL_LETTER_SPACING;
   readonly maxSpacing = MAX_LABEL_LETTER_SPACING;
   readonly spacingStep = LABEL_LETTER_SPACING_STEP;
+  readonly minCurve = MIN_LABEL_CURVE;
+  readonly maxCurve = MAX_LABEL_CURVE;
+  readonly curveStep = LABEL_CURVE_STEP;
 
   /**
    * Enter commits the text; typing alone never does. Enter then blur re-commits a no-op. An Enter
@@ -81,6 +87,12 @@ export class LabelProperties {
     const input = event.target as HTMLInputElement;
     this.store.setLabelLetterSpacing(input.value);
     input.value = String(this.store.labelLetterSpacing());
+  }
+
+  onCurve(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelCurve(input.value);
+    input.value = String(this.store.labelCurve());
   }
 
   onFont(event: Event): void {

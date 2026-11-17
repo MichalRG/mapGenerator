@@ -62,4 +62,16 @@
     (change)="onLetterSpacing($event)"
   />
 </div>
+<div class="field">
+  <label for="label-curve">Curve</label>
+  <input
+    id="label-curve"
+    type="number"
+    [attr.min]="minCurve"
+    [attr.max]="maxCurve"
+    [attr.step]="curveStep"
+    [value]="store.labelCurve()"
+    (change)="onCurve($event)"
+  />
+</div>
 <p role="status" data-testid="label-message" class="message">{{ store.labelMessage() }}</p>

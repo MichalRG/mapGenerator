@@ -22,14 +22,18 @@ import { StrokeRecorder } from '../map/history';
 import { hitTestLabel } from '../map/label-geometry';
 import {
   DEFAULT_LABEL_COLOR,
+  DEFAULT_LABEL_CURVE,
   DEFAULT_LABEL_FONT,
   DEFAULT_LABEL_HALO,
   DEFAULT_LABEL_LETTER_SPACING,
   DEFAULT_LABEL_SIZE,
   MAX_LABELS,
+  copyPlacedLabel,
   isLabelColor,
   isLabelFont,
+  labelCurve,
   labelFontEntry,
+  normalizeLabelCurve,
   normalizeLabelLetterSpacing,
   normalizeLabelSize,
   normalizeLabelText,
@@ -161,6 +165,14 @@ export interface LabelEditing extends LabelStreams {
   setLabelLetterSpacing(input: unknown): void;
 }
 
+/** The label curve members of EditorStore (C1). */
+export interface LabelCurveEditing {
+  /** The curve for the next Add label, in whole degrees; selecting a label loads its curve here. */
+  readonly labelCurve: Signal<number>;
+  /** Sets the next-label curve, or edits the selected label's curve as one undo step. */
+  setLabelCurve(input: unknown): void;
+}
+
 /** How a generateMap call ended. */
 export type GenerationOutcome = 'applied' | 'invalid' | 'busy' | 'failed' | 'stale';
 
@@ -279,22 +291,10 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
-type LabelStyle = Pick<PlacedLabel, 'size' | 'font' | 'bold' | 'italic' | 'color' | 'halo' | 'letterSpacing'>;
-
-function copyLabel(l: PlacedLabel): PlacedLabel {
-  return {
-    text: l.text,
-    x: l.x,
-    y: l.y,
-    size: l.size,
-    font: l.font,
-    bold: l.bold,
-    italic: l.italic,
-    color: l.color,
-    halo: l.halo,
-    letterSpacing: l.letterSpacing,
-  };
-}
+type LabelStyle = Pick<
+  PlacedLabel,
+  'size' | 'font' | 'bold' | 'italic' | 'color' | 'halo' | 'letterSpacing' | 'curve'
+>;
 
 function copyPoints(points: readonly Point[]): Point[] {
   return points.map((q) => ({ x: q.x, y: q.y }));
@@ -315,7 +315,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
 export class EditorStore
-  implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
+  implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
@@ -433,6 +433,8 @@ export class EditorStore
   readonly labelHalo = this.labelHaloState.asReadonly();
   private readonly labelLetterSpacingState = signal(DEFAULT_LABEL_LETTER_SPACING);
   readonly labelLetterSpacing = this.labelLetterSpacingState.asReadonly();
+  private readonly labelCurveState = signal(DEFAULT_LABEL_CURVE);
+  readonly labelCurve = this.labelCurveState.asReadonly();
   private readonly selectedLabelIndexState = signal(-1);
   readonly selectedLabelIndex = this.selectedLabelIndexState.asReadonly();
   private readonly labelMessageState = signal('');
@@ -542,6 +544,9 @@ export class EditorStore
       return;
     }
     const label: PlacedLabel = { text, x: p.x, y: p.y, ...this.labelStyle() };
+    // Only a curved label carries the key, so straight labels keep exactly the ten fields.
+    const curve = this.labelCurve();
+    if (curve !== 0) label.curve = curve;
     labels.push(label);
     // ProjectHistory.push deep-copies every entry, so the live label can be passed as is.
     this.pushHistory({ type: 'label-add', index: labels.length - 1, label });
@@ -567,6 +572,7 @@ export class EditorStore
     if (isLabelColor(label.color)) this.labelColorState.set(label.color);
     this.labelHaloState.set(label.halo === true);
     this.labelLetterSpacingState.set(normalizeLabelLetterSpacing(label.letterSpacing, this.labelLetterSpacing()));
+    this.labelCurveState.set(normalizeLabelCurve(labelCurve(label), 0));
     this.labelDrag = { index, start: { x: p.x, y: p.y }, origin: { x: label.x, y: label.y } };
   }
 
@@ -592,7 +598,7 @@ export class EditorStore
     this.labelDrag = null;
     const label = this.project.labels[drag.index];
     if (!label || (label.x === drag.origin.x && label.y === drag.origin.y)) return;
-    const before = { ...copyLabel(label), x: drag.origin.x, y: drag.origin.y };
+    const before = { ...copyPlacedLabel(label), x: drag.origin.x, y: drag.origin.y };
     this.pushHistory({ type: 'label-edit', index: drag.index, before, after: label });
     this.syncHistory();
   }
@@ -646,6 +652,12 @@ export class EditorStore
     const letterSpacing = normalizeLabelLetterSpacing(input, NaN);
     if (Number.isNaN(letterSpacing)) return;
     this.styleLabel(() => this.labelLetterSpacingState.set(letterSpacing), { letterSpacing });
+  }
+
+  setLabelCurve(input: unknown): void {
+    const curve = normalizeLabelCurve(input, NaN);
+    if (Number.isNaN(curve)) return;
+    this.styleLabel(() => this.labelCurveState.set(curve), { curve });
   }
 
   setLabelFont(input: unknown): void {
@@ -706,13 +718,17 @@ export class EditorStore
     const current = this.selectedLabelForEdit();
     if (!current) return;
     const keys = Object.keys(patch) as (keyof PlacedLabel)[];
-    if (!keys.some((k) => current[k] !== patch[k])) return;
+    // The curve compares as read (an absent key is 0), so setting 0 on a straight label is a no-op.
+    const differs = (k: keyof PlacedLabel): boolean =>
+      k === 'curve' ? labelCurve(current) !== labelCurve(patch) : current[k] !== patch[k];
+    if (!keys.some(differs)) return;
     // Only a real change ends an open drag (as its own entry), so a repeated value never commits a move early.
     this.endLabelDrag();
     const label = this.project.labels[index];
     if (!label) return;
-    const before = copyLabel(label);
-    const after: PlacedLabel = { ...before, ...patch };
+    const before = copyPlacedLabel(label);
+    // The shared copy drops a curve of 0, so straightening removes the key.
+    const after: PlacedLabel = copyPlacedLabel({ ...before, ...patch });
     this.project.labels[index] = after;
     this.pushHistory({ type: 'label-edit', index, before, after });
     this.syncHistory();
