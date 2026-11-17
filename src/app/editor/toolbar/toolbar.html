@@ -16,6 +16,12 @@
       }
     </select>
   </div>
+  <div class="menu-decorations">
+    <input type="checkbox" id="map-frame" [checked]="store.borderFrame()" (change)="onBorderFrameChange($event)" />
+    <label for="map-frame">Border frame</label>
+    <input type="checkbox" id="map-compass" [checked]="store.compassRose()" (change)="onCompassRoseChange($event)" />
+    <label for="map-compass">Compass rose</label>
+  </div>
   <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileChosen($event)" />
   @if (message(); as text) {
     <p role="alert" class="message" [attr.title]="text">{{ text }}</p>

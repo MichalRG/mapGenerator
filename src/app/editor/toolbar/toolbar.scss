@@ -33,7 +33,8 @@
   margin-left: auto;
 }
 
-.menu-theme {
+.menu-theme,
+.menu-decorations {
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -44,6 +45,10 @@
     color: inherit;
     border: 1px solid #1a1a1a;
   }
+}
+
+.menu-decorations input + label {
+  margin-right: 0.25rem;
 }
 
 .message {

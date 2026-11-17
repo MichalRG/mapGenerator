@@ -321,7 +321,11 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
     });
 
     it('has no layer list or visibility toggle', () => {
-      expect(all('input[type="checkbox"]')).toEqual([]);
+      // Only the two map-setting checkboxes of the menu bar are allowed (P1 THEME T3).
+      for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
+        expect(['map-frame', 'map-compass'], `unexpected checkbox #${box.id}`).toContain(box.id);
+        expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
+      }
       const named = all('[aria-label]').map((el) => el.getAttribute('aria-label') ?? '');
       for (const label of named) {
         expect(label).not.toMatch(/layer|visib/i);

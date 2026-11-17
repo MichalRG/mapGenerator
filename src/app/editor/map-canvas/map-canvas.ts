@@ -20,6 +20,8 @@ import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { labelBounds } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
 import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
+import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
+import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
 import type { CellRect } from '../../map/map-project';
 import { samplePath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
@@ -56,6 +58,7 @@ export class MapCanvas {
   private subscription: Subscription | null = null;
   private replacedSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
+  private decorationSubscription: Subscription | null = null;
   // Raster state, rebuilt for each project; null while the canvas is unsupported or not built yet.
   private offscreen: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
@@ -82,6 +85,12 @@ export class MapCanvas {
   // Labels sit above the symbols, drawn through the shared drawLabels, with an on-screen-only outline.
   private labelLayer: InstanceType<typeof Konva.Layer> | null = null;
   private labelSubscription: Subscription | null = null;
+  // Map decorations (P1 THEME T3): the compass and margin paper sit between the symbols and the labels,
+  // the frame lines above the labels. The overlay holds the on-screen-only selection outlines, draft
+  // point markers and path handles above everything; it never appears in Export PNG.
+  private decorationLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private frameLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private overlayLayer: InstanceType<typeof Konva.Layer> | null = null;
   private readonly removers: (() => void)[] = [];
   private destroyed = false;
 
@@ -114,6 +123,8 @@ export class MapCanvas {
     this.replacedSubscription = this.store.projectReplaced.subscribe(() => this.onProjectReplaced());
     // Also here, so a theme switch is a safe no-op under jsdom, where no layers exist.
     this.themeSubscription = this.store.themeChanged.subscribe(() => this.onThemeChanged());
+    // Also here, so a decoration toggle is a safe no-op under jsdom.
+    this.decorationSubscription = this.store.decorationsChanged.subscribe(() => this.onDecorationsChanged());
 
     inject(DestroyRef).onDestroy(() => this.teardown());
   }
@@ -131,18 +142,78 @@ export class MapCanvas {
     this.redrawWholeMap();
   }
 
+  /** Redraws the whole map with the new border frame or compass rose setting. */
+  private onDecorationsChanged(): void {
+    if (this.destroyed) return;
+    this.redrawWholeMap();
+  }
+
   /**
-   * The shared redraw of a project replacement and a theme change: the raster, then the coastline
-   * and paper look rebuilt now (a pending frame is dropped), then the path, symbol and label layers.
-   * Every step is a no-op under jsdom, where no layers exist.
+   * The shared redraw of a project replacement, a theme change and a decoration toggle: the raster,
+   * then the coastline and paper look rebuilt now (a pending frame is dropped), then the path, symbol,
+   * decoration, label, frame and overlay layers. Every step is a no-op under jsdom, where no layers exist.
    */
   private redrawWholeMap(): void {
     if (this.stage && this.ctx) this.rebuildRaster();
+    // First, so the grain pattern of a new theme exists before the margin is drawn.
     this.refreshCoastline();
     this.pathLayer?.batchDraw();
     this.symbolLayer?.batchDraw();
-    // Removes a stale label selection outline after a replacement.
+    this.decorationLayer?.batchDraw();
     this.labelLayer?.batchDraw();
+    this.frameLayer?.batchDraw();
+    // Removes stale selection outlines after a replacement.
+    this.overlayLayer?.batchDraw();
+  }
+
+  /** The grain of the margin paper: the cached pattern when it exists, else the cached pure grain. */
+  private marginGrain(ctx: CanvasRenderingContext2D): MarginGrain | null {
+    const look = this.paperLook;
+    if (!look) return null;
+    return { grain: look.grain, drawGrain: this.patternGrain(ctx, look) };
+  }
+
+  /**
+   * The one grain callback shared by the coastline and the margin paper: fills the map with the
+   * cached grain pattern, so both draw the same speckles. Undefined without a pattern, in which case
+   * the callers draw the pure grain instead (slower, but the same speckles).
+   */
+  private patternGrain(ctx: CanvasRenderingContext2D, look: PaperLook): (() => void) | undefined {
+    const pattern = this.grainPattern;
+    if (!pattern) return undefined;
+    return (): void => {
+      ctx.save();
+      try {
+        ctx.fillStyle = pattern;
+        ctx.fillRect(0, 0, look.width, look.height);
+      } finally {
+        ctx.restore();
+      }
+    };
+  }
+
+  /** The compass rose, then the margin paper, as in Export PNG. */
+  private drawDecorationLayer(ctx: CanvasRenderingContext2D): void {
+    const project = this.store.project;
+    const theme = this.store.theme();
+    const frameOn = projectBorderFrame(project);
+    const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
+    drawCompassRose(ctx, compass, theme);
+    const frame = frameOn ? frameLayout(project) : null;
+    if (frame) drawFrameMargin(ctx, frame, theme, this.marginGrain(ctx));
+  }
+
+  /** The two frame lines above the labels. */
+  private drawFrameLayer(ctx: CanvasRenderingContext2D): void {
+    const project = this.store.project;
+    drawFrameLines(ctx, projectBorderFrame(project) ? frameLayout(project) : null, this.store.theme());
+  }
+
+  /** The on-screen-only marks above everything: selection outlines, draft markers, path handles. */
+  private drawOverlayLayer(ctx: CanvasRenderingContext2D): void {
+    this.drawSymbolOutline(ctx);
+    this.drawPathMarks(ctx);
+    this.drawLabelOutline(ctx);
   }
 
   private drawCoastlineLayer(ctx: CanvasRenderingContext2D): void {
@@ -154,20 +225,7 @@ export class MapCanvas {
       drawCoastline(ctx, coastline, theme);
       return;
     }
-    const pattern = this.grainPattern;
-    // Without a pattern the pure grain is drawn instead: slower, but the same speckles.
-    const drawGrain = pattern
-      ? (): void => {
-          ctx.save();
-          try {
-            ctx.fillStyle = pattern;
-            ctx.fillRect(0, 0, look.width, look.height);
-          } finally {
-            ctx.restore();
-          }
-        }
-      : undefined;
-    drawCoastline(ctx, coastline, theme, look, drawGrain);
+    drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look));
   }
 
   /** Builds the coastline and the paper look of the current project and theme together. */
@@ -212,10 +270,14 @@ export class MapCanvas {
     layer.batchDraw();
   }
 
-  /** Draws every label in array order, then an on-screen-only outline around the selected one. */
+  /** Draws every label in array order. */
   private drawLabelLayer(ctx: CanvasRenderingContext2D): void {
+    drawLabels(ctx, this.store.project.labels);
+  }
+
+  /** The on-screen-only outline around the selected label. */
+  private drawLabelOutline(ctx: CanvasRenderingContext2D): void {
     const labels = this.store.project.labels;
-    drawLabels(ctx, labels);
     const selected = labels[this.store.selectedLabelIndex()];
     if (!selected) return;
     const s = this.store.view().scale || 1;
@@ -229,17 +291,23 @@ export class MapCanvas {
     ctx.restore();
   }
 
-  /** Draws the paths, the draft preview and, on screen only, the selected path's highlight and handles. */
+  /** Draws the paths and the draft path line. */
   private drawPathLayer(ctx: CanvasRenderingContext2D): void {
     const store = this.store;
+    drawPaths(ctx, store.project.paths, store.theme());
+    const draft = store.draftPath();
+    if (draft && draft.length >= 2) {
+      drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }], store.theme());
+    }
+  }
+
+  /** On screen only: the draft point markers and the selected path's highlight and handles. */
+  private drawPathMarks(ctx: CanvasRenderingContext2D): void {
+    const store = this.store;
     const paths = store.project.paths;
-    drawPaths(ctx, paths, store.theme());
     const s = store.view().scale || 1;
     const draft = store.draftPath();
     if (draft && draft.length > 0) {
-      if (draft.length >= 2) {
-        drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }], store.theme());
-      }
       ctx.save();
       ctx.fillStyle = '#ffd34d';
       for (const q of draft) {
@@ -270,10 +338,14 @@ export class MapCanvas {
     ctx.restore();
   }
 
-  /** Draws every symbol in array order, then an on-screen-only outline around the selected one. */
+  /** Draws every symbol in array order. */
   private drawSymbolLayer(ctx: CanvasRenderingContext2D): void {
+    drawSymbols(ctx, this.store.project.symbols, this.store.theme());
+  }
+
+  /** The on-screen-only outline around the selected symbol. */
+  private drawSymbolOutline(ctx: CanvasRenderingContext2D): void {
     const symbols = this.store.project.symbols;
-    drawSymbols(ctx, symbols, this.store.theme());
     const selected = symbols[this.store.selectedSymbolIndex()];
     if (!selected) return;
     const s = this.store.view().scale || 1;
@@ -382,6 +454,7 @@ export class MapCanvas {
     );
     stage.add(symbolLayer);
     this.symbolLayer = symbolLayer;
+    this.decorationLayer = this.addShapeLayer(stage, (c) => this.drawDecorationLayer(c));
     const labelLayer = new Konva.Layer({ listening: false });
     labelLayer.add(
       new Shape({
@@ -392,6 +465,8 @@ export class MapCanvas {
     );
     stage.add(labelLayer);
     this.labelLayer = labelLayer;
+    this.frameLayer = this.addShapeLayer(stage, (c) => this.drawFrameLayer(c));
+    this.overlayLayer = this.addShapeLayer(stage, (c) => this.drawOverlayLayer(c));
     this.stage = stage;
     this.offscreen = offscreen;
     this.ctx = ctx;
@@ -419,9 +494,18 @@ export class MapCanvas {
       this.coastlineThrottle?.schedule();
     });
 
-    this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.symbolLayer?.batchDraw());
-    this.pathSubscription = this.store.pathsChanged.subscribe(() => this.pathLayer?.batchDraw());
-    this.labelSubscription = this.store.labelsChanged.subscribe(() => this.labelLayer?.batchDraw());
+    this.symbolSubscription = this.store.symbolsChanged.subscribe(() => {
+      this.symbolLayer?.batchDraw();
+      this.overlayLayer?.batchDraw();
+    });
+    this.pathSubscription = this.store.pathsChanged.subscribe(() => {
+      this.pathLayer?.batchDraw();
+      this.overlayLayer?.batchDraw();
+    });
+    this.labelSubscription = this.store.labelsChanged.subscribe(() => {
+      this.labelLayer?.batchDraw();
+      this.overlayLayer?.batchDraw();
+    });
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -448,6 +532,20 @@ export class MapCanvas {
     this.store.setViewportSize(host.clientWidth, host.clientHeight);
     this.store.resetView();
     this.ready.set(true);
+  }
+
+  /** Adds a non-listening layer holding one Shape that draws through the given routine. */
+  private addShapeLayer(stage: Stage, draw: (ctx: CanvasRenderingContext2D) => void): InstanceType<typeof Konva.Layer> {
+    const layer = new Konva.Layer({ listening: false });
+    layer.add(
+      new Shape({
+        listening: false,
+        perfectDrawEnabled: false,
+        sceneFunc: (con) => draw(con._context),
+      }),
+    );
+    stage.add(layer);
+    return layer;
   }
 
   private listen(
@@ -624,6 +722,8 @@ export class MapCanvas {
     this.replacedSubscription = null;
     this.themeSubscription?.unsubscribe();
     this.themeSubscription = null;
+    this.decorationSubscription?.unsubscribe();
+    this.decorationSubscription = null;
     this.coastlineThrottle?.cancel();
     this.coastlineThrottle = null;
     this.coastlineLayer = null;
@@ -639,6 +739,9 @@ export class MapCanvas {
     this.symbolLayer = null;
     this.pathLayer = null;
     this.labelLayer = null;
+    this.decorationLayer = null;
+    this.frameLayer = null;
+    this.overlayLayer = null;
     this.stage?.destroy();
     this.stage = null;
   }

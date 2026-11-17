@@ -37,6 +37,12 @@ import {
   type LabelFont,
   type PlacedLabel,
 } from '../map/labels';
+import {
+  projectBorderFrame,
+  projectCompassRose,
+  setProjectBorderFrame,
+  setProjectCompassRose,
+} from '../map/map-decorations';
 import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import {
@@ -224,6 +230,26 @@ export interface ThemeChoice {
   readonly themeChanged: Observable<MapTheme>;
 }
 
+/**
+ * The map decorations of the current project (P1 THEME T3): the border frame and the compass rose.
+ * Not to be confused with the generator's decorations (auto-placed symbols). A toggle is not an undo step.
+ */
+export interface MapDecorationsChoice {
+  /** settings.borderFrame of the current project; New gives false and Open the file's value. */
+  readonly borderFrame: Signal<boolean>;
+  /** settings.compassRose of the current project; New gives false and Open the file's value. */
+  readonly compassRose: Signal<boolean>;
+  /**
+   * Accepts only a boolean that differs from the current value: updates the project settings and the
+   * signal, emits decorationsChanged once and returns true. Any other input returns false. Never throws.
+   */
+  setBorderFrame(input: unknown): boolean;
+  /** As setBorderFrame, for the compass rose. */
+  setCompassRose(input: unknown): boolean;
+  /** Emits after an accepted setter call, once the state reflects it. New and Open emit only projectReplaced. */
+  readonly decorationsChanged: Observable<void>;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -289,7 +315,8 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
 export class EditorStore
-  implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice
+  implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
+    MapDecorationsChoice
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -312,6 +339,31 @@ export class EditorStore
     setProjectTheme(this.project, input);
     this.themeState.set(input);
     this.themeSubject.next(input);
+    return true;
+  }
+
+  // Mirror projectBorderFrame and projectCompassRose, because settings is mutated in place by the setters.
+  private readonly borderFrameState = signal<boolean>(projectBorderFrame(this.projectState()));
+  readonly borderFrame: Signal<boolean> = this.borderFrameState.asReadonly();
+  private readonly compassRoseState = signal<boolean>(projectCompassRose(this.projectState()));
+  readonly compassRose: Signal<boolean> = this.compassRoseState.asReadonly();
+  private readonly decorationsSubject = new Subject<void>();
+  readonly decorationsChanged: Observable<void> = this.decorationsSubject.asObservable();
+
+  setBorderFrame(input: unknown): boolean {
+    if (typeof input !== 'boolean' || input === this.borderFrameState()) return false;
+    // Not an undo step: history, selections, drafts, the view and the dialog markers are untouched.
+    setProjectBorderFrame(this.project, input);
+    this.borderFrameState.set(input);
+    this.decorationsSubject.next();
+    return true;
+  }
+
+  setCompassRose(input: unknown): boolean {
+    if (typeof input !== 'boolean' || input === this.compassRoseState()) return false;
+    setProjectCompassRose(this.project, input);
+    this.compassRoseState.set(input);
+    this.decorationsSubject.next();
     return true;
   }
 
@@ -1231,6 +1283,8 @@ export class EditorStore
     this.projectState.set(project);
     // The theme follows the new project silently; projectReplaced tells the canvas.
     this.themeState.set(projectTheme(project));
+    this.borderFrameState.set(projectBorderFrame(project));
+    this.compassRoseState.set(projectCompassRose(project));
     this.history = new ProjectHistory();
     this.syncHistory();
     this.setPointer(null);

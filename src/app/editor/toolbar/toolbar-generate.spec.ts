@@ -142,6 +142,14 @@ describe('Generate… menu button and dialog', () => {
   const dialogs = (): HTMLElement[] => all('[role="dialog"]');
   const backdrops = (): HTMLElement[] => all('[data-testid="generate-backdrop"]');
 
+  /** With the dialog closed, the only checkboxes are the two map settings of the menu bar (P1 THEME T3). */
+  function expectOnlyMenuBarSettingBoxes(): void {
+    for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
+      expect(['map-frame', 'map-compass'], `unexpected checkbox #${box.id}`).toContain(box.id);
+      expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
+    }
+  }
+
   function generateMenuButton(): HTMLButtonElement {
     const found = menuButtons().find((b) => text(b) === GENERATE);
     if (!found) throw new Error('no Generate… menu button');
@@ -269,7 +277,7 @@ describe('Generate… menu button and dialog', () => {
     });
 
     it('renders no checkbox', () => {
-      expect(all('input[type="checkbox"]').length).toBe(0);
+      expectOnlyMenuBarSettingBoxes();
     });
 
     it('renders no Generate, New seed, Close, Replace terrain or Back button', () => {
@@ -284,7 +292,7 @@ describe('Generate… menu button and dialog', () => {
       await close();
       expect(dialogs().length).toBe(0);
       expect(backdrops().length).toBe(0);
-      expect(all('input[type="checkbox"]').length).toBe(0);
+      expectOnlyMenuBarSettingBoxes();
     });
 
     it('renders no dialog again after Escape', async () => {

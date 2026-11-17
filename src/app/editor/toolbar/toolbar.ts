@@ -86,6 +86,18 @@ export class Toolbar {
     if (!this.store.setTheme(select.value)) select.value = this.store.theme();
   }
 
+  /** Switches the border frame; a rejected change puts the box back on the store's value. */
+  onBorderFrameChange(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!this.store.setBorderFrame(box.checked)) box.checked = this.store.borderFrame();
+  }
+
+  /** Switches the compass rose; a rejected change puts the box back on the store's value. */
+  onCompassRoseChange(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!this.store.setCompassRose(box.checked)) box.checked = this.store.compassRose();
+  }
+
   private readonly downloader = inject(FileDownload);
   private readonly encoder = inject(PngEncoder);
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
