@@ -10,6 +10,7 @@ import {
 import { PATH_CATALOG } from '../../map/paths';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
+import { MAP_THEME_CATALOG } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
@@ -76,6 +77,14 @@ export class Toolbar {
   readonly labelToolActive = computed(() => this.store.activeTool().group === 'label');
   /** Symbol scale and the palette show only for Place symbol. */
   readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
+  /** Theme select options, in MAP_THEMES order. */
+  readonly themes = MAP_THEME_CATALOG;
+
+  /** Applies the chosen theme; a rejected value puts the select back on the store's theme. */
+  onThemeChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    if (!this.store.setTheme(select.value)) select.value = this.store.theme();
+  }
 
   private readonly downloader = inject(FileDownload);
   private readonly encoder = inject(PngEncoder);

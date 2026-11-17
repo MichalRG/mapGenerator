@@ -52,6 +52,7 @@ export class MapCanvas {
   private resizeObserver: ResizeObserver | null = null;
   private subscription: Subscription | null = null;
   private replacedSubscription: Subscription | null = null;
+  private themeSubscription: Subscription | null = null;
   // Raster state, rebuilt for each project; null while the canvas is unsupported or not built yet.
   private offscreen: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
@@ -102,6 +103,8 @@ export class MapCanvas {
 
     // Subscribed here, not in init(), so a replacement also resets interaction under jsdom.
     this.replacedSubscription = this.store.projectReplaced.subscribe(() => this.onProjectReplaced());
+    // Also here, so a theme switch is a safe no-op under jsdom, where no layers exist.
+    this.themeSubscription = this.store.themeChanged.subscribe(() => this.onThemeChanged());
 
     inject(DestroyRef).onDestroy(() => this.teardown());
   }
@@ -119,15 +122,26 @@ export class MapCanvas {
     this.labelLayer?.batchDraw();
   }
 
+  /** Redraws the whole map in the new theme. Every draw site reads store.theme() when it draws. */
+  private onThemeChanged(): void {
+    if (this.destroyed) return;
+    if (this.stage && this.ctx) this.rebuildRaster();
+    // The fringe colours are fixed when the geometry is built, so rebuild it; a pending frame is dropped.
+    this.refreshCoastline();
+    this.pathLayer?.batchDraw();
+    this.symbolLayer?.batchDraw();
+    this.labelLayer?.batchDraw();
+  }
+
   private drawCoastlineLayer(ctx: CanvasRenderingContext2D): void {
-    if (this.coastline) drawCoastline(ctx, this.coastline);
+    if (this.coastline) drawCoastline(ctx, this.coastline, this.store.theme());
   }
 
   /** Runs inside an animation frame, so draw() puts the outline in the same frame as the raster. */
   private updateCoastline(): void {
     const layer = this.coastlineLayer;
     if (this.destroyed || !layer) return;
-    this.coastline = buildCoastline(this.store.project);
+    this.coastline = buildCoastline(this.store.project, this.store.theme());
     layer.draw();
   }
 
@@ -136,7 +150,7 @@ export class MapCanvas {
     this.coastlineThrottle?.cancel();
     const layer = this.coastlineLayer;
     if (this.destroyed || !layer) return;
-    this.coastline = buildCoastline(this.store.project);
+    this.coastline = buildCoastline(this.store.project, this.store.theme());
     layer.batchDraw();
   }
 
@@ -161,12 +175,12 @@ export class MapCanvas {
   private drawPathLayer(ctx: CanvasRenderingContext2D): void {
     const store = this.store;
     const paths = store.project.paths;
-    drawPaths(ctx, paths);
+    drawPaths(ctx, paths, store.theme());
     const s = store.view().scale || 1;
     const draft = store.draftPath();
     if (draft && draft.length > 0) {
       if (draft.length >= 2) {
-        drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }]);
+        drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }], store.theme());
       }
       ctx.save();
       ctx.fillStyle = '#ffd34d';
@@ -201,7 +215,7 @@ export class MapCanvas {
   /** Draws every symbol in array order, then an on-screen-only outline around the selected one. */
   private drawSymbolLayer(ctx: CanvasRenderingContext2D): void {
     const symbols = this.store.project.symbols;
-    drawSymbols(ctx, symbols);
+    drawSymbols(ctx, symbols, this.store.theme());
     const selected = symbols[this.store.selectedSymbolIndex()];
     if (!selected) return;
     const s = this.store.view().scale || 1;
@@ -226,7 +240,7 @@ export class MapCanvas {
     offscreen.width = project.columns;
     offscreen.height = project.rows;
     const imageData = ctx.createImageData(project.columns, project.rows);
-    renderCells(project, imageData);
+    renderCells(project, imageData, undefined, this.store.theme());
     ctx.putImageData(imageData, 0, 0);
     this.imageData = imageData;
     image.size({ width: project.width, height: project.height });
@@ -332,7 +346,7 @@ export class MapCanvas {
     this.subscription = this.store.regionChanged.subscribe((rect: CellRect) => {
       const imageData = this.imageData;
       if (!this.ctx || !imageData) return;
-      renderCells(this.store.project, imageData, rect);
+      renderCells(this.store.project, imageData, rect, this.store.theme());
       this.ctx.putImageData(
         imageData,
         0,
@@ -550,6 +564,8 @@ export class MapCanvas {
     this.labelSubscription = null;
     this.replacedSubscription?.unsubscribe();
     this.replacedSubscription = null;
+    this.themeSubscription?.unsubscribe();
+    this.themeSubscription = null;
     this.coastlineThrottle?.cancel();
     this.coastlineThrottle = null;
     this.coastlineLayer = null;

@@ -33,6 +33,19 @@
   margin-left: auto;
 }
 
+.menu-theme {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+
+  select {
+    background: #3a3a3a;
+    color: inherit;
+    border: 1px solid #1a1a1a;
+  }
+}
+
 .message {
   margin: 0 0 0 0.5rem;
   color: #ff9b8f;
