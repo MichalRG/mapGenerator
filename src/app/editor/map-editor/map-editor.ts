@@ -18,6 +18,9 @@ export class MapEditor {
   readonly store = inject(EditorStore);
 
   onKeydown(e: KeyboardEvent): void {
+    // No editor shortcut acts while the Generate dialog is open, wherever the focus is (owner S5b Q4).
+    // This listener is registered before the dialog's, so it still sees the dialog open on Escape.
+    if (this.store.generateDialogOpen()) return;
     const action = shortcutAction(e);
     if (action === null) {
       // Each key is prevented only when the store reports that it actually did something.

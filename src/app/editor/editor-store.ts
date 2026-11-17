@@ -9,7 +9,15 @@ import {
   type Point,
   type ViewTransform,
 } from '../map/coordinates';
-import { validateGenerationOptions } from '../map/generation-options';
+import {
+  DEFAULT_DECORATE,
+  DEFAULT_LAND_AMOUNT,
+  DEFAULT_LANDMASS_STYLE,
+  isLandmassStyle,
+  normalizeLandAmount,
+  validateGenerationOptions,
+  type LandmassStyle,
+} from '../map/generation-options';
 import { StrokeRecorder } from '../map/history';
 import { hitTestLabel } from '../map/label-geometry';
 import {
@@ -44,7 +52,7 @@ import {
   type PathKind,
   type PlacedPath,
 } from '../map/paths';
-import { ProjectHistory, packCells, type HistoryEffect } from '../map/project-history';
+import { ProjectHistory, packCells, type HistoryEffect, type HistoryEntry } from '../map/project-history';
 import {
   DEFAULT_SYMBOL_KIND,
   DEFAULT_SYMBOL_SCALE,
@@ -142,7 +150,7 @@ export interface LabelEditing extends LabelStreams {
 /** How a generateMap call ended. */
 export type GenerationOutcome = 'applied' | 'invalid' | 'busy' | 'failed' | 'stale';
 
-/** The landmass generation members of EditorStore (S5a2; the Generate controls bind to them in S5b). */
+/** The landmass generation members of EditorStore (S5a2; the S5b Generate dialog binds to them). */
 export interface MapGeneration {
   /** True while a generation request for the current project is pending. */
   readonly generating: Signal<boolean>;
@@ -152,6 +160,31 @@ export interface MapGeneration {
   generateMap(options: unknown): Promise<GenerationOutcome>;
   /** Uses client for later generations; null restores the default, lazily created worker client. */
   setGenerationClient(client: GenerationClient | null): void;
+}
+
+/** The Generate dialog state of EditorStore (S5b). */
+export interface GenerateDialogState {
+  /** True while the Generate dialog is open; the editor shortcuts and the canvas ignore input then. */
+  readonly generateDialogOpen: Signal<boolean>;
+  /** Opens the dialog (idempotent) and clears the success flag. */
+  openGenerateDialog(): void;
+  closeGenerateDialog(): void;
+  /** The remembered dialog controls, kept across New, Open and reopening for the store's lifetime. */
+  readonly generationStyle: Signal<LandmassStyle>;
+  readonly generationLandAmount: Signal<number>;
+  readonly generationDecorate: Signal<boolean>;
+  /** Accepts only a catalog style id. */
+  setGenerationStyle(input: unknown): void;
+  /** Commits through normalizeLandAmount(input, current). */
+  setGenerationLandAmount(input: unknown): void;
+  /** Accepts only a boolean. */
+  setGenerationDecorate(input: unknown): void;
+  /** True exactly when the top undo step is a generation started from the dialog (owner S5b Q5). */
+  readonly dialogGenerationOnTop: Signal<boolean>;
+  /** True after a dialog request resolved 'applied'; cleared when a request starts, on open and on New/Open. */
+  readonly dialogGenerationApplied: Signal<boolean>;
+  /** generateMap for the dialog: the same outcomes, but an applied entry sets dialogGenerationOnTop. */
+  generateMapFromDialog(options: unknown): Promise<GenerationOutcome>;
 }
 
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
@@ -212,7 +245,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
-export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
+export class EditorStore implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
@@ -303,6 +336,20 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
   // A unique token per pending request for the current project; New and Open clear it.
   private pendingGeneration: object | null = null;
 
+  private readonly generateDialogOpenState = signal(false);
+  readonly generateDialogOpen = this.generateDialogOpenState.asReadonly();
+  private readonly generationStyleState = signal<LandmassStyle>(DEFAULT_LANDMASS_STYLE);
+  readonly generationStyle = this.generationStyleState.asReadonly();
+  private readonly generationLandAmountState = signal(DEFAULT_LAND_AMOUNT);
+  readonly generationLandAmount = this.generationLandAmountState.asReadonly();
+  private readonly generationDecorateState = signal(DEFAULT_DECORATE);
+  readonly generationDecorate = this.generationDecorateState.asReadonly();
+  // Set only after a dialog-origin generation pushes its entry; every other push, undo, redo, New and Open clears it.
+  private readonly dialogGenerationOnTopState = signal(false);
+  readonly dialogGenerationOnTop = this.dialogGenerationOnTopState.asReadonly();
+  private readonly dialogGenerationAppliedState = signal(false);
+  readonly dialogGenerationApplied = this.dialogGenerationAppliedState.asReadonly();
+
   private readonly brushRadiusState = signal(DEFAULT_BRUSH_RADIUS);
   readonly brushRadius = this.brushRadiusState.asReadonly();
 
@@ -380,7 +427,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     const label: PlacedLabel = { text, x: p.x, y: p.y, ...this.labelStyle() };
     labels.push(label);
     // ProjectHistory.push deep-copies every entry, so the live label can be passed as is.
-    this.history.push({ type: 'label-add', index: labels.length - 1, label });
+    this.pushHistory({ type: 'label-add', index: labels.length - 1, label });
     this.syncHistory();
     this.labelMessageState.set('');
     this.labelsSubject.next();
@@ -429,7 +476,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     const label = this.project.labels[drag.index];
     if (!label || (label.x === drag.origin.x && label.y === drag.origin.y)) return;
     const before = { ...copyLabel(label), x: drag.origin.x, y: drag.origin.y };
-    this.history.push({ type: 'label-edit', index: drag.index, before, after: label });
+    this.pushHistory({ type: 'label-edit', index: drag.index, before, after: label });
     this.syncHistory();
   }
 
@@ -550,7 +597,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     const before = copyLabel(label);
     const after: PlacedLabel = { ...before, ...patch };
     this.project.labels[index] = after;
-    this.history.push({ type: 'label-edit', index, before, after });
+    this.pushHistory({ type: 'label-edit', index, before, after });
     this.syncHistory();
     this.labelsSubject.next();
   }
@@ -587,7 +634,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
         points: copyPoints(draft),
       };
       paths.push(path);
-      this.history.push({ type: 'path-add', index: paths.length - 1, path });
+      this.pushHistory({ type: 'path-add', index: paths.length - 1, path });
       this.syncHistory();
     }
     this.pathsSubject.next();
@@ -657,7 +704,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     this.pathDrag = null;
     const path = this.project.paths[drag.index];
     if (!path || samePoints(path.points, drag.before.points)) return;
-    this.history.push({ type: 'path-edit', index: drag.index, before: drag.before, after: copyPath(path) });
+    this.pushHistory({ type: 'path-edit', index: drag.index, before: drag.before, after: copyPath(path) });
     this.syncHistory();
   }
 
@@ -715,7 +762,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     const before = copyPath(path);
     const after: PlacedPath = { ...copyPath(path), kind, width };
     this.project.paths[index] = after;
-    this.history.push({ type: 'path-edit', index, before, after });
+    this.pushHistory({ type: 'path-edit', index, before, after });
     this.syncHistory();
     this.pathsSubject.next();
   }
@@ -736,7 +783,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
     const symbol = { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
     symbols.push(symbol);
-    this.history.push({ type: 'symbol-add', index: symbols.length - 1, symbol });
+    this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();
     this.symbolsSubject.next();
   }
@@ -775,7 +822,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     this.symbolDrag = null;
     const symbol = this.project.symbols[drag.index];
     if (!symbol || (symbol.x === drag.origin.x && symbol.y === drag.origin.y)) return;
-    this.history.push({
+    this.pushHistory({
       type: 'symbol-move',
       index: drag.index,
       from: drag.origin,
@@ -865,7 +912,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     const recorder = this.recorder;
     if (!recorder) return;
     const patch = recorder.finish();
-    if (patch) this.history.push({ type: 'stroke', patch });
+    if (patch) this.pushHistory({ type: 'stroke', patch });
     this.recorder = null;
     this.strokeBrush = null;
     this.lastPoint = null;
@@ -874,12 +921,15 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
 
   undo(): void {
     this.prepareHistoryStep();
+    this.dialogGenerationOnTopState.set(false);
     this.applyEffect(this.history.undo(this.project));
     this.syncHistory();
   }
 
   redo(): void {
     this.prepareHistoryStep();
+    // Even when the redone step is a dialog generation, the next dialog Generate asks again (owner S5b Q5).
+    this.dialogGenerationOnTopState.set(false);
     this.applyEffect(this.history.redo(this.project));
     this.syncHistory();
   }
@@ -900,7 +950,36 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     this.customGenerationClient = client;
   }
 
+  openGenerateDialog(): void {
+    this.dialogGenerationAppliedState.set(false);
+    this.generateDialogOpenState.set(true);
+  }
+
+  closeGenerateDialog(): void {
+    this.generateDialogOpenState.set(false);
+  }
+
+  setGenerationStyle(input: unknown): void {
+    if (isLandmassStyle(input)) this.generationStyleState.set(input);
+  }
+
+  setGenerationLandAmount(input: unknown): void {
+    this.generationLandAmountState.set(normalizeLandAmount(input, this.generationLandAmount()));
+  }
+
+  setGenerationDecorate(input: unknown): void {
+    if (typeof input === 'boolean') this.generationDecorateState.set(input);
+  }
+
   generateMap(options: unknown): Promise<GenerationOutcome> {
+    return this.runGeneration(options, false);
+  }
+
+  generateMapFromDialog(options: unknown): Promise<GenerationOutcome> {
+    return this.runGeneration(options, true);
+  }
+
+  private runGeneration(options: unknown, fromDialog: boolean): Promise<GenerationOutcome> {
     if (this.pendingGeneration) return Promise.resolve('busy');
     const validated = validateGenerationOptions(options);
     if (!validated.ok) {
@@ -912,6 +991,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     this.pendingGeneration = token;
     this.generatingState.set(true);
     this.generationMessageState.set('');
+    this.dialogGenerationAppliedState.set(false);
 
     let request: Promise<unknown>;
     try {
@@ -925,7 +1005,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     }
     return request
       .then(
-        (result) => this.finishGeneration(token, project, result),
+        (result) => this.finishGeneration(token, project, result, fromDialog),
         () => this.failGeneration(token, project),
       )
       .catch(() => this.failGeneration(token, project));
@@ -944,7 +1024,12 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
   }
 
   /** Applies a result for the current project as one undo step, after checking it completely. */
-  private finishGeneration(token: object, project: MapProject, result: unknown): GenerationOutcome {
+  private finishGeneration(
+    token: object,
+    project: MapProject,
+    result: unknown,
+    fromDialog: boolean,
+  ): GenerationOutcome {
     if (!this.isCurrentGeneration(token, project)) return 'stale';
     const checked = checkGenerationResult(result, project);
     this.pendingGeneration = null;
@@ -955,7 +1040,9 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     }
 
     try {
-      return this.applyGeneration(project, checked);
+      const outcome = this.applyGeneration(project, checked, fromDialog);
+      if (fromDialog) this.dialogGenerationAppliedState.set(true);
+      return outcome;
     } catch {
       // Not expected for a checked result; report it as a failure rather than as 'stale'.
       this.generationMessageState.set(GENERATION_FAILED_MESSAGE);
@@ -967,7 +1054,11 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
    * Applies a checked result as one undo step. If anything throws before the history entry is
    * pushed, the rasters and symbols are restored to their state after the undo preparation.
    */
-  private applyGeneration(project: MapProject, checked: CheckedGenerationResult): GenerationOutcome {
+  private applyGeneration(
+    project: MapProject,
+    checked: CheckedGenerationResult,
+    fromDialog: boolean,
+  ): GenerationOutcome {
     this.prepareHistoryStep();
     const room = Math.max(0, MAX_SYMBOLS - project.symbols.length);
     const accepted: PlacedSymbol[] = checked.symbols.slice(0, room);
@@ -984,7 +1075,9 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
       project.terrain.set(checked.terrain);
       project.biome.set(checked.biome);
       project.symbols.push(...accepted.map((s) => ({ kind: s.kind, x: s.x, y: s.y, scale: s.scale })));
-      this.history.push({ type: 'generate', before, after, insertIndex, symbols: accepted });
+      this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted });
+      // A dialog generation on top lets the next dialog Generate skip the confirmation (owner S5b Q5).
+      this.dialogGenerationOnTopState.set(fromDialog);
     } catch (error) {
       for (let i = 0; i < before.length; i++) {
         project.terrain[i] = before[i] >> 3;
@@ -1030,6 +1123,9 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
     this.pendingGeneration = null;
     this.generatingState.set(false);
     this.generationMessageState.set('');
+    // The dialog's open flag and remembered controls are kept; the marker and the success note are not.
+    this.dialogGenerationOnTopState.set(false);
+    this.dialogGenerationAppliedState.set(false);
     this.projectState.set(project);
     this.history = new ProjectHistory();
     this.syncHistory();
@@ -1079,7 +1175,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
 
   private removePath(index: number): void {
     const [path] = this.project.paths.splice(index, 1);
-    this.history.push({ type: 'path-delete', index, path });
+    this.pushHistory({ type: 'path-delete', index, path });
     this.syncHistory();
     this.pathsSubject.next();
   }
@@ -1093,7 +1189,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
 
   private removeLabel(index: number): void {
     const [label] = this.project.labels.splice(index, 1);
-    this.history.push({ type: 'label-delete', index, label });
+    this.pushHistory({ type: 'label-delete', index, label });
     this.syncHistory();
     this.labelsSubject.next();
   }
@@ -1113,9 +1209,15 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration {
 
   private removeSymbol(index: number): void {
     const [symbol] = this.project.symbols.splice(index, 1);
-    this.history.push({ type: 'symbol-delete', index, symbol });
+    this.pushHistory({ type: 'symbol-delete', index, symbol });
     this.syncHistory();
     this.symbolsSubject.next();
+  }
+
+  /** The only way an entry joins the history: every push except a dialog generation clears the marker. */
+  private pushHistory(entry: HistoryEntry): void {
+    this.history.push(entry);
+    this.dialogGenerationOnTopState.set(false);
   }
 
   private syncHistory(): void {
