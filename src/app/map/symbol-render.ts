@@ -1,5 +1,6 @@
 import type { PathCommand } from './symbol-art';
 import { SYMBOL_DESIGN_SIZE, symbolEntry, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
+import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
 /**
  * Draws symbols from their vector art onto a 2D context, and derives palette thumbnail data from
@@ -50,10 +51,30 @@ function replay(ctx: SymbolContext, command: PathCommand): void {
   }
 }
 
-/** Draws one symbol centred on (x, y) at its scale. Throws 'unknown symbol kind' before touching ctx. */
-export function drawSymbol(ctx: SymbolContext, symbol: PlacedSymbol): void {
+// Per-theme colour caches, so thousands of symbols map each art colour only once.
+const colourCaches = new Map<MapTheme, Map<string, string>>();
+
+/** The colour mapping of a theme, or null for Coloured (and an omitted or unknown theme): art as drawn. */
+function colourMapper(theme: MapTheme | undefined): ((color: string) => string) | null {
+  if (!isMapTheme(theme) || theme === 'coloured') return null;
+  let cache = colourCaches.get(theme);
+  if (!cache) colourCaches.set(theme, (cache = new Map()));
+  const map = cache;
+  return (color) => {
+    let mapped = map.get(color);
+    if (mapped === undefined) map.set(color, (mapped = themeSymbolColor(theme, color)));
+    return mapped;
+  };
+}
+
+/**
+ * Draws one symbol centred on (x, y) at its scale, its art colours mapped through the theme
+ * (default Coloured: the art as drawn). Throws 'unknown symbol kind' before touching ctx.
+ */
+export function drawSymbol(ctx: SymbolContext, symbol: PlacedSymbol, theme?: MapTheme): void {
   const entry = symbolEntry(symbol.kind);
   if (!entry) throw new Error('unknown symbol kind');
+  const colour = colourMapper(theme);
   ctx.save();
   try {
     const half = (SYMBOL_DESIGN_SIZE / 2) * symbol.scale;
@@ -63,11 +84,11 @@ export function drawSymbol(ctx: SymbolContext, symbol: PlacedSymbol): void {
       ctx.beginPath();
       for (const command of shape.path) replay(ctx, command);
       if (shape.fill !== null) {
-        ctx.fillStyle = shape.fill;
+        ctx.fillStyle = colour ? colour(shape.fill) : shape.fill;
         ctx.fill();
       }
       if (shape.stroke !== null) {
-        ctx.strokeStyle = shape.stroke;
+        ctx.strokeStyle = colour ? colour(shape.stroke) : shape.stroke;
         ctx.lineWidth = shape.width ?? DEFAULT_STROKE_WIDTH;
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
@@ -80,8 +101,8 @@ export function drawSymbol(ctx: SymbolContext, symbol: PlacedSymbol): void {
 }
 
 /** Draws the symbols in placement order, index 0 first (so later symbols are on top). */
-export function drawSymbols(ctx: SymbolContext, symbols: readonly PlacedSymbol[]): void {
-  for (let i = 0; i < symbols.length; i++) drawSymbol(ctx, symbols[i]);
+export function drawSymbols(ctx: SymbolContext, symbols: readonly PlacedSymbol[], theme?: MapTheme): void {
+  for (let i = 0; i < symbols.length; i++) drawSymbol(ctx, symbols[i], theme);
 }
 
 /** The SVG viewBox of a palette thumbnail: the symbol design box. */

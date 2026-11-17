@@ -1,5 +1,6 @@
 import { pathSegments, samplePath } from './path-geometry';
 import { RIVER_SOURCE_WIDTH_RATIO, isPathKind, type PlacedPath } from './paths';
+import { mapThemePalette, type MapTheme } from './themes';
 
 /**
  * Flat-colour path drawing shared by the canvas and the PNG export.
@@ -23,9 +24,7 @@ export type PathContext = Pick<
   | 'lineCap'
 >;
 
-export const RIVER_COLOR = '#3f7fbf';
-export const ROAD_COLOR = '#3a2e22';
-export const SEA_ROUTE_COLOR = '#2f4a66';
+export { RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
 
 /** Dash and gap lengths for a sea route of this width. */
 export function seaRouteDash(width: number): number[] {
@@ -57,9 +56,12 @@ function drawRiver(ctx: PathContext, path: PlacedPath): void {
   }
 }
 
-export function drawPath(ctx: PathContext, path: PlacedPath): void {
+/** Draws one path in the theme colours (default Coloured: ROAD_COLOR, SEA_ROUTE_COLOR, RIVER_COLOR). */
+export function drawPath(ctx: PathContext, path: PlacedPath, theme?: MapTheme): void {
   if (!isPathKind(path.kind)) throw new Error('unknown path kind');
   if (path.points.length < 2) return;
+  // An omitted theme gives the Coloured palette, whose colours are the path-colors constants.
+  const palette = mapThemePalette(theme);
   ctx.save();
   try {
     ctx.lineCap = 'round';
@@ -67,19 +69,19 @@ export function drawPath(ctx: PathContext, path: PlacedPath): void {
     switch (path.kind) {
       case 'road':
         ctx.setLineDash([]);
-        ctx.strokeStyle = ROAD_COLOR;
+        ctx.strokeStyle = palette.road;
         ctx.lineWidth = path.width;
         drawCurve(ctx, path);
         break;
       case 'sea-route':
         ctx.setLineDash(seaRouteDash(path.width));
-        ctx.strokeStyle = SEA_ROUTE_COLOR;
+        ctx.strokeStyle = palette.seaRoute;
         ctx.lineWidth = path.width;
         drawCurve(ctx, path);
         break;
       case 'river':
         ctx.setLineDash([]);
-        ctx.strokeStyle = RIVER_COLOR;
+        ctx.strokeStyle = palette.river;
         drawRiver(ctx, path);
         break;
     }
@@ -89,6 +91,6 @@ export function drawPath(ctx: PathContext, path: PlacedPath): void {
 }
 
 /** Draws in array order, so the last path ends up on top. */
-export function drawPaths(ctx: PathContext, paths: readonly PlacedPath[]): void {
-  for (const path of paths) drawPath(ctx, path);
+export function drawPaths(ctx: PathContext, paths: readonly PlacedPath[], theme?: MapTheme): void {
+  for (const path of paths) drawPath(ctx, path, theme);
 }
