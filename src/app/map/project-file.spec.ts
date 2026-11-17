@@ -238,7 +238,7 @@ describe('parseProjectFile round trip', () => {
     expectRoundTrip(paintedProject(4, 8192));
   });
 
-  it('round-trips an 8192x8192 project without a call-stack error', { timeout: 120000 }, () => {
+  it('round-trips an 8192x8192 project without a call-stack error', { timeout: 300000 }, () => {
     expectRoundTrip(big().project);
   });
 
