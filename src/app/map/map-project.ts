@@ -2,6 +2,7 @@ import { BiomeCode, TerrainCode } from './catalog';
 import type { PlacedLabel } from './labels';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
+import type { MapTheme } from './themes';
 
 export const MAP_PROJECT_VERSION = 1;
 export const DEFAULT_MAP_WIDTH = 2048;
@@ -11,6 +12,8 @@ export const CELL_SIZE = 4;
 
 export interface MapSettings {
   name: string;
+  /** The map theme. Absent means Coloured; 'coloured' is never stored (see setProjectTheme in themes.ts). */
+  theme?: MapTheme;
 }
 
 export interface MapProject {

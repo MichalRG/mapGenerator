@@ -1,6 +1,7 @@
 import { TerrainCode } from './catalog';
 import { CELL_SIZE, type MapProject } from './map-project';
 import { cellColor } from './raster-renderer';
+import type { MapTheme } from './themes';
 
 /**
  * Smoothed coastline geometry from the terrain raster, shared by the canvas and the PNG export.
@@ -140,7 +141,8 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
-export function buildCoastline(project: CoastlineSource): CoastlineGeometry {
+/** The geometry is the same in every theme; only the fringe rgb follows the theme (default Coloured). */
+export function buildCoastline(project: CoastlineSource, theme?: MapTheme): CoastlineGeometry {
   const { width, height, columns, rows, terrain, biome } = project;
   if (!isPositiveInteger(width) || !isPositiveInteger(height) || !isPositiveInteger(columns) || !isPositiveInteger(rows)) {
     return emptyGeometry(width, height);
@@ -149,7 +151,7 @@ export function buildCoastline(project: CoastlineSource): CoastlineGeometry {
     return emptyGeometry(width, height);
   }
 
-  const fringe = buildFringe(width, height, columns, rows, terrain, biome);
+  const fringe = buildFringe(width, height, columns, rows, terrain, biome, theme);
   if (fringe.length === 0) return emptyGeometry(width, height);
 
   const loops = traceLoops(columns, rows, terrain);
@@ -180,6 +182,7 @@ function buildFringe(
   rows: number,
   terrain: Uint8Array,
   biome: Uint8Array,
+  theme: MapTheme | undefined,
 ): CoastFringeCell[] {
   const land = TerrainCode.Land;
   const out: CoastFringeCell[] = [];
@@ -203,7 +206,7 @@ function buildFringe(
           width: Math.min(CELL_SIZE, width - x),
           height: Math.min(CELL_SIZE, height - y),
           side: own ? 'outside' : 'inside',
-          rgb: cellColor(terrain[n], biome[n]),
+          rgb: cellColor(terrain[n], biome[n], theme),
         });
         break;
       }

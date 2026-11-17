@@ -1,5 +1,6 @@
 import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
 import { INK } from './symbol-art';
+import { mapThemePalette, type MapTheme } from './themes';
 
 /**
  * Coastline drawing shared by the canvas and the PNG export. Pure TypeScript: no DOM globals,
@@ -121,7 +122,8 @@ function fillGroup(
   }
 }
 
-export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry): void {
+/** The outline is stroked in the theme ink (Coloured: COASTLINE_COLOR); fills use the geometry's fringe rgb. */
+export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme?: MapTheme): void {
   const { contours, fillRings, fringe } = geometry;
   // Nothing to draw touches no context member at all.
   if (contours.length === 0 && fillRings.length === 0 && fringe.length === 0) return;
@@ -135,7 +137,7 @@ export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry
     fillGroup(ctx, geometry, inside, false);
     if (contours.length > 0) {
       ctx.setLineDash([]);
-      ctx.strokeStyle = COASTLINE_COLOR;
+      ctx.strokeStyle = mapThemePalette(theme).ink;
       ctx.lineWidth = COASTLINE_WIDTH;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
