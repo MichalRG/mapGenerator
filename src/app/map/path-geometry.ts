@@ -1,4 +1,4 @@
-import type { Point } from './coordinates';
+import { distanceToSegment, type Point } from './coordinates';
 import { PATH_HANDLE_RADIUS_PX, PATH_HIT_TOLERANCE_PX, type PlacedPath } from './paths';
 
 /**
@@ -61,18 +61,6 @@ export function samplePath(points: readonly Point[], samplesPerSegment = PATH_SA
     samples.push({ x: seg.to.x, y: seg.to.y });
   }
   return samples;
-}
-
-function distanceToSegment(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len2 = dx * dx + dy * dy;
-  if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y);
-  const dot = (p.x - a.x) * dx + (p.y - a.y) * dy;
-  if (dot <= 0) return Math.hypot(p.x - a.x, p.y - a.y);
-  if (dot >= len2) return Math.hypot(p.x - b.x, p.y - b.y);
-  // The perpendicular distance from the cross product stays exact for axis-aligned segments.
-  return Math.abs(dx * (p.y - a.y) - dy * (p.x - a.x)) / Math.sqrt(len2);
 }
 
 /** Minimum distance from p to the polyline through samplePath(points). */
