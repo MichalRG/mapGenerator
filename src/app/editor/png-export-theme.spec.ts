@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { BiomeCode, TerrainCode } from '../map/catalog';
 import { buildCoastline } from '../map/coastline';
-import { drawCoastline, type CoastlineContext } from '../map/coastline-render';
+import { COASTLINE_WIDTH, drawCoastline, type CoastlineContext } from '../map/coastline-render';
 import { drawLabels, type LabelContext } from '../map/label-render';
 import type { PlacedLabel } from '../map/labels';
 import { createMapProject, type MapProject } from '../map/map-project';
+import { buildPaperLook } from '../map/paper-look';
 import { drawPaths, type PathContext } from '../map/path-render';
 import type { PlacedPath } from '../map/paths';
 import { cellColor } from '../map/raster-renderer';
@@ -137,6 +138,71 @@ function expectedDrawn(project: MapProject, theme?: MapTheme): Call[] {
   ];
 }
 
+/** drawCoastline with the paper look of the theme as its fourth argument (a new optional argument). */
+const coastLookT = drawCoastline as unknown as (
+  ctx: CoastlineContext,
+  g: ReturnType<typeof buildCoastline>,
+  theme?: MapTheme,
+  look?: unknown,
+) => void;
+const paperLookT = buildPaperLook as unknown as (project: MapProject, theme?: unknown) => unknown;
+
+/** The path, symbol and label calls the encoder draws after the coastline, for this project and theme. */
+function expectedTail(project: MapProject, theme?: MapTheme): Call[] {
+  return [
+    ...logOf((c) => pathsT(c as unknown as PathContext, project.paths, theme)),
+    ...logOf((c) => symbolsT(c as unknown as SymbolContext, project.symbols, theme)),
+    ...logOf((c) => drawLabels(c as unknown as LabelContext, project.labels)),
+  ];
+}
+
+/**
+ * What the pure modules draw in the encoder's order: for Coloured the three-argument coastline, for
+ * Parchment and Monochrome the coastline with the paper look of the theme; then the exact tail.
+ */
+function expectedDrawnWithPaperLook(project: MapProject, theme: MapTheme): Call[] {
+  const coast =
+    theme === 'coloured'
+      ? logOf((c) => coastT(c as unknown as CoastlineContext, buildT(project, theme), theme))
+      : logOf((c) => coastLookT(c as unknown as CoastlineContext, buildT(project, theme), theme, paperLookT(project, theme)));
+  return [...coast, ...expectedTail(project, theme)];
+}
+
+/** Every stroke call with the lineWidth and strokeStyle in effect for it (save and restore aware). */
+function strokesIn(log: Call[]): Array<{ index: number; width: number; style: string }> {
+  const out: Array<{ index: number; width: number; style: string }> = [];
+  const stack: Array<{ width: number; style: string }> = [];
+  let width = 1;
+  let style = '#000000';
+  log.forEach((call: Call, index: number) => {
+    switch (call[0]) {
+      case 'save':
+        stack.push({ width, style });
+        break;
+      case 'restore': {
+        const previous = stack.pop();
+        if (previous) {
+          width = previous.width;
+          style = previous.style;
+        }
+        break;
+      }
+      case 'set:lineWidth':
+        width = Number(call[1]);
+        break;
+      case 'set:strokeStyle':
+        style = String(call[1]).toLowerCase();
+        break;
+      case 'stroke':
+        out.push({ index, width, style });
+        break;
+      default:
+        break;
+    }
+  });
+  return out;
+}
+
 describe('PngEncoder with a theme', () => {
   let encoder: PngEncoder;
   let fake: Recording;
@@ -209,9 +275,18 @@ describe('PngEncoder with a theme', () => {
   it('strokes the coastline outline in the ink of the project theme', async () => {
     for (const theme of MAP_THEMES) {
       fake = recording(true);
-      await encoder.encode(coastal(theme));
-      // Nothing but the coastline is drawn on a map without paths, symbols and labels.
-      expect(writes(drawn(), 'strokeStyle'), theme).toEqual([themeSymbolColor(theme, INK).toLowerCase()]);
+      const project = withContent(coastal(theme));
+      await encoder.encode(project);
+      // The calls before the paths, symbols and labels are the coastline portion (it may hold more strokes
+      // than the outline in the paper themes: the inner shading and the ripples).
+      const all = drawn();
+      const head = all.slice(0, all.length - expectedTail(project, theme).length);
+      const strokes = strokesIn(head);
+      const outline = strokes.filter((s) => s.width === COASTLINE_WIDTH);
+      expect(outline.length, theme).toBe(1);
+      expect(outline[0].style, theme).toBe(themeSymbolColor(theme, INK).toLowerCase());
+      // The outline is the last stroke before any path call.
+      expect(outline[0].index, theme).toBe(strokes[strokes.length - 1].index);
     }
   });
 
@@ -220,7 +295,9 @@ describe('PngEncoder with a theme', () => {
       fake = recording(true);
       const project = withContent(coastal(theme));
       await encoder.encode(project);
-      expect(drawn(), theme).toEqual(expectedDrawn(project, theme));
+      // Coloured is exact as before; the paper themes draw the coastline with the paper look of the theme.
+      expect(drawn(), theme).toEqual(expectedDrawnWithPaperLook(project, theme));
+      if (theme === 'coloured') expect(drawn(), theme).toEqual(expectedDrawn(project, theme));
     }
   });
 
@@ -231,13 +308,21 @@ describe('PngEncoder with a theme', () => {
   });
 
   it('draws different path and symbol colours in Parchment than in Coloured', async () => {
+    // Only the strokeStyle writes of the path and symbol tail are compared: the coastline portion of a
+    // paper theme has more strokes (shading, ripples) than the Coloured one.
+    const tailStrokes = (project: MapProject, theme: MapTheme): string[] => {
+      const all = drawn();
+      const tail = all.slice(all.length - expectedTail(project, theme).length);
+      return writes(tail, 'strokeStyle');
+    };
     const coloured = withContent(coastal('coloured'));
     await encoder.encode(coloured);
-    const colouredStrokes = writes(drawn(), 'strokeStyle');
+    const colouredStrokes = tailStrokes(coloured, 'coloured');
     fake = recording(true);
     const parchment = withContent(coastal('parchment'));
     await encoder.encode(parchment);
-    const parchmentStrokes = writes(drawn(), 'strokeStyle');
+    const parchmentStrokes = tailStrokes(parchment, 'parchment');
+    expect(colouredStrokes.length).toBeGreaterThan(0);
     expect(parchmentStrokes.length).toBe(colouredStrokes.length);
     expect(parchmentStrokes).not.toEqual(colouredStrokes);
   });

@@ -1,12 +1,16 @@
 import { Injectable } from '@angular/core';
-import { buildCoastline } from '../map/coastline';
+import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
 import { drawCoastline } from '../map/coastline-render';
 import { drawLabels } from '../map/label-render';
 import type { MapProject } from '../map/map-project';
+import { buildPaperLook, type PaperLook } from '../map/paper-look';
+import { drawPaperGrain } from '../map/paper-look-render';
 import { drawPaths } from '../map/path-render';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols } from '../map/symbol-render';
 import { projectTheme } from '../map/themes';
+
+const PAPER_FAILED = 'the paper texture could not be drawn';
 
 /** Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
 @Injectable({ providedIn: 'root' })
@@ -31,13 +35,45 @@ export class PngEncoder {
     ctx.putImageData(image, 0, 0);
     // The order is raster, coastline, paths, symbols, labels, all at 1 px per map unit in array
     // order. The coastline (smoothed fills and ink outline) is drawn over the blocky raster, which
-    // stays untouched; a map without a Land/non-Land boundary draws no coastline. A map without a
-    // coastline, paths, symbols or labels touches no context member besides createImageData and
-    // putImageData.
+    // stays untouched; a Coloured map without a Land/non-Land boundary draws no coastline. A Coloured
+    // map without a coastline, paths, symbols or labels touches no context member besides
+    // createImageData and putImageData. In Parchment and Monochrome the paper look (grain, inner
+    // shading, ripples) is drawn inside the coastline drawing, between the fringe fills and the ink
+    // outline, through the same pure modules as the canvas; its grain is drawn on every map.
+    let geometry: CoastlineGeometry;
     try {
-      drawCoastline(ctx, buildCoastline(project, theme), theme);
+      geometry = buildCoastline(project, theme);
     } catch {
       throw new Error('the coastline could not be drawn');
+    }
+    let look: PaperLook | null;
+    try {
+      look = buildPaperLook(project, theme);
+    } catch {
+      throw new Error(PAPER_FAILED);
+    }
+    if (!look) {
+      try {
+        drawCoastline(ctx, geometry, theme);
+      } catch {
+        throw new Error('the coastline could not be drawn');
+      }
+    } else {
+      const paper = look;
+      let grainFailed = false;
+      const drawGrain = (): void => {
+        try {
+          drawPaperGrain(ctx, paper.grain, width, height);
+        } catch (error) {
+          grainFailed = true;
+          throw error;
+        }
+      };
+      try {
+        drawCoastline(ctx, geometry, theme, paper, drawGrain);
+      } catch {
+        throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
+      }
     }
     if (project.paths.length > 0) {
       try {

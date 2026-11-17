@@ -1,6 +1,10 @@
 import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
 import { INK } from './symbol-art';
+import type { PaperLook } from './paper-look';
+import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } from './paper-look-render';
 import { mapThemePalette, type MapTheme } from './themes';
+
+export type { PaperLookContext } from './paper-look-render';
 
 /**
  * Coastline drawing shared by the canvas and the PNG export. Pure TypeScript: no DOM globals,
@@ -122,8 +126,53 @@ function fillGroup(
   }
 }
 
-/** The outline is stroked in the theme ink (Coloured: COASTLINE_COLOR); fills use the geometry's fringe rgb. */
-export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme?: MapTheme): void {
+/** The ink outline of every contour, in the theme ink. */
+function strokeOutline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme: MapTheme | undefined): void {
+  const { contours } = geometry;
+  if (contours.length === 0) return;
+  ctx.setLineDash([]);
+  ctx.strokeStyle = mapThemePalette(theme).ink;
+  ctx.lineWidth = COASTLINE_WIDTH;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const contour of contours) {
+    const p = contour.points;
+    if (p.length < 4) continue;
+    ctx.moveTo(p[0], p[1]);
+    for (let i = 2; i + 1 < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+    if (contour.closed) ctx.closePath();
+  }
+  ctx.stroke();
+}
+
+/**
+ * The outline is stroked in the theme ink (Coloured: COASTLINE_COLOR); fills use the geometry's fringe rgb.
+ *
+ * With a paper look (P1 THEME T2, Parchment and Monochrome) the order inside the map clip is: the
+ * fringe fills, the grain (through `drawGrain` when given, else the pure drawPaperGrain), the inner
+ * shading, the ripples, then the ink outline. The grain is drawn even when the map has no coastline.
+ * Without a look (null or undefined) the drawing is exactly the three-argument one.
+ */
+export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme?: MapTheme): void;
+export function drawCoastline(
+  ctx: PaperLookContext,
+  geometry: CoastlineGeometry,
+  theme: MapTheme | undefined,
+  look: PaperLook | null | undefined,
+  drawGrain?: () => void,
+): void;
+export function drawCoastline(
+  ctx: CoastlineContext,
+  geometry: CoastlineGeometry,
+  theme?: MapTheme,
+  look?: PaperLook | null,
+  drawGrain?: () => void,
+): void {
+  if (look) {
+    drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain);
+    return;
+  }
   const { contours, fillRings, fringe } = geometry;
   // Nothing to draw touches no context member at all.
   if (contours.length === 0 && fillRings.length === 0 && fringe.length === 0) return;
@@ -135,22 +184,32 @@ export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
     fillGroup(ctx, geometry, inside, false);
-    if (contours.length > 0) {
-      ctx.setLineDash([]);
-      ctx.strokeStyle = mapThemePalette(theme).ink;
-      ctx.lineWidth = COASTLINE_WIDTH;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      for (const contour of contours) {
-        const p = contour.points;
-        if (p.length < 4) continue;
-        ctx.moveTo(p[0], p[1]);
-        for (let i = 2; i + 1 < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-        if (contour.closed) ctx.closePath();
-      }
-      ctx.stroke();
-    }
+    strokeOutline(ctx, geometry, theme);
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawWithPaperLook(
+  ctx: PaperLookContext,
+  geometry: CoastlineGeometry,
+  theme: MapTheme | undefined,
+  look: PaperLook,
+  drawGrain: (() => void) | undefined,
+): void {
+  const { outside, inside } = fillPlan(geometry.fringe);
+  ctx.save();
+  try {
+    ctx.beginPath();
+    ctx.rect(0, 0, geometry.width, geometry.height);
+    ctx.clip();
+    fillGroup(ctx, geometry, outside, true);
+    fillGroup(ctx, geometry, inside, false);
+    if (drawGrain) drawGrain();
+    else drawPaperGrain(ctx, look.grain, look.width, look.height);
+    drawInnerShading(ctx, geometry, look);
+    drawRipples(ctx, look);
+    strokeOutline(ctx, geometry, theme);
   } finally {
     ctx.restore();
   }
