@@ -22,6 +22,7 @@ import {
   type PlacedPath,
 } from './paths';
 import { MAX_SYMBOLS, MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isSymbolKind, type PlacedSymbol } from './symbols';
+import { MAP_THEMES, isMapTheme, projectTheme, type MapTheme } from './themes';
 
 /**
  * Versioned JSON project files. Pure TypeScript: no DOM, Angular or Konva.
@@ -167,6 +168,12 @@ function decodeBase64(text: string, byteLength: number): Uint8Array | null {
   return out;
 }
 
+/** settings.theme is written only when the theme is not Coloured, after the name. */
+function serializeSettings(project: MapProject): { name: string; theme?: MapTheme } {
+  const theme = projectTheme(project);
+  return theme === 'coloured' ? { name: project.settings.name } : { name: project.settings.name, theme };
+}
+
 export function serializeProject(project: MapProject): string {
   const file = {
     format: PROJECT_FILE_FORMAT,
@@ -197,7 +204,7 @@ export function serializeProject(project: MapProject): string {
       halo: l.halo,
       letterSpacing: l.letterSpacing,
     })),
-    settings: { name: project.settings.name },
+    settings: serializeSettings(project),
   };
   return JSON.stringify(file);
 }
@@ -427,12 +434,20 @@ function parseOrReject(text: string): MapProject {
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
   for (const key of Object.keys(settings)) {
-    if (key !== 'name') reject(`settings has an unknown key ${quoteKey(key)}`);
+    if (key !== 'name' && key !== 'theme') reject(`settings has an unknown key ${quoteKey(key)}`);
   }
   const name = own(settings, 'name');
   if (typeof name !== 'string') reject('settings.name must be a string');
   if (name.length > MAX_PROJECT_NAME_LENGTH) {
     reject(`settings.name must be at most ${MAX_PROJECT_NAME_LENGTH} characters`);
+  }
+  // Optional; absent means Coloured. An explicit 'coloured' is accepted and normalised away.
+  let theme: MapTheme = 'coloured';
+  // JSON never yields an own property whose value is undefined, so undefined means absent.
+  const rawTheme = own(settings, 'theme');
+  if (rawTheme !== undefined) {
+    if (!isMapTheme(rawTheme)) reject(`settings.theme must be one of ${MAP_THEMES.join(', ')}`);
+    theme = rawTheme;
   }
 
   return {
@@ -447,7 +462,7 @@ function parseOrReject(text: string): MapProject {
     symbols,
     paths,
     labels,
-    settings: { name },
+    settings: theme === 'coloured' ? { name } : { name, theme },
   };
 }
 

@@ -53,6 +53,7 @@ import {
   type PlacedPath,
 } from '../map/paths';
 import { hasPlacedItems } from '../map/map-content';
+import { isMapTheme, projectTheme, setProjectTheme, type MapTheme } from '../map/themes';
 import {
   ProjectHistory,
   packCells,
@@ -210,6 +211,19 @@ export interface GenerateKeepChoice {
   readonly dialogGenerationClearedOnTop: Signal<boolean>;
 }
 
+/** The map theme of the current project (P1 THEME T1). A theme change is not an undo step. */
+export interface ThemeChoice {
+  /** The current project's theme; New gives 'coloured' and Open the file's theme. */
+  readonly theme: Signal<MapTheme>;
+  /**
+   * Switches the project to a valid theme id that differs from the current one, then emits
+   * themeChanged once and returns true. Any other input returns false without change. Never throws.
+   */
+  setTheme(input: unknown): boolean;
+  /** Emits after a successful setTheme, once the state reflects it. New and Open emit only projectReplaced. */
+  readonly themeChanged: Observable<MapTheme>;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -275,7 +289,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
 export class EditorStore
-  implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice
+  implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -284,6 +298,21 @@ export class EditorStore
   /** The current project. Replaced as a whole by newProject and loadProject. */
   get project(): MapProject {
     return this.projectState();
+  }
+
+  // Mirrors projectTheme(project), because settings is mutated in place by setTheme.
+  private readonly themeState = signal<MapTheme>(projectTheme(this.projectState()));
+  readonly theme: Signal<MapTheme> = this.themeState.asReadonly();
+  private readonly themeSubject = new Subject<MapTheme>();
+  readonly themeChanged: Observable<MapTheme> = this.themeSubject.asObservable();
+
+  setTheme(input: unknown): boolean {
+    if (!isMapTheme(input) || input === this.themeState()) return false;
+    // Not an undo step: history, selections, drafts, the view and the dialog markers are untouched.
+    setProjectTheme(this.project, input);
+    this.themeState.set(input);
+    this.themeSubject.next(input);
+    return true;
   }
 
   private recorder: StrokeRecorder | null = null;
@@ -1200,6 +1229,8 @@ export class EditorStore
     this.dialogGenerationClearedOnTopState.set(false);
     this.dialogGenerationAppliedState.set(false);
     this.projectState.set(project);
+    // The theme follows the new project silently; projectReplaced tells the canvas.
+    this.themeState.set(projectTheme(project));
     this.history = new ProjectHistory();
     this.syncHistory();
     this.setPointer(null);

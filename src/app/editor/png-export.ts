@@ -6,6 +6,7 @@ import type { MapProject } from '../map/map-project';
 import { drawPaths } from '../map/path-render';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols } from '../map/symbol-render';
+import { projectTheme } from '../map/themes';
 
 /** Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
 @Injectable({ providedIn: 'root' })
@@ -24,7 +25,9 @@ export class PngEncoder {
     } catch {
       throw new Error('the map is too large to draw');
     }
-    renderMapImage(project, image);
+    // The raster, coastline, paths and symbols follow the project theme; labels are never themed.
+    const theme = projectTheme(project);
+    renderMapImage(project, image, theme);
     ctx.putImageData(image, 0, 0);
     // The order is raster, coastline, paths, symbols, labels, all at 1 px per map unit in array
     // order. The coastline (smoothed fills and ink outline) is drawn over the blocky raster, which
@@ -32,20 +35,20 @@ export class PngEncoder {
     // coastline, paths, symbols or labels touches no context member besides createImageData and
     // putImageData.
     try {
-      drawCoastline(ctx, buildCoastline(project));
+      drawCoastline(ctx, buildCoastline(project, theme), theme);
     } catch {
       throw new Error('the coastline could not be drawn');
     }
     if (project.paths.length > 0) {
       try {
-        drawPaths(ctx, project.paths);
+        drawPaths(ctx, project.paths, theme);
       } catch {
         throw new Error('the paths could not be drawn');
       }
     }
     if (project.symbols.length > 0) {
       try {
-        drawSymbols(ctx, project.symbols);
+        drawSymbols(ctx, project.symbols, theme);
       } catch {
         throw new Error('the symbols could not be drawn');
       }
