@@ -20,6 +20,17 @@
   gap: 0.25rem;
   padding: 0.25rem 0.5rem;
   border-bottom: 1px solid #1a1a1a;
+  // One row: labels never wrap, and only the alert message shrinks (with its ellipsis).
+  white-space: nowrap;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  > .message {
+    flex-shrink: 1;
+    min-width: 0;
+  }
 }
 
 .menu-actions,
@@ -49,6 +60,14 @@
 
 .menu-decorations input + label {
   margin-right: 0.25rem;
+}
+
+// Outranks the field-controls input rule, so the checkboxes sit right next to their labels.
+.menu-decorations input {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .message {
