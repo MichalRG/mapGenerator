@@ -14,6 +14,8 @@ import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
 import { buildCoastline, type CoastlineGeometry } from '../../map/coastline';
 import { drawCoastline } from '../../map/coastline-render';
+import { buildPaperLook, type PaperLook } from '../../map/paper-look';
+import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { labelBounds } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
@@ -22,6 +24,7 @@ import type { CellRect } from '../../map/map-project';
 import { samplePath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
 import { renderCells } from '../../map/raster-renderer';
+import type { MapTheme } from '../../map/themes';
 import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { drawSymbols } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
@@ -64,6 +67,12 @@ export class MapCanvas {
   private coastlineLayer: InstanceType<typeof Konva.Layer> | null = null;
   private coastline: CoastlineGeometry | null = null;
   private coastlineThrottle: FrameThrottle | null = null;
+  // The paper look (Parchment, Monochrome) is built with the coastline and cached the same way; null
+  // for Coloured. Its grain depends only on the theme, so it is drawn once into a tile pattern that a
+  // pan or zoom frame paints with one fillRect; the pattern is rebuilt only when the theme changes.
+  private paperLook: PaperLook | null = null;
+  private grainPattern: CanvasPattern | null = null;
+  private grainPatternTheme: MapTheme | null = null;
   // Symbols are drawn above the raster through the shared drawSymbols, redrawn on symbolsChanged.
   private symbolLayer: InstanceType<typeof Konva.Layer> | null = null;
   private symbolSubscription: Subscription | null = null;
@@ -112,36 +121,85 @@ export class MapCanvas {
   private onProjectReplaced(): void {
     this.stopInteraction();
     this.spacePan.reset();
-    // The store has already fitted the view; the view effect applies it to the stage.
-    if (this.stage && this.ctx) this.rebuildRaster();
-    // Rebuilt for the new project; a pending frame for the old one is dropped. No-op under jsdom.
-    this.refreshCoastline();
-    this.symbolLayer?.batchDraw();
-    this.pathLayer?.batchDraw();
-    // The store drops the label selection silently, so redraw to remove a stale outline.
-    this.labelLayer?.batchDraw();
+    // The store has already fitted the view and dropped selections silently; redraw everything.
+    this.redrawWholeMap();
   }
 
   /** Redraws the whole map in the new theme. Every draw site reads store.theme() when it draws. */
   private onThemeChanged(): void {
     if (this.destroyed) return;
+    this.redrawWholeMap();
+  }
+
+  /**
+   * The shared redraw of a project replacement and a theme change: the raster, then the coastline
+   * and paper look rebuilt now (a pending frame is dropped), then the path, symbol and label layers.
+   * Every step is a no-op under jsdom, where no layers exist.
+   */
+  private redrawWholeMap(): void {
     if (this.stage && this.ctx) this.rebuildRaster();
-    // The fringe colours are fixed when the geometry is built, so rebuild it; a pending frame is dropped.
     this.refreshCoastline();
     this.pathLayer?.batchDraw();
     this.symbolLayer?.batchDraw();
+    // Removes a stale label selection outline after a replacement.
     this.labelLayer?.batchDraw();
   }
 
   private drawCoastlineLayer(ctx: CanvasRenderingContext2D): void {
-    if (this.coastline) drawCoastline(ctx, this.coastline, this.store.theme());
+    const coastline = this.coastline;
+    if (!coastline) return;
+    const theme = this.store.theme();
+    const look = this.paperLook;
+    if (!look) {
+      drawCoastline(ctx, coastline, theme);
+      return;
+    }
+    const pattern = this.grainPattern;
+    // Without a pattern the pure grain is drawn instead: slower, but the same speckles.
+    const drawGrain = pattern
+      ? (): void => {
+          ctx.save();
+          try {
+            ctx.fillStyle = pattern;
+            ctx.fillRect(0, 0, look.width, look.height);
+          } finally {
+            ctx.restore();
+          }
+        }
+      : undefined;
+    drawCoastline(ctx, coastline, theme, look, drawGrain);
+  }
+
+  /** Builds the coastline and the paper look of the current project and theme together. */
+  private rebuildCoastline(): void {
+    const project = this.store.project;
+    const theme = this.store.theme();
+    this.coastline = buildCoastline(project, theme);
+    // The grain depends only on the theme, so terrain frames reuse the grain and its pattern.
+    this.paperLook = buildPaperLook(project, theme, this.paperLook?.grain);
+    if (this.grainPatternTheme !== theme) this.rebuildGrainPattern(theme);
+  }
+
+  /** The grain tile as a repeating pattern, drawn with the pure drawPaperGrain; null for Coloured. */
+  private rebuildGrainPattern(theme: MapTheme): void {
+    this.grainPattern = null;
+    this.grainPatternTheme = theme;
+    const grain = this.paperLook?.grain;
+    if (!grain || !this.ctx) return;
+    const tile = document.createElement('canvas');
+    tile.width = grain.tileSize;
+    tile.height = grain.tileSize;
+    const tileCtx = tile.getContext('2d');
+    if (!tileCtx) return;
+    drawPaperGrain(tileCtx, grain, grain.tileSize, grain.tileSize);
+    this.grainPattern = this.ctx.createPattern(tile, 'repeat');
   }
 
   /** Runs inside an animation frame, so draw() puts the outline in the same frame as the raster. */
   private updateCoastline(): void {
     const layer = this.coastlineLayer;
     if (this.destroyed || !layer) return;
-    this.coastline = buildCoastline(this.store.project, this.store.theme());
+    this.rebuildCoastline();
     layer.draw();
   }
 
@@ -150,7 +208,7 @@ export class MapCanvas {
     this.coastlineThrottle?.cancel();
     const layer = this.coastlineLayer;
     if (this.destroyed || !layer) return;
-    this.coastline = buildCoastline(this.store.project, this.store.theme());
+    this.rebuildCoastline();
     layer.batchDraw();
   }
 
@@ -570,6 +628,9 @@ export class MapCanvas {
     this.coastlineThrottle = null;
     this.coastlineLayer = null;
     this.coastline = null;
+    this.paperLook = null;
+    this.grainPattern = null;
+    this.grainPatternTheme = null;
     this.offscreen = null;
     this.ctx = null;
     this.imageData = null;
