@@ -1,0 +1,155 @@
+import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
+import { INK } from './symbol-art';
+
+/**
+ * Coastline drawing shared by the canvas and the PNG export. Pure TypeScript: no DOM globals,
+ * no Path2D and nothing asynchronous. It only calls context methods and writes style properties;
+ * it never reads a property value, never uses a return value and never transforms the context,
+ * so everything is drawn in map units.
+ *
+ * Order: a clip to the map rectangle; the Land fringe cells in their neighbour colour outside the
+ * smoothed land; the non-Land fringe cells in their Land colour inside it; then the ink outline.
+ */
+
+/** The subset of CanvasRenderingContext2D that coastline drawing uses. */
+export type CoastlineContext = Pick<
+  CanvasRenderingContext2D,
+  | 'save'
+  | 'restore'
+  | 'beginPath'
+  | 'rect'
+  | 'moveTo'
+  | 'lineTo'
+  | 'closePath'
+  | 'clip'
+  | 'fill'
+  | 'stroke'
+  | 'setLineDash'
+  | 'fillStyle'
+  | 'strokeStyle'
+  | 'lineWidth'
+  | 'lineJoin'
+  | 'lineCap'
+>;
+
+/** Outline width in map units, so it scales with the map like path widths. */
+export const COASTLINE_WIDTH = 1.5;
+export const COASTLINE_COLOR = INK;
+
+function hex2(value: number): string {
+  const v = Math.max(0, Math.min(255, Math.round(value)));
+  return v.toString(16).padStart(2, '0');
+}
+
+/** Lowercase '#rrggbb'. */
+export function coastlineFillStyle(rgb: CoastRgb): string {
+  return `#${hex2(rgb[0])}${hex2(rgb[1])}${hex2(rgb[2])}`;
+}
+
+function addRings(ctx: CoastlineContext, rings: readonly Float64Array[]): void {
+  for (const ring of rings) {
+    if (ring.length < 2) continue;
+    ctx.moveTo(ring[0], ring[1]);
+    for (let i = 2; i + 1 < ring.length; i += 2) ctx.lineTo(ring[i], ring[i + 1]);
+    ctx.closePath();
+  }
+}
+
+/** Fringe cells of one fill colour, in fringe order. */
+interface FillBatch {
+  readonly style: string;
+  readonly cells: readonly CoastFringeCell[];
+}
+
+/** The fringe split into the outside and inside groups, each batched by colour. */
+interface FillPlan {
+  readonly outside: readonly FillBatch[];
+  readonly inside: readonly FillBatch[];
+}
+
+// The canvas redraws the same cached geometry on every pan, zoom and resize frame, so the grouping
+// and colour formatting are done once per fringe array. Geometry is immutable (readonly types), and
+// buildCoastline returns a fresh fringe array for every build.
+const fillPlans = new WeakMap<readonly CoastFringeCell[], FillPlan>();
+
+/** Batches cells by colour in order of first appearance, so same-colour neighbours show no seam. */
+function batchByColour(cells: readonly CoastFringeCell[]): FillBatch[] {
+  const groups = new Map<string, CoastFringeCell[]>();
+  for (const cell of cells) {
+    const style = coastlineFillStyle(cell.rgb);
+    const group = groups.get(style);
+    if (group) group.push(cell);
+    else groups.set(style, [cell]);
+  }
+  return Array.from(groups, ([style, group]) => ({ style, cells: group }));
+}
+
+function fillPlan(fringe: readonly CoastFringeCell[]): FillPlan {
+  let plan = fillPlans.get(fringe);
+  if (!plan) {
+    plan = {
+      outside: batchByColour(fringe.filter((cell) => cell.side === 'outside')),
+      inside: batchByColour(fringe.filter((cell) => cell.side === 'inside')),
+    };
+    fillPlans.set(fringe, plan);
+  }
+  return plan;
+}
+
+function fillGroup(
+  ctx: CoastlineContext,
+  geometry: CoastlineGeometry,
+  batches: readonly FillBatch[],
+  outsideLand: boolean,
+): void {
+  if (batches.length === 0) return;
+  ctx.save();
+  try {
+    ctx.beginPath();
+    // Even-odd over the map rectangle plus the land rings is the map minus the smoothed land.
+    if (outsideLand) ctx.rect(0, 0, geometry.width, geometry.height);
+    addRings(ctx, geometry.fillRings);
+    ctx.clip('evenodd');
+    for (const batch of batches) {
+      ctx.fillStyle = batch.style;
+      ctx.beginPath();
+      for (const cell of batch.cells) ctx.rect(cell.x, cell.y, cell.width, cell.height);
+      ctx.fill();
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry): void {
+  const { contours, fillRings, fringe } = geometry;
+  // Nothing to draw touches no context member at all.
+  if (contours.length === 0 && fillRings.length === 0 && fringe.length === 0) return;
+  const { outside, inside } = fillPlan(fringe);
+  ctx.save();
+  try {
+    ctx.beginPath();
+    ctx.rect(0, 0, geometry.width, geometry.height);
+    ctx.clip();
+    fillGroup(ctx, geometry, outside, true);
+    fillGroup(ctx, geometry, inside, false);
+    if (contours.length > 0) {
+      ctx.setLineDash([]);
+      ctx.strokeStyle = COASTLINE_COLOR;
+      ctx.lineWidth = COASTLINE_WIDTH;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const contour of contours) {
+        const p = contour.points;
+        if (p.length < 4) continue;
+        ctx.moveTo(p[0], p[1]);
+        for (let i = 2; i + 1 < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+        if (contour.closed) ctx.closePath();
+      }
+      ctx.stroke();
+    }
+  } finally {
+    ctx.restore();
+  }
+}
