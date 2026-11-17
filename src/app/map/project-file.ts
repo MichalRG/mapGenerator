@@ -1,11 +1,14 @@
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import {
   MAX_LABELS,
+  MAX_LABEL_CURVE,
   MAX_LABEL_LETTER_SPACING,
   MAX_LABEL_SIZE,
   MAX_LABEL_TEXT_LENGTH,
+  MIN_LABEL_CURVE,
   MIN_LABEL_LETTER_SPACING,
   MIN_LABEL_SIZE,
+  copyPlacedLabel,
   isLabelColor,
   isLabelFont,
   isLabelText,
@@ -59,7 +62,8 @@ const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'x', 'y', 'scale']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
-// letterSpacing is optional when reading (absent means 0) and always written.
+// letterSpacing is optional when reading (absent means 0) and always written. curve (C1) is optional
+// when reading (absent or 0 means straight) and written, as the eleventh key, only when not 0.
 const LABEL_KEY_SET: ReadonlySet<string> = new Set([
   'text',
   'x',
@@ -71,6 +75,7 @@ const LABEL_KEY_SET: ReadonlySet<string> = new Set([
   'color',
   'halo',
   'letterSpacing',
+  'curve',
 ]);
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -199,18 +204,8 @@ export function serializeProject(project: MapProject): string {
       width: p.width,
       points: p.points.map((q) => ({ x: q.x, y: q.y })),
     })),
-    labels: project.labels.map((l) => ({
-      text: l.text,
-      x: l.x,
-      y: l.y,
-      size: l.size,
-      font: l.font,
-      bold: l.bold,
-      italic: l.italic,
-      color: l.color,
-      halo: l.halo,
-      letterSpacing: l.letterSpacing,
-    })),
+    // The ten fields in their fixed order, then curve only for a curved label.
+    labels: project.labels.map((l) => copyPlacedLabel(l)),
     settings: serializeSettings(project),
   };
   return JSON.stringify(file);
@@ -378,7 +373,15 @@ function parseLabels(obj: Record<string, unknown>, width: number, height: number
         `${at}.letterSpacing must be a number from ${MIN_LABEL_LETTER_SPACING} to ${MAX_LABEL_LETTER_SPACING}`,
       );
     }
-    labels.push({ text, x, y, size, font, bold, italic, color, halo, letterSpacing });
+    const rawCurve = own(item, 'curve');
+    const curve = rawCurve === undefined ? 0 : rawCurve;
+    if (!inRange(curve, MIN_LABEL_CURVE, MAX_LABEL_CURVE)) {
+      reject(`${at}.curve must be a number from ${MIN_LABEL_CURVE} to ${MAX_LABEL_CURVE}`);
+    }
+    const label: PlacedLabel = { text, x, y, size, font, bold, italic, color, halo, letterSpacing };
+    // Absent, 0 and -0 all mean straight, so the key is left out.
+    if (curve !== 0) label.curve = curve;
+    labels.push(label);
   }
   return labels;
 }

@@ -27,6 +27,11 @@ export interface PlacedLabel {
   halo: boolean;
   /** Extra space after every character, in map units; 0 means none. */
   letterSpacing: number;
+  /**
+   * Signed bend in degrees of arc spanned by the text centre line: positive arches the ends down,
+   * negative bends them up. An absent key (or 0) means straight.
+   */
+  curve?: number;
 }
 
 export const MAX_LABEL_TEXT_LENGTH = 100;
@@ -42,6 +47,11 @@ export const MIN_LABEL_LETTER_SPACING = 0;
 export const MAX_LABEL_LETTER_SPACING = 64;
 export const DEFAULT_LABEL_LETTER_SPACING = 0;
 export const LABEL_LETTER_SPACING_STEP = 1;
+/** Label curve range, in whole degrees of arc spanned by the text centre line. */
+export const MIN_LABEL_CURVE = -180;
+export const MAX_LABEL_CURVE = 180;
+export const DEFAULT_LABEL_CURVE = 0;
+export const LABEL_CURVE_STEP = 1;
 export const DEFAULT_LABEL_FONT: LabelFont = 'serif';
 export const DEFAULT_LABEL_COLOR: LabelColor = 'ink';
 export const DEFAULT_LABEL_HALO = true;
@@ -155,6 +165,43 @@ export function normalizeLabelLetterSpacing(input: unknown, previous: number): n
   const value = parseNumericInput(input);
   if (value === null) return previous;
   return Math.min(MAX_LABEL_LETTER_SPACING, Math.max(MIN_LABEL_LETTER_SPACING, Math.round(value)));
+}
+
+/** Rounds to a whole curve within MIN..MAX_LABEL_CURVE (never -0); anything unusable returns `previous`. */
+export function normalizeLabelCurve(input: unknown, previous: number): number {
+  const value = parseNumericInput(input);
+  if (value === null) return previous;
+  const result = Math.min(MAX_LABEL_CURVE, Math.max(MIN_LABEL_CURVE, Math.round(value)));
+  return result === 0 ? 0 : result;
+}
+
+/** The label's curve clamped into MIN..MAX_LABEL_CURVE; 0 (straight) for an absent or non-finite one. */
+export function labelCurve(label: Pick<PlacedLabel, 'curve'>): number {
+  const curve: unknown = label.curve;
+  if (typeof curve !== 'number' || !Number.isFinite(curve) || curve === 0) return 0;
+  return Math.min(MAX_LABEL_CURVE, Math.max(MIN_LABEL_CURVE, curve));
+}
+
+/**
+ * A fresh copy with the ten label fields in their fixed order, plus `curve` as the eleventh key only
+ * when the source holds a finite non-zero curve (kept as stored).
+ */
+export function copyPlacedLabel(label: PlacedLabel): PlacedLabel {
+  const copy: PlacedLabel = {
+    text: label.text,
+    x: label.x,
+    y: label.y,
+    size: label.size,
+    font: label.font,
+    bold: label.bold,
+    italic: label.italic,
+    color: label.color,
+    halo: label.halo,
+    letterSpacing: label.letterSpacing,
+  };
+  const curve: unknown = label.curve;
+  if (typeof curve === 'number' && Number.isFinite(curve) && curve !== 0) copy.curve = curve;
+  return copy;
 }
 
 /** The CSS font shorthand for a label: `[italic ][bold ]<size>px <family>`. */

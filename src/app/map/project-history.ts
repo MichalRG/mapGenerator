@@ -1,6 +1,6 @@
 import type { Point } from './coordinates';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
-import type { PlacedLabel } from './labels';
+import { copyPlacedLabel, type PlacedLabel } from './labels';
 import type { CellRect, MapProject } from './map-project';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
@@ -87,21 +87,6 @@ function copyPath(p: PlacedPath): PlacedPath {
   return { kind: p.kind, width: p.width, points: p.points.map((q) => ({ x: q.x, y: q.y })) };
 }
 
-function copyLabel(l: PlacedLabel): PlacedLabel {
-  return {
-    text: l.text,
-    x: l.x,
-    y: l.y,
-    size: l.size,
-    font: l.font,
-    bold: l.bold,
-    italic: l.italic,
-    color: l.color,
-    halo: l.halo,
-    letterSpacing: l.letterSpacing,
-  };
-}
-
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
 function copyEntry(entry: HistoryEntry): HistoryEntry {
   switch (entry.type) {
@@ -129,13 +114,13 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       };
     case 'label-add':
     case 'label-delete':
-      return { type: entry.type, index: entry.index, label: copyLabel(entry.label) };
+      return { type: entry.type, index: entry.index, label: copyPlacedLabel(entry.label) };
     case 'label-edit':
       return {
         type: 'label-edit',
         index: entry.index,
-        before: copyLabel(entry.before),
-        after: copyLabel(entry.after),
+        before: copyPlacedLabel(entry.before),
+        after: copyPlacedLabel(entry.after),
       };
     case 'generate': {
       const copy: GenerateHistoryEntry = {
@@ -147,7 +132,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       };
       if (entry.removedSymbols) copy.removedSymbols = entry.removedSymbols.map(copySymbol);
       if (entry.removedPaths) copy.removedPaths = entry.removedPaths.map(copyPath);
-      if (entry.removedLabels) copy.removedLabels = entry.removedLabels.map(copyLabel);
+      if (entry.removedLabels) copy.removedLabels = entry.removedLabels.map(copyPlacedLabel);
       return copy;
     }
   }
@@ -203,16 +188,16 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       return { type: 'paths' };
     case 'label-add':
       if (direction === 'undo') project.labels.splice(entry.index, 1);
-      else project.labels.splice(entry.index, 0, copyLabel(entry.label));
+      else project.labels.splice(entry.index, 0, copyPlacedLabel(entry.label));
       return { type: 'labels' };
     case 'label-delete':
-      if (direction === 'undo') project.labels.splice(entry.index, 0, copyLabel(entry.label));
+      if (direction === 'undo') project.labels.splice(entry.index, 0, copyPlacedLabel(entry.label));
       else project.labels.splice(entry.index, 1);
       return { type: 'labels' };
     case 'label-edit':
       // Replaced with a fresh copy, never changed in place, so no caller-held object is touched.
       if (entry.index < project.labels.length) {
-        project.labels[entry.index] = copyLabel(direction === 'undo' ? entry.before : entry.after);
+        project.labels[entry.index] = copyPlacedLabel(direction === 'undo' ? entry.before : entry.after);
       }
       return { type: 'labels' };
     case 'generate': {
@@ -225,7 +210,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         if (entry.symbols.length > 0) project.symbols.splice(entry.insertIndex, entry.symbols.length);
         if (removedSymbols.length > 0) insertCopies(project.symbols, 0, removedSymbols, copySymbol);
         if (removedPaths.length > 0) insertCopies(project.paths, 0, removedPaths, copyPath);
-        if (removedLabels.length > 0) insertCopies(project.labels, 0, removedLabels, copyLabel);
+        if (removedLabels.length > 0) insertCopies(project.labels, 0, removedLabels, copyPlacedLabel);
       } else {
         if (removedSymbols.length > 0) project.symbols.splice(0, removedSymbols.length);
         if (removedPaths.length > 0) project.paths.splice(0, removedPaths.length);
