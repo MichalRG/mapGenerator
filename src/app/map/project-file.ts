@@ -11,7 +11,8 @@ import {
   isLabelText,
   type PlacedLabel,
 } from './labels';
-import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject } from './map-project';
+import { projectBorderFrame, projectCompassRose } from './map-decorations';
+import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject, type MapSettings } from './map-project';
 import {
   MAX_PATHS,
   MAX_PATH_POINTS,
@@ -168,10 +169,16 @@ function decodeBase64(text: string, byteLength: number): Uint8Array | null {
   return out;
 }
 
-/** settings.theme is written only when the theme is not Coloured, after the name. */
-function serializeSettings(project: MapProject): { name: string; theme?: MapTheme } {
+/**
+ * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
+ * compassRose (P1 THEME T3), each only when true. A project with both off is written as before T3.
+ */
+function serializeSettings(project: MapProject): MapSettings {
   const theme = projectTheme(project);
-  return theme === 'coloured' ? { name: project.settings.name } : { name: project.settings.name, theme };
+  const settings: MapSettings = theme === 'coloured' ? { name: project.settings.name } : { name: project.settings.name, theme };
+  if (projectBorderFrame(project)) settings.borderFrame = true;
+  if (projectCompassRose(project)) settings.compassRose = true;
+  return settings;
 }
 
 export function serializeProject(project: MapProject): string {
@@ -434,7 +441,9 @@ function parseOrReject(text: string): MapProject {
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
   for (const key of Object.keys(settings)) {
-    if (key !== 'name' && key !== 'theme') reject(`settings has an unknown key ${quoteKey(key)}`);
+    if (key !== 'name' && key !== 'theme' && key !== 'borderFrame' && key !== 'compassRose') {
+      reject(`settings has an unknown key ${quoteKey(key)}`);
+    }
   }
   const name = own(settings, 'name');
   if (typeof name !== 'string') reject('settings.name must be a string');
@@ -449,6 +458,14 @@ function parseOrReject(text: string): MapProject {
     if (!isMapTheme(rawTheme)) reject(`settings.theme must be one of ${MAP_THEMES.join(', ')}`);
     theme = rawTheme;
   }
+  // Optional map decorations (P1 THEME T3); an explicit false is accepted and normalised away.
+  const rawFrame = own(settings, 'borderFrame');
+  if (rawFrame !== undefined && typeof rawFrame !== 'boolean') reject('settings.borderFrame must be a boolean');
+  const rawCompass = own(settings, 'compassRose');
+  if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
+  const parsedSettings: MapSettings = theme === 'coloured' ? { name } : { name, theme };
+  if (rawFrame === true) parsedSettings.borderFrame = true;
+  if (rawCompass === true) parsedSettings.compassRose = true;
 
   return {
     version: MAP_PROJECT_VERSION,
@@ -462,7 +479,7 @@ function parseOrReject(text: string): MapProject {
     symbols,
     paths,
     labels,
-    settings: theme === 'coloured' ? { name } : { name, theme },
+    settings: parsedSettings,
   };
 }
 

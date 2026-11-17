@@ -14,6 +14,10 @@ export interface MapSettings {
   name: string;
   /** The map theme. Absent means Coloured; 'coloured' is never stored (see setProjectTheme in themes.ts). */
   theme?: MapTheme;
+  /** The border frame (P1 THEME T3). The key exists only while true (see setProjectBorderFrame in map-decorations.ts). */
+  borderFrame?: true;
+  /** The compass rose (P1 THEME T3). The key exists only while true (see setProjectCompassRose in map-decorations.ts). */
+  compassRose?: true;
 }
 
 export interface MapProject {
