@@ -22,8 +22,8 @@ import { GenerateDialog } from './generate-dialog';
 const LIMIT_MESSAGE = 'Map generated without some decorations: the map already has 10000 symbols.';
 const FAILED_MESSAGE = 'Map not generated: the generator failed.';
 const INVALID_RESULT_MESSAGE = 'Map not generated: the generator returned an invalid result.';
-const CONFIRM_TEXT =
-  'Replace the terrain and biomes of this map? Symbols, paths and labels are kept. Undo restores the previous terrain.';
+// The first sentence is shared by the keep and remove variants of the confirmation.
+const CONFIRM_TEXT = 'Replace the terrain and biomes of this map?';
 const PLAIN_OPTS = { seed: 9, style: 'islands', landAmount: 0.4, decorate: true };
 const D1: PlacedSymbol = { kind: 'mountain', x: 20, y: 20, scale: 1 };
 const ROAD: PlacedPath = {

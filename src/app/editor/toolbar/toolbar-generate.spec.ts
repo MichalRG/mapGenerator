@@ -27,8 +27,8 @@ import type { ToolId } from '../tools';
  */
 
 const GENERATE = 'Generate…';
-const CONFIRM_TEXT =
-  'Replace the terrain and biomes of this map? Symbols, paths and labels are kept. Undo restores the previous terrain.';
+// The first sentence is shared by the keep and remove variants of the confirmation.
+const CONFIRM_TEXT = 'Replace the terrain and biomes of this map?';
 const OPTS = { seed: 9, style: 'islands', landAmount: 0.4, decorate: true };
 // 64 x 48 map units give a 16 x 12 cell grid.
 const FULL_RECT: CellRect = { minCol: 0, minRow: 0, maxCol: 15, maxRow: 11 };
