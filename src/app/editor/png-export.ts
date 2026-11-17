@@ -1,11 +1,13 @@
 import { Injectable } from '@angular/core';
+import { buildCoastline } from '../map/coastline';
+import { drawCoastline } from '../map/coastline-render';
 import { drawLabels } from '../map/label-render';
 import type { MapProject } from '../map/map-project';
 import { drawPaths } from '../map/path-render';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols } from '../map/symbol-render';
 
-/** Encodes the map, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
+/** Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
   async encode(project: MapProject): Promise<Blob> {
@@ -24,9 +26,16 @@ export class PngEncoder {
     }
     renderMapImage(project, image);
     ctx.putImageData(image, 0, 0);
-    // Paths go on the terrain, symbols on top of them and labels on top of everything, all at
-    // 1 px per map unit in array order. A map without paths, symbols or labels touches no context
-    // member besides createImageData and putImageData.
+    // The order is raster, coastline, paths, symbols, labels, all at 1 px per map unit in array
+    // order. The coastline (smoothed fills and ink outline) is drawn over the blocky raster, which
+    // stays untouched; a map without a Land/non-Land boundary draws no coastline. A map without a
+    // coastline, paths, symbols or labels touches no context member besides createImageData and
+    // putImageData.
+    try {
+      drawCoastline(ctx, buildCoastline(project));
+    } catch {
+      throw new Error('the coastline could not be drawn');
+    }
     if (project.paths.length > 0) {
       try {
         drawPaths(ctx, project.paths);

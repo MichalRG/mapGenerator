@@ -12,6 +12,8 @@ import type { Subscription } from 'rxjs';
 import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
+import { buildCoastline, type CoastlineGeometry } from '../../map/coastline';
+import { drawCoastline } from '../../map/coastline-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { labelBounds } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
@@ -23,6 +25,7 @@ import { renderCells } from '../../map/raster-renderer';
 import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { drawSymbols } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
+import { createFrameThrottle, type FrameThrottle } from '../frame-throttle';
 import { isTypingTarget } from '../shortcuts';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
 
@@ -55,6 +58,11 @@ export class MapCanvas {
   private imageData: ImageData | null = null;
   private image: InstanceType<typeof KonvaImage> | null = null;
   private layer: InstanceType<typeof Konva.Layer> | null = null;
+  // The smoothed coastline sits between the raster and the paths. Its geometry is cached, so pan,
+  // zoom and resize redraws reuse it; regionChanged rebuilds it at most once per animation frame.
+  private coastlineLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private coastline: CoastlineGeometry | null = null;
+  private coastlineThrottle: FrameThrottle | null = null;
   // Symbols are drawn above the raster through the shared drawSymbols, redrawn on symbolsChanged.
   private symbolLayer: InstanceType<typeof Konva.Layer> | null = null;
   private symbolSubscription: Subscription | null = null;
@@ -103,10 +111,33 @@ export class MapCanvas {
     this.spacePan.reset();
     // The store has already fitted the view; the view effect applies it to the stage.
     if (this.stage && this.ctx) this.rebuildRaster();
+    // Rebuilt for the new project; a pending frame for the old one is dropped. No-op under jsdom.
+    this.refreshCoastline();
     this.symbolLayer?.batchDraw();
     this.pathLayer?.batchDraw();
     // The store drops the label selection silently, so redraw to remove a stale outline.
     this.labelLayer?.batchDraw();
+  }
+
+  private drawCoastlineLayer(ctx: CanvasRenderingContext2D): void {
+    if (this.coastline) drawCoastline(ctx, this.coastline);
+  }
+
+  /** Runs inside an animation frame, so draw() puts the outline in the same frame as the raster. */
+  private updateCoastline(): void {
+    const layer = this.coastlineLayer;
+    if (this.destroyed || !layer) return;
+    this.coastline = buildCoastline(this.store.project);
+    layer.draw();
+  }
+
+  /** Rebuilds the coastline now, dropping any pending frame. */
+  private refreshCoastline(): void {
+    this.coastlineThrottle?.cancel();
+    const layer = this.coastlineLayer;
+    if (this.destroyed || !layer) return;
+    this.coastline = buildCoastline(this.store.project);
+    layer.batchDraw();
   }
 
   /** Draws every label in array order, then an on-screen-only outline around the selected one. */
@@ -244,6 +275,21 @@ export class MapCanvas {
     const image = new KonvaImage({ image: offscreen });
     layer.add(image);
     stage.add(layer);
+    const coastlineLayer = new Konva.Layer({ listening: false });
+    coastlineLayer.add(
+      new Shape({
+        listening: false,
+        perfectDrawEnabled: false,
+        sceneFunc: (con) => this.drawCoastlineLayer(con._context),
+      }),
+    );
+    stage.add(coastlineLayer);
+    this.coastlineLayer = coastlineLayer;
+    // The browser frame scheduler is referenced only here, after the getContext probe.
+    this.coastlineThrottle = createFrameThrottle(() => this.updateCoastline(), {
+      request: (callback) => requestAnimationFrame(() => callback()),
+      cancel: (id) => cancelAnimationFrame(id),
+    });
     const pathLayer = new Konva.Layer({ listening: false });
     pathLayer.add(
       new Shape({
@@ -280,6 +326,7 @@ export class MapCanvas {
     this.layer = layer;
     this.image = image;
     this.rebuildRaster();
+    this.refreshCoastline();
 
     // Reads the current project and ImageData, so it keeps working after a replacement.
     this.subscription = this.store.regionChanged.subscribe((rect: CellRect) => {
@@ -296,6 +343,8 @@ export class MapCanvas {
         rect.maxRow - rect.minRow + 1,
       );
       this.layer?.batchDraw();
+      // Strokes, undo, redo and generation all arrive here; the coastline follows once per frame.
+      this.coastlineThrottle?.schedule();
     });
 
     this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.symbolLayer?.batchDraw());
@@ -501,6 +550,10 @@ export class MapCanvas {
     this.labelSubscription = null;
     this.replacedSubscription?.unsubscribe();
     this.replacedSubscription = null;
+    this.coastlineThrottle?.cancel();
+    this.coastlineThrottle = null;
+    this.coastlineLayer = null;
+    this.coastline = null;
     this.offscreen = null;
     this.ctx = null;
     this.imageData = null;

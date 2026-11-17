@@ -23,7 +23,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Generate map dialog** (S5b): a small modal window over the whole editor, opened with **Generate…**
   in the menu bar and rendered only while it is open.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -95,7 +95,8 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Generate: status line | One `role="status"` line in the dialog (never `role="alert"`): the store message when there is one (`Map not generated: the generator failed.`, `Map not generated: the generator returned an invalid result.`, `Map not generated: <reason>`, `Map generated without some decorations: the map already has 10000 symbols.`), otherwise **Map generated.** after a dialog generation was applied. The success note is cleared when the dialog opens, when a new request starts, and by New and Open (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationMessage`, `dialogGenerationApplied`) |
 | Generate: Close, Escape and focus | **Close**, the mouse-only **×** button in the heading (*Close dialog*, `tabindex="-1"`, so it is outside the Tab order and never takes the initial focus) and **Escape** (wherever the focus is) close the dialog and return focus to **Generate…**. They also work while generating: the request keeps running and its result is still applied as one undo step; reopening while it is pending shows the disabled *Generating…* state. Opening focuses the Style select (or the first enabled control while a request is pending); Tab and Shift+Tab wrap inside the dialog and skip disabled controls. New and Open while the dialog is open keep it open and make a pending request stale (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onKeydown`, `close`), `src/app/editor/toolbar/toolbar.ts` (`onGenerateClosed`), `src/app/editor/editor-store.ts` (`closeGenerateDialog`) |
 | Modal guard | While the Generate dialog is open no editor shortcut acts, wherever the focus is: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y, Delete, Backspace, Enter (finish path) and Escape (cancel path; it only closes the dialog). The canvas ignores presses, wheel zoom and Space-pan while it is open, and the backdrop covers it (S5b) | `src/app/editor/map-editor/map-editor.ts` (`onKeydown`), `src/app/editor/map-canvas/map-canvas.ts` (`onKeydown`, `onPointerDown`, `onWheel`), `src/app/editor/generate-dialog/generate-dialog.scss` |
-| Generation on the canvas | An applied generation reaches the canvas through the existing streams: `regionChanged` once with the whole map and `symbolsChanged` once when decorations were added. Coastlines are still drawn as flat cells (smooth coastlines are S5c) (S5b) | `src/app/editor/editor-store.ts` (`applyGeneration`), `src/app/editor/map-canvas/map-canvas.ts` |
+| Generation on the canvas | An applied generation reaches the canvas through the existing streams: `regionChanged` once with the whole map and `symbolsChanged` once when decorations were added. The coastline follows through the same `regionChanged` (S5b; smooth coastlines since S5c, see *Coastline rendering*) | `src/app/editor/editor-store.ts` (`applyGeneration`), `src/app/editor/map-canvas/map-canvas.ts` |
+| Coastline rendering (S5c) | Always on, no control or toggle. Every boundary between Land and non-Land (Sea, Water or an unknown code), including the sea coast, inland lakes and painted water, is drawn as a smooth edge with a thin ink outline (INK `#2b2118`, 1.5 map units wide, round joins and caps, scaling with the zoom like path widths); closed loops stay closed. Sea/Water edges and biome-to-biome edges stay as cells and are not outlined. The colours stay the flat catalog colours. **Saddles**: Land is 8-connected, so two Land cells touching only at a corner are joined by a narrow land bridge and the two non-Land cells on the other diagonal stay outside. **Frame**: cells beyond the frame count as copies of the nearest edge cell, so a coast that reaches the frame is an open outline ending exactly on the frame, Land along the frame fills up to it and no ink runs along the frame. **Fills**: the smoothed edge passes through the fringe cells (cells with an opposite-class in-map 8-neighbour); the part of a Land fringe cell outside the smoothed land is painted in the colour of its first non-Land neighbour, and the part of a non-Land fringe cell inside the smoothed land in the colour (`cellColor`) of its first Land neighbour, checking the in-map neighbours in the order up, left, right, down, up-left, up-right, down-left, down-right (so for a Land cell Water wins over Sea only when it is the first non-Land neighbour). **Layer order**: terrain raster, coastline, paths, symbols, labels. **Updates**: at most once per animation frame on `regionChanged` (painting, undo, redo, generation), and at once on `projectReplaced` (New, Open); pan, zoom and resize reuse the cached geometry. **Export PNG** draws the same coastline after the terrain and before the paths at 1 pixel per map unit; if it cannot be drawn the message ends with `the coastline could not be drawn.` An all-Sea map (or any map without a Land/non-Land boundary) draws no coastline | `src/app/map/coastline.ts` (`buildCoastline`), `src/app/map/coastline-render.ts` (`drawCoastline`), `src/app/editor/frame-throttle.ts`, `src/app/editor/map-canvas/map-canvas.ts` (coastline layer), `src/app/editor/png-export.ts` |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -107,7 +108,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 `symbol-render.ts` (S3a), `project-history.ts` (S3b), and `paths.ts`, `path-geometry.ts` and
 `path-render.ts` (S4a1), `labels.ts`, `label-geometry.ts` and
 `label-render.ts` (S4b1), and `prng.ts`, `noise.ts`, `generation-options.ts` and
-`landmass.ts` (S5a1).
+`landmass.ts` (S5a1), and `coastline.ts` and `coastline-render.ts` (S5c).
 
 | Path | What it does | Status |
 | --- | --- | --- |
@@ -133,6 +134,9 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/noise.ts` (S5a1) | Seeded 2D value noise (`createNoise2D(seed)`, `Noise2D`, values in [0, 1], 0 for non-finite input) and `fractalNoise2D(noise, x, y, octaves, persistence)`; continuity constants `NOISE_CONTINUITY_DISTANCE` 0.001 and `NOISE_CONTINUITY_BOUND` 0.01. No sin, cos, exp, pow or log. | active (S5b: used by the Generate dialog) |
 | `src/app/map/generation-options.ts` (S5a1) | Generation options: `LANDMASS_STYLES` and the frozen `LANDMASS_STYLE_CATALOG` (Continents, Islands, Archipelago, Pangaea), prototype-safe `isLandmassStyle` and `landmassStyleEntry`, the limits and defaults, `normalizeLandAmount`, `normalizeSeed` and strict `validateGenerationOptions` for untrusted options (`GenerationOptions`, `GenerationOptionsResult`). | active (S5b: used by the Generate dialog) |
 | `src/app/map/landmass.ts` (S5a1) | Deterministic generator `generateLandmass(options, {width, height})` returning a `GeneratedLandmass` `{columns, rows, terrain, biome, symbols}`: fresh terrain (Sea, Water for enclosed lakes, Land) and biome rasters (Grass, Sand, Rocks, Forest, Snow, Swamp, Hills on Land; None elsewhere) and, when `decorate` is on, spaced `mountain` symbols on Rocks, Snow and Hills and `conifer`/`deciduous` symbols on Forest (`DECORATION_MIN_SPACING`, `MAX_DECORATIONS`). Invalid options or sizes throw a `RangeError`. | active (S5b: used by the Generate dialog) |
+| `src/app/map/coastline.ts` (S5c) | `buildCoastline(project)` returning a `CoastlineGeometry` `{width, height, contours, fillRings, fringe}` in map units: marching squares through the cell centres on the 8-connected Land mask (one ring of copied edge cells, then non-Land sentinels, so every loop is closed), `COASTLINE_SMOOTHING_PASSES` 2 closed Chaikin passes (no turn over 45 degrees; Land centres stay inside and non-Land centres outside), outline contours (`CoastContour` `{closed, points}`, interleaved `Float64Array`, open pieces cut exactly at the frame), fill rings clipped to the map (their even-odd union is the smoothed Land) and the fringe cells (`CoastFringeCell` `{col, row, x, y, width, height, side, rgb}`, row-major, rectangles cropped at the map edge). No boundary, or rasters of the wrong length, give empty geometry; deterministic and never writes the rasters. | active (used by `map-canvas.ts` and `png-export.ts`) |
+| `src/app/map/coastline-render.ts` (S5c) | `drawCoastline(ctx, geometry)` through `CoastlineContext` (a Pick of the 2D context, no Path2D): inside one save/restore, a clip to the map rectangle; the 'outside' fringe cells clipped (even-odd) to the map minus the land rings; the 'inside' cells clipped to the land rings; then one stroke of every contour in `COASTLINE_COLOR` (= `INK`) at `COASTLINE_WIDTH` 1.5. Cells are filled batched by colour (`coastlineFillStyle`, lowercase `#rrggbb`). It only calls methods and writes styles, never transforms, and empty geometry touches no context member. | active (used by `map-canvas.ts` and `png-export.ts`) |
+| `src/app/editor/frame-throttle.ts` (S5c) | `createFrameThrottle(run, scheduler)` returning a `FrameThrottle` `{schedule(), cancel(), pending}`: at most one pending frame from the injected `FrameScheduler` `{request, cancel}`; pending is cleared before run, so a schedule inside run requests a new frame and a throwing run leaves it idle. No browser globals. | active (used by `map-canvas.ts` with `requestAnimationFrame`) |
 | `src/app/editor/generation-protocol.ts` (S5a2) | The worker message protocol, shared by the worker entry and the specs (no Angular, rxjs, Konva or DOM): `GenerationRequest` `{id, options, width, height}`, `GenerationResult`, `GenerationResponse` and `handleGenerationRequest(message, generate = generateLandmass)`, which never throws. It answers `{id, ok: true, columns, rows, terrain, biome, symbols}` with the generator's own fresh arrays, or `{id, ok: false, error}` for invalid options, a size outside 1–8192 or a generator throw (id -1 when the message has no usable non-negative integer id). | active (S5b: used by the Generate dialog) |
 | `src/app/editor/generation.worker.ts` (S5a2) | The Web Worker entry: listens for `message` on `self`, answers with `handleGenerationRequest(event.data)` and transfers the terrain and biome buffers of a success response. It is bundled as a separate `worker-*.js` chunk through the `new Worker(new URL('./generation.worker', import.meta.url), {type: 'module'})` call in `generation-worker-factory.ts`, excluded from `tsconfig.app.json` and type-checked with `npx tsc -p tsconfig.worker.json --noEmit` (lib `es2022` + `webworker`). | active (S5b: used by the Generate dialog) |
 | `src/app/editor/generation-client.ts` (S5a2) | `createWorkerGenerationClient(createWorker, timers?)` returning a `GenerationClient` `{generate(request), dispose()}`: the worker is created on the first `generate`, every request gets a unique increasing id, responses are matched by id (unknown or late ids are ignored), and an `ok: false` response, an `error` or `messageerror` event, a throwing `postMessage` or factory, or the `GENERATION_TIMEOUT_MS` (30000 ms) timeout reject with an `Error`. A timeout, error event, messageerror event or `dispose()` terminates the worker and rejects every request pending on it; the next `generate` starts a fresh worker. | active (S5b: used by the Generate dialog) |
@@ -250,7 +254,9 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
   characters, `untitled-map` when nothing is left, then `.json` or `.png`.
 - PNG export draws 1 pixel per map unit, each 4 × 4 cell as one sharp block; the last cell column and
   row are cropped when the size is not a multiple of 4. There is no size cap; if the browser cannot
-  draw or encode the image, the error message is shown instead. The project's paths (S4a1) are drawn
+  draw or encode the image, the error message is shown instead. The smoothed coastline (S5c) is drawn
+  over the terrain first; if it cannot be drawn, the message ends with
+  `the coastline could not be drawn.` and nothing else is drawn. The project's paths (S4a1) are drawn
   after the terrain and below the symbols, in array order at 1 pixel per map unit; if they cannot be
   drawn, the message ends with `the paths could not be drawn.` and no symbols are drawn. The symbols
   are then drawn on top in placement order; if they cannot be drawn, the message ends with
@@ -293,9 +299,11 @@ The artwork is original vector path data authored for this app in `src/app/map/s
 
 The layout follows the owner's reference arrangement (S2a). The finished look is planned like this:
 
-- **Parchment look** (textured land and sea, smooth ink-outlined coastlines with ripple lines, a
+- **Coastlines** (S5c, done): smooth Land/non-Land edges with a thin ink outline in the flat
+  catalog colours.
+- **Parchment look** (textured land and sea, inner shading, concentric ripple lines in the water, a
   decorative border frame and a compass rose) comes after the P0 slices as the P1 **Themes** work,
-  built on top of the S5 coastline rendering. Until then the map uses flat catalog colours.
+  built on top of the S5c coastline rendering. Until then the map uses flat catalog colours.
 - **Symbols** (S3) are original hand-drawn-style vector path data built into the app, placed, moved
   and erased on the map canvas and drawn into PNG exports.
 - **Importing the owner's own PNG/SVG asset packs** is the P1 **Asset packs** work.
@@ -326,10 +334,30 @@ map paint, place and pan nothing; **Generate** shows *Generating…*, then the n
 the canvas and **Map generated.** in the dialog; one **Undo** after closing restores the previous
 terrain; Escape and **Close** return focus to **Generate…**; Tab stays inside the dialog.
 
+## Manual browser check for coastlines (S5c)
+
+The Konva coastline layer cannot be built under the jsdom unit tests, so check it by hand at
+http://localhost:4800: painted and generated coasts and lakes show smooth edges with a thin dark ink
+outline and no cell steps sticking out at 100% zoom; biome colours reach the smoothed edge; Sea/Water
+edges and the map frame have no outline; the coastline sits under paths, symbols and labels and
+follows pan and zoom; it updates while painting (diagonal strips stay joined) and after Undo, Redo,
+Generate, New and Open; an exported PNG shows the same coastline; an all-Sea map shows none.
+
+## P1 notes for coastlines
+
+- Textures, inner shading, ripple lines, the parchment theme and the border frame are P1 **Themes**.
+- On maps whose width or height is not a multiple of 4, the canvas raster stretches its last cell
+  column and row while the coastline uses the exact cropped cells, so they can differ by up to about
+  3 map units near the right and bottom edges (the PNG crops and matches). Fixing the canvas raster
+  is P1 work.
+- Worst-case patterns such as checkerboards on very large opened maps produce one loop per cell and
+  can cost a lot of memory and recompute and redraw time; P0 has no cap or fallback. Konva layer
+  caching or chunked coastline paths are options if pan and zoom redraws get slow.
+
 ## Not yet activated
 
 | Slice | Feature | Status |
 | --- | --- | --- |
 | S4b | Labels | done: S4b1 (model, geometry, drawing, history entries, project files and PNG export), S4b2a (label tools and store editing) and S4b2b (Labels tool group, Properties controls, keyboard and the canvas label layer); all activated, see above |
 | S5 | Landmass generation (continents and islands) | activated (S5b) through the **Generate…** menu button and the Generate map dialog, on top of the S5a1 generation core (`prng.ts`, `noise.ts`, `generation-options.ts`, `landmass.ts`) and S5a2 (the generation Web Worker, its client, `EditorStore.generateMap` and the `generate` undo step); see the activated features above. Still out: the seed and generation options are not saved in the project file; P1 heightmaps, erosion, climate, realistic rivers, themes and textures |
-| S5 | Coastline rendering | not yet activated |
+| S5 | Coastline rendering | activated (S5c): smooth, ink-outlined Land/non-Land edges on the canvas and in Export PNG; see the activated features above. P0 S5 is done (S5a1, S5a2, S5b, S5c). Still out: textures, inner shading, ripples, the parchment theme and the border frame (P1 Themes) |
