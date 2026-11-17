@@ -1,0 +1,95 @@
+<div class="backdrop" data-testid="generate-backdrop"></div>
+<section #section class="dialog" role="dialog" aria-modal="true" aria-labelledby="generate-title">
+  <header class="title">
+    <h2 id="generate-title">Generate map</h2>
+    <button type="button" class="dismiss" tabindex="-1" aria-label="Close dialog" title="Close" (click)="close()">×</button>
+  </header>
+
+  <div class="field">
+    <label for="generate-style">Style</label>
+    <select id="generate-style" #styleSelect [disabled]="locked()" (change)="onStyle($event)">
+      @for (s of styles; track s.id) {
+        <option [value]="s.id" [selected]="store.generationStyle() === s.id">{{ s.label }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="generate-land-amount">Land amount</label>
+    <span class="pair">
+      <input
+        id="generate-land-amount"
+        #landSlider
+        type="range"
+        [min]="minLandAmount"
+        [max]="maxLandAmount"
+        [step]="landAmountStep"
+        [value]="store.generationLandAmount()"
+        [disabled]="locked()"
+        (input)="onLandAmount($event)"
+      />
+      <input
+        id="generate-land-amount-value"
+        #landBox
+        type="number"
+        aria-label="Land amount value"
+        [min]="minLandAmount"
+        [max]="maxLandAmount"
+        [step]="landAmountStep"
+        [value]="store.generationLandAmount()"
+        [disabled]="locked()"
+        (change)="onLandAmount($event)"
+      />
+    </span>
+  </div>
+
+  <div class="field">
+    <label for="generate-seed">Seed</label>
+    <span class="pair">
+      <input
+        id="generate-seed"
+        #seedInput
+        class="seed"
+        type="number"
+        [min]="minSeed"
+        [max]="maxSeed"
+        step="1"
+        [value]="seed()"
+        [disabled]="locked()"
+        (change)="onSeed($event)"
+      />
+      <button type="button" [disabled]="locked()" (click)="newSeed()">New seed</button>
+    </span>
+  </div>
+
+  <div class="field">
+    <label for="generate-decorate">Decorations</label>
+    <input
+      id="generate-decorate"
+      type="checkbox"
+      aria-describedby="generate-decorate-hint"
+      [checked]="store.generationDecorate()"
+      [disabled]="locked()"
+      (change)="onDecorate($event)"
+    />
+  </div>
+  <p id="generate-decorate-hint" class="hint">Auto-place mountain and tree symbols</p>
+
+  @if (confirming()) {
+    <div class="confirm">
+      <p>Replace the terrain and biomes of this map? Symbols, paths and labels are kept. Undo restores the previous terrain.</p>
+      <div class="actions">
+        <button type="button" (click)="confirmReplace()">Replace terrain</button>
+        <button type="button" #backButton (click)="back()">Back</button>
+      </div>
+    </div>
+  }
+
+  <div class="actions">
+    <button type="button" #generateButton [disabled]="locked()" (click)="generate()">
+      {{ store.generating() ? 'Generating…' : 'Generate' }}
+    </button>
+    <button type="button" #closeButton (click)="close()">Close</button>
+  </div>
+  <p role="status" class="status">{{ statusText() }}</p>
+</section>

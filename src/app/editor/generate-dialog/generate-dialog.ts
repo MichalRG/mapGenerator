@@ -1,0 +1,245 @@
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import {
+  LAND_AMOUNT_STEP,
+  LANDMASS_STYLE_CATALOG,
+  MAX_LAND_AMOUNT,
+  MAX_SEED,
+  MIN_LAND_AMOUNT,
+  MIN_SEED,
+  normalizeSeed,
+  type GenerationOptions,
+} from '../../map/generation-options';
+import { hasPaintedTerrain } from '../../map/map-content';
+import { EditorStore } from '../editor-store';
+import { SeedSource } from '../seed-source';
+
+const FOCUSABLE = 'button, input, select, textarea, [href], [tabindex]';
+
+/**
+ * The modal Generate map dialog (S5b). The Toolbar renders it only while the store's dialog-open flag
+ * is set, so every opening creates a fresh instance with a fresh seed and no leftover confirmation.
+ * Style, land amount and decorations live in the store and are remembered; the seed is local.
+ */
+@Component({
+  selector: 'app-generate-dialog',
+  templateUrl: './generate-dialog.html',
+  styleUrl: './generate-dialog.scss',
+  host: {
+    '(document:keydown)': 'onKeydown($event)',
+  },
+})
+export class GenerateDialog {
+  readonly store = inject(EditorStore);
+  private readonly seedSource = inject(SeedSource);
+  private readonly injector = inject(Injector);
+
+  /** Emits after Close or Escape closed the dialog in the store, so the opener can take the focus back. */
+  readonly closed = output<void>();
+
+  readonly styles = LANDMASS_STYLE_CATALOG;
+  readonly minLandAmount = MIN_LAND_AMOUNT;
+  readonly maxLandAmount = MAX_LAND_AMOUNT;
+  readonly landAmountStep = LAND_AMOUNT_STEP;
+  readonly minSeed = MIN_SEED;
+  readonly maxSeed = MAX_SEED;
+
+  /** The seed shown in the Seed field: a fresh one from the seed source for every opening. */
+  readonly seed = signal(normalizeSeed(this.seedSource.next(), MIN_SEED));
+  /** The options captured at a Generate press that is waiting for 'Replace terrain', or null. */
+  readonly pendingConfirm = signal<GenerationOptions | null>(null);
+  readonly confirming = computed(() => this.pendingConfirm() !== null);
+  /** The option controls and Generate are disabled while a request runs or the confirmation is shown. */
+  readonly locked = computed(() => this.store.generating() || this.confirming());
+  /** A store message wins over the success note. */
+  readonly statusText = computed(
+    () => this.store.generationMessage() || (this.store.dialogGenerationApplied() ? 'Map generated.' : ''),
+  );
+
+  private readonly section = viewChild.required<ElementRef<HTMLElement>>('section');
+  private readonly styleSelect = viewChild.required<ElementRef<HTMLSelectElement>>('styleSelect');
+  private readonly landSlider = viewChild.required<ElementRef<HTMLInputElement>>('landSlider');
+  private readonly landBox = viewChild.required<ElementRef<HTMLInputElement>>('landBox');
+  private readonly seedInput = viewChild.required<ElementRef<HTMLInputElement>>('seedInput');
+  private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
+  private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly backButton = viewChild<ElementRef<HTMLButtonElement>>('backButton');
+
+  constructor() {
+    afterNextRender(() => this.focusInitial());
+
+    // A request disables the focused Generate button, so the focus moves to Close; when the request
+    // ends while the dialog is open, the focus comes back into the dialog if it was lost.
+    let wasGenerating = untracked(() => this.store.generating());
+    effect(() => {
+      const now = this.store.generating();
+      if (now !== wasGenerating) {
+        const restore = now ? () => this.keepFocusWhileRunning() : () => this.restoreFocus();
+        untracked(() => this.afterRender(restore));
+      }
+      wasGenerating = now;
+    });
+
+    // A confirmation asked for a replaced project no longer applies.
+    const subscription = this.store.projectReplaced.subscribe(() => this.pendingConfirm.set(null));
+    inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
+  }
+
+  onStyle(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationStyle(select.value);
+    select.value = this.store.generationStyle();
+  }
+
+  onLandAmount(event: Event): void {
+    this.commitLandAmount((event.target as HTMLInputElement).value);
+  }
+
+  onSeed(event: Event): void {
+    this.commitSeed((event.target as HTMLInputElement).value);
+  }
+
+  onDecorate(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    this.store.setGenerationDecorate(box.checked);
+    box.checked = this.store.generationDecorate();
+  }
+
+  newSeed(): void {
+    if (this.locked()) return;
+    this.seed.set(normalizeSeed(this.seedSource.next(), MIN_SEED));
+    this.seedInput().nativeElement.value = String(this.seed());
+  }
+
+  generate(): void {
+    if (this.locked()) return;
+    // Values typed into the number boxes without a change event are committed at the press.
+    this.commitSeed(this.seedInput().nativeElement.value);
+    this.commitLandAmount(this.landBox().nativeElement.value);
+    const options: GenerationOptions = {
+      seed: this.seed(),
+      style: this.store.generationStyle(),
+      landAmount: this.store.generationLandAmount(),
+      decorate: this.store.generationDecorate(),
+    };
+    // Trying several seeds in a row asks only once: the marker says the top step is our own generation.
+    if (!this.store.dialogGenerationOnTop() && hasPaintedTerrain(this.store.project)) {
+      this.pendingConfirm.set(options);
+      this.afterRender(() => this.backButton()?.nativeElement.focus());
+      return;
+    }
+    void this.store.generateMapFromDialog(options);
+  }
+
+  confirmReplace(): void {
+    const options = this.pendingConfirm();
+    if (!options) return;
+    this.pendingConfirm.set(null);
+    void this.store.generateMapFromDialog(options);
+  }
+
+  back(): void {
+    this.pendingConfirm.set(null);
+    this.afterRender(() => this.generateButton().nativeElement.focus());
+  }
+
+  close(): void {
+    this.store.closeGenerateDialog();
+    this.closed.emit();
+  }
+
+  onKeydown(e: KeyboardEvent): void {
+    if (!this.store.generateDialogOpen()) return;
+    // Leave keys alone that end an IME composition, carry Ctrl, Meta or Alt, or were already handled.
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      this.close();
+      return;
+    }
+    if (e.key === 'Tab') this.trapTab(e);
+  }
+
+  private trapTab(e: KeyboardEvent): void {
+    const items = this.focusables();
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    if (index === -1) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && index === 0) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && index === items.length - 1) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  /** The enabled, keyboard-focusable elements of the dialog, in document order. */
+  private focusables(): HTMLElement[] {
+    return Array.from(this.section().nativeElement.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => !(el as HTMLButtonElement).disabled && el.getAttribute('tabindex') !== '-1',
+    );
+  }
+
+  private focusInitial(): void {
+    const select = this.styleSelect().nativeElement;
+    if (!select.disabled) {
+      select.focus();
+      return;
+    }
+    this.focusables()[0]?.focus();
+  }
+
+  private keepFocusWhileRunning(): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && this.focusables().includes(active)) return;
+    this.closeButton().nativeElement.focus();
+  }
+
+  private restoreFocus(): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && this.focusables().includes(active)) return;
+    const generate = this.generateButton().nativeElement;
+    if (!generate.disabled) {
+      generate.focus();
+      return;
+    }
+    this.focusables()[0]?.focus();
+  }
+
+  private commitSeed(value: string): void {
+    this.seed.set(normalizeSeed(value, this.seed()));
+    this.seedInput().nativeElement.value = String(this.seed());
+  }
+
+  private commitLandAmount(value: string): void {
+    this.store.setGenerationLandAmount(value);
+    // A rejected or unchanged value would otherwise stay in the DOM, as for Symbol scale.
+    const text = String(this.store.generationLandAmount());
+    this.landSlider().nativeElement.value = text;
+    this.landBox().nativeElement.value = text;
+  }
+
+  private afterRender(fn: () => void): void {
+    afterNextRender(fn, { injector: this.injector });
+  }
+}
