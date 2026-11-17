@@ -52,7 +52,14 @@ import {
   type PathKind,
   type PlacedPath,
 } from '../map/paths';
-import { ProjectHistory, packCells, type HistoryEffect, type HistoryEntry } from '../map/project-history';
+import { hasPlacedItems } from '../map/map-content';
+import {
+  ProjectHistory,
+  packCells,
+  type GenerateRemovedItems,
+  type HistoryEffect,
+  type HistoryEntry,
+} from '../map/project-history';
 import {
   DEFAULT_SYMBOL_KIND,
   DEFAULT_SYMBOL_SCALE,
@@ -187,6 +194,22 @@ export interface GenerateDialogState {
   generateMapFromDialog(options: unknown): Promise<GenerationOutcome>;
 }
 
+/** The Generate dialog's 'Keep existing symbols, paths and labels' choice (S5d). */
+export interface GenerateKeepChoice {
+  /** The remembered checkbox value, false by default and kept for the store's lifetime (never saved). */
+  readonly generationKeepExisting: Signal<boolean>;
+  /** Accepts only a boolean. */
+  setGenerationKeepExisting(input: unknown): void;
+  /**
+   * Like generateMap, but an applied entry sets dialogGenerationOnTop. Only keepExisting exactly
+   * false removes every symbol, path and label in the same undo step; omitted or any other value
+   * keeps them. The generationKeepExisting signal is not read here: the dialog passes its value.
+   */
+  generateMapFromDialog(options: unknown, keepExisting?: boolean): Promise<GenerationOutcome>;
+  /** True exactly when the top undo step is a dialog generation applied with keepExisting === false. */
+  readonly dialogGenerationClearedOnTop: Signal<boolean>;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -201,6 +224,12 @@ const LABEL_LIMIT_MESSAGE = `Label not placed: the map already has ${String(MAX_
 const GENERATION_FAILED_MESSAGE = 'Map not generated: the generator failed.';
 const GENERATION_INVALID_RESULT_MESSAGE = 'Map not generated: the generator returned an invalid result.';
 const GENERATION_LIMIT_MESSAGE = `Map generated without some decorations: the map already has ${String(MAX_SYMBOLS)} symbols.`;
+
+/** Puts the original elements back into target in place, element by element (no large spread). */
+function restoreArray<T>(target: T[], original: readonly T[]): void {
+  target.length = 0;
+  for (const item of original) target.push(item);
+}
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
@@ -245,7 +274,9 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
-export class EditorStore implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState {
+export class EditorStore
+  implements PathEditing, LabelEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice
+{
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
@@ -347,6 +378,11 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
   // Set only after a dialog-origin generation pushes its entry; every other push, undo, redo, New and Open clears it.
   private readonly dialogGenerationOnTopState = signal(false);
   readonly dialogGenerationOnTop = this.dialogGenerationOnTopState.asReadonly();
+  // Set together with dialogGenerationOnTopState when that dialog generation removed items; cleared at the same sites.
+  private readonly dialogGenerationClearedOnTopState = signal(false);
+  readonly dialogGenerationClearedOnTop = this.dialogGenerationClearedOnTopState.asReadonly();
+  private readonly generationKeepExistingState = signal(false);
+  readonly generationKeepExisting = this.generationKeepExistingState.asReadonly();
   private readonly dialogGenerationAppliedState = signal(false);
   readonly dialogGenerationApplied = this.dialogGenerationAppliedState.asReadonly();
 
@@ -922,6 +958,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
   undo(): void {
     this.prepareHistoryStep();
     this.dialogGenerationOnTopState.set(false);
+    this.dialogGenerationClearedOnTopState.set(false);
     this.applyEffect(this.history.undo(this.project));
     this.syncHistory();
   }
@@ -930,6 +967,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
     this.prepareHistoryStep();
     // Even when the redone step is a dialog generation, the next dialog Generate asks again (owner S5b Q5).
     this.dialogGenerationOnTopState.set(false);
+    this.dialogGenerationClearedOnTopState.set(false);
     this.applyEffect(this.history.redo(this.project));
     this.syncHistory();
   }
@@ -971,15 +1009,21 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
     if (typeof input === 'boolean') this.generationDecorateState.set(input);
   }
 
+  setGenerationKeepExisting(input: unknown): void {
+    if (typeof input === 'boolean') this.generationKeepExistingState.set(input);
+  }
+
+  /** Always keeps symbols, paths and labels (S5a2), whatever the dialog's keep choice is. */
   generateMap(options: unknown): Promise<GenerationOutcome> {
-    return this.runGeneration(options, false);
+    return this.runGeneration(options, false, false);
   }
 
-  generateMapFromDialog(options: unknown): Promise<GenerationOutcome> {
-    return this.runGeneration(options, true);
+  generateMapFromDialog(options: unknown, keepExisting?: boolean): Promise<GenerationOutcome> {
+    // Captured here, once per request: only exactly false removes the items (owner S5d Q1).
+    return this.runGeneration(options, true, keepExisting === false);
   }
 
-  private runGeneration(options: unknown, fromDialog: boolean): Promise<GenerationOutcome> {
+  private runGeneration(options: unknown, fromDialog: boolean, clearItems: boolean): Promise<GenerationOutcome> {
     if (this.pendingGeneration) return Promise.resolve('busy');
     const validated = validateGenerationOptions(options);
     if (!validated.ok) {
@@ -1005,7 +1049,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
     }
     return request
       .then(
-        (result) => this.finishGeneration(token, project, result, fromDialog),
+        (result) => this.finishGeneration(token, project, result, fromDialog, clearItems),
         () => this.failGeneration(token, project),
       )
       .catch(() => this.failGeneration(token, project));
@@ -1029,6 +1073,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
     project: MapProject,
     result: unknown,
     fromDialog: boolean,
+    clearItems: boolean,
   ): GenerationOutcome {
     if (!this.isCurrentGeneration(token, project)) return 'stale';
     const checked = checkGenerationResult(result, project);
@@ -1040,7 +1085,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
     }
 
     try {
-      const outcome = this.applyGeneration(project, checked, fromDialog);
+      const outcome = this.applyGeneration(project, checked, fromDialog, clearItems);
       if (fromDialog) this.dialogGenerationAppliedState.set(true);
       return outcome;
     } catch {
@@ -1051,44 +1096,71 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
   }
 
   /**
-   * Applies a checked result as one undo step. If anything throws before the history entry is
-   * pushed, the rasters and symbols are restored to their state after the undo preparation.
+   * Applies a checked result as one undo step. With clearItems (a keep-off dialog generation, S5d)
+   * every symbol, path and label present at apply time is removed in the same step, before the
+   * decorations are appended. If anything throws before the history entry is pushed, the rasters,
+   * symbols, paths and labels are restored to their state after the undo preparation.
    */
   private applyGeneration(
     project: MapProject,
     checked: CheckedGenerationResult,
     fromDialog: boolean,
+    clearItems: boolean,
   ): GenerationOutcome {
+    // First, so a draft finished here is its own earlier step and is removed with the other items.
     this.prepareHistoryStep();
-    const room = Math.max(0, MAX_SYMBOLS - project.symbols.length);
+    const removing = clearItems && hasPlacedItems(project);
+    const room = Math.max(0, MAX_SYMBOLS - (removing ? 0 : project.symbols.length));
     const accepted: PlacedSymbol[] = checked.symbols.slice(0, room);
     const message = checked.symbols.length > room ? GENERATION_LIMIT_MESSAGE : '';
     const before = packCells(project.terrain, project.biome);
     const after = packCells(checked.terrain, checked.biome);
-    if (accepted.length === 0 && sameBytes(before, after)) {
+    if (!removing && accepted.length === 0 && sameBytes(before, after)) {
       this.generationMessageState.set(message);
       return 'applied';
     }
 
-    const insertIndex = project.symbols.length;
+    const oldSymbols = project.symbols.slice();
+    const oldPaths = project.paths.slice();
+    const oldLabels = project.labels.slice();
+    const removed: GenerateRemovedItems = {};
+    if (removing) {
+      removed.removedSymbols = oldSymbols;
+      removed.removedPaths = oldPaths;
+      removed.removedLabels = oldLabels;
+    }
     try {
       project.terrain.set(checked.terrain);
       project.biome.set(checked.biome);
-      project.symbols.push(...accepted.map((s) => ({ kind: s.kind, x: s.x, y: s.y, scale: s.scale })));
-      this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted });
-      // A dialog generation on top lets the next dialog Generate skip the confirmation (owner S5b Q5).
+      if (removing) {
+        project.symbols.length = 0;
+        project.paths.length = 0;
+        project.labels.length = 0;
+      }
+      const insertIndex = project.symbols.length;
+      for (const s of accepted) project.symbols.push({ kind: s.kind, x: s.x, y: s.y, scale: s.scale });
+      this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted, ...removed });
+      // A dialog generation on top lets the next dialog Generate skip the confirmation (owner S5b Q5);
+      // the cleared marker says the top step is a dialog generation made with keepExisting === false,
+      // whether or not it had items to remove, so a keep-off Generate may skip asking (owner S5d Q4).
+      // Do not narrow it to "items were removed": a keep-off try on an item-free map must still skip.
       this.dialogGenerationOnTopState.set(fromDialog);
+      this.dialogGenerationClearedOnTopState.set(fromDialog && clearItems);
     } catch (error) {
       for (let i = 0; i < before.length; i++) {
         project.terrain[i] = before[i] >> 3;
         project.biome[i] = before[i] & 7;
       }
-      project.symbols.length = insertIndex;
+      restoreArray(project.symbols, oldSymbols);
+      restoreArray(project.paths, oldPaths);
+      restoreArray(project.labels, oldLabels);
       throw error;
     }
     this.syncHistory();
     this.regionSubject.next({ minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 });
-    if (accepted.length > 0) this.symbolsSubject.next();
+    if (accepted.length > 0 || (removing && oldSymbols.length > 0)) this.symbolsSubject.next();
+    if (removing && oldPaths.length > 0) this.pathsSubject.next();
+    if (removing && oldLabels.length > 0) this.labelsSubject.next();
     this.generationMessageState.set(message);
     return 'applied';
   }
@@ -1125,6 +1197,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
     this.generationMessageState.set('');
     // The dialog's open flag and remembered controls are kept; the marker and the success note are not.
     this.dialogGenerationOnTopState.set(false);
+    this.dialogGenerationClearedOnTopState.set(false);
     this.dialogGenerationAppliedState.set(false);
     this.projectState.set(project);
     this.history = new ProjectHistory();
@@ -1162,6 +1235,8 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
       case 'generate':
         this.regionSubject.next(effect.rect);
         if (effect.symbols) this.symbolsSubject.next();
+        if (effect.paths) this.pathsSubject.next();
+        if (effect.labels) this.labelsSubject.next();
         return;
     }
   }
@@ -1218,6 +1293,7 @@ export class EditorStore implements PathEditing, LabelEditing, MapGeneration, Ge
   private pushHistory(entry: HistoryEntry): void {
     this.history.push(entry);
     this.dialogGenerationOnTopState.set(false);
+    this.dialogGenerationClearedOnTopState.set(false);
   }
 
   private syncHistory(): void {
