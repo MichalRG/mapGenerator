@@ -22,16 +22,28 @@ import {
   normalizeSeed,
   type GenerationOptions,
 } from '../../map/generation-options';
-import { hasPaintedTerrain } from '../../map/map-content';
+import { hasPaintedTerrain, hasPlacedItems } from '../../map/map-content';
 import { EditorStore } from '../editor-store';
 import { SeedSource } from '../seed-source';
 
 const FOCUSABLE = 'button, input, select, textarea, [href], [tabindex]';
 
+const CONFIRM_KEEP_TEXT =
+  'Replace the terrain and biomes of this map? Symbols, paths and labels are kept. Undo restores the previous terrain.';
+const CONFIRM_REMOVE_TEXT =
+  'Replace the terrain and biomes of this map? Symbols, paths and labels are removed too. Undo restores the previous map.';
+
+/** A Generate press waiting for 'Replace terrain': its options and the keep choice captured at the press. */
+interface PendingGenerate {
+  options: GenerationOptions;
+  keepExisting: boolean;
+}
+
 /**
  * The modal Generate map dialog (S5b). The Toolbar renders it only while the store's dialog-open flag
  * is set, so every opening creates a fresh instance with a fresh seed and no leftover confirmation.
- * Style, land amount and decorations live in the store and are remembered; the seed is local.
+ * Style, land amount, decorations and the keep choice (S5d) live in the store and are remembered;
+ * the seed is local.
  */
 @Component({
   selector: 'app-generate-dialog',
@@ -58,9 +70,13 @@ export class GenerateDialog {
 
   /** The seed shown in the Seed field: a fresh one from the seed source for every opening. */
   readonly seed = signal(normalizeSeed(this.seedSource.next(), MIN_SEED));
-  /** The options captured at a Generate press that is waiting for 'Replace terrain', or null. */
-  readonly pendingConfirm = signal<GenerationOptions | null>(null);
+  /** The options and keep choice captured at a Generate press that is waiting for 'Replace terrain', or null. */
+  readonly pendingConfirm = signal<PendingGenerate | null>(null);
   readonly confirming = computed(() => this.pendingConfirm() !== null);
+  /** The confirmation text follows the keep choice captured at the press, not the live checkbox. */
+  readonly confirmText = computed(() =>
+    this.pendingConfirm()?.keepExisting ? CONFIRM_KEEP_TEXT : CONFIRM_REMOVE_TEXT,
+  );
   /** The option controls and Generate are disabled while a request runs or the confirmation is shown. */
   readonly locked = computed(() => this.store.generating() || this.confirming());
   /** A store message wins over the success note. */
@@ -117,6 +133,12 @@ export class GenerateDialog {
     box.checked = this.store.generationDecorate();
   }
 
+  onKeepExisting(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    this.store.setGenerationKeepExisting(box.checked);
+    box.checked = this.store.generationKeepExisting();
+  }
+
   newSeed(): void {
     if (this.locked()) return;
     this.seed.set(normalizeSeed(this.seedSource.next(), MIN_SEED));
@@ -134,20 +156,26 @@ export class GenerateDialog {
       landAmount: this.store.generationLandAmount(),
       decorate: this.store.generationDecorate(),
     };
-    // Trying several seeds in a row asks only once: the marker says the top step is our own generation.
-    if (!this.store.dialogGenerationOnTop() && hasPaintedTerrain(this.store.project)) {
-      this.pendingConfirm.set(options);
+    const keepExisting = this.store.generationKeepExisting();
+    const project = this.store.project;
+    // Trying several seeds in a row asks only once: the markers say the top step is our own generation.
+    // Keep off also asks when items would disappear, and skips only after a keep-off dialog generation.
+    const ask = keepExisting
+      ? !this.store.dialogGenerationOnTop() && hasPaintedTerrain(project)
+      : !this.store.dialogGenerationClearedOnTop() && (hasPaintedTerrain(project) || hasPlacedItems(project));
+    if (ask) {
+      this.pendingConfirm.set({ options, keepExisting });
       this.afterRender(() => this.backButton()?.nativeElement.focus());
       return;
     }
-    void this.store.generateMapFromDialog(options);
+    void this.store.generateMapFromDialog(options, keepExisting);
   }
 
   confirmReplace(): void {
-    const options = this.pendingConfirm();
-    if (!options) return;
+    const pending = this.pendingConfirm();
+    if (!pending) return;
     this.pendingConfirm.set(null);
-    void this.store.generateMapFromDialog(options);
+    void this.store.generateMapFromDialog(pending.options, pending.keepExisting);
   }
 
   back(): void {
