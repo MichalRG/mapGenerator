@@ -812,6 +812,7 @@ describe('Generate… menu button and dialog', () => {
     });
 
     it('keeps the symbols, paths and labels placed before the generation', async () => {
+      (dlg as unknown as { setGenerationKeepExisting?: (v: boolean) => void }).setGenerationKeepExisting?.(true);
       store.project.symbols.push({ ...CASTLE });
       store.project.paths.push(JSON.parse(JSON.stringify(ROAD)) as PlacedPath);
       store.project.labels.push({ ...LABEL });

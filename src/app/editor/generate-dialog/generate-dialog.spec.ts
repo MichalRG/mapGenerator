@@ -628,6 +628,7 @@ describe('GenerateDialog', () => {
     });
 
     it('generates without confirmation when only symbols, paths and labels exist', async () => {
+      (dlg as unknown as { setGenerationKeepExisting?: (v: boolean) => void }).setGenerationKeepExisting?.(true);
       store.project.symbols.push({ kind: 'castle', x: 32, y: 24, scale: 1 });
       store.project.paths.push(JSON.parse(JSON.stringify(ROAD)) as PlacedPath);
       store.project.labels.push({ ...LABEL });
@@ -888,6 +889,7 @@ describe('GenerateDialog', () => {
     });
 
     it('shows the symbol limit message instead of the success note', async () => {
+      (dlg as unknown as { setGenerationKeepExisting?: (v: boolean) => void }).setGenerationKeepExisting?.(true);
       for (let i = 0; i < MAX_SYMBOLS; i++) store.project.symbols.push({ kind: 'tower', x: 5, y: 5, scale: 1 });
       await press(generateButton());
       await finish(0, resultOf([0], [D1]));
