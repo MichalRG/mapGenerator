@@ -1,5 +1,5 @@
 import type { PathCommand } from './symbol-art';
-import { SYMBOL_DESIGN_SIZE, symbolEntry, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
+import { SYMBOL_DESIGN_SIZE, isCustomSymbol, symbolEntry, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
 /**
@@ -27,7 +27,41 @@ export type SymbolContext = Pick<
   | 'lineWidth'
   | 'lineJoin'
   | 'lineCap'
+  | 'drawImage'
 >;
+
+/**
+ * A decoded imported icon (A1), as a drawable with its intrinsic size. The editor layer decodes the
+ * image; this module only draws what it is given.
+ */
+export interface SymbolIcon {
+  readonly image: CanvasImageSource;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Resolves an icon id to its decoded drawable; null or undefined when it is missing or not ready. */
+export type SymbolIconLookup = (assetId: string) => SymbolIcon | null | undefined;
+
+const positive = (n: number): boolean => Number.isFinite(n) && n > 0;
+
+/**
+ * The box of a custom symbol: the icon fitted inside the SYMBOL_DESIGN_SIZE x scale square, keeping its
+ * aspect ratio and centred on (x, y). An icon without a positive, finite width or height counts as square.
+ */
+export function customSymbolBox(
+  symbol: PlacedSymbol,
+  icon: Pick<SymbolIcon, 'width' | 'height'>,
+): { x: number; y: number; width: number; height: number } {
+  const side = SYMBOL_DESIGN_SIZE * symbol.scale;
+  let width = side;
+  let height = side;
+  if (positive(icon.width) && positive(icon.height)) {
+    if (icon.width >= icon.height) height = (side * icon.height) / icon.width;
+    else width = (side * icon.width) / icon.height;
+  }
+  return { x: symbol.x - width / 2, y: symbol.y - height / 2, width, height };
+}
 
 const DEFAULT_STROKE_WIDTH = 2;
 
@@ -70,8 +104,29 @@ function colourMapper(theme: MapTheme | undefined): ((color: string) => string) 
 /**
  * Draws one symbol centred on (x, y) at its scale, its art colours mapped through the theme
  * (default Coloured: the art as drawn). Throws 'unknown symbol kind' before touching ctx.
+ * A custom symbol draws its icon from the lookup, and throws an error naming the icon before touching
+ * ctx when the lookup is missing or has no drawable for it.
  */
-export function drawSymbol(ctx: SymbolContext, symbol: PlacedSymbol, theme?: MapTheme): void {
+export function drawSymbol(
+  ctx: SymbolContext,
+  symbol: PlacedSymbol,
+  theme?: MapTheme,
+  icons?: SymbolIconLookup | null,
+): void {
+  if (isCustomSymbol(symbol)) {
+    // An imported icon: one image in its box, never recoloured by the theme (A1 AC16, AC17).
+    const asset = symbol.asset as string;
+    const icon = icons ? icons(asset) : null;
+    if (!icon) throw new Error(`missing icon "${asset}"`);
+    const box = customSymbolBox(symbol, icon);
+    ctx.save();
+    try {
+      ctx.drawImage(icon.image, box.x, box.y, box.width, box.height);
+    } finally {
+      ctx.restore();
+    }
+    return;
+  }
   const entry = symbolEntry(symbol.kind);
   if (!entry) throw new Error('unknown symbol kind');
   const colour = colourMapper(theme);
@@ -101,8 +156,13 @@ export function drawSymbol(ctx: SymbolContext, symbol: PlacedSymbol, theme?: Map
 }
 
 /** Draws the symbols in placement order, index 0 first (so later symbols are on top). */
-export function drawSymbols(ctx: SymbolContext, symbols: readonly PlacedSymbol[], theme?: MapTheme): void {
-  for (let i = 0; i < symbols.length; i++) drawSymbol(ctx, symbols[i], theme);
+export function drawSymbols(
+  ctx: SymbolContext,
+  symbols: readonly PlacedSymbol[],
+  theme?: MapTheme,
+  icons?: SymbolIconLookup | null,
+): void {
+  for (let i = 0; i < symbols.length; i++) drawSymbol(ctx, symbols[i], theme, icons);
 }
 
 /** The SVG viewBox of a palette thumbnail: the symbol design box. */

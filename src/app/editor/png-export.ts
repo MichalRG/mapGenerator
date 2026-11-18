@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { findProjectAsset } from '../map/assets';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
 import { drawCoastline } from '../map/coastline-render';
 import { drawLabels } from '../map/label-render';
@@ -9,17 +10,60 @@ import { buildPaperLook, type PaperLook } from '../map/paper-look';
 import { drawPaperGrain } from '../map/paper-look-render';
 import { drawPaths } from '../map/path-render';
 import { renderMapImage } from '../map/raster-renderer';
-import { drawSymbols } from '../map/symbol-render';
+import { drawSymbols, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
+import { isCustomSymbol } from '../map/symbols';
 import { projectTheme } from '../map/themes';
+import type { IconSource } from './icon-images';
 
 const PAPER_FAILED = 'the paper texture could not be drawn';
 const FRAME_FAILED = 'the border frame could not be drawn';
 const COMPASS_FAILED = 'the compass rose could not be drawn';
 
+/**
+ * Loads every icon used by a placed symbol (A1), each once in order of first use, and returns a lookup
+ * of the decoded images; null when no symbol is custom. A missing source, an icon the project does not
+ * hold or a failed decode rejects with the name of the first such icon, never skipped silently.
+ */
+async function loadUsedIcons(project: MapProject, icons: IconSource | undefined): Promise<SymbolIconLookup | null> {
+  const used: string[] = [];
+  const seen = new Set<string>();
+  for (const s of project.symbols) {
+    if (isCustomSymbol(s) && !seen.has(s.asset as string)) {
+      seen.add(s.asset as string);
+      used.push(s.asset as string);
+    }
+  }
+  if (used.length === 0) return null;
+  const failed = (id: string): Error => {
+    const asset = findProjectAsset(project, id);
+    return new Error(`the icon "${asset ? asset.name : id}" could not be drawn`);
+  };
+  const loads = used.map((id) => {
+    const asset = findProjectAsset(project, id);
+    if (!asset || !icons) return Promise.reject(failed(id));
+    try {
+      return Promise.resolve(icons.load(asset));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  });
+  // Settled together, so a later failure is never left as an unhandled rejection.
+  const results = await Promise.allSettled(loads);
+  const decoded = new Map<string, SymbolIcon>();
+  for (let i = 0; i < used.length; i++) {
+    const result = results[i];
+    if (result.status === 'rejected' || !result.value) throw failed(used[i]);
+    decoded.set(used[i], result.value);
+  }
+  return (id) => decoded.get(id) ?? null;
+}
+
 /** Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
-  async encode(project: MapProject): Promise<Blob> {
+  /** The icon source loads the images of the used icons; it is needed only when a symbol is custom. */
+  async encode(project: MapProject, icons?: IconSource): Promise<Blob> {
+    const lookup = project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
     const { width, height } = project;
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -88,7 +132,8 @@ export class PngEncoder {
     }
     if (project.symbols.length > 0) {
       try {
-        drawSymbols(ctx, project.symbols, theme);
+        if (lookup) drawSymbols(ctx, project.symbols, theme, lookup);
+        else drawSymbols(ctx, project.symbols, theme);
       } catch {
         throw new Error('the symbols could not be drawn');
       }

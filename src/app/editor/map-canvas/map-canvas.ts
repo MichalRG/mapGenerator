@@ -28,7 +28,10 @@ import { drawPaths } from '../../map/path-render';
 import { renderCells } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
 import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
-import { drawSymbols } from '../../map/symbol-render';
+import { projectAssets } from '../../map/assets';
+import { drawSymbol, drawSymbols } from '../../map/symbol-render';
+import { isCustomSymbol } from '../../map/symbols';
+import { IconImages } from '../icon-images';
 import { EditorStore } from '../editor-store';
 import { createFrameThrottle, type FrameThrottle } from '../frame-throttle';
 import { isTypingTarget } from '../shortcuts';
@@ -48,6 +51,8 @@ type Stage = InstanceType<typeof Konva.Stage>;
 })
 export class MapCanvas {
   private readonly store = inject(EditorStore);
+  // Decoded imported icons (A1), keyed by data URL; the symbol layer redraws when one becomes ready.
+  private readonly images = inject(IconImages);
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
 
   readonly unsupported = signal(false);
@@ -59,6 +64,7 @@ export class MapCanvas {
   private replacedSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
   private decorationSubscription: Subscription | null = null;
+  private iconSubscription: Subscription | null = null;
   // Raster state, rebuilt for each project; null while the canvas is unsupported or not built yet.
   private offscreen: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
@@ -125,6 +131,10 @@ export class MapCanvas {
     this.themeSubscription = this.store.themeChanged.subscribe(() => this.onThemeChanged());
     // Also here, so a decoration toggle is a safe no-op under jsdom.
     this.decorationSubscription = this.store.decorationsChanged.subscribe(() => this.onDecorationsChanged());
+    // Also here, so a finished icon decode is a safe no-op under jsdom.
+    this.iconSubscription = this.images.changed.subscribe(() => {
+      if (!this.destroyed) this.symbolLayer?.batchDraw();
+    });
 
     inject(DestroyRef).onDestroy(() => this.teardown());
   }
@@ -132,6 +142,8 @@ export class MapCanvas {
   private onProjectReplaced(): void {
     this.stopInteraction();
     this.spacePan.reset();
+    // Images of icons that the new project does not hold are dropped from the cache.
+    this.images.retain(projectAssets(this.store.project));
     // The store has already fitted the view and dropped selections silently; redraw everything.
     this.redrawWholeMap();
   }
@@ -347,9 +359,23 @@ export class MapCanvas {
     ctx.restore();
   }
 
-  /** Draws every symbol in array order. */
+  /**
+   * Draws every symbol in array order. A custom symbol whose image is not decoded yet is skipped (the
+   * layer is redrawn when it is ready), so nothing throws out of the sceneFunc.
+   */
   private drawSymbolLayer(ctx: CanvasRenderingContext2D): void {
-    drawSymbols(ctx, this.store.project.symbols, this.store.theme());
+    const project = this.store.project;
+    const symbols = project.symbols;
+    const theme = this.store.theme();
+    if (!symbols.some(isCustomSymbol)) {
+      drawSymbols(ctx, symbols, theme);
+      return;
+    }
+    const lookup = this.images.lookup(project);
+    for (const s of symbols) {
+      if (isCustomSymbol(s) && !lookup(s.asset as string)) continue;
+      drawSymbol(ctx, s, theme, lookup);
+    }
   }
 
   /** The on-screen-only outline around the selected symbol. */
@@ -733,6 +759,8 @@ export class MapCanvas {
     this.themeSubscription = null;
     this.decorationSubscription?.unsubscribe();
     this.decorationSubscription = null;
+    this.iconSubscription?.unsubscribe();
+    this.iconSubscription = null;
     this.coastlineThrottle?.cancel();
     this.coastlineThrottle = null;
     this.coastlineLayer = null;
