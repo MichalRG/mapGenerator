@@ -1,9 +1,10 @@
 import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
 import { addLandAreaPath } from './land-area-path';
+import { HIDDEN_LAYER_COLOR, type TerrainVisibility } from './layers';
 import { INK } from './symbol-art';
 import type { PaperLook } from './paper-look';
 import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } from './paper-look-render';
-import { drawPaperSurface, hasTextureFills, type TextureFills } from './texture-render';
+import { drawPaperArea, drawPaperSurface, hasTextureFills, type TextureFills } from './texture-render';
 import { mapThemePalette, type MapTheme } from './themes';
 
 export type { PaperLookContext } from './paper-look-render';
@@ -210,6 +211,66 @@ function drawWithPaperLook(
     drawInnerShading(ctx, geometry, look);
     drawRipples(ctx, look);
     strokeOutline(ctx, geometry, theme);
+  } finally {
+    ctx.restore();
+  }
+}
+
+/** The cells of a fringe group as one batch in the hidden-area colour. */
+function hiddenBatch(batches: readonly FillBatch[]): FillBatch[] {
+  const cells = batches.flatMap((batch) => batch.cells);
+  return cells.length > 0 ? [{ style: HIDDEN_LAYER_COLOR, cells }] : [];
+}
+
+/**
+ * The coastline and paper look with terrain layer visibility (P1 LAYERS L1), shared by the canvas
+ * and Export PNG. With both layers shown it is exactly drawCoastline. With both hidden it touches
+ * nothing. Otherwise, inside the map clip: the fringe fills of the shown side in their colours, the
+ * fringe cells of the hidden side once in HIDDEN_LAYER_COLOR (so the edge to the hidden area stays
+ * smooth), then with a look the paper surface (texture, else grain) of the shown area only, then the
+ * inner shading and the ink outline only while Land is shown, and the ripples only while Water is shown.
+ * Land owns the 'inside' fringe (non-Land cells inside the smoothed land), Water the 'outside' one.
+ */
+export function drawVisibleCoastline(
+  ctx: PaperLookContext,
+  geometry: CoastlineGeometry,
+  visibility: TerrainVisibility,
+  theme?: MapTheme,
+  look?: PaperLook | null,
+  drawGrain?: () => void,
+  textures?: TextureFills | null,
+): void {
+  const land = visibility.land !== false;
+  const water = visibility.water !== false;
+  if (land && water) {
+    if (!look) drawCoastline(ctx, geometry, theme);
+    else if (hasTextureFills(textures)) drawCoastline(ctx, geometry, theme, look, drawGrain, textures);
+    else drawCoastline(ctx, geometry, theme, look, drawGrain);
+    return;
+  }
+  if (!land && !water) return;
+  const { contours, fillRings, fringe } = geometry;
+  if (!look && contours.length === 0 && fillRings.length === 0 && fringe.length === 0) return;
+  const { outside, inside } = fillPlan(fringe);
+  ctx.save();
+  try {
+    ctx.beginPath();
+    ctx.rect(0, 0, geometry.width, geometry.height);
+    ctx.clip();
+    if (land) {
+      fillGroup(ctx, geometry, hiddenBatch(outside), true);
+      fillGroup(ctx, geometry, inside, false);
+    } else {
+      fillGroup(ctx, geometry, outside, true);
+      fillGroup(ctx, geometry, hiddenBatch(inside), false);
+    }
+    if (look) {
+      const area = land ? 'land' : 'sea';
+      drawPaperArea(ctx, geometry, area, look, drawGrain, textures?.[area]);
+      if (land) drawInnerShading(ctx, geometry, look);
+      else drawRipples(ctx, look);
+    }
+    if (land) strokeOutline(ctx, geometry, theme);
   } finally {
     ctx.restore();
   }

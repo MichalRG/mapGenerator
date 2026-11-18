@@ -81,3 +81,21 @@ export function drawPaperSurface(
   if (!sea) drawAreaGrain(ctx, geometry, 'sea', look, drawGrain);
   else if (!land && hasLand) drawAreaGrain(ctx, geometry, 'land', look, drawGrain);
 }
+
+/**
+ * The paper surface of one area alone (P1 LAYERS L1, when the other terrain layer is hidden): its
+ * texture when a fill is given, otherwise the grain, clipped to the area. The land area is skipped on
+ * a map without smoothed land, as in drawPaperSurface.
+ */
+export function drawPaperArea(
+  ctx: PaperLookContext,
+  geometry: CoastlineGeometry,
+  area: TextureArea,
+  look: PaperLook,
+  drawGrain: (() => void) | undefined,
+  fill?: TextureFill | null,
+): void {
+  if (area === 'land' && !hasLandArea(geometry)) return;
+  if (typeof fill === 'function') drawTextureArea(ctx, geometry, area, fill);
+  else drawAreaGrain(ctx, geometry, area, look, drawGrain);
+}

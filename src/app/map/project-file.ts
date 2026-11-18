@@ -27,6 +27,7 @@ import {
   isLabelText,
   type PlacedLabel,
 } from './labels';
+import { MAP_LAYERS, isMapLayer, projectHiddenLayers, type MapLayer } from './layers';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject, type MapSettings } from './map-project';
 import {
@@ -132,6 +133,9 @@ function serializeSettings(project: MapProject): MapSettings {
   const settings: MapSettings = theme === 'coloured' ? { name: project.settings.name } : { name: project.settings.name, theme };
   if (projectBorderFrame(project)) settings.borderFrame = true;
   if (projectCompassRose(project)) settings.compassRose = true;
+  // P1 LAYERS L1: only while some layer is hidden, so files with every layer visible stay unchanged.
+  const hidden = projectHiddenLayers(project);
+  if (hidden.length > 0) settings.hiddenLayers = hidden;
   return settings;
 }
 
@@ -190,6 +194,25 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     !Array.isArray(value) &&
     Object.getPrototypeOf(value) === Object.prototype
   );
+}
+
+/**
+ * Optional settings.hiddenLayers (P1 LAYERS L1): an array of distinct layer ids in any order, returned
+ * in the canonical order; absent or empty means every layer is visible.
+ */
+function parseHiddenLayers(raw: unknown): MapLayer[] {
+  // JSON never yields an own property whose value is undefined, so undefined means absent.
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) reject('settings.hiddenLayers must be an array');
+  const seen = new Set<MapLayer>();
+  for (let i = 0; i < raw.length; i++) {
+    const id: unknown = raw[i];
+    if (!isMapLayer(id)) reject(`settings.hiddenLayers[${i}] must be one of ${MAP_LAYERS.join(', ')}`);
+    if (seen.has(id)) reject(`settings.hiddenLayers[${i}] must not repeat a layer`);
+    seen.add(id);
+  }
+  // Rebuilt from the validated ids, in the canonical order.
+  return MAP_LAYERS.filter((id) => seen.has(id));
 }
 
 function own(obj: Record<string, unknown>, key: string): unknown {
@@ -510,7 +533,7 @@ function parseOrReject(text: string): MapProject {
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
   for (const key of Object.keys(settings)) {
-    if (key !== 'name' && key !== 'theme' && key !== 'borderFrame' && key !== 'compassRose') {
+    if (key !== 'name' && key !== 'theme' && key !== 'borderFrame' && key !== 'compassRose' && key !== 'hiddenLayers') {
       reject(`settings has an unknown key ${quoteKey(key)}`);
     }
   }
@@ -532,9 +555,11 @@ function parseOrReject(text: string): MapProject {
   if (rawFrame !== undefined && typeof rawFrame !== 'boolean') reject('settings.borderFrame must be a boolean');
   const rawCompass = own(settings, 'compassRose');
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
+  const hiddenLayers = parseHiddenLayers(own(settings, 'hiddenLayers'));
   const parsedSettings: MapSettings = theme === 'coloured' ? { name } : { name, theme };
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
+  if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;
 
   const project: MapProject = {
     version: MAP_PROJECT_VERSION,

@@ -1,6 +1,7 @@
 import type { MapAsset } from './assets';
 import { BiomeCode, TerrainCode } from './catalog';
 import type { PlacedLabel } from './labels';
+import type { MapLayer } from './layers';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
 import type { ProjectTextures } from './textures';
@@ -20,6 +21,11 @@ export interface MapSettings {
   borderFrame?: true;
   /** The compass rose (P1 THEME T3). The key exists only while true (see setProjectCompassRose in map-decorations.ts). */
   compassRose?: true;
+  /**
+   * The hidden layers (P1 LAYERS L1), in the canonical order of MAP_LAYERS. The key exists only while
+   * at least one layer is hidden (see setProjectLayerHidden in layers.ts).
+   */
+  hiddenLayers?: MapLayer[];
 }
 
 export interface MapProject {
