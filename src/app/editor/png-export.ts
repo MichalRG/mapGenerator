@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { findProjectAsset } from '../map/assets';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
-import { drawCoastline } from '../map/coastline-render';
+import { drawCoastline, drawVisibleCoastline } from '../map/coastline-render';
 import { drawLabels } from '../map/label-render';
+import { projectHiddenLayers, terrainVisibility, type TerrainVisibility } from '../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin } from '../map/map-decorations-render';
 import type { MapProject } from '../map/map-project';
@@ -99,7 +100,14 @@ async function loadTextures(project: MapProject, theme: MapTheme, source: Textur
 export class PngEncoder {
   /** The icon source loads the images of the used icons; it is needed only when a symbol is custom. */
   async encode(project: MapProject, icons?: IconSource, textures?: TextureSource): Promise<Blob> {
-    const lookup = project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
+    // L1: what you see is what you export. A hidden layer is left out, so hidden symbols need no icons.
+    const hidden = projectHiddenLayers(project);
+    const showSymbols = !hidden.includes('symbols');
+    const showPaths = !hidden.includes('paths');
+    const showLabels = !hidden.includes('labels');
+    // Only when Land or Water is hidden; otherwise every terrain call is exactly as before L1.
+    const visibility: TerrainVisibility | null = hidden.includes('land') || hidden.includes('water') ? terrainVisibility(hidden) : null;
+    const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
     // A2: only Parchment and Monochrome draw textures, so only they decode and wait for them.
     const loaded = await loadTextures(project, projectTheme(project), textures);
     const { width, height } = project;
@@ -117,7 +125,8 @@ export class PngEncoder {
     }
     // The raster, coastline, paths and symbols follow the project theme; labels are never themed.
     const theme = projectTheme(project);
-    renderMapImage(project, image, theme);
+    if (visibility) renderMapImage(project, image, theme, visibility);
+    else renderMapImage(project, image, theme);
     ctx.putImageData(image, 0, 0);
     // The order is raster, coastline, paths, symbols, labels, all at 1 px per map unit in array
     // order. The coastline (smoothed fills and ink outline) is drawn over the blocky raster, which
@@ -142,7 +151,8 @@ export class PngEncoder {
     }
     if (!look) {
       try {
-        drawCoastline(ctx, geometry, theme);
+        if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme);
+        else drawCoastline(ctx, geometry, theme);
       } catch {
         throw new Error('the coastline could not be drawn');
       }
@@ -184,21 +194,22 @@ export class PngEncoder {
         }
       };
       try {
-        if (textureFills) drawCoastline(ctx, geometry, theme, paper, drawGrain, textureFills);
+        if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme, paper, drawGrain, textureFills);
+        else if (textureFills) drawCoastline(ctx, geometry, theme, paper, drawGrain, textureFills);
         else drawCoastline(ctx, geometry, theme, paper, drawGrain);
       } catch {
         if (failedArea) throw textureFailed(failedArea);
         throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
       }
     }
-    if (project.paths.length > 0) {
+    if (showPaths && project.paths.length > 0) {
       try {
         drawPaths(ctx, project.paths, theme);
       } catch {
         throw new Error('the paths could not be drawn');
       }
     }
-    if (project.symbols.length > 0) {
+    if (showSymbols && project.symbols.length > 0) {
       try {
         if (lookup) drawSymbols(ctx, project.symbols, theme, lookup);
         else drawSymbols(ctx, project.symbols, theme);
@@ -227,7 +238,7 @@ export class PngEncoder {
         throw new Error(FRAME_FAILED);
       }
     }
-    if (project.labels.length > 0) {
+    if (showLabels && project.labels.length > 0) {
       try {
         drawLabels(ctx, project.labels);
       } catch {

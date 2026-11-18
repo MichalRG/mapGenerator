@@ -1,5 +1,6 @@
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode, type CatalogEntry } from '../map/catalog';
 import type { Brush } from '../map/brush';
+import type { MapLayer } from '../map/layers';
 
 export type ToolId =
   | 'pan'
@@ -91,3 +92,25 @@ export const LABEL_TOOLS: readonly ToolDef[] = [
  * so they cannot drift apart. Look ids up with find, never through an object index.
  */
 export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...LABEL_TOOLS];
+
+/**
+ * The map layer a tool works on (P1 LAYERS L1), for the status-line note: symbol, path and label tools
+ * give their layer; the Land terrain tool and every biome tool give 'land'; the Water and Sea terrain
+ * tools give 'water'; Pan gives null.
+ */
+export function toolLayer(tool: ToolDef): MapLayer | null {
+  switch (tool.group) {
+    case 'symbol':
+      return 'symbols';
+    case 'path':
+      return 'paths';
+    case 'label':
+      return 'labels';
+    case 'biome':
+      return 'land';
+    case 'terrain':
+      return tool.brush?.kind === 'terrain' && tool.brush.terrain === TerrainCode.Land ? 'land' : 'water';
+    default:
+      return null;
+  }
+}

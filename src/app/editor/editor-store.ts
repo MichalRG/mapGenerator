@@ -56,6 +56,13 @@ import {
   setProjectBorderFrame,
   setProjectCompassRose,
 } from '../map/map-decorations';
+import {
+  isMapLayer,
+  mapLayerEntry,
+  projectHiddenLayers,
+  setProjectLayerHidden,
+  type MapLayer,
+} from '../map/layers';
 import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import {
@@ -108,7 +115,7 @@ import type { GenerationClient } from './generation-client';
 import { checkGenerationResult, type CheckedGenerationResult } from './generation-result';
 import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
-import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, type ToolDef, type ToolId } from './tools';
+import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, type ToolDef, type ToolId } from './tools';
 
 /** A Select symbol drag: the symbol index, the press point and the symbol centre at the press. */
 interface SymbolDrag {
@@ -332,6 +339,27 @@ export interface TextureChoice {
   readonly texturesChanged: Observable<TextureArea>;
 }
 
+/**
+ * Layer visibility of the current project (P1 LAYERS L1): the Layers list's eye toggles. A toggle is
+ * not an undo step and never touches the history. Items of a hidden layer cannot be selected, dragged,
+ * erased or deleted; the tools that create items, the brushes and generation keep working.
+ */
+export interface LayerVisibility {
+  /** The hidden layers of the current project, in the canonical order; New gives [] and Open the file's. */
+  readonly hiddenLayers: Signal<readonly MapLayer[]>;
+  /** True only for a known layer id that is hidden. Never throws. */
+  isLayerHidden(layer: unknown): boolean;
+  /**
+   * Accepts only a known layer id and a boolean (true = shown) that differs from the current state:
+   * hiding Symbols, Paths or Labels first ends that kind's drag like a release and clears its selection
+   * (an open path draft is kept); then updates the project settings and the signal, emits layersChanged
+   * once and returns true. Any other input returns false without change. Never throws.
+   */
+  setLayerVisible(layer: unknown, visible: unknown): boolean;
+  /** Emits after an accepted setLayerVisible, once the state reflects it. New and Open emit only projectReplaced. */
+  readonly layersChanged: Observable<void>;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -386,7 +414,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
-    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice
+    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -434,6 +462,39 @@ export class EditorStore
     setProjectCompassRose(this.project, input);
     this.compassRoseState.set(input);
     this.decorationsSubject.next();
+    return true;
+  }
+
+  // Mirrors projectHiddenLayers(project), because settings is mutated in place by setLayerVisible.
+  private readonly hiddenLayersState = signal<readonly MapLayer[]>(projectHiddenLayers(this.projectState()));
+  readonly hiddenLayers: Signal<readonly MapLayer[]> = this.hiddenLayersState.asReadonly();
+  private readonly layersSubject = new Subject<void>();
+  readonly layersChanged: Observable<void> = this.layersSubject.asObservable();
+
+  isLayerHidden(layer: unknown): boolean {
+    return isMapLayer(layer) && this.hiddenLayersState().includes(layer);
+  }
+
+  setLayerVisible(layer: unknown, visible: unknown): boolean {
+    if (!isMapLayer(layer) || typeof visible !== 'boolean') return false;
+    if (visible !== this.isLayerHidden(layer)) return false;
+    // Not an undo step: only a drag that hiding ends like a release can add its own move step.
+    if (!visible) {
+      if (layer === 'symbols') {
+        this.endSymbolDrag();
+        this.setSelection(-1);
+      } else if (layer === 'paths') {
+        // An open path draft is kept; only the drag and the selection end.
+        this.endPathDrag();
+        this.setPathSelection(-1);
+      } else if (layer === 'labels') {
+        this.endLabelDrag();
+        this.setLabelSelection(-1);
+      }
+    }
+    setProjectLayerHidden(this.project, layer, !visible);
+    this.hiddenLayersState.set(projectHiddenLayers(this.project));
+    this.layersSubject.next();
     return true;
   }
 
@@ -573,7 +634,15 @@ export class EditorStore
   readonly canUndo = this.canUndoState.asReadonly();
   readonly canRedo = this.canRedoState.asReadonly();
 
+  /** The status text, followed by ' · <Layer> layer hidden' while the active tool's layer is hidden (L1). */
   readonly statusText = computed(() => {
+    const base = this.baseStatusText();
+    const layer = toolLayer(this.activeTool());
+    if (layer === null || !this.hiddenLayersState().includes(layer)) return base;
+    return `${base} · ${mapLayerEntry(layer)?.label ?? layer} layer hidden`;
+  });
+
+  private readonly baseStatusText = computed(() => {
     const tool = this.activeTool();
     const size = this.brushRadius();
     if (tool.group === 'view') return tool.label;
@@ -642,6 +711,8 @@ export class EditorStore
   /** Select label: selects the topmost label under the point (or none), loads its style and starts a drag. */
   selectLabelAt(p: Point): void {
     if (this.activeToolId() !== 'select-label' || !isFinitePoint(p)) return;
+    // Items of a hidden layer are not hit-tested (L1).
+    if (this.isLayerHidden('labels')) return;
     this.endLabelDrag();
     const index = hitTestLabel(this.project.labels, p, this.viewScale());
     this.setLabelSelection(index);
@@ -689,7 +760,7 @@ export class EditorStore
 
   /** Erase label: removes the topmost label under the point as one undo entry. */
   eraseLabelAt(p: Point): void {
-    if (this.activeToolId() !== 'erase-label' || !isFinitePoint(p)) return;
+    if (this.activeToolId() !== 'erase-label' || !isFinitePoint(p) || this.isLayerHidden('labels')) return;
     const index = hitTestLabel(this.project.labels, p, this.viewScale());
     if (index < 0) return;
     this.removeLabel(index);
@@ -697,7 +768,7 @@ export class EditorStore
 
   /** Deletes the selected label while Select label is active. Returns whether it deleted one. */
   deleteSelectedLabel(): boolean {
-    if (this.activeToolId() !== 'select-label') return false;
+    if (this.activeToolId() !== 'select-label' || this.isLayerHidden('labels')) return false;
     const index = this.selectedLabelIndex();
     if (!this.project.labels[index]) return false;
     this.endLabelDrag();
@@ -869,6 +940,8 @@ export class EditorStore
   /** Select path: drags a handle of the selected path, or selects the topmost path under the point. */
   selectPathAt(p: Point): void {
     if (this.activeToolId() !== 'select-path' || !isFinitePoint(p)) return;
+    // Items of a hidden layer are not hit-tested, handles included (L1).
+    if (this.isLayerHidden('paths')) return;
     this.endPathDrag();
     const scale = this.viewScale();
     const start = { x: p.x, y: p.y };
@@ -927,7 +1000,7 @@ export class EditorStore
 
   /** Erase path: removes the topmost path under the point as one undo entry. */
   erasePathAt(p: Point): void {
-    if (this.activeToolId() !== 'erase-path' || !isFinitePoint(p)) return;
+    if (this.activeToolId() !== 'erase-path' || !isFinitePoint(p) || this.isLayerHidden('paths')) return;
     const index = hitTestPath(this.project.paths, p, this.viewScale());
     if (index < 0) return;
     this.removePath(index);
@@ -935,7 +1008,7 @@ export class EditorStore
 
   /** Deletes the selected path while Select path is active. Returns whether it deleted one. */
   deleteSelectedPath(): boolean {
-    if (this.activeToolId() !== 'select-path') return false;
+    if (this.activeToolId() !== 'select-path' || this.isLayerHidden('paths')) return false;
     const index = this.selectedPathIndex();
     if (!this.project.paths[index]) return false;
     this.endPathDrag();
@@ -1083,6 +1156,8 @@ export class EditorStore
   /** Select symbol: selects the topmost symbol under the point (or none) and starts a drag on a hit. */
   selectSymbolAt(p: Point): void {
     if (this.activeToolId() !== 'select-symbol' || !isFinitePoint(p)) return;
+    // Items of a hidden layer are not hit-tested (L1).
+    if (this.isLayerHidden('symbols')) return;
     this.endSymbolDrag();
     const index = hitTestSymbol(this.project.symbols, p);
     this.setSelection(index);
@@ -1125,7 +1200,7 @@ export class EditorStore
 
   /** Erase symbol: removes the topmost symbol under the point as one undo entry. */
   eraseSymbolAt(p: Point): void {
-    if (this.activeToolId() !== 'erase-symbol' || !isFinitePoint(p)) return;
+    if (this.activeToolId() !== 'erase-symbol' || !isFinitePoint(p) || this.isLayerHidden('symbols')) return;
     const index = hitTestSymbol(this.project.symbols, p);
     if (index < 0) return;
     this.removeSymbol(index);
@@ -1133,7 +1208,9 @@ export class EditorStore
 
   /** Deletes the selected symbol while Select symbol is active. Returns whether it deleted one. */
   deleteSelectedSymbol(): boolean {
-    if (this.activeToolId() !== 'select-symbol' || this.selectedSymbolIndex() < 0) return false;
+    if (this.activeToolId() !== 'select-symbol' || this.selectedSymbolIndex() < 0 || this.isLayerHidden('symbols')) {
+      return false;
+    }
     this.endSymbolDrag();
     const index = this.selectedSymbolIndex();
     this.selectedSymbolIndexState.set(-1);
@@ -1465,6 +1542,8 @@ export class EditorStore
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
+    // The layer visibility follows the new project silently (L1); projectReplaced tells the canvas.
+    this.hiddenLayersState.set(projectHiddenLayers(project));
     this.history = new ProjectHistory();
     this.syncHistory();
     this.setPointer(null);

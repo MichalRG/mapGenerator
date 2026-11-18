@@ -13,19 +13,20 @@ import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
 import { buildCoastline, type CoastlineGeometry } from '../../map/coastline';
-import { drawCoastline } from '../../map/coastline-render';
+import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render';
 import { buildPaperLook, type PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
 import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
+import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
 import type { CellRect } from '../../map/map-project';
 import { samplePath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
-import { renderCells } from '../../map/raster-renderer';
+import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
 import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { projectAssets } from '../../map/assets';
@@ -42,6 +43,21 @@ import { isTypingTarget } from '../shortcuts';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
 
 type Stage = InstanceType<typeof Konva.Stage>;
+
+type TerrainArea = 'land' | 'water';
+
+/**
+ * The on-screen cover of one hidden terrain area (P1 LAYERS L1): an image in the raster layer above
+ * the full-colour raster, opaque HIDDEN_LAYER_COLOR on the cells of the area and transparent elsewhere.
+ */
+interface TerrainMask {
+  readonly canvas: HTMLCanvasElement;
+  readonly ctx: CanvasRenderingContext2D;
+  readonly imageData: ImageData;
+  readonly node: InstanceType<typeof KonvaImage>;
+}
+
+const TERRAIN_AREAS: readonly TerrainArea[] = ['land', 'water'];
 
 @Component({
   selector: 'app-map-canvas',
@@ -74,6 +90,10 @@ export class MapCanvas {
   private iconSubscription: Subscription | null = null;
   private texturesSubscription: Subscription | null = null;
   private textureImageSubscription: Subscription | null = null;
+  private layersSubscription: Subscription | null = null;
+  // Built lazily the first time an area is hidden for the current raster, kept in step per stroke rect
+  // and dropped only by rebuildRaster, so a toggle only flips the node's visibility.
+  private readonly terrainMasks: Record<TerrainArea, TerrainMask | null> = { land: null, water: null };
   // One pattern per area with the `${theme}|${data}` it was built for; rebuilt only when that changes,
   // never on pan, zoom or terrain frames. A null key means no pattern (Coloured, no texture, or the
   // image is still decoding, in which case textureImages.changed retries).
@@ -161,6 +181,8 @@ export class MapCanvas {
       if (this.destroyed) return;
       if (this.syncTexturePatterns()) this.redrawTextureLayers();
     });
+    // Also here, so a layer toggle is a safe no-op under jsdom, where no layers exist (L1).
+    this.layersSubscription = this.store.layersChanged.subscribe(() => this.onLayersChanged());
 
     inject(DestroyRef).onDestroy(() => this.teardown());
   }
@@ -188,6 +210,90 @@ export class MapCanvas {
   }
 
   /**
+   * Shows or hides layers cheaply (L1): flips Konva layer and mask visibility and redraws the visible
+   * layers from cached data. Never rebuilds the raster, the coastline, the paper look or the patterns.
+   */
+  private onLayersChanged(): void {
+    if (this.destroyed) return;
+    this.syncLayerVisibility();
+    this.layer?.batchDraw();
+    // The coastline follows the terrain visibility from its cached geometry and paper look.
+    this.coastlineLayer?.batchDraw();
+    this.pathLayer?.batchDraw();
+    this.symbolLayer?.batchDraw();
+    this.labelLayer?.batchDraw();
+    this.overlayLayer?.batchDraw();
+  }
+
+  /** Applies the store's layer visibility to the path, symbol and label layers and the terrain masks. */
+  private syncLayerVisibility(): void {
+    if (this.destroyed) return;
+    const hidden = this.store.hiddenLayers();
+    // The path layer holds the draft line too, so it is hidden with the paths (A4).
+    this.pathLayer?.visible(!hidden.includes('paths'));
+    this.symbolLayer?.visible(!hidden.includes('symbols'));
+    this.labelLayer?.visible(!hidden.includes('labels'));
+    for (const area of TERRAIN_AREAS) {
+      const hide = hidden.includes(area);
+      let mask = this.terrainMasks[area];
+      if (hide && !mask) mask = this.createTerrainMask(area);
+      mask?.node.visible(hide);
+    }
+  }
+
+  /** One full mask pass for an area of the current project; null while there is no raster. */
+  private createTerrainMask(area: TerrainArea): TerrainMask | null {
+    const layer = this.layer;
+    if (!layer || !this.imageData) return null;
+    const project = this.store.project;
+    const canvas = document.createElement('canvas');
+    canvas.width = project.columns;
+    canvas.height = project.rows;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const imageData = ctx.createImageData(project.columns, project.rows);
+    renderHiddenTerrainMask(project, imageData, undefined, area);
+    ctx.putImageData(imageData, 0, 0);
+    const node = new KonvaImage({ image: canvas, width: project.width, height: project.height, listening: false });
+    layer.add(node);
+    const mask: TerrainMask = { canvas, ctx, imageData, node };
+    this.terrainMasks[area] = mask;
+    return mask;
+  }
+
+  /** Keeps every existing mask in step with a changed cell rectangle. */
+  private updateTerrainMasks(rect: CellRect): void {
+    const project = this.store.project;
+    for (const area of TERRAIN_AREAS) {
+      const mask = this.terrainMasks[area];
+      if (!mask) continue;
+      renderHiddenTerrainMask(project, mask.imageData, rect, area);
+      mask.ctx.putImageData(
+        mask.imageData,
+        0,
+        0,
+        rect.minCol,
+        rect.minRow,
+        rect.maxCol - rect.minCol + 1,
+        rect.maxRow - rect.minRow + 1,
+      );
+    }
+  }
+
+  private dropTerrainMasks(): void {
+    for (const area of TERRAIN_AREAS) {
+      this.terrainMasks[area]?.node.destroy();
+      this.terrainMasks[area] = null;
+    }
+  }
+
+  /** The terrain visibility to draw with, or null while Land and Water are both shown. */
+  private hiddenTerrain(): TerrainVisibility | null {
+    const hidden = this.store.hiddenLayers();
+    return hidden.includes('land') || hidden.includes('water') ? terrainVisibility(hidden) : null;
+  }
+
+  /**
    * The shared redraw of a project replacement, a theme change and a decoration toggle: the raster,
    * then the coastline and paper look rebuilt now (a pending frame is dropped), then the path, symbol,
    * decoration, label, frame and overlay layers. Every step is a no-op under jsdom, where no layers exist.
@@ -195,6 +301,8 @@ export class MapCanvas {
   private redrawWholeMap(): void {
     this.syncTexturePatterns();
     if (this.stage && this.ctx) this.rebuildRaster();
+    // The layer visibility of the project (L1); the redraws below draw the visible layers.
+    this.syncLayerVisibility();
     // First, so the grain pattern of a new theme exists before the margin is drawn.
     this.refreshCoastline();
     this.pathLayer?.batchDraw();
@@ -303,12 +411,15 @@ export class MapCanvas {
     if (!coastline) return;
     const theme = this.store.theme();
     const look = this.paperLook;
+    const visibility = this.hiddenTerrain();
     if (!look) {
-      drawCoastline(ctx, coastline, theme);
+      if (visibility) drawVisibleCoastline(ctx, coastline, visibility, theme);
+      else drawCoastline(ctx, coastline, theme);
       return;
     }
     const fills = this.textureFills(ctx, look.width, look.height);
-    if (fills) drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look), fills);
+    if (visibility) drawVisibleCoastline(ctx, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
+    else if (fills) drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look), fills);
     else drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look));
   }
 
@@ -473,6 +584,8 @@ export class MapCanvas {
     // Drop the old ImageData first: if allocation below throws, regionChanged redraws do nothing
     // instead of writing the new project into a buffer sized for the old one.
     this.imageData = null;
+    // The terrain masks belong to the old raster; syncLayerVisibility builds new ones when needed.
+    this.dropTerrainMasks();
     // Resizing clears the canvas; the ImageData is created afterwards with the new size.
     offscreen.width = project.columns;
     offscreen.height = project.rows;
@@ -580,6 +693,7 @@ export class MapCanvas {
     this.layer = layer;
     this.image = image;
     this.rebuildRaster();
+    this.syncLayerVisibility();
     this.refreshCoastline();
 
     // Reads the current project and ImageData, so it keeps working after a replacement.
@@ -596,6 +710,7 @@ export class MapCanvas {
         rect.maxCol - rect.minCol + 1,
         rect.maxRow - rect.minRow + 1,
       );
+      this.updateTerrainMasks(rect);
       this.layer?.batchDraw();
       // Strokes, undo, redo and generation all arrive here; the coastline follows once per frame.
       this.coastlineThrottle?.schedule();
@@ -837,6 +952,10 @@ export class MapCanvas {
     this.texturesSubscription = null;
     this.textureImageSubscription?.unsubscribe();
     this.textureImageSubscription = null;
+    this.layersSubscription?.unsubscribe();
+    this.layersSubscription = null;
+    this.terrainMasks.land = null;
+    this.terrainMasks.water = null;
     this.coastlineThrottle?.cancel();
     this.coastlineThrottle = null;
     this.coastlineLayer = null;
