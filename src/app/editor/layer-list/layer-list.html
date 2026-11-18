@@ -1,7 +1,8 @@
 <section class="layers" aria-label="Layers">
   <h2 class="heading">Layers</h2>
   <ul class="rows">
-    @for (layer of layers; track layer.id) {
+    @for (row of rows(); track row.entry.id) {
+      @let layer = row.entry;
       @let hidden = isHidden(layer.id);
       @let locked = isLocked(layer.id);
       <li class="layer-row" [class.is-hidden]="hidden" [class.is-locked]="locked">
@@ -25,6 +26,34 @@
           }
         </button>
         <span class="layer-name">{{ layer.label }}</span>
+        @if (row.movable) {
+          <span class="moves">
+            <button
+              type="button"
+              class="toggle move"
+              [attr.aria-label]="moveLabel(layer, 'up')"
+              [attr.title]="moveLabel(layer, 'up')"
+              [disabled]="!row.canMoveUp"
+              (click)="move(layer.id, 'up')"
+            >
+              <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M4 10l4-4 4 4" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="toggle move"
+              [attr.aria-label]="moveLabel(layer, 'down')"
+              [attr.title]="moveLabel(layer, 'down')"
+              [disabled]="!row.canMoveDown"
+              (click)="move(layer.id, 'down')"
+            >
+              <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M4 6l4 4 4-4" />
+              </svg>
+            </button>
+          </span>
+        }
         <button
           type="button"
           class="toggle lock"

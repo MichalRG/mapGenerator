@@ -116,7 +116,14 @@ describe('LayerList lock toggles (mounted alone)', () => {
         const eye = eyeFor(layer);
         const row = rowOf(lockToggle);
         expect(row.contains(eye), `${layer} row holds its eye toggle`).toBe(true);
-        expect(row.querySelectorAll('button').length, `${layer} row holds exactly two buttons`).toBe(2);
+        // L3: the item rows also hold their move buttons, so count only the eye and the lock toggles.
+        const rowButtons = Array.from(row.querySelectorAll<HTMLButtonElement>('button'));
+        const rowEyes = rowButtons.filter((b) => /^(Hide|Show) /.test(labelOf(b)));
+        const rowLocks = rowButtons.filter((b) => /^(Lock|Unlock) /.test(labelOf(b)));
+        expect(rowEyes.length, `${layer} row holds exactly one eye toggle`).toBe(1);
+        expect(rowEyes[0], `${layer} row holds its own eye toggle`).toBe(eye);
+        expect(rowLocks.length, `${layer} row holds exactly one lock toggle`).toBe(1);
+        expect(rowLocks[0], `${layer} row holds its own lock toggle`).toBe(lockToggle);
         expect(Boolean(eye.compareDocumentPosition(lockToggle) & Node.DOCUMENT_POSITION_FOLLOWING), `${layer} lock follows eye`).toBe(true);
       }
     });

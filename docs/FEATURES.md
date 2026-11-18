@@ -11,7 +11,9 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   `100%`). File errors appear as a message in the menu bar.
 - **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Symbols**, **Paths**,
   **Land** and **Water**, each on one compact row with an eye button that hides or shows the layer and,
-  at the row end, a padlock button that locks or unlocks it (L2).
+  at the row end, a padlock button that locks or unlocks it (L2). The Labels, Symbols and Paths rows
+  also hold **Move <Layer> up** / **Move <Layer> down** buttons between the name and the padlock (L3);
+  their order is the drawing order.
 - **Tools strip** (left column, under the Layers list; it scrolls when the window is short): the **View** group (Pan), the **Terrain** group (Land, Water, Sea),
   the **Biomes** group (the biome brushes), the **Symbols** group (Place symbol, Select symbol,
   Erase symbol), the **Paths** group (Draw path, Select path, Erase path) and the **Labels** group
@@ -28,7 +30,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Generate map dialog** (S5b): a small modal window over the whole editor, opened with **Generate…**
   in the menu bar and rendered only while it is open.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -115,6 +117,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Textures (A2) | **Textures** disclosure (`details.textures` with the summary **Textures**) at the end of the Properties panel, shown under every tool but only while the Theme is **Parchment** or **Monochrome** (absent in Coloured; textures saved in a project stay in it and come back with a paper theme). It starts closed and remembers open or closed for the editor session (not saved); pressing the summary toggles it. Open, it shows two groups, **Land texture** and **Sea and water texture** (`role="group"`), each with its state (the texture name, or **No texture**), a button **Import land texture…** / **Import sea and water texture…** that opens a hidden single-file picker (`input#texture-file-land` / `#texture-file-sea`, accept `.png,image/png`), and **Remove land texture** / **Remove sea and water texture**, disabled without a texture. Nothing was added to the menu bar. Importing a file for an area replaces that area's texture without confirmation; the other area is untouched. Importing and removing are **not** undo steps: Undo and Redo never change textures. A rejected file changes nothing and shows `Could not import texture "<file name>": <reason>.` in the menu-bar alert; a successful import or removal clears it. An import that finishes after New, Open or another project replacement is discarded. See *Imported textures (A2)* for the drawing, limits and messages | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`paperTheme`, `texturesOpen`, `toggleTextures`), `src/app/editor/texture-properties/` (`TextureProperties`, loaded lazily through `@defer`), `src/app/editor/texture-import.ts` (`TextureImporter`, provided by TextureProperties), `src/app/editor/texture-images.ts`, `src/app/editor/texture-greyscale.ts`, `src/app/editor/texture-patterns.ts`, `src/app/map/textures.ts`, `src/app/map/texture-render.ts`, `src/app/editor/editor-store.ts` (`TextureChoice`: `textures`, `setTexture`, `removeTexture`, `texturesChanged`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts` (`encode` 3rd argument), `src/app/map/project-file.ts` |
 | Layers list (L1) | **Layers** list (`section[aria-label="Layers"]` with the visible heading **Layers**) at the top of the left column, above the Tools strip and outside it, rendered by the Toolbar between the menu bar and the Tools strip (so it also comes first in tab order). One row per layer from top to bottom: **Labels**, **Symbols**, **Paths**, **Land**, **Water**. Each row has an eye button (a plain `button type="button"`, no `aria-pressed`, no checkbox) whose accessible name and tooltip say what a click does: **Hide Symbols** while shown, **Show Symbols** while hidden. The state is not shown by colour alone: the glyph changes from an open eye to a struck-through eye, and the row name is struck through and dimmed. All layers are visible on New and in files without hidden layers. A toggle is **not** an undo step (like the theme): undo and redo never change visibility, and a toggle never clears the redo stack. The menu bar is unchanged. See *Layers (L1)* below for what each layer holds and the rules | `src/app/editor/layer-list/` (`LayerList`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/map-editor/map-editor.scss` (the `layers` grid row), `src/app/map/layers.ts`, `src/app/editor/editor-store.ts` (`LayerVisibility`: `hiddenLayers`, `isLayerHidden`, `setLayerVisible`, `layersChanged`), `src/app/editor/tools.ts` (`toolLayer`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts`, `src/app/map/raster-renderer.ts`, `src/app/map/coastline-render.ts` (`drawVisibleCoastline`), `src/app/map/project-file.ts` |
 | Layer locks (L2) | A padlock button (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` SVG glyph) at the end of every Layers-list row, after the eye button. Its accessible name and tooltip say what a click does: **Lock Symbols** while unlocked, **Unlock Symbols** while locked; the glyph changes from an open to a closed padlock, so the state is not shown by colour alone. All layers are unlocked on New and in files without locks. A lock blocks every edit of its layer (see *Layer locks (L2)* below), Generate when it would change a locked layer, and adds a ` · <Layer> layer locked` status note. Locked items draw exactly as before, on the canvas and in Export PNG. Lock and visibility are independent. A toggle is **not** an undo step | `src/app/editor/layer-list/` (`LayerList.isLocked`, `toggleLock`), `src/app/map/layers.ts` (`projectLockedLayers`, `isProjectLayerLocked`, `setProjectLayerLocked`), `src/app/map/layer-locks.ts`, `src/app/editor/editor-store.ts` (`LayerLocking`: `lockedLayers`, `isLayerLocked`, `setLayerLocked`, `locksChanged`, `generationLockedLayers`; the gates; `paintSegment`; `runGeneration`), `src/app/editor/tools.ts` (`toolLockLayers`), `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/map/project-file.ts` |
+| Layer order (L3) | Two buttons (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` chevron SVG) in each of the **Labels**, **Symbols** and **Paths** rows of the Layers list, between the name and the padlock: **Move <Layer> up** and **Move <Layer> down** (accessible name and tooltip). The rows show the item layers in the chosen order, then **Land** and **Water**, which never move and have no move buttons. The top row's *up* and the bottom item row's *down* are natively `disabled`. After a move the focus stays on the pressed button, or moves to the row's other move button when the pressed one became disabled. The top row is drawn last (in front) on the canvas and in Export PNG; see *Layer order (L3)* below. The default order Labels, Symbols, Paths is the pre-L3 look. A move is **not** an undo step, ends nothing (drags, drafts, strokes, selections, tool and status stay) and leaves hit-testing alone; hidden and locked states move with their layer, and hidden or locked layers can be moved | `src/app/editor/layer-list/` (`LayerList.rows`, `move`), `src/app/map/layer-order.ts`, `src/app/editor/editor-store.ts` (`LayerOrdering`: `layerOrder`, `moveLayer`, `layerOrderChanged`), `src/app/editor/map-canvas/map-canvas.ts` (`applyLayerOrder`), `src/app/editor/png-export.ts`, `src/app/map/project-file.ts` |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -129,7 +132,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 `landmass.ts` (S5a1), and `coastline.ts` and `coastline-render.ts` (S5c), and `themes.ts` (T1), and
 `contour-geometry.ts`, `distance-field.ts`, `paper-look.ts` and `paper-look-render.ts` (T2), and
 `map-decorations.ts` and `map-decorations-render.ts` (T3), and `base64.ts`, `svg-safety.ts` and
-`assets.ts` (A1), and `textures.ts` and `texture-render.ts` (A2), and `layers.ts` (L1), and `layer-locks.ts` (L2). The A1 editor-layer modules
+`assets.ts` (A1), and `textures.ts` and `texture-render.ts` (A2), and `layers.ts` (L1), and `layer-locks.ts` (L2), and `layer-order.ts` (L3). The A1 editor-layer modules
 `icon-decoder.ts`, `icon-images.ts` and `icon-import.ts` and the A2 editor-layer modules `texture-images.ts`,
 `texture-greyscale.ts`, `texture-patterns.ts`, `texture-import.ts` and `texture-properties/` under
 `src/app/editor/` are listed at the end of the table; they are the only icon and texture code that uses the DOM.
@@ -206,6 +209,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/layers.ts` (L1) | The layer model: `MAP_LAYERS` (`labels`, `symbols`, `paths`, `land`, `water`, top to bottom), `MapLayer`, `MAP_LAYER_CATALOG` (labels **Labels**, **Symbols**, **Paths**, **Land**, **Water**), the prototype-safe `mapLayerEntry` and `isMapLayer`, `HIDDEN_LAYER_COLOR` (`#c4c4c4`), `TerrainVisibility` `{land, water}` (true = shown), `ALL_TERRAIN_VISIBLE`, `terrainVisibility(hidden)`, `canonicalHiddenLayers(list)`, and the own-property settings helpers `projectHiddenLayers`, `isProjectLayerHidden` and `setProjectLayerHidden` (writes a fresh canonical array, deletes the key when nothing is hidden). Also: `renderCells`/`renderMapImage` take an optional `TerrainVisibility` and `renderHiddenTerrainMask` draws one hidden area's mask (`raster-renderer.ts`); `drawVisibleCoastline` (`coastline-render.ts`) and `drawPaperArea` (`texture-render.ts`) draw the coastline and paper look of the shown terrain only | implemented, activated (L1) |
 | `src/app/editor/layer-list/` (L1, editor layer) | `LayerList` (`app-layer-list`): the Layers list with its eye toggles; a click calls `setLayerVisible(id, isLayerHidden(id))`. L2: a lock toggle per row; a click calls `setLayerLocked(id, !isLayerLocked(id))` | implemented, activated (L1, L2) |
 | `src/app/map/layer-locks.ts` (L2) | Pure lock rules: `TerrainLocks`, `terrainLocks(locked)`, `isCellPaintAllowed(brush, terrain, biome, locks)` (false when the cell's current or resulting area is locked; Land cells are the `land` area, Water and Sea cells the `water` area), `generationBlockingLayers(locked, {decorate, clearItems})` and `generationLockedMessage(blocking)`. `layers.ts` also has the lock helpers `projectLockedLayers`, `isProjectLayerLocked` and `setProjectLayerLocked` (a fresh canonical array; the key is deleted when nothing is locked) | implemented, activated (L2) |
+| `src/app/map/layer-order.ts` (L3) | The item-layer order: `ITEM_LAYERS`, `ItemLayer`, `LayerOrder`, `LayerMoveDirection`, `DEFAULT_LAYER_ORDER` (frozen `labels`, `symbols`, `paths`, top first), `isItemLayer`, `isLayerOrder`, the own-property settings helpers `projectLayerOrder` (a fresh copy; missing, inherited or malformed gives the default) and `setProjectLayerOrder` (stores a copy, deletes the key for the default, ignores invalid input), `moveLayerInOrder(order, layer, direction)` (a fresh swapped copy, or null for any no-op or invalid input), `layerListOrder(order)` (the item order, then `land`, `water`) and `ItemDrawStep` / `itemDrawSteps(order)`, the one bottom-to-top drawing sequence shared by the canvas and Export PNG. Pure specs for the L2 rules were added in L3: `src/app/map/layer-locks.spec.ts` and `src/app/editor/tools-locks.spec.ts` | implemented, activated (L3) |
 
 Key constants:
 
@@ -381,6 +385,17 @@ without textures is saved byte for byte as before A2.
   `settings.lockedLayers[i] must be one of labels, symbols, paths, land, water` or
   `settings.lockedLayers[i] must not repeat a layer`. The file version stays 1, but builds before L2
   reject a file with a locked layer (`settings has an unknown key "lockedLayers"`).
+- `settings` may also hold `"layerOrder"` (L3): the three item layer ids `labels`, `symbols`, `paths`
+  once each, top first (drawn last). Save writes it only while the order differs from the default
+  `["labels", "symbols", "paths"]`, as the last settings key (after `lockedLayers`); a map that was never
+  reordered, or was moved back to the default, is written byte for byte as before L3. Hidden and locked
+  layers keep their canonical order whatever the display order. Open accepts an absent key (the default),
+  any permutation, and an explicit default (normalised away); it is checked after `lockedLayers`, and
+  rejected with `settings.layerOrder must be an array`,
+  `settings.layerOrder[i] must be one of labels, symbols, paths` (also for `land`, `water` and non-strings),
+  `settings.layerOrder[i] must not repeat a layer` or, for any other length,
+  `settings.layerOrder must list labels, symbols and paths once each`. The file version stays 1, but builds
+  before L3 reject a reordered file (`settings has an unknown key "layerOrder"`).
 - Unknown top-level keys and unknown `settings` keys are rejected, and so are files larger than 16 MiB.
 - Open validates everything before changing anything. A rejected file shows the error message and
   leaves the map, the undo history and the view unchanged.
@@ -652,6 +667,51 @@ Each row of the **Layers** list has a padlock button after the eye button and th
 6. Click **Unlock Symbols** and **Unlock Land** and repeat steps 3 and 4: the symbol moves, a new one
    appears and the Sea brush removes land. Screenshot.
 
+## Layer order (L3)
+
+The **Labels**, **Symbols** and **Paths** rows of the Layers list can be reordered with their **Move <Layer>
+up** / **Move <Layer> down** buttons (keyboard: Tab to the button, Enter or Space). Land and Water stay at
+the bottom, in that order. The row order is the drawing order: the top row is drawn last, in front.
+
+- **Drawing rule** (canvas and Export PNG, through `itemDrawSteps` in `layer-order.ts`): terrain raster,
+  coastline with the paper look, then the item layers bottom to top, with the **compass rose directly under
+  the topmost item layer** and the **margin paper of the border frame directly under the labels**, then the
+  **frame lines on top**. On screen the overlay (selection outlines, path draft markers, handles) stays above
+  everything. The six orders (top first → bottom to top):
+  - Labels, Symbols, Paths (default, as T3) → paths, symbols, compass, margin, labels
+  - Labels, Paths, Symbols → symbols, paths, compass, margin, labels
+  - Symbols, Labels, Paths → paths, margin, labels, compass, symbols
+  - Symbols, Paths, Labels → margin, labels, paths, compass, symbols
+  - Paths, Labels, Symbols → symbols, margin, labels, compass, paths
+  - Paths, Symbols, Labels → margin, labels, symbols, compass, paths
+- Consequence: an item layer above the Labels is drawn over the margin paper in the frame band (for example
+  a road running into the margin stays visible there with Paths on top), while the default order hides
+  paths and symbols under the margin paper.
+- Hidden item layers are skipped at their step; the compass and margin keep their rule positions.
+- The canvas has 9 Konva layers (raster, coastline, paths, symbols, compass, margin, labels, frame, overlay);
+  the compass and margin got separate layers in L3, so each can sit at its place and hiding an item layer
+  never hides them. A move only restacks the Konva layers (`moveToTop` in `applyLayerOrder`) and redraws;
+  it rebuilds no raster, coastline, paper look or texture pattern.
+- A move is not an undo step: undo and redo never change the order, New gives the default and Open the
+  file's order. Hit-testing is unchanged: each Select or Erase tool hits only its own kind, and
+  Delete/Backspace still deletes the selected symbol, else path, else label. The Generate dialog, lock
+  messages and hidden-layer status notes are unchanged.
+- The left column is 1rem wider than in L2 (the Layers list and the Tools strip together), so a row fits
+  the eye, the full name, the move pair and the padlock, all at least 20 × 20 px.
+
+## Manual browser check for layer order (L3)
+
+1. Open http://localhost:4800. Click **Generate…**, **Generate**, then **Close**.
+2. Place a symbol (Place symbol), draw a road across it (Draw path, Path kind Road, Enter), and add a label
+   over both (Add label).
+3. Press **Move Paths up** twice (order Paths, Labels, Symbols): the road is drawn in front of the symbol
+   and the label. Screenshot.
+4. Press **Move Labels up** (order Labels, Paths, Symbols): the label is in front of the road, the road still
+   in front of the symbol. Screenshot. Save, Open the file again: the order is kept.
+5. In a 1280 × 720 window with the Tools strip scrolled to the top, take a screenshot of the left column:
+   the whole Layers list (one line per row, full names, eye, move and lock buttons, the top *up* and bottom
+   *down* disabled) and the View and Terrain groups are visible without scrolling.
+
 ## Manual browser check for imported textures (A2)
 
 1. In a temporary folder outside the repository, create a small PNG texture (for example a 64 x 64
@@ -793,8 +853,8 @@ Check the paper look in a browser at http://localhost:4800:
   draft path line), symbols, compass rose, margin paper, labels, frame lines. On screen only, an
   overlay layer above everything holds the selected symbol and label outlines, the path draft point
   markers and the selected path highlight and handles; it never appears in Export PNG. The canvas
-  Konva layers are raster, coastline, paths, symbols, decoration (compass, margin), labels, frame,
-  overlay. A toggle redraws the whole map through `redrawWholeMap`.
+  Konva layers are raster, coastline, paths, symbols, compass, margin, labels, frame, overlay (L3 split
+  the decoration layer; this is the default order, see *Layer order (L3)* for the others). A toggle redraws the whole map through `redrawWholeMap`.
 
 ## Manual browser check for the border frame and compass rose (T3)
 
