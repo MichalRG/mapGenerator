@@ -3,6 +3,7 @@ import { BiomeCode, TerrainCode } from './catalog';
 import type { PlacedLabel } from './labels';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
+import type { ProjectTextures } from './textures';
 import type { MapTheme } from './themes';
 
 export const MAP_PROJECT_VERSION = 1;
@@ -33,6 +34,8 @@ export interface MapProject {
   biome: Uint8Array;
   /** Imported icons (A1), in order. The key exists only while the project has at least one icon. */
   assets?: MapAsset[];
+  /** Imported textures (A2), land then sea. The key exists only while the project has at least one texture. */
+  textures?: ProjectTextures;
   symbols: PlacedSymbol[];
   paths: PlacedPath[];
   labels: PlacedLabel[];

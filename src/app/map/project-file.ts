@@ -47,6 +47,16 @@ import {
   isSymbolKind,
   type PlacedSymbol,
 } from './symbols';
+import {
+  MAX_TEXTURE_FILE_BYTES,
+  MAX_TEXTURE_NAME_LENGTH,
+  TEXTURE_AREAS,
+  inspectTextureDataUrl,
+  isTextureArea,
+  projectTextures,
+  type MapTexture,
+  type ProjectTextures,
+} from './textures';
 import { MAP_THEMES, isMapTheme, projectTheme, type MapTheme } from './themes';
 
 /**
@@ -76,6 +86,8 @@ const FILE_KEYS = [
   'biome',
   // Optional (A1): written only when the project has icons, directly before symbols.
   'assets',
+  // Optional (A2): written only when the project has textures, after assets and before symbols.
+  'textures',
   'symbols',
   'paths',
   'labels',
@@ -144,6 +156,9 @@ export function serializeProject(project: MapProject): string {
     biome: encodeBase64(project.biome),
   };
   if (assets.length > 0) head['assets'] = assets.map((a) => ({ id: a.id, name: a.name, data: a.data }));
+  // The textures slot (A2) only with textures, land then sea, each entry as name then data.
+  const textures = projectTextures(project);
+  if (textures.land || textures.sea) head['textures'] = textures;
   const file = {
     ...head,
     // New plain objects with a fixed key order, so runtime-only properties never reach the file.
@@ -206,6 +221,42 @@ function raster(obj: Record<string, unknown>, field: 'terrain' | 'biome', cells:
 
 function inRange(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+const TEXTURE_KEY_SET: ReadonlySet<string> = new Set(['name', 'data']);
+
+/** Validates the optional untrusted textures slot (A2); absent or {} gives {}. Rebuilt from validated primitives. */
+function parseTextures(obj: Record<string, unknown>): ProjectTextures {
+  const slot = own(obj, 'textures');
+  const textures: ProjectTextures = {};
+  if (slot === undefined) return textures;
+  if (!isPlainObject(slot)) reject('textures must be an object');
+  for (const key of Object.keys(slot)) {
+    if (!isTextureArea(key)) reject(`textures has an unknown key ${quoteKey(key)}`);
+  }
+  for (const area of TEXTURE_AREAS) {
+    const item = own(slot, area);
+    if (item === undefined) continue;
+    const at = `textures.${area}`;
+    if (!isPlainObject(item)) reject(`${at} must be an object`);
+    for (const key of Object.keys(item)) {
+      if (!TEXTURE_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+    }
+    const name = own(item, 'name');
+    if (typeof name !== 'string' || name.length < 1 || name.length > MAX_TEXTURE_NAME_LENGTH) {
+      reject(`${at}.name must be a string of 1 to ${MAX_TEXTURE_NAME_LENGTH} characters`);
+    }
+    const data = own(item, 'data');
+    const parsed = inspectTextureDataUrl(data);
+    if (!parsed.ok) {
+      if (parsed.reason === 'size') reject(`${at}.data must be at most ${MAX_TEXTURE_FILE_BYTES} bytes`);
+      if (parsed.reason === 'not-png') reject(`${at}.data must be a PNG image`);
+      reject(`${at}.data must be a PNG data URL`);
+    }
+    const texture: MapTexture = { name, data: data as string };
+    textures[area] = texture;
+  }
+  return textures;
 }
 
 /** Validates the optional untrusted assets slot (A1); absent or [] gives []. Rebuilt from validated primitives. */
@@ -451,6 +502,7 @@ function parseOrReject(text: string): MapProject {
   }
 
   const assets = parseAssets(obj);
+  const textures = parseTextures(obj);
   const symbols = parseSymbols(obj, width, height, new Set(assets.map((a) => a.id)));
   const paths = parsePaths(obj, width, height);
   const labels = parseLabels(obj, width, height);
@@ -500,6 +552,8 @@ function parseOrReject(text: string): MapProject {
   };
   // The icon slot exists only with icons, so an explicit [] is normalised away.
   if (assets.length > 0) project.assets = assets;
+  // Likewise the textures slot (A2): an explicit {} is normalised away.
+  if (textures.land || textures.sea) project.textures = textures;
   return project;
 }
 
