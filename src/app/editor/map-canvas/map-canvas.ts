@@ -635,8 +635,8 @@ export class MapCanvas {
   }
 
   onKeydown(e: KeyboardEvent): void {
-    // While the Generate dialog is open, Space must not arm a pan hold (keyup still resets it).
-    if (this.store.generateDialogOpen()) return;
+    // While the Generate or Export dialog is open, Space must not arm a pan hold (keyup still resets it).
+    if (this.store.modalDialogOpen()) return;
     if (this.spacePan.keydown(e) === 'hold-prevent') e.preventDefault();
   }
 
@@ -828,7 +828,7 @@ export class MapCanvas {
 
   private onWheel(e: WheelEvent): void {
     // Defence in depth: the dialog backdrop already covers the canvas while the dialog is open.
-    if (this.store.generateDialogOpen()) return;
+    if (this.store.modalDialogOpen()) return;
     e.preventDefault();
     if (!Number.isFinite(e.deltaY) || e.deltaY === 0) return;
     const p = this.localPoint(e);
@@ -841,8 +841,8 @@ export class MapCanvas {
   }
 
   private onPointerDown(e: PointerEvent): void {
-    // Defence in depth: nothing is painted or placed while the Generate dialog is open.
-    if (this.store.generateDialogOpen()) return;
+    // Defence in depth: nothing is painted or placed while the Generate or Export dialog is open.
+    if (this.store.modalDialogOpen()) return;
     if (e.button === 1) e.preventDefault();
     if (this.isOtherPointer(e)) return;
     const p = this.localPoint(e);

@@ -27,6 +27,16 @@ import {
   type IconData,
   type MapAsset,
 } from '../map/assets';
+import {
+  DEFAULT_EXPORT_FORMAT,
+  DEFAULT_EXPORT_QUALITY,
+  DEFAULT_EXPORT_SCALE,
+  isExportFormat,
+  isExportScale,
+  normalizeExportQuality,
+  type ExportFormat,
+  type ExportScale,
+} from '../map/export-options';
 import { StrokeRecorder } from '../map/history';
 import { hitTestLabel } from '../map/label-geometry';
 import {
@@ -222,6 +232,38 @@ export interface MapGeneration {
   generateMap(options: unknown): Promise<GenerationOutcome>;
   /** Uses client for later generations; null restores the default, lazily created worker client. */
   setGenerationClient(client: GenerationClient | null): void;
+}
+
+/** The Export dialog state of EditorStore (P1 EXPORT X1). The choices are never saved in the project file. */
+export interface ExportDialogState {
+  /** True while the Export dialog is open; the editor shortcuts and the canvas ignore input then. */
+  readonly exportDialogOpen: Signal<boolean>;
+  /** Opens the dialog (idempotent); ignored while the Generate dialog is open. */
+  openExportDialog(): void;
+  closeExportDialog(): void;
+  /** The remembered choices, kept across Close, New and Open for the store's lifetime; not undo steps. */
+  readonly exportFormat: Signal<ExportFormat>;
+  readonly exportQuality: Signal<number>;
+  readonly exportScale: Signal<ExportScale>;
+  /** Accepts only 'png' or 'jpeg'. */
+  setExportFormat(input: unknown): void;
+  /** Commits through normalizeExportQuality(input, current). */
+  setExportQuality(input: unknown): void;
+  /** Accepts only the numbers 1, 2 and 4. */
+  setExportScale(input: unknown): void;
+  /** True while either the Generate or the Export dialog is open. */
+  readonly modalDialogOpen: Signal<boolean>;
+}
+
+/** The run state of an export started from the Export dialog (X1); it outlives the dialog. */
+export interface ExportRunState {
+  readonly exporting: Signal<boolean>;
+  /** '' = no status yet; 'Exporting…' while running, then the final status of the last export. */
+  readonly exportStatus: Signal<string>;
+  /** Starts an export: false (and nothing changes) while one runs; otherwise exporting and 'Exporting…'. */
+  beginExport(): boolean;
+  /** Ends the running export with its final status. */
+  finishExport(status: string): void;
 }
 
 /** The Generate dialog state of EditorStore (S5b). */
@@ -471,7 +513,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
-    LayerOrdering
+    LayerOrdering, ExportDialogState, ExportRunState
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -714,6 +756,19 @@ export class EditorStore
 
   private readonly generateDialogOpenState = signal(false);
   readonly generateDialogOpen = this.generateDialogOpenState.asReadonly();
+  private readonly exportDialogOpenState = signal(false);
+  readonly exportDialogOpen = this.exportDialogOpenState.asReadonly();
+  readonly modalDialogOpen = computed(() => this.generateDialogOpenState() || this.exportDialogOpenState());
+  private readonly exportFormatState = signal<ExportFormat>(DEFAULT_EXPORT_FORMAT);
+  readonly exportFormat = this.exportFormatState.asReadonly();
+  private readonly exportQualityState = signal(DEFAULT_EXPORT_QUALITY);
+  readonly exportQuality = this.exportQualityState.asReadonly();
+  private readonly exportScaleState = signal<ExportScale>(DEFAULT_EXPORT_SCALE);
+  readonly exportScale = this.exportScaleState.asReadonly();
+  private readonly exportingState = signal(false);
+  readonly exporting = this.exportingState.asReadonly();
+  private readonly exportStatusState = signal('');
+  readonly exportStatus = this.exportStatusState.asReadonly();
   private readonly generationStyleState = signal<LandmassStyle>(DEFAULT_LANDMASS_STYLE);
   readonly generationStyle = this.generationStyleState.asReadonly();
   private readonly generationLandAmountState = signal(DEFAULT_LAND_AMOUNT);
@@ -1462,12 +1517,47 @@ export class EditorStore
   }
 
   openGenerateDialog(): void {
+    // Only one modal dialog at a time (X1).
+    if (this.exportDialogOpenState()) return;
     this.dialogGenerationAppliedState.set(false);
     this.generateDialogOpenState.set(true);
   }
 
   closeGenerateDialog(): void {
     this.generateDialogOpenState.set(false);
+  }
+
+  openExportDialog(): void {
+    if (this.generateDialogOpenState()) return;
+    this.exportDialogOpenState.set(true);
+  }
+
+  closeExportDialog(): void {
+    this.exportDialogOpenState.set(false);
+  }
+
+  setExportFormat(input: unknown): void {
+    if (isExportFormat(input)) this.exportFormatState.set(input);
+  }
+
+  setExportQuality(input: unknown): void {
+    this.exportQualityState.set(normalizeExportQuality(input, this.exportQualityState()));
+  }
+
+  setExportScale(input: unknown): void {
+    if (isExportScale(input)) this.exportScaleState.set(input);
+  }
+
+  beginExport(): boolean {
+    if (this.exportingState()) return false;
+    this.exportingState.set(true);
+    this.exportStatusState.set('Exporting…');
+    return true;
+  }
+
+  finishExport(status: string): void {
+    this.exportingState.set(false);
+    this.exportStatusState.set(String(status));
   }
 
   setGenerationStyle(input: unknown): void {
