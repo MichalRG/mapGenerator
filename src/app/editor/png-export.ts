@@ -32,14 +32,14 @@ import { texturePatternFill } from './texture-patterns';
 const PAPER_FAILED = 'the paper texture could not be drawn';
 const FRAME_FAILED = 'the border frame could not be drawn';
 const COMPASS_FAILED = 'the compass rose could not be drawn';
-const JPEG_BACKGROUND = '#ffffff';
+export const JPEG_BACKGROUND = '#ffffff';
 
 /**
  * Loads every icon used by a placed symbol (A1), each once in order of first use, and returns a lookup
  * of the decoded images; null when no symbol is custom. A missing source, an icon the project does not
  * hold or a failed decode rejects with the name of the first such icon, never skipped silently.
  */
-async function loadUsedIcons(project: MapProject, icons: IconSource | undefined): Promise<SymbolIconLookup | null> {
+export async function loadUsedIcons(project: MapProject, icons: IconSource | undefined): Promise<SymbolIconLookup | null> {
   const used: string[] = [];
   const seen = new Set<string>();
   for (const s of project.symbols) {
@@ -75,14 +75,14 @@ async function loadUsedIcons(project: MapProject, icons: IconSource | undefined)
 
 const textureFailed = (area: TextureArea): Error => new Error(`the ${area} texture could not be drawn`);
 
-type LoadedTextures = Partial<Record<TextureArea, TextureDrawable>>;
+export type LoadedTextures = Partial<Record<TextureArea, TextureDrawable>>;
 
 /**
  * Loads every texture of the project for a paper theme (A2), land then sea, settled together, so a
  * later failure is never left unhandled. A missing source or a failed load rejects with the message
  * of the first failing area. Null when the theme is Coloured or the project has no textures.
  */
-async function loadTextures(project: MapProject, theme: MapTheme, source: TextureSource | undefined): Promise<LoadedTextures | null> {
+export async function loadTextures(project: MapProject, theme: MapTheme, source: TextureSource | undefined): Promise<LoadedTextures | null> {
   if (theme !== 'parchment' && theme !== 'monochrome') return null;
   const areas = TEXTURE_AREAS.filter((area) => projectTexture(project, area) !== undefined);
   if (areas.length === 0) return null;
@@ -114,7 +114,7 @@ async function loadTextures(project: MapProject, theme: MapTheme, source: Textur
  * their elements, the settings, the icons and the textures. Elements are copied as they are (no
  * validation or normalisation), so the drawing sees exactly the values of the call.
  */
-function snapshotProject(project: MapProject): MapProject {
+export function snapshotProject(project: MapProject): MapProject {
   const copy: MapProject = {
     ...project,
     terrain: project.terrain.slice(),
@@ -136,6 +136,243 @@ function snapshotProject(project: MapProject): MapProject {
   return copy;
 }
 
+/**
+ * What the drawing after the raster needs (shared by the single-image export and the X2 tiles): the
+ * snapshot, its theme and visibility, the loaded icons and textures, and the coastline and paper look.
+ */
+export interface MapDrawing {
+  readonly project: MapProject;
+  readonly theme: MapTheme;
+  readonly visibility: TerrainVisibility | null;
+  readonly lookup: SymbolIconLookup | null;
+  readonly loaded: LoadedTextures | null;
+  readonly geometry: CoastlineGeometry;
+  readonly look: PaperLook | null;
+}
+
+/** The hidden layers of the project: what is shown, and the terrain visibility only when Land or Water is hidden. */
+export function exportVisibility(project: MapProject): { showSymbols: boolean; visibility: TerrainVisibility | null } {
+  const hidden = projectHiddenLayers(project);
+  // Only when Land or Water is hidden; otherwise every terrain call is exactly as before L1.
+  const visibility = hidden.includes('land') || hidden.includes('water') ? terrainVisibility(hidden) : null;
+  return { showSymbols: !hidden.includes('symbols'), visibility };
+}
+
+/**
+ * Renders the terrain raster at 1 px per map unit on a new scratch canvas of the map size. On a failure
+ * the scratch is released before the error is thrown; otherwise the caller releases it.
+ */
+export function renderRasterScratch(project: MapProject, theme: MapTheme, visibility: TerrainVisibility | null): HTMLCanvasElement {
+  const { width, height } = project;
+  const scratch = document.createElement('canvas');
+  scratch.width = width;
+  scratch.height = height;
+  try {
+    const sctx = scratch.getContext('2d');
+    if (!sctx) throw new Error('this browser cannot draw the image');
+    let image: ImageData;
+    try {
+      image = sctx.createImageData(width, height);
+    } catch {
+      throw new Error('the map is too large to draw');
+    }
+    if (visibility) renderMapImage(project, image, theme, visibility);
+    else renderMapImage(project, image, theme);
+    sctx.putImageData(image, 0, 0);
+    return scratch;
+  } catch (error) {
+    releaseCanvas(scratch);
+    throw error;
+  }
+}
+
+/** Frees the pixel memory of a canvas at once. */
+export function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+/** The coastline geometry and the paper look of the project, with the export error texts. */
+export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry: CoastlineGeometry; look: PaperLook | null } {
+  let geometry: CoastlineGeometry;
+  try {
+    geometry = buildCoastline(project, theme);
+  } catch {
+    throw new Error('the coastline could not be drawn');
+  }
+  let look: PaperLook | null;
+  try {
+    look = buildPaperLook(project, theme);
+  } catch {
+    throw new Error(PAPER_FAILED);
+  }
+  return { geometry, look };
+}
+
+/**
+ * Draws everything after the raster, in map units on the given context: the coastline with the paper
+ * look and textures, the item layers with the compass and margin paper in the layer order, then the
+ * frame lines. Texture patterns are created on this context.
+ */
+export function drawMapLayers(ctx: CanvasRenderingContext2D, drawing: MapDrawing): void {
+  const { project, theme, visibility, lookup, loaded, geometry, look } = drawing;
+  const { width, height } = project;
+  const hidden = projectHiddenLayers(project);
+  const showSymbols = !hidden.includes('symbols');
+  const showPaths = !hidden.includes('paths');
+  const showLabels = !hidden.includes('labels');
+  let landTexture: TextureFill | null = null;
+  let failedArea = null as TextureArea | null;
+  if (!look) {
+    try {
+      if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme);
+      else drawCoastline(ctx, geometry, theme);
+    } catch {
+      throw new Error('the coastline could not be drawn');
+    }
+  } else {
+    const paper = look;
+    // One repeating pattern per loaded texture, filling the map from its origin at 1 px per map unit.
+    const fills: { land?: TextureFill; sea?: TextureFill } = {};
+    if (loaded) {
+      for (const area of TEXTURE_AREAS) {
+        const drawable = loaded[area];
+        if (!drawable) continue;
+        let pattern: CanvasPattern | null;
+        try {
+          pattern = ctx.createPattern(drawable.image, 'repeat');
+        } catch {
+          pattern = null;
+        }
+        if (!pattern) throw textureFailed(area);
+        const fill = texturePatternFill(ctx, pattern, width, height);
+        fills[area] = (): void => {
+          try {
+            fill();
+          } catch (error) {
+            failedArea = area;
+            throw error;
+          }
+        };
+      }
+    }
+    landTexture = fills.land ?? null;
+    const textureFills: TextureFills | null = loaded ? fills : null;
+    let grainFailed = false;
+    const drawGrain = (): void => {
+      try {
+        drawPaperGrain(ctx, paper.grain, width, height);
+      } catch (error) {
+        grainFailed = true;
+        throw error;
+      }
+    };
+    try {
+      if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme, paper, drawGrain, textureFills);
+      else if (textureFills) drawCoastline(ctx, geometry, theme, paper, drawGrain, textureFills);
+      else drawCoastline(ctx, geometry, theme, paper, drawGrain);
+    } catch {
+      if (failedArea) throw textureFailed(failedArea);
+      throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
+    }
+  }
+  // Map decorations (P1 THEME T3): with both off, or on a map whose smaller side is under 128 units,
+  // nothing is drawn for them. The layouts are pure and make no context calls.
+  const frameOn = projectBorderFrame(project);
+  const frame = frameOn ? frameLayout(project) : null;
+  const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
+  // P1 LAYERS L3: paths, symbols, labels, the compass and the margin paper in the shared drawing order
+  // of the item layers (the default gives T3's paths, symbols, compass, margin, labels); the frame
+  // lines follow on top. The compass and the margin never depend on the visibility of an item layer.
+  for (const step of itemDrawSteps(projectLayerOrder(project))) {
+    switch (step) {
+      case 'paths':
+        if (showPaths && project.paths.length > 0) {
+          try {
+            drawPaths(ctx, project.paths, theme);
+          } catch {
+            throw new Error('the paths could not be drawn');
+          }
+        }
+        break;
+      case 'symbols':
+        if (showSymbols && project.symbols.length > 0) {
+          try {
+            if (lookup) drawSymbols(ctx, project.symbols, theme, lookup);
+            else drawSymbols(ctx, project.symbols, theme);
+          } catch {
+            throw new Error('the symbols could not be drawn');
+          }
+        }
+        break;
+      case 'compass':
+        if (compass) {
+          try {
+            drawCompassRose(ctx, compass, theme);
+          } catch {
+            throw new Error(COMPASS_FAILED);
+          }
+        }
+        break;
+      case 'margin':
+        if (frame) {
+          try {
+            if (landTexture) drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null, landTexture);
+            else drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
+          } catch {
+            if (failedArea) throw textureFailed(failedArea);
+            throw new Error(FRAME_FAILED);
+          }
+        }
+        break;
+      case 'labels':
+        if (showLabels && project.labels.length > 0) {
+          try {
+            drawLabels(ctx, project.labels);
+          } catch {
+            throw new Error('the labels could not be drawn');
+          }
+        }
+        break;
+    }
+  }
+  if (frame) {
+    try {
+      drawFrameLines(ctx, frame, theme);
+    } catch {
+      throw new Error(FRAME_FAILED);
+    }
+  }
+}
+
+/**
+ * Encodes a canvas as PNG, or as JPEG at the quality; a browser that falls back from JPEG to another
+ * type is refused. Every failure becomes a rejected promise.
+ */
+export function encodeCanvas(canvas: HTMLCanvasElement, jpeg: boolean, quality: number | undefined): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    const failed = () => reject(new Error('the map is too large to encode'));
+    try {
+      if (jpeg) {
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) failed();
+            // A browser without a JPEG encoder falls back to PNG; that is not the file asked for.
+            else if (blob.type !== 'image/jpeg') reject(new Error('this browser cannot encode JPEG images'));
+            else resolve(blob);
+          },
+          'image/jpeg',
+          quality,
+        );
+      } else {
+        canvas.toBlob((blob) => (blob ? resolve(blob) : failed()), 'image/png');
+      }
+    } catch {
+      failed();
+    }
+  });
+}
+
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
   /** The icon source loads the images of the used icons; it is needed only when a symbol is custom. */
@@ -154,12 +391,7 @@ export class PngEncoder {
     const jpeg = format === 'jpeg';
     const quality = jpeg ? normalizeExportQuality(options?.quality, DEFAULT_EXPORT_QUALITY) : undefined;
     // L1: what you see is what you export. A hidden layer is left out, so hidden symbols need no icons.
-    const hidden = projectHiddenLayers(project);
-    const showSymbols = !hidden.includes('symbols');
-    const showPaths = !hidden.includes('paths');
-    const showLabels = !hidden.includes('labels');
-    // Only when Land or Water is hidden; otherwise every terrain call is exactly as before L1.
-    const visibility: TerrainVisibility | null = hidden.includes('land') || hidden.includes('water') ? terrainVisibility(hidden) : null;
+    const { showSymbols, visibility } = exportVisibility(project);
     const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
     // A2: only Parchment and Monochrome draw textures, so only they decode and wait for them.
     const loaded = await loadTextures(project, projectTheme(project), textures);
@@ -190,21 +422,8 @@ export class PngEncoder {
     } else {
       // putImageData ignores the transform, so the raster goes through a scratch canvas at 1 px per map
       // unit and is magnified nearest-neighbour, keeping the cells sharp.
-      const scratch = document.createElement('canvas');
-      scratch.width = width;
-      scratch.height = height;
+      const scratch = renderRasterScratch(project, theme, visibility);
       try {
-        const sctx = scratch.getContext('2d');
-        if (!sctx) throw new Error('this browser cannot draw the image');
-        let image: ImageData;
-        try {
-          image = sctx.createImageData(width, height);
-        } catch {
-          throw new Error('the map is too large to draw');
-        }
-        if (visibility) renderMapImage(project, image, theme, visibility);
-        else renderMapImage(project, image, theme);
-        sctx.putImageData(image, 0, 0);
         ctx.save();
         try {
           ctx.imageSmoothingEnabled = false;
@@ -216,8 +435,7 @@ export class PngEncoder {
         }
       } finally {
         // Release the scratch memory at once.
-        scratch.width = 0;
-        scratch.height = 0;
+        releaseCanvas(scratch);
       }
       // Every later step draws in map units under this uniform transform, so vectors stay crisp.
       ctx.scale(factor, factor);
@@ -230,161 +448,8 @@ export class PngEncoder {
     // createImageData and putImageData. In Parchment and Monochrome the paper look (grain, inner
     // shading, ripples) is drawn inside the coastline drawing, between the fringe fills and the ink
     // outline, through the same pure modules as the canvas; its grain is drawn on every map.
-    let geometry: CoastlineGeometry;
-    try {
-      geometry = buildCoastline(project, theme);
-    } catch {
-      throw new Error('the coastline could not be drawn');
-    }
-    let look: PaperLook | null;
-    let landTexture: TextureFill | null = null;
-    let failedArea = null as TextureArea | null;
-    try {
-      look = buildPaperLook(project, theme);
-    } catch {
-      throw new Error(PAPER_FAILED);
-    }
-    if (!look) {
-      try {
-        if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme);
-        else drawCoastline(ctx, geometry, theme);
-      } catch {
-        throw new Error('the coastline could not be drawn');
-      }
-    } else {
-      const paper = look;
-      // One repeating pattern per loaded texture, filling the map from its origin at 1 px per map unit.
-      const fills: { land?: TextureFill; sea?: TextureFill } = {};
-      if (loaded) {
-        for (const area of TEXTURE_AREAS) {
-          const drawable = loaded[area];
-          if (!drawable) continue;
-          let pattern: CanvasPattern | null;
-          try {
-            pattern = ctx.createPattern(drawable.image, 'repeat');
-          } catch {
-            pattern = null;
-          }
-          if (!pattern) throw textureFailed(area);
-          const fill = texturePatternFill(ctx, pattern, width, height);
-          fills[area] = (): void => {
-            try {
-              fill();
-            } catch (error) {
-              failedArea = area;
-              throw error;
-            }
-          };
-        }
-      }
-      landTexture = fills.land ?? null;
-      const textureFills: TextureFills | null = loaded ? fills : null;
-      let grainFailed = false;
-      const drawGrain = (): void => {
-        try {
-          drawPaperGrain(ctx, paper.grain, width, height);
-        } catch (error) {
-          grainFailed = true;
-          throw error;
-        }
-      };
-      try {
-        if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme, paper, drawGrain, textureFills);
-        else if (textureFills) drawCoastline(ctx, geometry, theme, paper, drawGrain, textureFills);
-        else drawCoastline(ctx, geometry, theme, paper, drawGrain);
-      } catch {
-        if (failedArea) throw textureFailed(failedArea);
-        throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
-      }
-    }
-    // Map decorations (P1 THEME T3): with both off, or on a map whose smaller side is under 128 units,
-    // nothing is drawn for them. The layouts are pure and make no context calls.
-    const frameOn = projectBorderFrame(project);
-    const frame = frameOn ? frameLayout(project) : null;
-    const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
-    // P1 LAYERS L3: paths, symbols, labels, the compass and the margin paper in the shared drawing order
-    // of the item layers (the default gives T3's paths, symbols, compass, margin, labels); the frame
-    // lines follow on top. The compass and the margin never depend on the visibility of an item layer.
-    for (const step of itemDrawSteps(projectLayerOrder(project))) {
-      switch (step) {
-        case 'paths':
-          if (showPaths && project.paths.length > 0) {
-            try {
-              drawPaths(ctx, project.paths, theme);
-            } catch {
-              throw new Error('the paths could not be drawn');
-            }
-          }
-          break;
-        case 'symbols':
-          if (showSymbols && project.symbols.length > 0) {
-            try {
-              if (lookup) drawSymbols(ctx, project.symbols, theme, lookup);
-              else drawSymbols(ctx, project.symbols, theme);
-            } catch {
-              throw new Error('the symbols could not be drawn');
-            }
-          }
-          break;
-        case 'compass':
-          if (compass) {
-            try {
-              drawCompassRose(ctx, compass, theme);
-            } catch {
-              throw new Error(COMPASS_FAILED);
-            }
-          }
-          break;
-        case 'margin':
-          if (frame) {
-            try {
-              if (landTexture) drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null, landTexture);
-              else drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
-            } catch {
-              if (failedArea) throw textureFailed(failedArea);
-              throw new Error(FRAME_FAILED);
-            }
-          }
-          break;
-        case 'labels':
-          if (showLabels && project.labels.length > 0) {
-            try {
-              drawLabels(ctx, project.labels);
-            } catch {
-              throw new Error('the labels could not be drawn');
-            }
-          }
-          break;
-      }
-    }
-    if (frame) {
-      try {
-        drawFrameLines(ctx, frame, theme);
-      } catch {
-        throw new Error(FRAME_FAILED);
-      }
-    }
-
-    return new Promise<Blob>((resolve, reject) => {
-      const failed = () => reject(new Error('the map is too large to encode'));
-      try {
-        if (jpeg) {
-          canvas.toBlob(
-            (blob) => {
-              if (!blob) failed();
-              // A browser without a JPEG encoder falls back to PNG; that is not the file asked for.
-              else if (blob.type !== 'image/jpeg') reject(new Error('this browser cannot encode JPEG images'));
-              else resolve(blob);
-            },
-            'image/jpeg',
-            quality,
-          );
-        } else {
-          canvas.toBlob((blob) => (blob ? resolve(blob) : failed()), 'image/png');
-        }
-      } catch {
-        failed();
-      }
-    });
+    const { geometry, look } = buildMapLayers(project, theme);
+    drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, geometry, look });
+    return encodeCanvas(canvas, jpeg, quality);
   }
 }
