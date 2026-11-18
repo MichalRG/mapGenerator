@@ -106,10 +106,6 @@ export async function loadTextures(project: MapProject, theme: MapTheme, source:
 }
 
 /**
- * Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit,
- * or (X1) as PNG or JPEG at 2x or 4x. Every failure becomes a rejected promise.
- */
-/**
  * A copy of everything an export reads that edits change in place: the rasters, the item arrays and
  * their elements, the settings, the icons and the textures. Elements are copied as they are (no
  * validation or normalisation), so the drawing sees exactly the values of the call.
@@ -394,6 +390,10 @@ export function encodeCanvas(canvas: HTMLCanvasElement, jpeg: boolean, quality: 
   });
 }
 
+/**
+ * Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit,
+ * or (X1) as PNG or JPEG at 2x or 4x. Every failure becomes a rejected promise.
+ */
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
   /** The icon source loads the images of the used icons; it is needed only when a symbol is custom. */
