@@ -2,6 +2,14 @@ import { Injectable } from '@angular/core';
 import { findProjectAsset } from '../map/assets';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
 import { drawCoastline, drawVisibleCoastline } from '../map/coastline-render';
+import {
+  DEFAULT_EXPORT_QUALITY,
+  exportSize,
+  isExportFormat,
+  normalizeExportQuality,
+  type ExportImageOptions,
+  type ExportScale,
+} from '../map/export-options';
 import { drawLabels } from '../map/label-render';
 import { itemDrawSteps, projectLayerOrder } from '../map/layer-order';
 import { projectHiddenLayers, terrainVisibility, type TerrainVisibility } from '../map/layers';
@@ -24,6 +32,7 @@ import { texturePatternFill } from './texture-patterns';
 const PAPER_FAILED = 'the paper texture could not be drawn';
 const FRAME_FAILED = 'the border frame could not be drawn';
 const COMPASS_FAILED = 'the compass rose could not be drawn';
+const JPEG_BACKGROUND = '#ffffff';
 
 /**
  * Loads every icon used by a placed symbol (A1), each once in order of first use, and returns a lookup
@@ -96,11 +105,54 @@ async function loadTextures(project: MapProject, theme: MapTheme, source: Textur
   return loaded;
 }
 
-/** Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
+/**
+ * Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit,
+ * or (X1) as PNG or JPEG at 2x or 4x. Every failure becomes a rejected promise.
+ */
+/**
+ * A copy of everything an export reads that edits change in place: the rasters, the item arrays and
+ * their elements, the settings, the icons and the textures. Elements are copied as they are (no
+ * validation or normalisation), so the drawing sees exactly the values of the call.
+ */
+function snapshotProject(project: MapProject): MapProject {
+  const copy: MapProject = {
+    ...project,
+    terrain: project.terrain.slice(),
+    biome: project.biome.slice(),
+    symbols: project.symbols.map((s) => ({ ...s })),
+    paths: project.paths.map((p) => ({ ...p, points: p.points.map((pt) => ({ ...pt })) })),
+    labels: project.labels.map((l) => ({ ...l })),
+    settings: { ...project.settings },
+  };
+  const settings = copy.settings;
+  if (settings.hiddenLayers) settings.hiddenLayers = settings.hiddenLayers.slice();
+  if (settings.lockedLayers) settings.lockedLayers = settings.lockedLayers.slice();
+  if (settings.layerOrder) settings.layerOrder = settings.layerOrder.slice();
+  if (project.assets) copy.assets = project.assets.map((a) => ({ ...a }));
+  if (project.textures) {
+    const { land, sea } = project.textures;
+    copy.textures = { ...project.textures, ...(land ? { land: { ...land } } : {}), ...(sea ? { sea: { ...sea } } : {}) };
+  }
+  return copy;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
   /** The icon source loads the images of the used icons; it is needed only when a symbol is custom. */
-  async encode(project: MapProject, icons?: IconSource, textures?: TextureSource): Promise<Blob> {
+  async encode(live: MapProject, icons?: IconSource, textures?: TextureSource, options?: ExportImageOptions): Promise<Blob> {
+    // The picture at the call: the icon and texture loads below are awaited, and strokes, drags and
+    // generations change the project in place meanwhile (for example after the Export dialog closes).
+    const project = snapshotProject(live);
+    // X1: the Export dialog's format and scale. No options (Export PNG) is a PNG at 1x, exactly as before.
+    const format: unknown = options ? options.format : 'png';
+    const scale: unknown = options ? options.scale : 1;
+    if (!isExportFormat(format)) throw new Error('the image format must be PNG or JPEG');
+    // The cap is checked before anything is loaded or any canvas is made.
+    const size = exportSize(project.width, project.height, scale as ExportScale);
+    if (!size.ok) throw new Error(size.reason);
+    const factor = scale as ExportScale;
+    const jpeg = format === 'jpeg';
+    const quality = jpeg ? normalizeExportQuality(options?.quality, DEFAULT_EXPORT_QUALITY) : undefined;
     // L1: what you see is what you export. A hidden layer is left out, so hidden symbols need no icons.
     const hidden = projectHiddenLayers(project);
     const showSymbols = !hidden.includes('symbols');
@@ -113,22 +165,63 @@ export class PngEncoder {
     const loaded = await loadTextures(project, projectTheme(project), textures);
     const { width, height } = project;
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = size.width;
+    canvas.height = size.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('this browser cannot draw the image');
-
-    let image: ImageData;
-    try {
-      image = ctx.createImageData(width, height);
-    } catch {
-      throw new Error('the map is too large to draw');
+    // JPEG has no transparency: the whole image starts opaque white, so nothing is encoded black.
+    if (jpeg) {
+      ctx.fillStyle = JPEG_BACKGROUND;
+      ctx.fillRect(0, 0, size.width, size.height);
     }
+
     // The raster, coastline, paths and symbols follow the project theme; labels are never themed.
     const theme = projectTheme(project);
-    if (visibility) renderMapImage(project, image, theme, visibility);
-    else renderMapImage(project, image, theme);
-    ctx.putImageData(image, 0, 0);
+    if (factor === 1) {
+      let image: ImageData;
+      try {
+        image = ctx.createImageData(width, height);
+      } catch {
+        throw new Error('the map is too large to draw');
+      }
+      if (visibility) renderMapImage(project, image, theme, visibility);
+      else renderMapImage(project, image, theme);
+      ctx.putImageData(image, 0, 0);
+    } else {
+      // putImageData ignores the transform, so the raster goes through a scratch canvas at 1 px per map
+      // unit and is magnified nearest-neighbour, keeping the cells sharp.
+      const scratch = document.createElement('canvas');
+      scratch.width = width;
+      scratch.height = height;
+      try {
+        const sctx = scratch.getContext('2d');
+        if (!sctx) throw new Error('this browser cannot draw the image');
+        let image: ImageData;
+        try {
+          image = sctx.createImageData(width, height);
+        } catch {
+          throw new Error('the map is too large to draw');
+        }
+        if (visibility) renderMapImage(project, image, theme, visibility);
+        else renderMapImage(project, image, theme);
+        sctx.putImageData(image, 0, 0);
+        ctx.save();
+        try {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(scratch, 0, 0, size.width, size.height);
+        } catch {
+          throw new Error('the map is too large to draw');
+        } finally {
+          ctx.restore();
+        }
+      } finally {
+        // Release the scratch memory at once.
+        scratch.width = 0;
+        scratch.height = 0;
+      }
+      // Every later step draws in map units under this uniform transform, so vectors stay crisp.
+      ctx.scale(factor, factor);
+    }
     // The order is raster, coastline, then paths, symbols and labels in the item layer order (with the
     // compass and margin paper at their places), then the frame lines, all at 1 px per map unit in array
     // order. The coastline (smoothed fills and ink outline) is drawn over the blocky raster, which
@@ -275,7 +368,20 @@ export class PngEncoder {
     return new Promise<Blob>((resolve, reject) => {
       const failed = () => reject(new Error('the map is too large to encode'));
       try {
-        canvas.toBlob((blob) => (blob ? resolve(blob) : failed()), 'image/png');
+        if (jpeg) {
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) failed();
+              // A browser without a JPEG encoder falls back to PNG; that is not the file asked for.
+              else if (blob.type !== 'image/jpeg') reject(new Error('this browser cannot encode JPEG images'));
+              else resolve(blob);
+            },
+            'image/jpeg',
+            quality,
+          );
+        } else {
+          canvas.toBlob((blob) => (blob ? resolve(blob) : failed()), 'image/png');
+        }
       } catch {
         failed();
       }

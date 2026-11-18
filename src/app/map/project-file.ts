@@ -630,7 +630,7 @@ export function parseProjectFile(text: string): ProjectFileResult {
 }
 
 /** A safe download name derived from the map name, for example 'untitled-map.json'. */
-export function projectFileName(name: string, extension: 'json' | 'png'): string {
+export function projectFileName(name: string, extension: 'json' | 'png' | 'jpg'): string {
   let base = String(name)
     .trim()
     .toLowerCase()
