@@ -20,6 +20,7 @@ import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
 import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
+import { itemDrawSteps, type ItemDrawStep } from '../../map/layer-order';
 import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
@@ -91,6 +92,7 @@ export class MapCanvas {
   private texturesSubscription: Subscription | null = null;
   private textureImageSubscription: Subscription | null = null;
   private layersSubscription: Subscription | null = null;
+  private layerOrderSubscription: Subscription | null = null;
   // Built lazily the first time an area is hidden for the current raster, kept in step per stroke rect
   // and dropped only by rebuildRaster, so a toggle only flips the node's visibility.
   private readonly terrainMasks: Record<TerrainArea, TerrainMask | null> = { land: null, water: null };
@@ -127,10 +129,12 @@ export class MapCanvas {
   // Labels sit above the symbols, drawn through the shared drawLabels, with an on-screen-only outline.
   private labelLayer: InstanceType<typeof Konva.Layer> | null = null;
   private labelSubscription: Subscription | null = null;
-  // Map decorations (P1 THEME T3): the compass and margin paper sit between the symbols and the labels,
-  // the frame lines above the labels. The overlay holds the on-screen-only selection outlines, draft
-  // point markers and path handles above everything; it never appears in Export PNG.
-  private decorationLayer: InstanceType<typeof Konva.Layer> | null = null;
+  // Map decorations (P1 THEME T3): the compass and the margin paper each have a layer of their own, so
+  // the item layer order (L3) can put them at their places (itemDrawSteps); the frame lines sit above
+  // everything drawn. The overlay holds the on-screen-only selection outlines, draft point markers and
+  // path handles above everything; it never appears in Export PNG.
+  private compassLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private marginLayer: InstanceType<typeof Konva.Layer> | null = null;
   private frameLayer: InstanceType<typeof Konva.Layer> | null = null;
   private overlayLayer: InstanceType<typeof Konva.Layer> | null = null;
   private readonly removers: (() => void)[] = [];
@@ -183,8 +187,34 @@ export class MapCanvas {
     });
     // Also here, so a layer toggle is a safe no-op under jsdom, where no layers exist (L1).
     this.layersSubscription = this.store.layersChanged.subscribe(() => this.onLayersChanged());
+    // Also here, so a layer move is a safe no-op under jsdom (L3). It only restacks the layers.
+    this.layerOrderSubscription = this.store.layerOrderChanged.subscribe(() => this.onLayerOrderChanged());
 
     inject(DestroyRef).onDestroy(() => this.teardown());
+  }
+
+  /** Restacks the Konva layers in the new item layer order; no data is rebuilt (L3). */
+  private onLayerOrderChanged(): void {
+    if (this.destroyed) return;
+    this.applyLayerOrder();
+    this.stage?.batchDraw();
+  }
+
+  /**
+   * Stacks the layers bottom to top: raster, coastline, the steps of itemDrawSteps (paths, symbols,
+   * labels, compass, margin paper in the shared order of Export PNG), the frame lines, then the overlay.
+   */
+  private applyLayerOrder(): void {
+    if (this.destroyed || !this.stage) return;
+    const byStep: Record<ItemDrawStep, InstanceType<typeof Konva.Layer> | null> = {
+      paths: this.pathLayer,
+      symbols: this.symbolLayer,
+      labels: this.labelLayer,
+      compass: this.compassLayer,
+      margin: this.marginLayer,
+    };
+    const stack = [this.layer, this.coastlineLayer, ...itemDrawSteps(this.store.layerOrder()).map((step) => byStep[step]), this.frameLayer, this.overlayLayer];
+    for (const layer of stack) layer?.moveToTop();
   }
 
   private onProjectReplaced(): void {
@@ -295,8 +325,8 @@ export class MapCanvas {
 
   /**
    * The shared redraw of a project replacement, a theme change and a decoration toggle: the raster,
-   * then the coastline and paper look rebuilt now (a pending frame is dropped), then the path, symbol,
-   * decoration, label, frame and overlay layers. Every step is a no-op under jsdom, where no layers exist.
+   * then the coastline and paper look rebuilt now (a pending frame is dropped), the layer stacking of
+   * the item layer order, then the path, symbol, compass, margin, label, frame and overlay layers. Every step is a no-op under jsdom, where no layers exist.
    */
   private redrawWholeMap(): void {
     this.syncTexturePatterns();
@@ -305,9 +335,12 @@ export class MapCanvas {
     this.syncLayerVisibility();
     // First, so the grain pattern of a new theme exists before the margin is drawn.
     this.refreshCoastline();
+    // The item layer order of the project (L3).
+    this.applyLayerOrder();
     this.pathLayer?.batchDraw();
     this.symbolLayer?.batchDraw();
-    this.decorationLayer?.batchDraw();
+    this.compassLayer?.batchDraw();
+    this.marginLayer?.batchDraw();
     this.labelLayer?.batchDraw();
     this.frameLayer?.batchDraw();
     // Removes stale selection outlines after a replacement.
@@ -345,7 +378,7 @@ export class MapCanvas {
   /** The coastline and the margin paper are the layers that draw textures. */
   private redrawTextureLayers(): void {
     this.coastlineLayer?.batchDraw();
-    this.decorationLayer?.batchDraw();
+    this.marginLayer?.batchDraw();
   }
 
   /** The texture fills of the ready patterns, or null when no area has one. */
@@ -378,14 +411,18 @@ export class MapCanvas {
     return texturePatternFill(ctx, pattern, look.width, look.height);
   }
 
-  /** The compass rose, then the margin paper, as in Export PNG. */
-  private drawDecorationLayer(ctx: CanvasRenderingContext2D): void {
+  /** The compass rose, as in Export PNG. */
+  private drawCompassLayer(ctx: CanvasRenderingContext2D): void {
+    const project = this.store.project;
+    const compass = projectCompassRose(project) ? compassLayout(project, projectBorderFrame(project)) : null;
+    drawCompassRose(ctx, compass, this.store.theme());
+  }
+
+  /** The margin paper of the border frame, as in Export PNG. */
+  private drawMarginLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
     const theme = this.store.theme();
-    const frameOn = projectBorderFrame(project);
-    const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
-    drawCompassRose(ctx, compass, theme);
-    const frame = frameOn ? frameLayout(project) : null;
+    const frame = projectBorderFrame(project) ? frameLayout(project) : null;
     if (!frame) return;
     const look = this.paperLook;
     const landTexture: TextureFill | null | undefined = look ? this.textureFills(ctx, look.width, look.height)?.land : null;
@@ -674,7 +711,8 @@ export class MapCanvas {
     );
     stage.add(symbolLayer);
     this.symbolLayer = symbolLayer;
-    this.decorationLayer = this.addShapeLayer(stage, (c) => this.drawDecorationLayer(c));
+    this.compassLayer = this.addShapeLayer(stage, (c) => this.drawCompassLayer(c));
+    this.marginLayer = this.addShapeLayer(stage, (c) => this.drawMarginLayer(c));
     const labelLayer = new Konva.Layer({ listening: false });
     labelLayer.add(
       new Shape({
@@ -695,6 +733,8 @@ export class MapCanvas {
     this.rebuildRaster();
     this.syncLayerVisibility();
     this.refreshCoastline();
+    // The item layer order of the project (L3); the layers above were added in the default order.
+    this.applyLayerOrder();
 
     // Reads the current project and ImageData, so it keeps working after a replacement.
     this.subscription = this.store.regionChanged.subscribe((rect: CellRect) => {
@@ -954,6 +994,8 @@ export class MapCanvas {
     this.textureImageSubscription = null;
     this.layersSubscription?.unsubscribe();
     this.layersSubscription = null;
+    this.layerOrderSubscription?.unsubscribe();
+    this.layerOrderSubscription = null;
     this.terrainMasks.land = null;
     this.terrainMasks.water = null;
     this.coastlineThrottle?.cancel();
@@ -971,7 +1013,8 @@ export class MapCanvas {
     this.symbolLayer = null;
     this.pathLayer = null;
     this.labelLayer = null;
-    this.decorationLayer = null;
+    this.compassLayer = null;
+    this.marginLayer = null;
     this.frameLayer = null;
     this.overlayLayer = null;
     this.stage?.destroy();

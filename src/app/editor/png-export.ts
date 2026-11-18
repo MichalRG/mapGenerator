@@ -3,6 +3,7 @@ import { findProjectAsset } from '../map/assets';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
 import { drawCoastline, drawVisibleCoastline } from '../map/coastline-render';
 import { drawLabels } from '../map/label-render';
+import { itemDrawSteps, projectLayerOrder } from '../map/layer-order';
 import { projectHiddenLayers, terrainVisibility, type TerrainVisibility } from '../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin } from '../map/map-decorations-render';
@@ -128,7 +129,8 @@ export class PngEncoder {
     if (visibility) renderMapImage(project, image, theme, visibility);
     else renderMapImage(project, image, theme);
     ctx.putImageData(image, 0, 0);
-    // The order is raster, coastline, paths, symbols, labels, all at 1 px per map unit in array
+    // The order is raster, coastline, then paths, symbols and labels in the item layer order (with the
+    // compass and margin paper at their places), then the frame lines, all at 1 px per map unit in array
     // order. The coastline (smoothed fills and ink outline) is drawn over the blocky raster, which
     // stays untouched; a Coloured map without a Land/non-Land boundary draws no coastline. A Coloured
     // map without a coastline, paths, symbols or labels touches no context member besides
@@ -202,47 +204,64 @@ export class PngEncoder {
         throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
       }
     }
-    if (showPaths && project.paths.length > 0) {
-      try {
-        drawPaths(ctx, project.paths, theme);
-      } catch {
-        throw new Error('the paths could not be drawn');
-      }
-    }
-    if (showSymbols && project.symbols.length > 0) {
-      try {
-        if (lookup) drawSymbols(ctx, project.symbols, theme, lookup);
-        else drawSymbols(ctx, project.symbols, theme);
-      } catch {
-        throw new Error('the symbols could not be drawn');
-      }
-    }
-    // Map decorations (P1 THEME T3): compass, margin paper, labels, frame lines. With both off, or on a
-    // map whose smaller side is under 128 units, nothing new is drawn.
+    // Map decorations (P1 THEME T3): with both off, or on a map whose smaller side is under 128 units,
+    // nothing is drawn for them. The layouts are pure and make no context calls.
     const frameOn = projectBorderFrame(project);
     const frame = frameOn ? frameLayout(project) : null;
     const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
-    if (compass) {
-      try {
-        drawCompassRose(ctx, compass, theme);
-      } catch {
-        throw new Error(COMPASS_FAILED);
-      }
-    }
-    if (frame) {
-      try {
-        if (landTexture) drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null, landTexture);
-        else drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
-      } catch {
-        if (failedArea) throw textureFailed(failedArea);
-        throw new Error(FRAME_FAILED);
-      }
-    }
-    if (showLabels && project.labels.length > 0) {
-      try {
-        drawLabels(ctx, project.labels);
-      } catch {
-        throw new Error('the labels could not be drawn');
+    // P1 LAYERS L3: paths, symbols, labels, the compass and the margin paper in the shared drawing order
+    // of the item layers (the default gives T3's paths, symbols, compass, margin, labels); the frame
+    // lines follow on top. The compass and the margin never depend on the visibility of an item layer.
+    for (const step of itemDrawSteps(projectLayerOrder(project))) {
+      switch (step) {
+        case 'paths':
+          if (showPaths && project.paths.length > 0) {
+            try {
+              drawPaths(ctx, project.paths, theme);
+            } catch {
+              throw new Error('the paths could not be drawn');
+            }
+          }
+          break;
+        case 'symbols':
+          if (showSymbols && project.symbols.length > 0) {
+            try {
+              if (lookup) drawSymbols(ctx, project.symbols, theme, lookup);
+              else drawSymbols(ctx, project.symbols, theme);
+            } catch {
+              throw new Error('the symbols could not be drawn');
+            }
+          }
+          break;
+        case 'compass':
+          if (compass) {
+            try {
+              drawCompassRose(ctx, compass, theme);
+            } catch {
+              throw new Error(COMPASS_FAILED);
+            }
+          }
+          break;
+        case 'margin':
+          if (frame) {
+            try {
+              if (landTexture) drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null, landTexture);
+              else drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
+            } catch {
+              if (failedArea) throw textureFailed(failedArea);
+              throw new Error(FRAME_FAILED);
+            }
+          }
+          break;
+        case 'labels':
+          if (showLabels && project.labels.length > 0) {
+            try {
+              drawLabels(ctx, project.labels);
+            } catch {
+              throw new Error('the labels could not be drawn');
+            }
+          }
+          break;
       }
     }
     if (frame) {
