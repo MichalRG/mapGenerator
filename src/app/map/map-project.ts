@@ -1,3 +1,4 @@
+import type { MapAsset } from './assets';
 import { BiomeCode, TerrainCode } from './catalog';
 import type { PlacedLabel } from './labels';
 import type { PlacedPath } from './paths';
@@ -30,6 +31,8 @@ export interface MapProject {
   // 1 byte per cell keeps a 2048 map at 256 KB per layer; S2 serializes these rasters.
   terrain: Uint8Array;
   biome: Uint8Array;
+  /** Imported icons (A1), in order. The key exists only while the project has at least one icon. */
+  assets?: MapAsset[];
   symbols: PlacedSymbol[];
   paths: PlacedPath[];
   labels: PlacedLabel[];
