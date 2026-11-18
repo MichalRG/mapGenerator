@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { findProjectAsset } from '../map/assets';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
-import { drawCoastline, drawVisibleCoastline } from '../map/coastline-render';
+import { drawCoastline, drawVisibleCoastline, type CoastlineContext } from '../map/coastline-render';
 import {
   DEFAULT_EXPORT_QUALITY,
   exportSize,
@@ -10,17 +10,17 @@ import {
   type ExportImageOptions,
   type ExportScale,
 } from '../map/export-options';
-import { drawLabels } from '../map/label-render';
+import { drawLabels, type LabelContext } from '../map/label-render';
 import { itemDrawSteps, projectLayerOrder } from '../map/layer-order';
 import { projectHiddenLayers, terrainVisibility, type TerrainVisibility } from '../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../map/map-decorations';
-import { drawCompassRose, drawFrameLines, drawFrameMargin } from '../map/map-decorations-render';
+import { drawCompassRose, drawFrameLines, drawFrameMargin, type DecorationContext } from '../map/map-decorations-render';
 import type { MapProject } from '../map/map-project';
 import { buildPaperLook, type PaperLook } from '../map/paper-look';
-import { drawPaperGrain } from '../map/paper-look-render';
-import { drawPaths } from '../map/path-render';
+import { drawPaperGrain, type PaperLookContext } from '../map/paper-look-render';
+import { drawPaths, type PathContext } from '../map/path-render';
 import { renderMapImage } from '../map/raster-renderer';
-import { drawSymbols, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
+import { drawSymbols, type SymbolContext, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
 import { isCustomSymbol } from '../map/symbols';
 import type { TextureFill, TextureFills } from '../map/texture-render';
 import { TEXTURE_AREAS, projectTexture, type TextureArea, type TextureDrawable } from '../map/textures';
@@ -148,7 +148,25 @@ export interface MapDrawing {
   readonly loaded: LoadedTextures | null;
   readonly geometry: CoastlineGeometry;
   readonly look: PaperLook | null;
+  /**
+   * X3: an optional fill of the whole map with the paper grain, used for the coastline paper and the
+   * margin paper instead of the speckle-by-speckle drawPaperGrain (the SVG export embeds one grain tile
+   * as a pattern). Absent or null, every call is exactly as before.
+   */
+  readonly drawGrain?: (() => void) | null;
 }
+
+/**
+ * The context members the shared drawing after the raster uses: the union of the pure modules' Picks
+ * plus createPattern for the texture fills. A CanvasRenderingContext2D fits; so does the X3 SVG recorder.
+ */
+export type MapLayersContext = CoastlineContext &
+  PaperLookContext &
+  SymbolContext &
+  LabelContext &
+  PathContext &
+  DecorationContext &
+  Pick<CanvasRenderingContext2D, 'createPattern'>;
 
 /** The hidden layers of the project: what is shown, and the terrain visibility only when Land or Water is hidden. */
 export function exportVisibility(project: MapProject): { showSymbols: boolean; visibility: TerrainVisibility | null } {
@@ -214,8 +232,9 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
  * look and textures, the item layers with the compass and margin paper in the layer order, then the
  * frame lines. Texture patterns are created on this context.
  */
-export function drawMapLayers(ctx: CanvasRenderingContext2D, drawing: MapDrawing): void {
+export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void {
   const { project, theme, visibility, lookup, loaded, geometry, look } = drawing;
+  const grainFill = typeof drawing.drawGrain === 'function' ? drawing.drawGrain : null;
   const { width, height } = project;
   const hidden = projectHiddenLayers(project);
   const showSymbols = !hidden.includes('symbols');
@@ -261,7 +280,8 @@ export function drawMapLayers(ctx: CanvasRenderingContext2D, drawing: MapDrawing
     let grainFailed = false;
     const drawGrain = (): void => {
       try {
-        drawPaperGrain(ctx, paper.grain, width, height);
+        if (grainFill) grainFill();
+        else drawPaperGrain(ctx, paper.grain, width, height);
       } catch (error) {
         grainFailed = true;
         throw error;
@@ -317,8 +337,9 @@ export function drawMapLayers(ctx: CanvasRenderingContext2D, drawing: MapDrawing
       case 'margin':
         if (frame) {
           try {
-            if (landTexture) drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null, landTexture);
-            else drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
+            const marginGrain = look ? (grainFill ? { grain: look.grain, drawGrain: grainFill } : { grain: look.grain }) : null;
+            if (landTexture) drawFrameMargin(ctx, frame, theme, marginGrain, landTexture);
+            else drawFrameMargin(ctx, frame, theme, marginGrain);
           } catch {
             if (failedArea) throw textureFailed(failedArea);
             throw new Error(FRAME_FAILED);
