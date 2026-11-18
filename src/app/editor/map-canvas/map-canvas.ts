@@ -32,6 +32,10 @@ import { projectAssets } from '../../map/assets';
 import { drawSymbol, drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
 import { IconImages } from '../icon-images';
+import { TEXTURE_AREAS, projectTexture, projectTextures, type TextureArea } from '../../map/textures';
+import type { TextureFill, TextureFills } from '../../map/texture-render';
+import { TextureImages } from '../texture-images';
+import { TexturePatterns, texturePatternFill } from '../texture-patterns';
 import { EditorStore } from '../editor-store';
 import { createFrameThrottle, type FrameThrottle } from '../frame-throttle';
 import { isTypingTarget } from '../shortcuts';
@@ -53,6 +57,9 @@ export class MapCanvas {
   private readonly store = inject(EditorStore);
   // Decoded imported icons (A1), keyed by data URL; the symbol layer redraws when one becomes ready.
   private readonly images = inject(IconImages);
+  // Decoded imported textures (A2) and the builder of their repeating patterns.
+  private readonly textureImages = inject(TextureImages);
+  private readonly texturePatterns = inject(TexturePatterns);
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
 
   readonly unsupported = signal(false);
@@ -65,6 +72,15 @@ export class MapCanvas {
   private themeSubscription: Subscription | null = null;
   private decorationSubscription: Subscription | null = null;
   private iconSubscription: Subscription | null = null;
+  private texturesSubscription: Subscription | null = null;
+  private textureImageSubscription: Subscription | null = null;
+  // One pattern per area with the `${theme}|${data}` it was built for; rebuilt only when that changes,
+  // never on pan, zoom or terrain frames. A null key means no pattern (Coloured, no texture, or the
+  // image is still decoding, in which case textureImages.changed retries).
+  private readonly texturePatternState: Record<TextureArea, { key: string | null; pattern: CanvasPattern | null }> = {
+    land: { key: null, pattern: null },
+    sea: { key: null, pattern: null },
+  };
   // Raster state, rebuilt for each project; null while the canvas is unsupported or not built yet.
   private offscreen: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
@@ -135,6 +151,16 @@ export class MapCanvas {
     this.iconSubscription = this.images.changed.subscribe(() => {
       if (!this.destroyed) this.symbolLayer?.batchDraw();
     });
+    // Also here, so texture patterns are kept in step under jsdom, where no layers exist (A2).
+    this.texturesSubscription = this.store.texturesChanged.subscribe(() => {
+      if (this.destroyed) return;
+      this.syncTexturePatterns();
+      this.redrawTextureLayers();
+    });
+    this.textureImageSubscription = this.textureImages.changed.subscribe(() => {
+      if (this.destroyed) return;
+      if (this.syncTexturePatterns()) this.redrawTextureLayers();
+    });
 
     inject(DestroyRef).onDestroy(() => this.teardown());
   }
@@ -144,6 +170,7 @@ export class MapCanvas {
     this.spacePan.reset();
     // Images of icons that the new project does not hold are dropped from the cache.
     this.images.retain(projectAssets(this.store.project));
+    this.textureImages.retain(projectTextures(this.store.project));
     // The store has already fitted the view and dropped selections silently; redraw everything.
     this.redrawWholeMap();
   }
@@ -166,6 +193,7 @@ export class MapCanvas {
    * decoration, label, frame and overlay layers. Every step is a no-op under jsdom, where no layers exist.
    */
   private redrawWholeMap(): void {
+    this.syncTexturePatterns();
     if (this.stage && this.ctx) this.rebuildRaster();
     // First, so the grain pattern of a new theme exists before the margin is drawn.
     this.refreshCoastline();
@@ -176,6 +204,51 @@ export class MapCanvas {
     this.frameLayer?.batchDraw();
     // Removes stale selection outlines after a replacement.
     this.overlayLayer?.batchDraw();
+  }
+
+  /**
+   * Brings the texture pattern of each area in step with the project textures and the theme; builds a
+   * pattern only when its texture or the theme changed and the image is ready. True when any changed.
+   */
+  private syncTexturePatterns(): boolean {
+    if (this.destroyed) return false;
+    const project = this.store.project;
+    const theme = this.store.theme();
+    const paper = theme === 'parchment' || theme === 'monochrome';
+    let changed = false;
+    for (const area of TEXTURE_AREAS) {
+      const state = this.texturePatternState[area];
+      const texture = paper ? projectTexture(project, area) : undefined;
+      const key = texture ? `${theme}|${texture.data}` : null;
+      if (key === state.key) continue;
+      if (state.pattern) changed = true;
+      state.key = null;
+      state.pattern = null;
+      if (!texture || key === null) continue;
+      const drawable = this.textureImages.drawable(texture, theme);
+      if (!drawable) continue;
+      state.key = key;
+      state.pattern = this.texturePatterns.create(drawable);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** The coastline and the margin paper are the layers that draw textures. */
+  private redrawTextureLayers(): void {
+    this.coastlineLayer?.batchDraw();
+    this.decorationLayer?.batchDraw();
+  }
+
+  /** The texture fills of the ready patterns, or null when no area has one. */
+  private textureFills(ctx: CanvasRenderingContext2D, width: number, height: number): TextureFills | null {
+    const land = this.texturePatternState.land.pattern;
+    const sea = this.texturePatternState.sea.pattern;
+    if (!land && !sea) return null;
+    return {
+      land: land ? texturePatternFill(ctx, land, width, height) : null,
+      sea: sea ? texturePatternFill(ctx, sea, width, height) : null,
+    };
   }
 
   /** The grain of the margin paper: the cached pattern when it exists, else the cached pure grain. */
@@ -193,15 +266,8 @@ export class MapCanvas {
   private patternGrain(ctx: CanvasRenderingContext2D, look: PaperLook): (() => void) | undefined {
     const pattern = this.grainPattern;
     if (!pattern) return undefined;
-    return (): void => {
-      ctx.save();
-      try {
-        ctx.fillStyle = pattern;
-        ctx.fillRect(0, 0, look.width, look.height);
-      } finally {
-        ctx.restore();
-      }
-    };
+    // The same whole-map pattern fill as the textures, so the two cannot drift apart.
+    return texturePatternFill(ctx, pattern, look.width, look.height);
   }
 
   /** The compass rose, then the margin paper, as in Export PNG. */
@@ -212,7 +278,11 @@ export class MapCanvas {
     const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
     drawCompassRose(ctx, compass, theme);
     const frame = frameOn ? frameLayout(project) : null;
-    if (frame) drawFrameMargin(ctx, frame, theme, this.marginGrain(ctx));
+    if (!frame) return;
+    const look = this.paperLook;
+    const landTexture: TextureFill | null | undefined = look ? this.textureFills(ctx, look.width, look.height)?.land : null;
+    if (landTexture) drawFrameMargin(ctx, frame, theme, this.marginGrain(ctx), landTexture);
+    else drawFrameMargin(ctx, frame, theme, this.marginGrain(ctx));
   }
 
   /** The two frame lines above the labels. */
@@ -237,7 +307,9 @@ export class MapCanvas {
       drawCoastline(ctx, coastline, theme);
       return;
     }
-    drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look));
+    const fills = this.textureFills(ctx, look.width, look.height);
+    if (fills) drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look), fills);
+    else drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look));
   }
 
   /** Builds the coastline and the paper look of the current project and theme together. */
@@ -761,6 +833,10 @@ export class MapCanvas {
     this.decorationSubscription = null;
     this.iconSubscription?.unsubscribe();
     this.iconSubscription = null;
+    this.texturesSubscription?.unsubscribe();
+    this.texturesSubscription = null;
+    this.textureImageSubscription?.unsubscribe();
+    this.textureImageSubscription = null;
     this.coastlineThrottle?.cancel();
     this.coastlineThrottle = null;
     this.coastlineLayer = null;

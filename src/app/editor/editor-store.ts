@@ -72,6 +72,15 @@ import {
   type PlacedPath,
 } from '../map/paths';
 import { hasPlacedItems } from '../map/map-content';
+import {
+  isMapTexture,
+  isTextureArea,
+  projectTextures,
+  removeProjectTexture,
+  setProjectTexture,
+  type ProjectTextures,
+  type TextureArea,
+} from '../map/textures';
 import { isMapTheme, projectTheme, setProjectTheme, type MapTheme } from '../map/themes';
 import {
   ProjectHistory,
@@ -307,6 +316,22 @@ export interface IconRemoval {
   removeIcon(id: unknown): boolean;
 }
 
+/**
+ * Imported textures (A2): at most one PNG texture per area, kept in project.textures. Setting and
+ * removing a texture is not an undo step; undo and redo never change textures. New gives none and
+ * Open the file's, silently (projectReplaced tells the canvas).
+ */
+export interface TextureChoice {
+  /** A fresh copy of the project textures, keys land then sea; {} without textures. */
+  readonly textures: Signal<ProjectTextures>;
+  /** Sets the texture of an area of the current project; false, changing nothing, for anything else. */
+  setTexture(project: MapProject, area: unknown, texture: unknown): boolean;
+  /** Removes the texture of an area; false when the area has none or is not an area. */
+  removeTexture(area: unknown): boolean;
+  /** Emits the area after each set or removal. */
+  readonly texturesChanged: Observable<TextureArea>;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -361,7 +386,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
-    MapDecorationsChoice, IconChoice, IconRemoval
+    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -448,6 +473,11 @@ export class EditorStore
   readonly activeIconId = this.activeIconIdState.asReadonly();
   private readonly activeIconRemovalState = signal<IconRemovalState>('no-icon');
   readonly activeIconRemoval = this.activeIconRemovalState.asReadonly();
+  // Imported textures (A2): a copy of project.textures.
+  private readonly texturesState = signal<ProjectTextures>({});
+  readonly textures = this.texturesState.asReadonly();
+  private readonly texturesSubject = new Subject<TextureArea>();
+  readonly texturesChanged: Observable<TextureArea> = this.texturesSubject.asObservable();
   private readonly symbolScaleState = signal(DEFAULT_SYMBOL_SCALE);
   readonly symbolScale = this.symbolScaleState.asReadonly();
   /** Index into project.symbols of the selected symbol, or -1 for none. */
@@ -1006,6 +1036,21 @@ export class EditorStore
     return true;
   }
 
+  setTexture(project: MapProject, area: unknown, texture: unknown): boolean {
+    if (project !== this.project || !isTextureArea(area) || !isMapTexture(texture)) return false;
+    setProjectTexture(this.project, area, { name: texture.name, data: texture.data });
+    this.texturesState.set(projectTextures(this.project));
+    this.texturesSubject.next(area);
+    return true;
+  }
+
+  removeTexture(area: unknown): boolean {
+    if (!isTextureArea(area) || !removeProjectTexture(this.project, area)) return false;
+    this.texturesState.set(projectTextures(this.project));
+    this.texturesSubject.next(area);
+    return true;
+  }
+
   /** Recomputes activeIconRemoval for the active choice; no scan while a built-in kind is active. */
   private syncIconRemoval(): void {
     const id = this.activeIconIdState();
@@ -1414,6 +1459,8 @@ export class EditorStore
     // The icons follow the new project; the active choice returns to the last built-in kind (A1).
     this.iconsState.set([...projectAssets(project)]);
     this.activeIconIdState.set(null);
+    // The textures follow the new project silently (A2).
+    this.texturesState.set(projectTextures(project));
     // The theme follows the new project silently; projectReplaced tells the canvas.
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));

@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, forwardRef, inject, signal, viewChild } from '@angular/core';
 import { findProjectAsset, projectAssets } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import {
@@ -11,6 +11,7 @@ import {
 import { PATH_CATALOG } from '../../map/paths';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
+import { TEXTURE_AREAS, projectTexture, textureSizeOk } from '../../map/textures';
 import { MAP_THEME_CATALOG } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
@@ -19,6 +20,9 @@ import { FileDownload } from '../file-download';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
 import { PngEncoder } from '../png-export';
+import { TextureImages } from '../texture-images';
+import { TEXTURE_MESSAGE_SINK, type TextureMessageSink } from '../texture-message';
+import { TextureProperties } from '../texture-properties/texture-properties';
 import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
 
 interface ToolButton extends ToolDef {
@@ -51,13 +55,15 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 
 @Component({
   selector: 'app-toolbar',
-  imports: [LabelProperties, GenerateDialog],
+  // TextureProperties is used only inside @defer, so it is a lazy chunk (A2).
+  imports: [LabelProperties, GenerateDialog, TextureProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
-  providers: [IconImporter],
+  // The Textures controls report late import results here once their section is gone (A2).
+  providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss'
 })
-export class Toolbar {
+export class Toolbar implements TextureMessageSink {
   readonly store = inject(EditorStore);
   readonly groups = [
     group('View', 'view'),
@@ -84,6 +90,21 @@ export class Toolbar {
   readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
   /** Theme select options, in MAP_THEMES order. */
   readonly themes = MAP_THEME_CATALOG;
+  /** The Textures section shows only where the paper look is drawn (A2). */
+  readonly paperTheme = computed(() => this.store.theme() !== 'coloured');
+  /** Whether the Textures section is open; for the editor session only. */
+  readonly texturesOpen = signal(false);
+
+  /** Toggles the Textures section from the summary press, not from the asynchronous toggle event. */
+  toggleTextures(event: Event): void {
+    event.preventDefault();
+    this.texturesOpen.update((open) => !open);
+  }
+
+  /** A Textures result that arrives after the controls were destroyed goes to the menu-bar alert. */
+  showTextureMessage(message: string | null): void {
+    this.message.set(message);
+  }
 
   /** Applies the chosen theme; a rejected value puts the select back on the store's theme. */
   onThemeChange(event: Event): void {
@@ -106,6 +127,7 @@ export class Toolbar {
   private readonly downloader = inject(FileDownload);
   private readonly encoder = inject(PngEncoder);
   private readonly images = inject(IconImages);
+  private readonly textureImages = inject(TextureImages);
   private readonly importer = inject(IconImporter);
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
   // Rendered only under Place symbol, after the menu-bar Open input (A1).
@@ -206,6 +228,23 @@ export class Toolbar {
           }
           if (token !== this.readToken) return;
         }
+        // Likewise every texture (A2), land then sea, with its decoded size checked.
+        for (const area of TEXTURE_AREAS) {
+          const texture = projectTexture(result.project, area);
+          if (!texture) continue;
+          let size: { width: number; height: number };
+          try {
+            size = await this.textureImages.decode(texture);
+          } catch {
+            if (token === this.readToken) this.message.set(`${OPEN_PREFIX}textures.${area} could not be decoded as an image.`);
+            return;
+          }
+          if (token !== this.readToken) return;
+          if (!textureSizeOk(size.width, size.height)) {
+            this.message.set(`${OPEN_PREFIX}textures.${area} must be 1 to 1024 pixels wide and high.`);
+            return;
+          }
+        }
         this.readToken++;
         this.message.set(null);
         try {
@@ -237,7 +276,7 @@ export class Toolbar {
   async exportPng(): Promise<void> {
     try {
       const project = this.store.project;
-      const blob = await this.encoder.encode(project, this.images);
+      const blob = await this.encoder.encode(project, this.images, this.textureImages);
       this.downloader.download(blob, projectFileName(project.settings.name, 'png'));
     } catch (e) {
       this.message.set(`Could not export PNG: ${sentence(reason(e))}`);
