@@ -1,7 +1,9 @@
 import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
+import { addLandAreaPath } from './land-area-path';
 import { INK } from './symbol-art';
 import type { PaperLook } from './paper-look';
 import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } from './paper-look-render';
+import { drawPaperSurface, hasTextureFills, type TextureFills } from './texture-render';
 import { mapThemePalette, type MapTheme } from './themes';
 
 export type { PaperLookContext } from './paper-look-render';
@@ -49,15 +51,6 @@ function hex2(value: number): string {
 /** Lowercase '#rrggbb'. */
 export function coastlineFillStyle(rgb: CoastRgb): string {
   return `#${hex2(rgb[0])}${hex2(rgb[1])}${hex2(rgb[2])}`;
-}
-
-function addRings(ctx: CoastlineContext, rings: readonly Float64Array[]): void {
-  for (const ring of rings) {
-    if (ring.length < 2) continue;
-    ctx.moveTo(ring[0], ring[1]);
-    for (let i = 2; i + 1 < ring.length; i += 2) ctx.lineTo(ring[i], ring[i + 1]);
-    ctx.closePath();
-  }
 }
 
 /** Fringe cells of one fill colour, in fringe order. */
@@ -112,8 +105,7 @@ function fillGroup(
   try {
     ctx.beginPath();
     // Even-odd over the map rectangle plus the land rings is the map minus the smoothed land.
-    if (outsideLand) ctx.rect(0, 0, geometry.width, geometry.height);
-    addRings(ctx, geometry.fillRings);
+    addLandAreaPath(ctx, geometry, outsideLand);
     ctx.clip('evenodd');
     for (const batch of batches) {
       ctx.fillStyle = batch.style;
@@ -153,6 +145,10 @@ function strokeOutline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme
  * fringe fills, the grain (through `drawGrain` when given, else the pure drawPaperGrain), the inner
  * shading, the ripples, then the ink outline. The grain is drawn even when the map has no coastline.
  * Without a look (null or undefined) the drawing is exactly the three-argument one.
+ *
+ * Imported textures (A2) come as fills per area in `textures`, used only with a paper look: they take
+ * the place of the grain on their area (see drawPaperSurface). Without any fill the drawing is exactly
+ * the five-argument one.
  */
 export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme?: MapTheme): void;
 export function drawCoastline(
@@ -161,6 +157,7 @@ export function drawCoastline(
   theme: MapTheme | undefined,
   look: PaperLook | null | undefined,
   drawGrain?: () => void,
+  textures?: TextureFills | null,
 ): void;
 export function drawCoastline(
   ctx: CoastlineContext,
@@ -168,9 +165,10 @@ export function drawCoastline(
   theme?: MapTheme,
   look?: PaperLook | null,
   drawGrain?: () => void,
+  textures?: TextureFills | null,
 ): void {
   if (look) {
-    drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain);
+    drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain, textures);
     return;
   }
   const { contours, fillRings, fringe } = geometry;
@@ -196,6 +194,7 @@ function drawWithPaperLook(
   theme: MapTheme | undefined,
   look: PaperLook,
   drawGrain: (() => void) | undefined,
+  textures: TextureFills | null | undefined,
 ): void {
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
@@ -205,7 +204,8 @@ function drawWithPaperLook(
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
     fillGroup(ctx, geometry, inside, false);
-    if (drawGrain) drawGrain();
+    if (hasTextureFills(textures)) drawPaperSurface(ctx, geometry, look, drawGrain, textures);
+    else if (drawGrain) drawGrain();
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
     drawInnerShading(ctx, geometry, look);
     drawRipples(ctx, look);

@@ -3,6 +3,8 @@ import { LABEL_FONT_CATALOG } from './labels';
 import type { CompassLayout, FrameLayout } from './map-decorations';
 import type { PaperGrain } from './paper-look';
 import { drawPaperGrain, type PaperLookContext } from './paper-look-render';
+import type { TextureFill } from './texture-render';
+import { TEXTURE_OPACITY } from './textures';
 import { mapThemePalette } from './themes';
 
 /**
@@ -135,23 +137,31 @@ function bandPath(ctx: DecorationContext, layout: FrameLayout): void {
 /**
  * The margin paper: the band filled with the theme Land colour. In Parchment and Monochrome, with a
  * grain, the T2 grain is drawn clipped to the band (through grain.drawGrain when given). Coloured has
- * no grain. The interior is never touched.
+ * no grain. The interior is never touched. With a land texture (A2) in Parchment or Monochrome, the
+ * texture is drawn clipped to the band at TEXTURE_OPACITY instead of the grain.
  */
 export function drawFrameMargin(
   ctx: DecorationContext,
   layout: FrameLayout | null,
   theme: unknown,
   grain?: MarginGrain | null,
+  landTexture?: TextureFill | null,
 ): void {
   if (!layout) return;
   const paper = mapThemePalette(theme).terrainColors[TerrainCode.Land];
-  const grainy = (theme === 'parchment' || theme === 'monochrome') && !!grain && !!grain.grain;
+  const paperTheme = theme === 'parchment' || theme === 'monochrome';
+  const grainy = paperTheme && !!grain && !!grain.grain;
   ctx.save();
   try {
     ctx.fillStyle = paper;
     bandPath(ctx, layout);
     ctx.fill('evenodd');
-    if (grainy && grain && grain.grain) {
+    if (paperTheme && typeof landTexture === 'function') {
+      // A2: the land texture takes the place of the grain on the margin paper, at the texture blend.
+      ctx.clip('evenodd');
+      ctx.globalAlpha = TEXTURE_OPACITY;
+      landTexture();
+    } else if (grainy && grain && grain.grain) {
       ctx.clip('evenodd');
       if (grain.drawGrain) grain.drawGrain();
       else drawPaperGrain(ctx, grain.grain, layout.width, layout.height);

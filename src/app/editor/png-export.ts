@@ -12,8 +12,12 @@ import { drawPaths } from '../map/path-render';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
 import { isCustomSymbol } from '../map/symbols';
-import { projectTheme } from '../map/themes';
+import type { TextureFill, TextureFills } from '../map/texture-render';
+import { TEXTURE_AREAS, projectTexture, type TextureArea, type TextureDrawable } from '../map/textures';
+import { projectTheme, type MapTheme } from '../map/themes';
 import type { IconSource } from './icon-images';
+import type { TextureSource } from './texture-images';
+import { texturePatternFill } from './texture-patterns';
 
 const PAPER_FAILED = 'the paper texture could not be drawn';
 const FRAME_FAILED = 'the border frame could not be drawn';
@@ -58,12 +62,46 @@ async function loadUsedIcons(project: MapProject, icons: IconSource | undefined)
   return (id) => decoded.get(id) ?? null;
 }
 
+const textureFailed = (area: TextureArea): Error => new Error(`the ${area} texture could not be drawn`);
+
+type LoadedTextures = Partial<Record<TextureArea, TextureDrawable>>;
+
+/**
+ * Loads every texture of the project for a paper theme (A2), land then sea, settled together, so a
+ * later failure is never left unhandled. A missing source or a failed load rejects with the message
+ * of the first failing area. Null when the theme is Coloured or the project has no textures.
+ */
+async function loadTextures(project: MapProject, theme: MapTheme, source: TextureSource | undefined): Promise<LoadedTextures | null> {
+  if (theme !== 'parchment' && theme !== 'monochrome') return null;
+  const areas = TEXTURE_AREAS.filter((area) => projectTexture(project, area) !== undefined);
+  if (areas.length === 0) return null;
+  const loads = areas.map((area) => {
+    const texture = projectTexture(project, area);
+    if (!texture || !source) return Promise.reject(textureFailed(area));
+    try {
+      return Promise.resolve(source.load(texture, theme));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  });
+  const results = await Promise.allSettled(loads);
+  const loaded: LoadedTextures = {};
+  for (let i = 0; i < areas.length; i++) {
+    const result = results[i];
+    if (result.status === 'rejected' || !result.value) throw textureFailed(areas[i]);
+    loaded[areas[i]] = result.value;
+  }
+  return loaded;
+}
+
 /** Encodes the map, its coastline, its paths, its symbols and its labels as a PNG at 1 pixel per map unit. Every failure becomes a rejected promise. */
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
   /** The icon source loads the images of the used icons; it is needed only when a symbol is custom. */
-  async encode(project: MapProject, icons?: IconSource): Promise<Blob> {
+  async encode(project: MapProject, icons?: IconSource, textures?: TextureSource): Promise<Blob> {
     const lookup = project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
+    // A2: only Parchment and Monochrome draw textures, so only they decode and wait for them.
+    const loaded = await loadTextures(project, projectTheme(project), textures);
     const { width, height } = project;
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -95,6 +133,8 @@ export class PngEncoder {
       throw new Error('the coastline could not be drawn');
     }
     let look: PaperLook | null;
+    let landTexture: TextureFill | null = null;
+    let failedArea = null as TextureArea | null;
     try {
       look = buildPaperLook(project, theme);
     } catch {
@@ -108,6 +148,32 @@ export class PngEncoder {
       }
     } else {
       const paper = look;
+      // One repeating pattern per loaded texture, filling the map from its origin at 1 px per map unit.
+      const fills: { land?: TextureFill; sea?: TextureFill } = {};
+      if (loaded) {
+        for (const area of TEXTURE_AREAS) {
+          const drawable = loaded[area];
+          if (!drawable) continue;
+          let pattern: CanvasPattern | null;
+          try {
+            pattern = ctx.createPattern(drawable.image, 'repeat');
+          } catch {
+            pattern = null;
+          }
+          if (!pattern) throw textureFailed(area);
+          const fill = texturePatternFill(ctx, pattern, width, height);
+          fills[area] = (): void => {
+            try {
+              fill();
+            } catch (error) {
+              failedArea = area;
+              throw error;
+            }
+          };
+        }
+      }
+      landTexture = fills.land ?? null;
+      const textureFills: TextureFills | null = loaded ? fills : null;
       let grainFailed = false;
       const drawGrain = (): void => {
         try {
@@ -118,8 +184,10 @@ export class PngEncoder {
         }
       };
       try {
-        drawCoastline(ctx, geometry, theme, paper, drawGrain);
+        if (textureFills) drawCoastline(ctx, geometry, theme, paper, drawGrain, textureFills);
+        else drawCoastline(ctx, geometry, theme, paper, drawGrain);
       } catch {
+        if (failedArea) throw textureFailed(failedArea);
         throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
       }
     }
@@ -152,8 +220,10 @@ export class PngEncoder {
     }
     if (frame) {
       try {
-        drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
+        if (landTexture) drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null, landTexture);
+        else drawFrameMargin(ctx, frame, theme, look ? { grain: look.grain } : null);
       } catch {
+        if (failedArea) throw textureFailed(failedArea);
         throw new Error(FRAME_FAILED);
       }
     }
