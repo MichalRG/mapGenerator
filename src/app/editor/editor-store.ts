@@ -35,8 +35,16 @@ import {
   isExportScale,
   normalizeExportQuality,
   type ExportFormat,
-  type ExportScale,
 } from '../map/export-options';
+import {
+  DEFAULT_EXPORT_LAYOUT,
+  DEFAULT_EXPORT_TILE_SIZE,
+  isExportLayout,
+  isExportTileSize,
+  type ExportLayout,
+  type ExportTileSize,
+  type TiledExportScale,
+} from '../map/export-tile-choices';
 import { StrokeRecorder } from '../map/history';
 import { hitTestLabel } from '../map/label-geometry';
 import {
@@ -244,12 +252,13 @@ export interface ExportDialogState {
   /** The remembered choices, kept across Close, New and Open for the store's lifetime; not undo steps. */
   readonly exportFormat: Signal<ExportFormat>;
   readonly exportQuality: Signal<number>;
-  readonly exportScale: Signal<ExportScale>;
+  /** X2: 8 only after it was chosen in Tiles layout (a remembered 8 stands in Single image). */
+  readonly exportScale: Signal<TiledExportScale>;
   /** Accepts only 'png' or 'jpeg'. */
   setExportFormat(input: unknown): void;
   /** Commits through normalizeExportQuality(input, current). */
   setExportQuality(input: unknown): void;
-  /** Accepts only the numbers 1, 2 and 4. */
+  /** Accepts only the numbers 1, 2 and 4, and 8 while the layout is Tiles (X2). */
   setExportScale(input: unknown): void;
   /** True while either the Generate or the Export dialog is open. */
   readonly modalDialogOpen: Signal<boolean>;
@@ -264,6 +273,30 @@ export interface ExportRunState {
   beginExport(): boolean;
   /** Ends the running export with its final status. */
   finishExport(status: string): void;
+}
+
+/** The tiled export choices of the Export dialog (P1 EXPORT X2); remembered like the X1 choices, never saved. */
+export interface ExportTileChoice {
+  readonly exportLayout: Signal<ExportLayout>;
+  readonly exportTileSize: Signal<ExportTileSize>;
+  /** Accepts only 'single' and 'tiles'; a remembered 8x stays when the layout goes back to 'single'. */
+  setExportLayout(input: unknown): void;
+  /** Accepts only 2048 and 4096. */
+  setExportTileSize(input: unknown): void;
+}
+
+/** The run state of a tiled export (X2): progress and cancel, on top of ExportRunState. */
+export interface ExportTileRunState {
+  /** True while the running export is a tiled one. */
+  readonly exportTiled: Signal<boolean>;
+  /** True once Cancel was pressed for the running tiled export. */
+  readonly exportCancelRequested: Signal<boolean>;
+  /** Like beginExport, for a tiled export. */
+  beginTiledExport(): boolean;
+  /** 'Exporting tile k of N…', only while a tiled export runs and no cancel was requested. */
+  reportExportProgress(tile: number, count: number): void;
+  /** True only for a running tiled export not yet cancelled; the status becomes 'Cancelling…'. */
+  requestExportCancel(): boolean;
 }
 
 /** The Generate dialog state of EditorStore (S5b). */
@@ -513,7 +546,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
-    LayerOrdering, ExportDialogState, ExportRunState
+    LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -763,10 +796,18 @@ export class EditorStore
   readonly exportFormat = this.exportFormatState.asReadonly();
   private readonly exportQualityState = signal(DEFAULT_EXPORT_QUALITY);
   readonly exportQuality = this.exportQualityState.asReadonly();
-  private readonly exportScaleState = signal<ExportScale>(DEFAULT_EXPORT_SCALE);
+  private readonly exportScaleState = signal<TiledExportScale>(DEFAULT_EXPORT_SCALE);
   readonly exportScale = this.exportScaleState.asReadonly();
+  private readonly exportLayoutState = signal<ExportLayout>(DEFAULT_EXPORT_LAYOUT);
+  readonly exportLayout = this.exportLayoutState.asReadonly();
+  private readonly exportTileSizeState = signal<ExportTileSize>(DEFAULT_EXPORT_TILE_SIZE);
+  readonly exportTileSize = this.exportTileSizeState.asReadonly();
   private readonly exportingState = signal(false);
   readonly exporting = this.exportingState.asReadonly();
+  private readonly exportTiledState = signal(false);
+  readonly exportTiled = this.exportTiledState.asReadonly();
+  private readonly exportCancelRequestedState = signal(false);
+  readonly exportCancelRequested = this.exportCancelRequestedState.asReadonly();
   private readonly exportStatusState = signal('');
   readonly exportStatus = this.exportStatusState.asReadonly();
   private readonly generationStyleState = signal<LandmassStyle>(DEFAULT_LANDMASS_STYLE);
@@ -1546,6 +1587,34 @@ export class EditorStore
 
   setExportScale(input: unknown): void {
     if (isExportScale(input)) this.exportScaleState.set(input);
+    else if (input === 8 && this.exportLayoutState() === 'tiles') this.exportScaleState.set(8);
+  }
+
+  setExportLayout(input: unknown): void {
+    if (isExportLayout(input)) this.exportLayoutState.set(input);
+  }
+
+  setExportTileSize(input: unknown): void {
+    if (isExportTileSize(input)) this.exportTileSizeState.set(input);
+  }
+
+  beginTiledExport(): boolean {
+    if (!this.beginExport()) return false;
+    this.exportTiledState.set(true);
+    this.exportCancelRequestedState.set(false);
+    return true;
+  }
+
+  reportExportProgress(tile: number, count: number): void {
+    if (!this.exportingState() || !this.exportTiledState() || this.exportCancelRequestedState()) return;
+    this.exportStatusState.set(`Exporting tile ${tile} of ${count}…`);
+  }
+
+  requestExportCancel(): boolean {
+    if (!this.exportingState() || !this.exportTiledState() || this.exportCancelRequestedState()) return false;
+    this.exportCancelRequestedState.set(true);
+    this.exportStatusState.set('Cancelling…');
+    return true;
   }
 
   beginExport(): boolean {
@@ -1557,6 +1626,8 @@ export class EditorStore
 
   finishExport(status: string): void {
     this.exportingState.set(false);
+    this.exportTiledState.set(false);
+    this.exportCancelRequestedState.set(false);
     this.exportStatusState.set(String(status));
   }
 
