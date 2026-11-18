@@ -114,3 +114,14 @@ export function toolLayer(tool: ToolDef): MapLayer | null {
       return null;
   }
 }
+
+/**
+ * The layers whose lock can block a tool (P1 LAYERS L2), for the status-line lock notes: symbol, path
+ * and label tools give their layer; biome tools give Land; the Land, Water and Sea terrain tools give
+ * Land and then Water, because either lock can block them; Pan gives none.
+ */
+export function toolLockLayers(tool: ToolDef): MapLayer[] {
+  if (tool.group === 'terrain') return ['land', 'water'];
+  const layer = toolLayer(tool);
+  return layer === null ? [] : [layer];
+}

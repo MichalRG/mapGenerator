@@ -60,9 +60,17 @@ import {
   isMapLayer,
   mapLayerEntry,
   projectHiddenLayers,
+  projectLockedLayers,
   setProjectLayerHidden,
+  setProjectLayerLocked,
   type MapLayer,
 } from '../map/layers';
+import {
+  generationBlockingLayers,
+  generationLockedMessage,
+  isCellPaintAllowed,
+  terrainLocks,
+} from '../map/layer-locks';
 import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import {
@@ -115,7 +123,7 @@ import type { GenerationClient } from './generation-client';
 import { checkGenerationResult, type CheckedGenerationResult } from './generation-result';
 import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
-import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, type ToolDef, type ToolId } from './tools';
+import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, toolLockLayers, type ToolDef, type ToolId } from './tools';
 
 /** A Select symbol drag: the symbol index, the press point and the symbol centre at the press. */
 interface SymbolDrag {
@@ -201,7 +209,7 @@ export interface LabelCurveEditing {
 }
 
 /** How a generateMap call ended. */
-export type GenerationOutcome = 'applied' | 'invalid' | 'busy' | 'failed' | 'stale';
+export type GenerationOutcome = 'applied' | 'invalid' | 'busy' | 'failed' | 'stale' | 'locked';
 
 /** The landmass generation members of EditorStore (S5a2; the S5b Generate dialog binds to them). */
 export interface MapGeneration {
@@ -360,6 +368,34 @@ export interface LayerVisibility {
   readonly layersChanged: Observable<void>;
 }
 
+/**
+ * Layer locks of the current project (P1 LAYERS L2): the Layers list's lock toggles. A toggle is not an
+ * undo step. While a layer is locked, its items cannot be placed, selected, dragged, erased, deleted or
+ * edited, terrain and biome brushes leave the cells of a locked area alone, and Generate is blocked
+ * while it would change a locked layer ('locked'). Undo, redo, New and Open ignore locks.
+ */
+export interface LayerLocking {
+  /** The locked layers of the current project, in the canonical order; New gives [] and Open the file's. */
+  readonly lockedLayers: Signal<readonly MapLayer[]>;
+  /** True only for a known layer id that is locked. Never throws. */
+  isLayerLocked(layer: unknown): boolean;
+  /**
+   * Accepts only a known layer id and a boolean that differs from the current state. Locking first ends
+   * that kind's interactions: a symbol, path or label drag like a release and its selection; an open
+   * path draft like finishPath; an open terrain stroke (Land or Water) like endStroke. Then it updates
+   * the project settings and the signal, emits locksChanged once and returns true. Any other input
+   * returns false without change. Never throws.
+   */
+  setLayerLocked(layer: unknown, locked: unknown): boolean;
+  /** Emits after an accepted setLayerLocked, once the state reflects it. New and Open emit only projectReplaced. */
+  readonly locksChanged: Observable<void>;
+  /**
+   * The locked layers that would block a dialog generation with these options and keep choice, in the
+   * canonical order; [] for invalid options. Lets the Generate dialog skip its confirmation.
+   */
+  generationLockedLayers(options: unknown, keepExisting?: boolean): readonly MapLayer[];
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -414,7 +450,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
-    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility
+    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -496,6 +532,51 @@ export class EditorStore
     this.hiddenLayersState.set(projectHiddenLayers(this.project));
     this.layersSubject.next();
     return true;
+  }
+
+  // Mirrors projectLockedLayers(project), because settings is mutated in place by setLayerLocked.
+  private readonly lockedLayersState = signal<readonly MapLayer[]>(projectLockedLayers(this.projectState()));
+  readonly lockedLayers: Signal<readonly MapLayer[]> = this.lockedLayersState.asReadonly();
+  private readonly locksSubject = new Subject<void>();
+  readonly locksChanged: Observable<void> = this.locksSubject.asObservable();
+
+  isLayerLocked(layer: unknown): boolean {
+    return isMapLayer(layer) && this.lockedLayersState().includes(layer);
+  }
+
+  setLayerLocked(layer: unknown, locked: unknown): boolean {
+    if (!isMapLayer(layer) || typeof locked !== 'boolean') return false;
+    if (locked === this.isLayerLocked(layer)) return false;
+    // Not an undo step: only what locking ends (a drag, a path draft, a stroke) can add its own step.
+    if (locked) {
+      if (layer === 'symbols') {
+        this.endSymbolDrag();
+        this.setSelection(-1);
+      } else if (layer === 'paths') {
+        this.endPathDrag();
+        this.setPathSelection(-1);
+        // Finished like Enter, so a later undo, redo or generation never commits it onto the locked layer.
+        if (this.draftPath()) this.finishPath();
+      } else if (layer === 'labels') {
+        this.endLabelDrag();
+        this.setLabelSelection(-1);
+      } else {
+        this.endStroke();
+      }
+    }
+    setProjectLayerLocked(this.project, layer, locked);
+    this.lockedLayersState.set(projectLockedLayers(this.project));
+    this.locksSubject.next();
+    return true;
+  }
+
+  generationLockedLayers(options: unknown, keepExisting?: boolean): readonly MapLayer[] {
+    const validated = validateGenerationOptions(options);
+    if (!validated.ok) return [];
+    return generationBlockingLayers(this.lockedLayersState(), {
+      decorate: validated.options.decorate,
+      clearItems: keepExisting === false,
+    });
   }
 
   private recorder: StrokeRecorder | null = null;
@@ -634,12 +715,22 @@ export class EditorStore
   readonly canUndo = this.canUndoState.asReadonly();
   readonly canRedo = this.canRedoState.asReadonly();
 
-  /** The status text, followed by ' · <Layer> layer hidden' while the active tool's layer is hidden (L1). */
+  /**
+   * The status text, followed by ' · <Layer> layer hidden' while the active tool's layer is hidden (L1),
+   * then one ' · <Layer> layer locked' per locked layer that can block the active tool (L2).
+   */
   readonly statusText = computed(() => {
-    const base = this.baseStatusText();
-    const layer = toolLayer(this.activeTool());
-    if (layer === null || !this.hiddenLayersState().includes(layer)) return base;
-    return `${base} · ${mapLayerEntry(layer)?.label ?? layer} layer hidden`;
+    const tool = this.activeTool();
+    let text = this.baseStatusText();
+    const layer = toolLayer(tool);
+    if (layer !== null && this.hiddenLayersState().includes(layer)) {
+      text += ` · ${mapLayerEntry(layer)?.label ?? layer} layer hidden`;
+    }
+    const locked = this.lockedLayersState();
+    for (const id of toolLockLayers(tool)) {
+      if (locked.includes(id)) text += ` · ${mapLayerEntry(id)?.label ?? id} layer locked`;
+    }
+    return text;
   });
 
   private readonly baseStatusText = computed(() => {
@@ -684,7 +775,7 @@ export class EditorStore
 
   /** Add label: appends one label with the current text and style, centred at a point inside the map. */
   placeLabel(p: Point): void {
-    if (this.activeToolId() !== 'add-label' || !isFinitePoint(p)) return;
+    if (this.activeToolId() !== 'add-label' || !isFinitePoint(p) || this.isLayerLocked('labels')) return;
     if (!isInsideMap(this.project, p)) return;
     const text = normalizeLabelText(this.labelText());
     if (text === null) {
@@ -711,8 +802,8 @@ export class EditorStore
   /** Select label: selects the topmost label under the point (or none), loads its style and starts a drag. */
   selectLabelAt(p: Point): void {
     if (this.activeToolId() !== 'select-label' || !isFinitePoint(p)) return;
-    // Items of a hidden layer are not hit-tested (L1).
-    if (this.isLayerHidden('labels')) return;
+    // Items of a hidden (L1) or locked (L2) layer are not hit-tested.
+    if (this.isLayerHidden('labels') || this.isLayerLocked('labels')) return;
     this.endLabelDrag();
     const index = hitTestLabel(this.project.labels, p, this.viewScale());
     this.setLabelSelection(index);
@@ -734,7 +825,7 @@ export class EditorStore
   /** Moves the dragged label to its press-time anchor plus the pointer delta, clamped to the map. */
   dragLabel(p: Point): void {
     const drag = this.labelDrag;
-    if (!drag || !isFinitePoint(p)) return;
+    if (!drag || !isFinitePoint(p) || this.isLayerLocked('labels')) return;
     const label = this.project.labels[drag.index];
     if (!label) return;
     const next = clampToMap(this.project, {
@@ -761,6 +852,7 @@ export class EditorStore
   /** Erase label: removes the topmost label under the point as one undo entry. */
   eraseLabelAt(p: Point): void {
     if (this.activeToolId() !== 'erase-label' || !isFinitePoint(p) || this.isLayerHidden('labels')) return;
+    if (this.isLayerLocked('labels')) return;
     const index = hitTestLabel(this.project.labels, p, this.viewScale());
     if (index < 0) return;
     this.removeLabel(index);
@@ -768,7 +860,9 @@ export class EditorStore
 
   /** Deletes the selected label while Select label is active. Returns whether it deleted one. */
   deleteSelectedLabel(): boolean {
-    if (this.activeToolId() !== 'select-label' || this.isLayerHidden('labels')) return false;
+    if (this.activeToolId() !== 'select-label' || this.isLayerHidden('labels') || this.isLayerLocked('labels')) {
+      return false;
+    }
     const index = this.selectedLabelIndex();
     if (!this.project.labels[index]) return false;
     this.endLabelDrag();
@@ -861,9 +955,9 @@ export class EditorStore
     };
   }
 
-  /** The selected label while Select label is active, or null. */
+  /** The selected label while Select label is active and Labels is not locked, or null. */
   private selectedLabelForEdit(): PlacedLabel | null {
-    if (this.activeToolId() !== 'select-label') return null;
+    if (this.activeToolId() !== 'select-label' || this.isLayerLocked('labels')) return null;
     return this.project.labels[this.selectedLabelIndex()] ?? null;
   }
 
@@ -892,7 +986,7 @@ export class EditorStore
 
   /** Draw path: appends a point inside the map to the draft, starting one if needed. */
   addPathPoint(p: Point): void {
-    if (this.activeToolId() !== 'draw-path' || !isFinitePoint(p)) return;
+    if (this.activeToolId() !== 'draw-path' || !isFinitePoint(p) || this.isLayerLocked('paths')) return;
     if (!isInsideMap(this.project, p)) return;
     const draft = this.draftPath();
     const point = { x: p.x, y: p.y };
@@ -915,7 +1009,8 @@ export class EditorStore
     if (!draft) return false;
     this.draftPathState.set(null);
     const paths = this.project.paths;
-    if (draft.length >= MIN_PATH_POINTS && paths.length < MAX_PATHS) {
+    // Locking Paths finishes the draft first, so a draft left here while locked is dropped.
+    if (draft.length >= MIN_PATH_POINTS && paths.length < MAX_PATHS && !this.isLayerLocked('paths')) {
       const path: PlacedPath = {
         kind: this.activePathKind(),
         width: this.pathWidth(),
@@ -940,8 +1035,8 @@ export class EditorStore
   /** Select path: drags a handle of the selected path, or selects the topmost path under the point. */
   selectPathAt(p: Point): void {
     if (this.activeToolId() !== 'select-path' || !isFinitePoint(p)) return;
-    // Items of a hidden layer are not hit-tested, handles included (L1).
-    if (this.isLayerHidden('paths')) return;
+    // Items of a hidden (L1) or locked (L2) layer are not hit-tested, handles included.
+    if (this.isLayerHidden('paths') || this.isLayerLocked('paths')) return;
     this.endPathDrag();
     const scale = this.viewScale();
     const start = { x: p.x, y: p.y };
@@ -967,7 +1062,7 @@ export class EditorStore
   /** Moves the dragged control point or the whole path by the pointer delta, kept inside the map. */
   dragPath(p: Point): void {
     const drag = this.pathDrag;
-    if (!drag || !isFinitePoint(p)) return;
+    if (!drag || !isFinitePoint(p) || this.isLayerLocked('paths')) return;
     const path = this.project.paths[drag.index];
     if (!path) return;
     const dx = p.x - drag.start.x;
@@ -1001,6 +1096,7 @@ export class EditorStore
   /** Erase path: removes the topmost path under the point as one undo entry. */
   erasePathAt(p: Point): void {
     if (this.activeToolId() !== 'erase-path' || !isFinitePoint(p) || this.isLayerHidden('paths')) return;
+    if (this.isLayerLocked('paths')) return;
     const index = hitTestPath(this.project.paths, p, this.viewScale());
     if (index < 0) return;
     this.removePath(index);
@@ -1008,7 +1104,7 @@ export class EditorStore
 
   /** Deletes the selected path while Select path is active. Returns whether it deleted one. */
   deleteSelectedPath(): boolean {
-    if (this.activeToolId() !== 'select-path' || this.isLayerHidden('paths')) return false;
+    if (this.activeToolId() !== 'select-path' || this.isLayerHidden('paths') || this.isLayerLocked('paths')) return false;
     const index = this.selectedPathIndex();
     if (!this.project.paths[index]) return false;
     this.endPathDrag();
@@ -1042,7 +1138,7 @@ export class EditorStore
       if (defaultChanged && this.draftPath()) this.pathsSubject.next();
       return;
     }
-    if (tool !== 'select-path') return;
+    if (tool !== 'select-path' || this.isLayerLocked('paths')) return;
     const index = this.selectedPathIndex();
     const path = this.project.paths[index];
     if (!path) return;
@@ -1139,7 +1235,7 @@ export class EditorStore
   /** Place symbol: appends one symbol of the active kind and scale at a point inside the map. */
   placeSymbol(p: Point): void {
     // isInsideMap also rejects non-finite coordinates; only a missing point needs a separate guard.
-    if (this.activeToolId() !== 'place-symbol' || !p) return;
+    if (this.activeToolId() !== 'place-symbol' || !p || this.isLayerLocked('symbols')) return;
     const symbols = this.project.symbols;
     if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
     const iconId = this.activeIconId();
@@ -1156,8 +1252,8 @@ export class EditorStore
   /** Select symbol: selects the topmost symbol under the point (or none) and starts a drag on a hit. */
   selectSymbolAt(p: Point): void {
     if (this.activeToolId() !== 'select-symbol' || !isFinitePoint(p)) return;
-    // Items of a hidden layer are not hit-tested (L1).
-    if (this.isLayerHidden('symbols')) return;
+    // Items of a hidden (L1) or locked (L2) layer are not hit-tested.
+    if (this.isLayerHidden('symbols') || this.isLayerLocked('symbols')) return;
     this.endSymbolDrag();
     const index = hitTestSymbol(this.project.symbols, p);
     this.setSelection(index);
@@ -1170,7 +1266,7 @@ export class EditorStore
   /** Moves the dragged symbol to its press-time centre plus the pointer delta, clamped to the map. */
   dragSymbol(p: Point): void {
     const drag = this.symbolDrag;
-    if (!drag || !isFinitePoint(p)) return;
+    if (!drag || !isFinitePoint(p) || this.isLayerLocked('symbols')) return;
     const symbol = this.project.symbols[drag.index];
     if (!symbol) return;
     const next = clampToMap(this.project, {
@@ -1201,6 +1297,7 @@ export class EditorStore
   /** Erase symbol: removes the topmost symbol under the point as one undo entry. */
   eraseSymbolAt(p: Point): void {
     if (this.activeToolId() !== 'erase-symbol' || !isFinitePoint(p) || this.isLayerHidden('symbols')) return;
+    if (this.isLayerLocked('symbols')) return;
     const index = hitTestSymbol(this.project.symbols, p);
     if (index < 0) return;
     this.removeSymbol(index);
@@ -1208,7 +1305,12 @@ export class EditorStore
 
   /** Deletes the selected symbol while Select symbol is active. Returns whether it deleted one. */
   deleteSelectedSymbol(): boolean {
-    if (this.activeToolId() !== 'select-symbol' || this.selectedSymbolIndex() < 0 || this.isLayerHidden('symbols')) {
+    if (
+      this.activeToolId() !== 'select-symbol' ||
+      this.selectedSymbolIndex() < 0 ||
+      this.isLayerHidden('symbols') ||
+      this.isLayerLocked('symbols')
+    ) {
       return false;
     }
     this.endSymbolDrag();
@@ -1363,6 +1465,13 @@ export class EditorStore
       this.generationMessageState.set('Map not generated: ' + validated.reason);
       return Promise.resolve('invalid');
     }
+    const decorate = validated.options.decorate;
+    const blocking = generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems });
+    if (blocking.length > 0) {
+      // Nothing is requested; the project, the history and the dialog markers stay as they are.
+      this.generationMessageState.set(generationLockedMessage(blocking));
+      return Promise.resolve('locked');
+    }
     const token = {};
     const project = this.project;
     this.pendingGeneration = token;
@@ -1382,7 +1491,7 @@ export class EditorStore
     }
     return request
       .then(
-        (result) => this.finishGeneration(token, project, result, fromDialog, clearItems),
+        (result) => this.finishGeneration(token, project, result, fromDialog, clearItems, decorate),
         () => this.failGeneration(token, project),
       )
       .catch(() => this.failGeneration(token, project));
@@ -1407,8 +1516,17 @@ export class EditorStore
     result: unknown,
     fromDialog: boolean,
     clearItems: boolean,
+    decorate: boolean,
   ): GenerationOutcome {
     if (!this.isCurrentGeneration(token, project)) return 'stale';
+    // A lock set while the request was pending discards its result (L2).
+    const blocking = generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems });
+    if (blocking.length > 0) {
+      this.pendingGeneration = null;
+      this.generatingState.set(false);
+      this.generationMessageState.set(generationLockedMessage(blocking));
+      return 'locked';
+    }
     const checked = checkGenerationResult(result, project);
     this.pendingGeneration = null;
     this.generatingState.set(false);
@@ -1544,6 +1662,8 @@ export class EditorStore
     this.compassRoseState.set(projectCompassRose(project));
     // The layer visibility follows the new project silently (L1); projectReplaced tells the canvas.
     this.hiddenLayersState.set(projectHiddenLayers(project));
+    // The locks follow the new project silently too (L2).
+    this.lockedLayersState.set(projectLockedLayers(project));
     this.history = new ProjectHistory();
     this.syncHistory();
     this.setPointer(null);
@@ -1554,7 +1674,19 @@ export class EditorStore
   private paintSegment(from: Point, to: Point): void {
     if (!this.recorder || !this.strokeBrush) return;
     const indices = rasterizeSegment(this.project, from, to, this.strokeRadius);
-    this.emit(this.recorder.paint(this.strokeBrush, indices));
+    const locks = terrainLocks(this.lockedLayersState());
+    if (!locks.land && !locks.water) {
+      this.emit(this.recorder.paint(this.strokeBrush, indices));
+      return;
+    }
+    // L2: skip every cell whose current or resulting area is locked, so the patch records only real changes.
+    const { terrain, biome } = this.project;
+    const brush = this.strokeBrush;
+    const allowed: number[] = [];
+    for (const idx of indices) {
+      if (idx >= 0 && idx < terrain.length && isCellPaintAllowed(brush, terrain[idx], biome[idx], locks)) allowed.push(idx);
+    }
+    this.emit(this.recorder.paint(brush, allowed));
   }
 
   private emit(rect: CellRect | null): void {
