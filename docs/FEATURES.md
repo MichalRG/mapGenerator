@@ -31,8 +31,10 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   in the menu bar and rendered only while it is open.
 - **Export map dialog** (X1): a small modal window over the whole editor, opened with **Export…** in the
   menu bar and rendered only while it is open (a lazy chunk). Only one of the two dialogs is open at a time.
+  X2 adds **Layout** (Single image or Tiles), **Tile size**, an **8x** scale in Tiles and **Cancel** during a
+  tiled export.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -120,7 +122,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Layers list (L1) | **Layers** list (`section[aria-label="Layers"]` with the visible heading **Layers**) at the top of the left column, above the Tools strip and outside it, rendered by the Toolbar between the menu bar and the Tools strip (so it also comes first in tab order). One row per layer from top to bottom: **Labels**, **Symbols**, **Paths**, **Land**, **Water**. Each row has an eye button (a plain `button type="button"`, no `aria-pressed`, no checkbox) whose accessible name and tooltip say what a click does: **Hide Symbols** while shown, **Show Symbols** while hidden. The state is not shown by colour alone: the glyph changes from an open eye to a struck-through eye, and the row name is struck through and dimmed. All layers are visible on New and in files without hidden layers. A toggle is **not** an undo step (like the theme): undo and redo never change visibility, and a toggle never clears the redo stack. The menu bar is unchanged. See *Layers (L1)* below for what each layer holds and the rules | `src/app/editor/layer-list/` (`LayerList`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/map-editor/map-editor.scss` (the `layers` grid row), `src/app/map/layers.ts`, `src/app/editor/editor-store.ts` (`LayerVisibility`: `hiddenLayers`, `isLayerHidden`, `setLayerVisible`, `layersChanged`), `src/app/editor/tools.ts` (`toolLayer`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts`, `src/app/map/raster-renderer.ts`, `src/app/map/coastline-render.ts` (`drawVisibleCoastline`), `src/app/map/project-file.ts` |
 | Layer locks (L2) | A padlock button (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` SVG glyph) at the end of every Layers-list row, after the eye button. Its accessible name and tooltip say what a click does: **Lock Symbols** while unlocked, **Unlock Symbols** while locked; the glyph changes from an open to a closed padlock, so the state is not shown by colour alone. All layers are unlocked on New and in files without locks. A lock blocks every edit of its layer (see *Layer locks (L2)* below), Generate when it would change a locked layer, and adds a ` · <Layer> layer locked` status note. Locked items draw exactly as before, on the canvas and in Export PNG. Lock and visibility are independent. A toggle is **not** an undo step | `src/app/editor/layer-list/` (`LayerList.isLocked`, `toggleLock`), `src/app/map/layers.ts` (`projectLockedLayers`, `isProjectLayerLocked`, `setProjectLayerLocked`), `src/app/map/layer-locks.ts`, `src/app/editor/editor-store.ts` (`LayerLocking`: `lockedLayers`, `isLayerLocked`, `setLayerLocked`, `locksChanged`, `generationLockedLayers`; the gates; `paintSegment`; `runGeneration`), `src/app/editor/tools.ts` (`toolLockLayers`), `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/map/project-file.ts` |
 | Layer order (L3) | Two buttons (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` chevron SVG) in each of the **Labels**, **Symbols** and **Paths** rows of the Layers list, between the name and the padlock: **Move <Layer> up** and **Move <Layer> down** (accessible name and tooltip). The rows show the item layers in the chosen order, then **Land** and **Water**, which never move and have no move buttons. The top row's *up* and the bottom item row's *down* are natively `disabled`. After a move the focus stays on the pressed button, or moves to the row's other move button when the pressed one became disabled. The top row is drawn last (in front) on the canvas and in Export PNG; see *Layer order (L3)* below. The default order Labels, Symbols, Paths is the pre-L3 look. A move is **not** an undo step, ends nothing (drags, drafts, strokes, selections, tool and status stay) and leaves hit-testing alone; hidden and locked states move with their layer, and hidden or locked layers can be moved | `src/app/editor/layer-list/` (`LayerList.rows`, `move`), `src/app/map/layer-order.ts`, `src/app/editor/editor-store.ts` (`LayerOrdering`: `layerOrder`, `moveLayer`, `layerOrderChanged`), `src/app/editor/map-canvas/map-canvas.ts` (`applyLayerOrder`), `src/app/editor/png-export.ts`, `src/app/map/project-file.ts` |
-| Export dialog (X1) | **Export…** button (`button type="button"`, no `aria-pressed`) in the menu bar directly after **Export PNG** and before **Generate…**; always enabled, also while a generation runs. Opens the modal **Export map** dialog with **Format** (PNG or JPEG radios), **Quality** (slider plus number box, JPEG only), **Scale** (1x, 2x or 4x radios) with the output size, **Export**, **Close** and a status line. The choices are remembered while the editor is open and never saved; see *Export dialog (X1)* below. **Export PNG** keeps its one-click 1x PNG behaviour | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onExportClosed`), `src/app/editor/export-dialog/` (`ExportDialog`), `src/app/editor/map-image-export.ts` (`MapImageExporter`), `src/app/editor/png-export.ts` (`encode` 4th argument), `src/app/map/export-options.ts`, `src/app/editor/editor-store.ts` (`ExportDialogState`, `ExportRunState`, `modalDialogOpen`), `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-canvas/map-canvas.ts` |
+| Export dialog (X1) | **Export…** button (`button type="button"`, no `aria-pressed`) in the menu bar directly after **Export PNG** and before **Generate…**; always enabled, also while a generation runs. Opens the modal **Export map** dialog with **Format** (PNG or JPEG radios), **Quality** (slider plus number box, JPEG only), **Scale** (1x, 2x or 4x radios) with the output size, **Export**, **Close** and a status line. The choices are remembered while the editor is open and never saved; see *Export dialog (X1)* below. X2 adds **Layout** (**Single image** or **Tiles** radios), **Tile size** (2048 px or 4096 px, Tiles only), **8x** (Tiles only), the grid line and **Cancel**; see *Export dialog: tiles (X2)* below. **Export PNG** keeps its one-click 1x PNG behaviour | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onExportClosed`), `src/app/editor/export-dialog/` (`ExportDialog`), `src/app/editor/map-image-export.ts` (`MapImageExporter`), `src/app/editor/png-export.ts` (`encode` 4th argument), `src/app/map/export-options.ts`, `src/app/editor/editor-store.ts` (`ExportDialogState`, `ExportRunState`, `modalDialogOpen`; X2 `ExportTileChoice`, `ExportTileRunState`), `src/app/editor/tile-encoder.ts`, `src/app/map/export-tiles.ts`, `src/app/map/zip-store.ts` (X2), `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-canvas/map-canvas.ts` |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -214,7 +216,11 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/layer-locks.ts` (L2) | Pure lock rules: `TerrainLocks`, `terrainLocks(locked)`, `isCellPaintAllowed(brush, terrain, biome, locks)` (false when the cell's current or resulting area is locked; Land cells are the `land` area, Water and Sea cells the `water` area), `generationBlockingLayers(locked, {decorate, clearItems})` and `generationLockedMessage(blocking)`. `layers.ts` also has the lock helpers `projectLockedLayers`, `isProjectLayerLocked` and `setProjectLayerLocked` (a fresh canonical array; the key is deleted when nothing is locked) | implemented, activated (L2) |
 | `src/app/map/layer-order.ts` (L3) | The item-layer order: `ITEM_LAYERS`, `ItemLayer`, `LayerOrder`, `LayerMoveDirection`, `DEFAULT_LAYER_ORDER` (frozen `labels`, `symbols`, `paths`, top first), `isItemLayer`, `isLayerOrder`, the own-property settings helpers `projectLayerOrder` (a fresh copy; missing, inherited or malformed gives the default) and `setProjectLayerOrder` (stores a copy, deletes the key for the default, ignores invalid input), `moveLayerInOrder(order, layer, direction)` (a fresh swapped copy, or null for any no-op or invalid input), `layerListOrder(order)` (the item order, then `land`, `water`) and `ItemDrawStep` / `itemDrawSteps(order)`, the one bottom-to-top drawing sequence shared by the canvas and Export PNG. Pure specs for the L2 rules were added in L3: `src/app/map/layer-locks.spec.ts` and `src/app/editor/tools-locks.spec.ts` | implemented, activated (L3) |
 | `src/app/map/export-options.ts` (X1) | Pure export rules: `EXPORT_FORMATS` (`png`, `jpeg`), `EXPORT_SCALES` (1, 2, 4), `isExportFormat`, `isExportScale`, `MIN/MAX/DEFAULT_EXPORT_QUALITY` 0.5/1/0.9, `EXPORT_QUALITY_STEP` 0.05, `normalizeExportQuality(input, previous)`, `MAX_EXPORT_SIDE` 16384, `MAX_EXPORT_PIXELS` 100000000, `exportSize(width, height, scale)` (the size or a refusal reason; never throws), `formatExportSize`, `ExportImageOptions` and `exportFileName(name, format, scale)`. | implemented, activated (X1) |
-| `src/app/editor/map-image-export.ts` (X1, editor layer) | `MapImageExporter.run(store)`: one export from the dialog (begin, one macrotask, `PngEncoder.encode` with the options, one download, the final status in the store); never rejects. Imported only by the Export dialog, so it is in the lazy chunk. | implemented, activated (X1) |
+| `src/app/editor/map-image-export.ts` (X1, editor layer) | `MapImageExporter.run(store)`: one export from the dialog (begin, one macrotask, `PngEncoder.encode` with the options, one download, the final status in the store); never rejects. Imported only by the Export dialog, so it is in the lazy chunk. X2: with Layout Tiles it runs the tiled export instead (progress, yields, cancel, per-tile failures, one ZIP download). | implemented, activated (X1, X2) |
+| `src/app/map/export-tile-choices.ts` (X2) | The tiled choices the store needs: `EXPORT_LAYOUTS` (`single`, `tiles`), `DEFAULT_EXPORT_LAYOUT`, `isExportLayout`, `TILED_EXPORT_SCALES` (1, 2, 4, 8), `isTiledExportScale`, `EXPORT_TILE_SIZES` (2048, 4096), `DEFAULT_EXPORT_TILE_SIZE` 4096, `isExportTileSize`, `MAX_TILED_EXPORT_PIXELS` 1073741824, `MAX_EXPORT_TILES` 256, `MAX_TILE_ARCHIVE_BYTES` 2147483648. Kept apart so the grid code stays out of the initial bundle. | implemented, activated (X2) |
+| `src/app/map/export-tiles.ts` (X2) | Re-exports the choices above and adds `ExportTile`, `TileGridResult`, `tileGrid(mapWidth, mapHeight, scale, tileSize)` (row-major tiles, edge remainders, pixel cap then tile count; never throws), `singleScaleRefusal`, `formatTileGrid`, `formatTileCount`, `tileFileName`, `tileArchiveName`, `TILE_MANIFEST_NAME` and `tileManifest`. Imported by the store only through `export-tile-choices.ts`. | implemented, activated (X2) |
+| `src/app/map/zip-store.ts` (X2) | Pure store-only ZIP writer: `crc32(bytes, previous)` (IEEE), `dosDateTime(date)`, `StoreZipWriter(date)` with `add(name, crc, size)` (local header bytes), `projectedSize()`, `finish()` (central directory and end record) and `entryCount`. It never holds entry data. | implemented, activated (X2) |
+| `src/app/editor/tile-encoder.ts` (X2, editor layer) | `TileEncoder.prepareSnapshot(project, icons, textures, {format, scale, quality, tileSize})`: takes the snapshot the runner made at the press (MapImageExporter copies the project once with snapshotProject), tiled caps re-checked before any load or canvas, icons and textures loaded once, the raster rendered once on a map-size scratch canvas, the coastline and paper look built once; returns a job with `grid`, `encodeTile(tile)` (one canvas of exactly the tile size, released afterwards) and `release()`. Shares `snapshotProject`, `loadUsedIcons`, `loadTextures`, `renderRasterScratch`, `buildMapLayers`, `drawMapLayers` and `encodeCanvas` with `png-export.ts`. Lazy chunk only. | implemented, activated (X2) |
 
 Key constants:
 
@@ -764,7 +770,7 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
 - **Large exports**: drawing and encoding run on the main thread, so a 4x export of a 2048 map (8192 × 8192,
   a 256 MiB canvas plus a 16 MiB scratch canvas) freezes the editor for its duration. A worker with
   OffscreenCanvas is later work if needed.
-- **Not in X1**: tiled export (X2), SVG export (X3), print sizes, DPI metadata and other formats.
+- **Not in X1 or X2**: SVG export (X3), print sizes, DPI metadata and other formats.
 
 ## Manual browser check for the Export dialog (X1)
 
@@ -778,6 +784,74 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
 4. Choose **4x**: the dialog shows `Output size: 8192 × 8192 px`. Screenshot.
 5. Press **Escape** (the focus returns to **Export…**), then click **Export PNG**: `untitled-map.png`
    downloads at 2048 × 2048 and no dialog opens.
+
+## Export dialog: tiles (X2)
+
+- **Controls**: after the Scale group and its `Output size` line, the **Layout** group has the native radios
+  **Single image** (default) and **Tiles**. With Tiles chosen, the **Tile size** group (**2048 px**,
+  **4096 px**, default 4096) follows, then the grid line, for example `2 × 2 tiles of 4096 px` or
+  `1 × 1 tile of 4096 px`, and the Scale group also offers **8x**. All are disabled while an export runs.
+  There is still no checkbox in the dialog. Layout and Tile size are remembered like the X1 choices
+  (across Close, New and Open), are not undo steps and are never saved in project files.
+- **Single image** is the X1 export, unchanged. A remembered 8x (chosen in Tiles) stays chosen when the
+  layout goes back to Single image; the status line then reads `8x is available only for tiles` and
+  Export is disabled until an allowed scale or Tiles is chosen.
+- **Limits in Tiles**: at most 1073741824 pixels in total (2^30, for example 32768 × 32768; exactly that
+  many is allowed), at most 256 tiles (exactly 256 is allowed), checked in that order; no cap on a single
+  side. A refused scale is disabled with its reason as a linked hint, for example
+  `8x would be 65536 × 65536 px, more than 1073741824 pixels` or
+  `8x in tiles of 2048 px would need 272 tiles, more than 256`. The archive may hold at most 2 GiB
+  (entry data plus headers), checked after each tile (`the tiles would be larger than 2 GiB together`).
+  Examples: a 2048 map at 8x is 4 × 4 tiles of 4096 px; an 8192 map at 4x is 64 tiles of 4096 px or exactly
+  256 of 2048 px; an 8192 map at 8x is refused.
+- **Delivery**: one download, a store-only (uncompressed) ZIP named `<base>@<s>x-tiles.zip`
+  (`<base>-tiles.zip` at 1x), for example `untitled-map@4x-tiles.zip`, so the browser never asks about
+  multiple downloads. No ZIP64, no encryption, ASCII names, entry times from the export start (local time).
+  All entries sit at the archive root: `manifest.json` first, then the tiles in row-major order named
+  `<base>@<s>x-r<row>c<column>.png` (or `.jpg`; no `@1x` at 1x), rows and columns from 1, zero-padded to
+  the digits of the row and column counts (12 columns give `c01` to `c12`). A single 1 × 1 tile is still
+  a ZIP.
+- **manifest.json**: UTF-8 JSON with the keys, in order, `format` (`fantasy-map-generator/tiles`),
+  `version` (1), `image` (`{width, height}` of the full output), `scale`, `tileSize`, `columns`, `rows`,
+  `fileFormat` (`png` or `jpeg`) and `tiles` (row-major `{file, row, column, x, y, width, height}` in
+  output pixels).
+- **Drawing**: each tile is drawn on its own canvas of exactly its size by the same pipeline as the
+  single image (theme and paper look, textures, icons, curved labels, frame, margin and compass, hidden
+  layers, layer order) under `translate(-x, -y)`; the raster is magnified nearest-neighbour from one map-size
+  scratch raster, also at 1x, so tiles join without gaps or overlaps. JPEG tiles start opaque white and use
+  the chosen quality. Nothing is culled per tile.
+- **Statuses**: `Exporting…` at the press, `Exporting tile k of N…` before each tile,
+  `Exported <archive> (<C> × <R> tiles, <W> × <H> px).` on success,
+  `Could not export image: tile k of N (row r, column c): <reason>.` when a tile fails (nothing is
+  downloaded), and the X1 form `Could not export image: <reason>.` for a failure before the first tile
+  (size, format, icons, textures, raster, coastline) or in the download.
+- **Cancel**: a **Cancel** button between Export and Close, only while a tiled export runs. Pressing it
+  shows `Cancelling…`, disables it and moves the focus to Close; the run stops after the current tile and
+  ends with `Export cancelled.` with nothing downloaded. Close, × and Escape close the dialog without
+  cancelling; reopening shows the progress with Cancel, or the final status.
+- **Memory**: one tile canvas at a time (released before the next is made) plus one map-size scratch
+  raster, released at the end, after a failure and after a cancel. The encoded tile blobs are kept until
+  the archive is downloaded, so a large export may hold up to the 2 GiB cap in the browser's blob storage.
+  Only Chromium was checked.
+- **Main thread**: every tile repeats the whole-map drawing on the main thread; one macrotask passes between
+  tiles so the editor stays responsive, but each tile freezes it briefly, and an 8x export of a large map may
+  take minutes. Per-tile culling or a worker is later work.
+- **Bundle**: the grid, names, manifest, ZIP writer, tile encoder and runner live in the lazy Export dialog
+  chunk; the store imports only `export-tile-choices.ts`.
+
+## Manual browser check for the tiled export (X2)
+
+1. Open http://localhost:4800, click **Generate…**, **Generate**, then **Close**. Switch **Theme** to
+   **Parchment** and tick **Border frame**.
+2. Click **Export…**, choose **PNG**, **Tiles**, **4096 px** and **4x**: the dialog shows
+   `Output size: 8192 × 8192 px` and `2 × 2 tiles of 4096 px`.
+3. Press **Export**: the status line shows `Exporting tile k of 4…` and **Cancel** while it runs, then
+   `Exported untitled-map@4x-tiles.zip (2 × 2 tiles, 8192 × 8192 px).`. Take a screenshot of the dialog.
+4. In a separate shell, outside the repository, read the ZIP with `python3 -I` and `zipfile`: `testzip()`
+   returns None, the entries are `manifest.json`, then `untitled-map@4x-r1c1.png`, `-r1c2`, `-r2c1`,
+   `-r2c2`, and each tile's PNG IHDR (bytes 16–24) gives 4096 × 4096.
+5. Export again and press **Cancel** during the run: the status ends with `Export cancelled.` and nothing
+   downloads.
 
 ## Manual browser check for imported textures (A2)
 

@@ -18,8 +18,17 @@ import {
   exportSize,
   formatExportSize,
   type ExportFormat,
-  type ExportScale,
 } from '../../map/export-options';
+import {
+  EXPORT_TILE_SIZES,
+  TILED_EXPORT_SCALES,
+  formatTileGrid,
+  singleScaleRefusal,
+  tileGrid,
+  type ExportLayout,
+  type ExportTileSize,
+  type TiledExportScale,
+} from '../../map/export-tiles';
 import { EditorStore } from '../editor-store';
 import { MapImageExporter } from '../map-image-export';
 
@@ -35,9 +44,14 @@ const FORMAT_CHOICES: readonly FormatChoice[] = [
   { id: 'jpeg', label: 'JPEG' },
 ];
 
+const LAYOUT_CHOICES: readonly { id: ExportLayout; label: string }[] = [
+  { id: 'single', label: 'Single image' },
+  { id: 'tiles', label: 'Tiles' },
+];
+
 /** One Scale radio: its value, whether the size rule allows it for the current map, and the refusal reason. */
 interface ScaleChoice {
-  scale: ExportScale;
+  scale: TiledExportScale;
   label: string;
   allowed: boolean;
   reason: string;
@@ -66,6 +80,9 @@ export class ExportDialog {
   readonly closed = output<void>();
 
   readonly formats = FORMAT_CHOICES;
+  readonly layouts = LAYOUT_CHOICES;
+  readonly tileSizes = EXPORT_TILE_SIZES;
+  readonly tiled = computed(() => this.store.exportLayout() === 'tiles');
   readonly minQuality = MIN_EXPORT_QUALITY;
   readonly maxQuality = MAX_EXPORT_QUALITY;
   readonly qualityStep = EXPORT_QUALITY_STEP;
@@ -78,6 +95,14 @@ export class ExportDialog {
 
   readonly scales = computed<ScaleChoice[]>(() => {
     const { width, height } = this.mapSize();
+    if (this.tiled()) {
+      // X2: in Tiles the tiled rule decides, at the chosen tile size.
+      const tileSize = this.store.exportTileSize();
+      return TILED_EXPORT_SCALES.map((scale) => {
+        const result = tileGrid(width, height, scale, tileSize);
+        return { scale, label: `${scale}x`, allowed: result.ok, reason: result.ok ? '' : result.reason };
+      });
+    }
     return EXPORT_SCALES.map((scale) => {
       const result = exportSize(width, height, scale);
       return { scale, label: `${scale}x`, allowed: result.ok, reason: result.ok ? '' : result.reason };
@@ -87,8 +112,24 @@ export class ExportDialog {
   /** The size rule for the remembered scale on the current map. */
   private readonly chosenSize = computed(() => {
     const { width, height } = this.mapSize();
-    return exportSize(width, height, this.store.exportScale());
+    const scale = this.store.exportScale();
+    if (this.tiled()) return tileGrid(width, height, scale, this.store.exportTileSize());
+    const tiledOnly = singleScaleRefusal(scale);
+    if (tiledOnly) return { ok: false as const, reason: tiledOnly };
+    return exportSize(width, height, scale as Parameters<typeof exportSize>[2]);
   });
+
+  /** The grid line of the chosen scale and tile size in Tiles, '' otherwise or when refused. */
+  readonly gridText = computed(() => {
+    if (!this.tiled()) return '';
+    const { width, height } = this.mapSize();
+    const tileSize = this.store.exportTileSize();
+    const grid = tileGrid(width, height, this.store.exportScale(), tileSize);
+    return grid.ok ? formatTileGrid(grid.columns, grid.rows, tileSize) : '';
+  });
+
+  /** Cancel is offered only while a tiled export runs. */
+  readonly cancellable = computed(() => this.store.exporting() && this.store.exportTiled());
 
   readonly sizeText = computed(() => {
     const { width, height } = this.mapSize();
@@ -137,9 +178,25 @@ export class ExportDialog {
     this.store.setExportFormat(id);
   }
 
-  onScale(scale: ExportScale): void {
+  onScale(scale: TiledExportScale): void {
     if (this.locked()) return;
     this.store.setExportScale(scale);
+  }
+
+  onLayout(id: ExportLayout): void {
+    if (this.locked()) return;
+    this.store.setExportLayout(id);
+  }
+
+  onTileSize(size: ExportTileSize): void {
+    if (this.locked()) return;
+    this.store.setExportTileSize(size);
+  }
+
+  cancel(): void {
+    if (!this.store.requestExportCancel()) return;
+    // The pressed Cancel becomes disabled, so the focus moves to Close.
+    afterNextRender(() => this.keepFocusWhileRunning(), { injector: this.injector });
   }
 
   onQuality(event: Event): void {

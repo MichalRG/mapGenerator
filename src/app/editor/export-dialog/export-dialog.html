@@ -79,8 +79,51 @@
   }
   <p class="size">Output size: {{ sizeText() }}</p>
 
+  <fieldset class="choices">
+    <legend>Layout</legend>
+    @for (l of layouts; track l.id) {
+      <span class="choice">
+        <input
+          type="radio"
+          name="export-layout"
+          [id]="'export-layout-' + l.id"
+          [value]="l.id"
+          [checked]="store.exportLayout() === l.id"
+          [disabled]="locked()"
+          (change)="onLayout(l.id)"
+        />
+        <label [for]="'export-layout-' + l.id">{{ l.label }}</label>
+      </span>
+    }
+  </fieldset>
+  @if (tiled()) {
+    <fieldset class="choices">
+      <legend>Tile size</legend>
+      @for (t of tileSizes; track t) {
+        <span class="choice">
+          <input
+            type="radio"
+            name="export-tile-size"
+            [id]="'export-tile-size-' + t"
+            [value]="t"
+            [checked]="store.exportTileSize() === t"
+            [disabled]="locked()"
+            (change)="onTileSize(t)"
+          />
+          <label [for]="'export-tile-size-' + t">{{ t }} px</label>
+        </span>
+      }
+    </fieldset>
+    @if (gridText()) {
+      <p class="size">{{ gridText() }}</p>
+    }
+  }
+
   <div class="actions">
     <button type="button" #exportButton [disabled]="!canExport()" (click)="export()">Export</button>
+    @if (cancellable()) {
+      <button type="button" [disabled]="store.exportCancelRequested()" (click)="cancel()">Cancel</button>
+    }
     <button type="button" #closeButton (click)="close()">Close</button>
   </div>
   <p role="status" class="status">{{ statusText() }}</p>
