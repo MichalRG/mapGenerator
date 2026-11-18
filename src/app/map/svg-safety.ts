@@ -23,9 +23,15 @@ function codePoint(value: number): string {
   return Number.isInteger(value) && value >= 0 && value <= 0x10ffff ? String.fromCodePoint(value) : '�';
 }
 
-/** Decodes numeric character references and the five predefined XML entities in one pass. */
+/**
+ * Decodes numeric character references and the five predefined XML entities in one pass. Leading zeros
+ * are skipped in any number (A2), as an XML parser does, so a padded reference such as
+ * `&#x000000075;` decodes to 'u'. At most 8 significant digits are read; a longer reference decodes
+ * those 8 digits to the replacement character (the value is above 0x10FFFF) and leaves the rest as
+ * text. `0*` gives back at most one character to the digit group, so the scan stays linear.
+ */
 function decodeReferences(text: string): string {
-  return text.replace(/&(?:#x([0-9a-f]{1,8})|#([0-9]{1,8})|(lt|gt|amp|quot|apos));?/gi, (whole, hex, dec, named) => {
+  return text.replace(/&(?:#x0*([0-9a-f]{1,8})|#0*([0-9]{1,8})|(lt|gt|amp|quot|apos));?/gi, (whole, hex, dec, named) => {
     if (hex !== undefined) return codePoint(parseInt(hex, 16));
     if (dec !== undefined) return codePoint(parseInt(dec, 10));
     const key = String(named).toLowerCase();
