@@ -1,0 +1,24 @@
+:host {
+  display: block;
+}
+
+.texture-area {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.texture-heading {
+  width: 100%;
+  font-weight: 600;
+}
+
+.texture-state {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: #a0a0a0;
+}

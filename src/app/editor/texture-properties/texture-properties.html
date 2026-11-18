@@ -1,0 +1,16 @@
+@for (area of areas; track area.id) {
+  <div role="group" class="texture-area" [attr.aria-label]="area.group">
+    <span class="texture-heading">{{ area.group }}</span>
+    <span class="texture-state">{{ textureName(area.id) ?? 'No texture' }}</span>
+    <button type="button" (click)="openPicker(fileInput)">{{ area.importLabel }}</button>
+    <input
+      #fileInput
+      type="file"
+      [id]="'texture-file-' + area.id"
+      accept=".png,image/png"
+      hidden
+      (change)="onFileChosen(area.id, $event)"
+    />
+    <button type="button" [disabled]="textureName(area.id) === null" (click)="remove(area.id)">{{ area.removeLabel }}</button>
+  </div>
+}

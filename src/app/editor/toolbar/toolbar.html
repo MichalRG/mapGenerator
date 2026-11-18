@@ -175,6 +175,16 @@
   @if (labelToolActive()) {
     <app-label-properties />
   }
+  @if (paperTheme()) {
+    <details class="textures" [open]="texturesOpen()">
+      <summary (click)="toggleTextures($event)">Textures</summary>
+      @if (texturesOpen()) {
+        @defer (on immediate) {
+          <app-texture-properties (message)="message.set($event)" />
+        }
+      }
+    </details>
+  }
 </aside>
 
 @if (store.generateDialogOpen()) {

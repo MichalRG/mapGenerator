@@ -207,3 +207,11 @@ button:disabled {
 .palette [aria-checked='true'] {
   outline: 2px solid #4f86b8;
 }
+
+.textures {
+  margin-top: 0.75rem;
+}
+
+.textures summary {
+  cursor: pointer;
+}

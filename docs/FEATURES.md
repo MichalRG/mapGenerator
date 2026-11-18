@@ -19,12 +19,13 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   icons), **Import icons…** and, while the map has imported icons, **Remove icon** while Place symbol is active;
   **Path kind** and **Path width** while any path tool is active; the **label controls** (Label text,
   Size, Font, Bold, Italic, Colour swatches, Halo, Letter spacing, Curve and a status line) while any label tool is
-  active; nothing for Pan, Select symbol and Erase symbol.
+  active; nothing for Pan, Select symbol and Erase symbol. In **Parchment** and **Monochrome** the panel also
+  ends, under every tool, with a collapsed **Textures** section (A2) for importing a Land and a Sea and water texture.
 - **Status bar** across the bottom.
 - **Generate map dialog** (S5b): a small modal window over the whole editor, opened with **Generate…**
   in the menu bar and rendered only while it is open.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -108,6 +109,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Custom palette section (A1) | Inside the **Symbol palette** radiogroup, after the 16 built-in symbols, while the project has at least one imported icon: the heading **Custom**, then one radio button per icon in project order, with the icon name as its accessible name and tooltip and its thumbnail as an `<img src="data:…" alt="" aria-hidden="true">` (never inline SVG markup). Exactly one palette choice is checked: clicking a Custom radio makes that icon the active choice (status bar `Place symbol: <icon name> · Scale <s>`), clicking a built-in radio makes that kind active again. New gives no icons and Open shows the file's icons; both return the choice to the last built-in kind | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/editor-store.ts` (`selectIcon`, `selectSymbolKind`, `statusText`) |
 | Imported icons on the map (A1) | With an icon active, a **Place symbol** press places a custom symbol that refers to the icon. It is selected, dragged, scaled (Symbol scale at placement), erased, deleted (Delete/Backspace), undone and redone exactly like a built-in symbol, and hit-tested and outlined in the same SYMBOL_DESIGN_SIZE × scale square. The icon image is fitted inside that square, keeping its aspect ratio, centred on the symbol point; themes never recolour it. The canvas draws an icon once its image is decoded and redraws the symbol layer then; Export PNG waits for every icon a placed symbol uses and reports `Could not export PNG: the icon "<name>" could not be drawn.` instead of skipping one | `src/app/map/symbol-render.ts` (`drawSymbol` 4th argument, `customSymbolBox`), `src/app/editor/map-canvas/map-canvas.ts` (`drawSymbolLayer`), `src/app/editor/png-export.ts` (`encode` 2nd argument), `src/app/editor/editor-store.ts` (`placeSymbol`) |
 | Remove icon (A1) | **Remove icon** button in the Properties panel under Place symbol, directly after **Import icons…**, shown only while the project has imported icons. It removes the active Custom icon when no placed symbol and no undo or redo step refers to it. Disabled with a reason (tooltip and a visible text next to it, linked through `aria-describedby`) while a built-in kind is the choice (*Choose an imported icon in the Custom section to remove it.*) or the active icon is in use (*The icon "<name>" is used on the map or in the undo history, so it cannot be removed.*); enabled with the tooltip *Remove the icon "<name>" from the palette.* Removing is **not** an undo step, clears an earlier menu-bar message and returns the choice to the last built-in kind; no shortcut removes an icon | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`removal`, `removeTitle`, `removeReason`, `removeActiveIcon`), `src/app/editor/editor-store.ts` (`IconRemoval`: `activeIconRemoval`, `isIconInUse`, `removeIcon`), `src/app/map/project-history.ts` (`usesAsset`), `src/app/map/assets.ts` (`removeProjectAsset`) |
+| Textures (A2) | **Textures** disclosure (`details.textures` with the summary **Textures**) at the end of the Properties panel, shown under every tool but only while the Theme is **Parchment** or **Monochrome** (absent in Coloured; textures saved in a project stay in it and come back with a paper theme). It starts closed and remembers open or closed for the editor session (not saved); pressing the summary toggles it. Open, it shows two groups, **Land texture** and **Sea and water texture** (`role="group"`), each with its state (the texture name, or **No texture**), a button **Import land texture…** / **Import sea and water texture…** that opens a hidden single-file picker (`input#texture-file-land` / `#texture-file-sea`, accept `.png,image/png`), and **Remove land texture** / **Remove sea and water texture**, disabled without a texture. Nothing was added to the menu bar. Importing a file for an area replaces that area's texture without confirmation; the other area is untouched. Importing and removing are **not** undo steps: Undo and Redo never change textures. A rejected file changes nothing and shows `Could not import texture "<file name>": <reason>.` in the menu-bar alert; a successful import or removal clears it. An import that finishes after New, Open or another project replacement is discarded. See *Imported textures (A2)* for the drawing, limits and messages | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`paperTheme`, `texturesOpen`, `toggleTextures`), `src/app/editor/texture-properties/` (`TextureProperties`, loaded lazily through `@defer`), `src/app/editor/texture-import.ts` (`TextureImporter`, provided by TextureProperties), `src/app/editor/texture-images.ts`, `src/app/editor/texture-greyscale.ts`, `src/app/editor/texture-patterns.ts`, `src/app/map/textures.ts`, `src/app/map/texture-render.ts`, `src/app/editor/editor-store.ts` (`TextureChoice`: `textures`, `setTexture`, `removeTexture`, `texturesChanged`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts` (`encode` 3rd argument), `src/app/map/project-file.ts` |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -122,8 +124,10 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 `landmass.ts` (S5a1), and `coastline.ts` and `coastline-render.ts` (S5c), and `themes.ts` (T1), and
 `contour-geometry.ts`, `distance-field.ts`, `paper-look.ts` and `paper-look-render.ts` (T2), and
 `map-decorations.ts` and `map-decorations-render.ts` (T3), and `base64.ts`, `svg-safety.ts` and
-`assets.ts` (A1). The A1 editor-layer modules `icon-decoder.ts`, `icon-images.ts` and `icon-import.ts`
-under `src/app/editor/` are listed at the end of the table; they are the only icon code that uses the DOM.
+`assets.ts` (A1), and `textures.ts` and `texture-render.ts` (A2). The A1 editor-layer modules
+`icon-decoder.ts`, `icon-images.ts` and `icon-import.ts` and the A2 editor-layer modules `texture-images.ts`,
+`texture-greyscale.ts`, `texture-patterns.ts`, `texture-import.ts` and `texture-properties/` under
+`src/app/editor/` are listed at the end of the table; they are the only icon and texture code that uses the DOM.
 
 | Path | What it does | Status |
 | --- | --- | --- |
@@ -186,6 +190,14 @@ under `src/app/editor/` are listed at the end of the table; they are the only ic
 | `src/app/editor/icon-decoder.ts` (A1, editor layer) | `IconDecoder.decode(dataUrl)`: decodes an icon data URL with `new Image()` into a `SymbolIcon`; the only module that names Image. Never inserts markup. | active (used by `icon-images.ts`; specs replace it with a fake) |
 | `src/app/editor/icon-images.ts` (A1, editor layer) | `IconImages` (an `IconSource`): the decoded-image cache keyed by the data URL, so a reused id with other data never shows an old image; one shared decode per data URL, failed decodes are retried, `icon`, `lookup(project)`, `retain(assets)` and `changed`. | active (used by the toolbar, the canvas and Export PNG) |
 | `src/app/editor/icon-import.ts` (A1, editor layer) | `IconImporter.importFiles(files)`: checks and imports picked files in order (type, size, read, content, limits, decode), never rejects, discards stale imports and runs overlapping imports in start order; `IconFile`, `IconImportReport`, `ICON_IMPORT_PREFIX`. | active (provided by the Toolbar) |
+| `src/app/map/textures.ts` (A2) | The texture model: `TEXTURE_AREAS` (`land`, `sea`), `TEXTURE_AREA_CATALOG`, `isTextureArea`, `MapTexture`, `ProjectTextures`, `TextureDrawable`, `MAX_TEXTURE_FILE_BYTES` (262144), `MAX_TEXTURE_DIMENSION` (1024), `TEXTURE_OPACITY` (0.4), `textureFileIsPng`, `textureContentProblem`, `textureSizeOk`, `inspectTextureDataUrl`, `isMapTexture`, the slot helpers `projectTexture`, `projectTextures`, `hasProjectTextures`, `setProjectTexture`, `removeProjectTexture`, and `greyscalePixels`. | active |
+| `src/app/map/texture-render.ts` (A2) | `TextureFill`, `TextureFills`, `hasTextureFills`, `drawTextureArea`, `drawPaperSurface`: the area clips (even-odd over the smoothed land rings), the fixed blend and the grain on the area without a texture; shared by the canvas and Export PNG through `drawCoastline`. | active |
+| `src/app/map/land-area-path.ts` (A2) | `addLandAreaPath`, `addLandRings`, `hasLandArea`, `isDrawableRing`: the one path of the smoothed land (or the map minus it), shared by the coastline fringe fills and the texture and grain clips, so their edges always match. | active |
+| `src/app/editor/texture-images.ts` (A2, editor layer) | `TextureImages` (a `TextureSource`): its own cache of decoded textures keyed by data URL (separate from `IconImages`, so icon `retain` never evicts a texture), decoding through `IconDecoder`; `decode`, `load(texture, theme)` (grey copy for Monochrome), `drawable`, `retain(textures)`, `changed`. | active (used by the toolbar, the canvas and Export PNG) |
+| `src/app/editor/texture-greyscale.ts` (A2, editor layer) | `TextureGreyscale.convert(drawable)`: the Monochrome grey copy on a canvas (`getImageData`, `greyscalePixels`, `putImageData`); null without a 2D context or on failure. | active (used by `texture-images.ts`) |
+| `src/app/editor/texture-patterns.ts` (A2, editor layer) | `TexturePatterns.create(drawable)`: the repeating `CanvasPattern` of a texture for the canvas; `texturePatternFill(ctx, pattern, width, height)`: the fill callback shared by the canvas and Export PNG. | active (used by the canvas and Export PNG) |
+| `src/app/editor/texture-import.ts` (A2, editor layer) | `TextureImporter.importFile(area, file)`: checks and imports one picked PNG (type, size, read, signature, decode, decoded size), never rejects, discards stale imports, runs imports in start order; `TextureFile`, `TextureImportReport`, `TEXTURE_IMPORT_PREFIX`. | active (provided by TextureProperties) |
+| `src/app/editor/texture-properties/` (A2, editor layer) | `TextureProperties`: the Textures controls, loaded lazily through `@defer` inside the Toolbar's Textures section; emits `message` for the menu-bar alert; a result that arrives after the section was closed or the theme became Coloured goes to the Toolbar through `TEXTURE_MESSAGE_SINK` (`texture-message.ts`), so it is never dropped. | active (lazy chunk `texture-properties`) |
 
 Key constants:
 
@@ -218,7 +230,9 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
 `format`, `version`, `width`, `height`, `cellSize`, `columns`, `rows`, `terrain`, `biome`, `symbols`,
 `paths`, `labels`, `settings`. A1 adds the optional `assets` slot, directly between `biome` and
 `symbols`, written only when the project has imported icons; a project without icons is saved byte for
-byte as before A1.
+byte as before A1. A2 adds the optional `textures` slot directly after `assets` (or after `biome` when
+the project has no icons) and before `symbols`, written only when the project has a texture; a project
+without textures is saved byte for byte as before A2.
 
 - `format` is `fantasy-map-generator/project` and `version` is `1`.
 - `cellSize` is `4`. `width` and `height` are integers from 1 to 8192.
@@ -255,6 +269,22 @@ byte as before A1.
   `assets must hold at most 4 MiB of image data`. Open then decodes every icon as an image before the
   project replaces the current one; an icon that cannot be decoded rejects the file with
   `Could not open file: assets[i] could not be decoded as an image.` and the map is unchanged.
+- `textures` (A2, optional) is an object `{ "land"?: {…}, "sea"?: {…} }`, written with the keys in the
+  order `land`, `sea`, each entry exactly `{ "name", "data" }` in that order: `name` a string of 1 to 100
+  characters, `data` a `data:image/png;base64,` URL with canonical base64 of at most 262144 bytes that
+  starts with the PNG signature (SVG textures are not supported). `land` is the Land texture, `sea` the
+  texture of Sea and Water together. Open accepts files without the slot and an explicit `{}`
+  (normalised away). It checks `textures` after `assets` and before `symbols`, `land` before `sea`,
+  reporting the first problem: `textures must be an object`, `textures has an unknown key "…"` (also
+  for `__proto__` and `constructor`), then `textures.<area> must be an object`,
+  `textures.<area> has an unknown key "…"`, `textures.<area>.name must be a string of 1 to 100 characters`,
+  `textures.<area>.data must be a PNG data URL` (also for an SVG data URL or non-canonical base64),
+  `textures.<area>.data must be at most 262144 bytes` and `textures.<area>.data must be a PNG image`.
+  Open then decodes every texture (land, then sea) before the project replaces the current one:
+  `Could not open file: textures.<area> could not be decoded as an image.` or
+  `Could not open file: textures.<area> must be 1 to 1024 pixels wide and high.`, and the map, history
+  and textures stay unchanged. A file without textures takes no extra decoding step. The version stays
+  1; builds older than A2 reject a file with `textures` as an unknown key.
 - A1 custom symbols: a symbol that shows an imported icon is written as `{ "asset", "x", "y", "scale" }`,
   where `asset` is the `id` of an entry in `assets` (a built-in stays `{ "kind", "x", "y", "scale" }`).
   `symbols[i] must have either kind or asset, not both` and
@@ -415,6 +445,53 @@ The artwork is original vector path data authored for this app in `src/app/map/s
   The next import may reuse a freed id (`icon-<n>` counts on from the largest remaining one); the image
   cache is keyed by the data, so the new icon always shows its own image.
 - **Ids** are kept within one project; each file becomes a new icon even when identical to another.
+- **SVG scan: zero-padded references** (A2): numeric character references with any number of leading
+  zeros are decoded like an XML parser does, so `&#x000000075;` or `&#00000000117;` (with or without the
+  closing `;`, upper- or lower-case `x`) is `u` and cannot hide `url(`, `@import` or `javascript:` from the
+  rules. At most 8 significant digits are read; a longer reference decodes those 8 digits to the
+  replacement character U+FFFD (the value is above 0x10FFFF) and leaves the rest as text, so it never
+  forms a character that a rule matches. The scan stays linear. The other rules are unchanged.
+
+### Imported textures (A2)
+
+- **Where**: the **Textures** section at the end of the Properties panel in Parchment and Monochrome (see
+  *Textures (A2)* above). One PNG texture per area: **Land** (Land terrain) and **Sea and water** (Sea and
+  Water terrain together). Not in A2: SVG textures, per-biome textures, scale or rotation controls and
+  asset pack files.
+- **Drawing**: in Parchment and Monochrome an area's texture is drawn instead of the procedural paper
+  grain on that area, inside the coastline drawing between the fringe fills and the inner shading; the
+  shading, ripples and ink outline follow unchanged. The land area is the smoothed land (even-odd over
+  the coastline fill rings, so lakes are holes and belong to the sea area); the sea area is the map minus
+  the smoothed land. An area without a texture keeps the procedural grain; with both textures no grain
+  is drawn over the map. **Coloured** stays flat and never draws or decodes a texture.
+- **Tiling**: 1 image pixel = 1 map unit, repeated from the map origin, the same on the canvas and in
+  Export PNG.
+- **Blend**: source-over at a fixed opacity of 0.4 (`TEXTURE_OPACITY`) over the theme colours. Multiply
+  or luminosity composites were not used because the coastline is drawn on its own Konva layer on the
+  canvas, where such modes would not blend with the terrain below and the canvas would differ from the PNG.
+- **Monochrome**: draws a grey copy of the texture, each pixel turned into the same Rec. 601 luminance
+  grey as `greyscaleColor` (alpha kept), so every drawn colour stays a grey.
+- **Margin paper**: with the border frame on, the margin band uses the land texture (at the same blend)
+  instead of the grain when a land texture exists, and the grain otherwise.
+- **Limits**: PNG only, at most 256 KiB (262144 bytes) per file, decoded 1 to 1024 pixels wide and high.
+- **Import messages** (menu-bar alert): `Could not import texture "<file name>": <reason>.` with the
+  reason `only PNG files can be used as textures` (MIME type `image/png`, or an empty or
+  `application/octet-stream` type with a `.png` name), `the file is larger than 256 KiB` (checked from
+  the file size before reading, and again after), `the file could not be read`,
+  `the file is not a PNG image`, `the image could not be decoded` or
+  `the image must be 1 to 1024 pixels wide and high`.
+- **Lifecycle**: New gives no textures; Open gives exactly the file's textures; theme changes (also to
+  Coloured and back), Generate (both keep modes), Undo and Redo keep them. Importing or removing is not
+  an undo step. Textures are separate from icons: they never appear in the Custom palette, count toward
+  the icon limits or go into the `assets` slot.
+- **Canvas caching**: the canvas builds one repeating `CanvasPattern` per texture and theme (from the
+  grey copy in Monochrome), only when the texture or the theme changes or the decoded image becomes
+  ready, never on pan, zoom, wheel or painting frames; an import, removal, Open or theme switch redraws
+  the coastline and decoration layers.
+- **Export PNG**: in Parchment and Monochrome it waits for every texture of the project to decode, then
+  draws them through the same pure code; a texture that cannot be decoded or patterned gives
+  `Could not export PNG: the land texture could not be drawn.` (or `the sea texture …`, land first) and
+  no download starts.
 
 ## Manual browser check for imported icons (A1)
 
@@ -430,6 +507,19 @@ The artwork is original vector path data authored for this app in `src/app/map/s
 6. Click **Export PNG**: a PNG downloads and no alert appears. Switch the Theme to Monochrome: the
    imported icons keep their colours while the built-in symbols turn grey.
 
+## Manual browser check for imported textures (A2)
+
+1. In a temporary folder outside the repository, create a small PNG texture (for example a 64 x 64
+   striped or checkered image).
+2. Open http://localhost:4800 at a 1280 px wide window, click **Generate…**, **Generate**, then **Close**.
+3. Switch the **Theme** to **Parchment**, click the **Textures** summary in the Properties panel, then
+   **Import land texture…** and choose the PNG. Take a screenshot: the texture is tiled over the land,
+   the sea still shows the procedural grain, the Land state shows the file name, and the menu bar is on
+   one row.
+4. Switch the Theme to **Monochrome**: the land texture is drawn in greys only. Switch back to Parchment.
+5. Click **Remove land texture** and take a screenshot: the land shows the procedural grain again, the
+   Land state reads **No texture** and Remove land texture is disabled.
+
 ## Reference look roadmap
 
 The layout follows the owner's reference arrangement (S2a). The finished look is planned like this:
@@ -443,7 +533,8 @@ The layout follows the owner's reference arrangement (S2a). The finished look is
 - **Symbols** (S3) are original hand-drawn-style vector path data built into the app, placed, moved
   and erased on the map canvas and drawn into PNG exports.
 - **Importing the owner's own icons** is done in A1 (single PNG and SVG files, see *Imported icons*);
-  textures (A2) and asset pack files (ZIP or folders) remain P1 **Asset packs** work.
+  importing the owner's own PNG textures for Land and for Sea and water is done in A2 (see *Imported
+  textures*); asset pack files (ZIP or folders) remain P1 **Asset packs** work.
 - No third-party artwork, textures or other assets are copied into the app.
 
 ## Manual browser check for the path layer (S4a2)
@@ -596,5 +687,5 @@ Check the map decorations in a browser at http://localhost:4800:
 | Slice | Feature | Status |
 | --- | --- | --- |
 | S4b | Labels | done: S4b1 (model, geometry, drawing, history entries, project files and PNG export), S4b2a (label tools and store editing) and S4b2b (Labels tool group, Properties controls, keyboard and the canvas label layer); all activated, see above |
-| S5 | Landmass generation (continents and islands) | activated (S5b) through the **Generate…** menu button and the Generate map dialog, on top of the S5a1 generation core (`prng.ts`, `noise.ts`, `generation-options.ts`, `landmass.ts`) and S5a2 (the generation Web Worker, its client, `EditorStore.generateMap` and the `generate` undo step); S5d adds the **Keep existing symbols, paths and labels** checkbox (off by default: a dialog generation removes symbols, paths and labels in the same undo step; `generateMap(options)` outside the dialog keeps everything); see the activated features above. Still out: tracking auto-placed symbols, partial removal (for example only items on water), saving the keep choice; the seed and generation options are not saved in the project file; P1 heightmaps, erosion, climate, realistic rivers and imported textures (theme palettes are done in T1, the procedural paper look in T2) |
+| S5 | Landmass generation (continents and islands) | activated (S5b) through the **Generate…** menu button and the Generate map dialog, on top of the S5a1 generation core (`prng.ts`, `noise.ts`, `generation-options.ts`, `landmass.ts`) and S5a2 (the generation Web Worker, its client, `EditorStore.generateMap` and the `generate` undo step); S5d adds the **Keep existing symbols, paths and labels** checkbox (off by default: a dialog generation removes symbols, paths and labels in the same undo step; `generateMap(options)` outside the dialog keeps everything); see the activated features above. Still out: tracking auto-placed symbols, partial removal (for example only items on water), saving the keep choice; the seed and generation options are not saved in the project file; P1 heightmaps, erosion, climate and realistic rivers (theme palettes are done in T1, the procedural paper look in T2, imported textures in A2) |
 | S5 | Coastline rendering | activated (S5c): smooth, ink-outlined Land/non-Land edges on the canvas and in Export PNG; see the activated features above. P0 S5 is done (S5a1, S5a2, S5b, S5c). Theme palettes, including Parchment, are done in T1, and the paper grain, inner shading and ripples in T2. Still out: the border frame and compass rose (T3) |
