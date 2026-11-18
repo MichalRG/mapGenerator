@@ -157,6 +157,12 @@ export class GenerateDialog {
       decorate: this.store.generationDecorate(),
     };
     const keepExisting = this.store.generationKeepExisting();
+    // A locked layer that this request would change blocks it before any confirmation (L2): the store
+    // answers 'locked' at once and its message shows in the status line.
+    if (this.store.generationLockedLayers(options, keepExisting).length > 0) {
+      void this.store.generateMapFromDialog(options, keepExisting);
+      return;
+    }
     const project = this.store.project;
     // Trying several seeds in a row asks only once: the markers say the top step is our own generation.
     // Keep off also asks when items would disappear, and skips only after a keep-off dialog generation.

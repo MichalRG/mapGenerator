@@ -62,15 +62,25 @@ describe('LayerList (mounted alone)', () => {
     return found[0];
   }
 
+  /** The eye toggles only (P1 LAYERS L2: a row also holds a lock toggle, which the lock specs cover). */
   function toggles(): HTMLButtonElement[] {
-    return Array.from(list().querySelectorAll<HTMLButtonElement>('button'));
+    return Array.from(list().querySelectorAll<HTMLButtonElement>('button')).filter((b) => isEye(b));
+  }
+
+  function isEye(button: Element): boolean {
+    const name = button.getAttribute('aria-label') ?? '';
+    return name.startsWith('Hide ') || name.startsWith('Show ');
   }
 
   /** The widest ancestor of a toggle inside the list that holds no other toggle: its row. */
   function rowOf(button: HTMLButtonElement): HTMLElement {
     const scope = list();
     let row: HTMLElement = button;
-    while (row.parentElement && row.parentElement !== scope && row.parentElement.querySelectorAll('button').length === 1) {
+    while (
+      row.parentElement &&
+      row.parentElement !== scope &&
+      Array.from(row.parentElement.querySelectorAll('button')).filter((b) => isEye(b)).length === 1
+    ) {
       row = row.parentElement;
     }
     return row;
@@ -98,6 +108,7 @@ describe('LayerList (mounted alone)', () => {
     });
 
     it('has exactly five rows, each with one native button, in the order Labels, Symbols, Paths, Land, Water', () => {
+      // One eye toggle per row (the lock toggles of L2 are covered by layer-list-locks.spec.ts).
       const buttons = toggles();
       expect(buttons.length).toBe(5);
       const rows = buttons.map((b) => rowOf(b));
