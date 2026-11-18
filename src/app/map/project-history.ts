@@ -3,7 +3,7 @@ import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
 import { copyPlacedLabel, type PlacedLabel } from './labels';
 import type { CellRect, MapProject } from './map-project';
 import type { PlacedPath } from './paths';
-import type { PlacedSymbol } from './symbols';
+import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
 
 /**
  * One undo/redo history for terrain and biome strokes, symbol, path and label edits, capped together.
@@ -79,8 +79,9 @@ export type HistoryEffect =
   | GenerateHistoryEffect
   | null;
 
+// Keeps the asset reference of a custom symbol (A1).
 function copySymbol(s: PlacedSymbol): PlacedSymbol {
-  return { kind: s.kind, x: s.x, y: s.y, scale: s.scale };
+  return copyPlacedSymbol(s);
 }
 
 function copyPath(p: PlacedPath): PlacedPath {
@@ -240,7 +241,28 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
   }
 }
 
-export class ProjectHistory {
+/** Whether any undo or redo step refers to an imported icon (A1 T14). */
+export interface AssetHistoryQuery {
+  usesAsset(id: unknown): boolean;
+}
+
+// Only symbol-add, symbol-delete and generate entries hold symbols, and so icon references.
+function entryUsesAsset(entry: HistoryEntry, id: string): boolean {
+  switch (entry.type) {
+    case 'symbol-add':
+    case 'symbol-delete':
+      return symbolUsesAsset(entry.symbol, id);
+    case 'generate':
+      return (
+        entry.symbols.some((s) => symbolUsesAsset(s, id)) ||
+        (entry.removedSymbols?.some((s) => symbolUsesAsset(s, id)) ?? false)
+      );
+    default:
+      return false;
+  }
+}
+
+export class ProjectHistory implements AssetHistoryQuery {
   private readonly maxEntries: number;
   private readonly undoStack: HistoryEntry[] = [];
   private readonly redoStack: HistoryEntry[] = [];
@@ -271,6 +293,14 @@ export class ProjectHistory {
     while (this.undoStack.length > this.maxEntries) {
       this.undoStack.shift();
     }
+  }
+
+  /** True when an entry on the undo or the redo stack holds a custom symbol of the icon id. */
+  usesAsset(id: unknown): boolean {
+    if (typeof id !== 'string' || id === '') return false;
+    return (
+      this.undoStack.some((e) => entryUsesAsset(e, id)) || this.redoStack.some((e) => entryUsesAsset(e, id))
+    );
   }
 
   undo(project: MapProject): HistoryEffect {

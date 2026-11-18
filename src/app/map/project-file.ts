@@ -1,3 +1,16 @@
+import {
+  MAX_ICONS,
+  MAX_ICON_DATA_TOTAL,
+  MAX_ICON_FILE_BYTES,
+  MAX_ICON_NAME_LENGTH,
+  iconContentFault,
+  iconDataTotal,
+  inspectIconDataUrl,
+  isAssetId,
+  projectAssets,
+  type MapAsset,
+} from './assets';
+import { base64Length, decodeBase64, encodeBase64 } from './base64';
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import {
   MAX_LABELS,
@@ -25,7 +38,15 @@ import {
   isPathKind,
   type PlacedPath,
 } from './paths';
-import { MAX_SYMBOLS, MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isSymbolKind, type PlacedSymbol } from './symbols';
+import {
+  CUSTOM_SYMBOL_KIND,
+  MAX_SYMBOLS,
+  MAX_SYMBOL_SCALE,
+  MIN_SYMBOL_SCALE,
+  isCustomSymbol,
+  isSymbolKind,
+  type PlacedSymbol,
+} from './symbols';
 import { MAP_THEMES, isMapTheme, projectTheme, type MapTheme } from './themes';
 
 /**
@@ -53,13 +74,17 @@ const FILE_KEYS = [
   'rows',
   'terrain',
   'biome',
+  // Optional (A1): written only when the project has icons, directly before symbols.
+  'assets',
   'symbols',
   'paths',
   'labels',
   'settings',
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
-const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'x', 'y', 'scale']);
+// A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
+const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale']);
+const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
 // letterSpacing is optional when reading (absent means 0) and always written. curve (C1) is optional
@@ -78,18 +103,6 @@ const LABEL_KEY_SET: ReadonlySet<string> = new Set([
   'curve',
 ]);
 
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const PAD = 61; // '='
-const ENCODE = new Uint8Array(64);
-const DECODE = new Int16Array(128).fill(-1);
-for (let i = 0; i < 64; i++) {
-  const code = ALPHABET.charCodeAt(i);
-  ENCODE[i] = code;
-  DECODE[code] = i;
-}
-// String.fromCharCode is applied to bounded chunks only, never to the whole output.
-const CHUNK = 0x8000;
-
 function allowedCodes(entries: readonly { code: number }[]): Uint8Array {
   const table = new Uint8Array(256);
   for (const entry of entries) table[entry.code] = 1;
@@ -97,82 +110,6 @@ function allowedCodes(entries: readonly { code: number }[]): Uint8Array {
 }
 const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
-
-function base64Length(byteLength: number): number {
-  return 4 * Math.ceil(byteLength / 3);
-}
-
-function encodeBase64(bytes: Uint8Array): string {
-  const out = new Uint8Array(base64Length(bytes.length));
-  let o = 0;
-  let i = 0;
-  const full = bytes.length - (bytes.length % 3);
-  for (; i < full; i += 3) {
-    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
-    out[o++] = ENCODE[(n >> 18) & 63];
-    out[o++] = ENCODE[(n >> 12) & 63];
-    out[o++] = ENCODE[(n >> 6) & 63];
-    out[o++] = ENCODE[n & 63];
-  }
-  const rest = bytes.length - full;
-  if (rest > 0) {
-    const n = (bytes[i] << 16) | (rest === 2 ? bytes[i + 1] << 8 : 0);
-    out[o++] = ENCODE[(n >> 18) & 63];
-    out[o++] = ENCODE[(n >> 12) & 63];
-    out[o++] = rest === 2 ? ENCODE[(n >> 6) & 63] : PAD;
-    out[o++] = PAD;
-  }
-  const parts: string[] = [];
-  for (let start = 0; start < out.length; start += CHUNK) {
-    parts.push(String.fromCharCode.apply(null, out.subarray(start, start + CHUNK) as unknown as number[]));
-  }
-  return parts.join('');
-}
-
-function sextet(text: string, index: number): number {
-  const code = text.charCodeAt(index);
-  return code < 128 ? DECODE[code] : -1;
-}
-
-/**
- * Decodes canonical RFC 4648 base64 of exactly `byteLength` bytes, or returns null.
- * The length is checked before anything else, so huge bad inputs are rejected cheaply.
- */
-function decodeBase64(text: string, byteLength: number): Uint8Array | null {
-  if (text.length !== base64Length(byteLength)) return null;
-  const rest = byteLength % 3;
-  const padding = rest === 0 ? 0 : 3 - rest;
-  for (let k = text.length - padding; k < text.length; k++) {
-    if (text.charCodeAt(k) !== PAD) return null;
-  }
-  const out = new Uint8Array(byteLength);
-  const full = byteLength - rest;
-  let i = 0;
-  let o = 0;
-  for (; o < full; i += 4) {
-    const a = sextet(text, i);
-    const b = sextet(text, i + 1);
-    const c = sextet(text, i + 2);
-    const d = sextet(text, i + 3);
-    if ((a | b | c | d) < 0) return null;
-    const n = (a << 18) | (b << 12) | (c << 6) | d;
-    out[o++] = (n >> 16) & 255;
-    out[o++] = (n >> 8) & 255;
-    out[o++] = n & 255;
-  }
-  if (rest > 0) {
-    const a = sextet(text, i);
-    const b = sextet(text, i + 1);
-    const c = rest === 2 ? sextet(text, i + 2) : 0;
-    if ((a | b | c) < 0) return null;
-    const n = (a << 18) | (b << 12) | (c << 6);
-    // Canonical encodings have zero bits after the last byte.
-    if ((rest === 1 ? n & 0xffff : n & 0xff) !== 0) return null;
-    out[o++] = (n >> 16) & 255;
-    if (rest === 2) out[o++] = (n >> 8) & 255;
-  }
-  return out;
-}
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -186,8 +123,16 @@ function serializeSettings(project: MapProject): MapSettings {
   return settings;
 }
 
+function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
+  return isCustomSymbol(s)
+    ? { asset: s.asset, x: s.x, y: s.y, scale: s.scale }
+    : { kind: s.kind, x: s.x, y: s.y, scale: s.scale };
+}
+
 export function serializeProject(project: MapProject): string {
-  const file = {
+  const assets = projectAssets(project);
+  // Built in key order; the assets slot (A1) only with icons, so files without icons are unchanged.
+  const head: Record<string, unknown> = {
     format: PROJECT_FILE_FORMAT,
     version: PROJECT_FILE_VERSION,
     width: project.width,
@@ -197,8 +142,12 @@ export function serializeProject(project: MapProject): string {
     rows: Math.ceil(project.height / CELL_SIZE),
     terrain: encodeBase64(project.terrain),
     biome: encodeBase64(project.biome),
+  };
+  if (assets.length > 0) head['assets'] = assets.map((a) => ({ id: a.id, name: a.name, data: a.data }));
+  const file = {
+    ...head,
     // New plain objects with a fixed key order, so runtime-only properties never reach the file.
-    symbols: project.symbols.map((s) => ({ kind: s.kind, x: s.x, y: s.y, scale: s.scale })),
+    symbols: project.symbols.map(serializeSymbol),
     paths: project.paths.map((p) => ({
       kind: p.kind,
       width: p.width,
@@ -259,8 +208,59 @@ function inRange(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 }
 
+/** Validates the optional untrusted assets slot (A1); absent or [] gives []. Rebuilt from validated primitives. */
+function parseAssets(obj: Record<string, unknown>): MapAsset[] {
+  const items = own(obj, 'assets');
+  if (items === undefined) return [];
+  if (!Array.isArray(items)) reject('assets must be an array');
+  if (items.length > MAX_ICONS) reject(`assets must have at most ${MAX_ICONS} entries`);
+  const assets: MapAsset[] = [];
+  const ids = new Set<string>();
+  for (let i = 0; i < items.length; i++) {
+    const item: unknown = items[i];
+    const at = `assets[${i}]`;
+    if (!isPlainObject(item)) reject(`${at} must be an object`);
+    for (const key of Object.keys(item)) {
+      if (!ASSET_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+    }
+    const id = own(item, 'id');
+    if (!isAssetId(id)) {
+      reject(`${at}.id must be 1 to 64 letters, digits, "-" or "_", starting with a letter or digit`);
+    }
+    if (ids.has(id)) reject(`${at}.id must be unique`);
+    ids.add(id);
+    const name = own(item, 'name');
+    if (typeof name !== 'string' || name.length < 1 || name.length > MAX_ICON_NAME_LENGTH) {
+      reject(`${at}.name must be a string of 1 to ${MAX_ICON_NAME_LENGTH} characters`);
+    }
+    const data = own(item, 'data');
+    const parsed = inspectIconDataUrl(data);
+    if (!parsed.ok) {
+      reject(
+        parsed.reason === 'size'
+          ? `${at}.data must be at most ${MAX_ICON_FILE_BYTES} bytes`
+          : `${at}.data must be a PNG or SVG data URL`,
+      );
+    }
+    const fault = iconContentFault(parsed.kind, parsed.bytes);
+    if (fault) {
+      if (fault.fault === 'not-png') reject(`${at}.data must be a PNG image`);
+      if (fault.fault === 'not-svg') reject(`${at}.data must be an SVG image`);
+      reject(`${at}.data must be a safe SVG image: ${fault.problem}`);
+    }
+    assets.push({ id, name, data: data as string });
+  }
+  if (iconDataTotal(assets) > MAX_ICON_DATA_TOTAL) reject('assets must hold at most 4 MiB of image data');
+  return assets;
+}
+
 /** Validates the untrusted symbols slot and rebuilds every entry from validated primitives. */
-function parseSymbols(obj: Record<string, unknown>, width: number, height: number): PlacedSymbol[] {
+function parseSymbols(
+  obj: Record<string, unknown>,
+  width: number,
+  height: number,
+  assetIds: ReadonlySet<string>,
+): PlacedSymbol[] {
   const items = own(obj, 'symbols');
   if (!Array.isArray(items)) reject('symbols must be an array');
   if (items.length > MAX_SYMBOLS) reject(`symbols must have at most ${MAX_SYMBOLS} entries`);
@@ -272,8 +272,21 @@ function parseSymbols(obj: Record<string, unknown>, width: number, height: numbe
     for (const key of Object.keys(item)) {
       if (!SYMBOL_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
     }
-    const kind = own(item, 'kind');
-    if (!isSymbolKind(kind)) reject(`${at}.kind must be a known symbol kind`);
+    const hasKind = Object.prototype.hasOwnProperty.call(item, 'kind');
+    const hasAsset = Object.prototype.hasOwnProperty.call(item, 'asset');
+    if (hasKind && hasAsset) reject(`${at} must have either kind or asset, not both`);
+    let asset: string | null = null;
+    let kind: PlacedSymbol['kind'];
+    if (hasAsset) {
+      const value = own(item, 'asset');
+      if (typeof value !== 'string' || !assetIds.has(value)) reject(`${at}.asset must be the id of an entry in assets`);
+      asset = value;
+      kind = CUSTOM_SYMBOL_KIND;
+    } else {
+      const value = own(item, 'kind');
+      if (!isSymbolKind(value)) reject(`${at}.kind must be a known symbol kind`);
+      kind = value;
+    }
     const x = own(item, 'x');
     if (!inRange(x, 0, width)) reject(`${at}.x must be a number from 0 to ${width}`);
     const y = own(item, 'y');
@@ -282,7 +295,7 @@ function parseSymbols(obj: Record<string, unknown>, width: number, height: numbe
     if (!inRange(scale, MIN_SYMBOL_SCALE, MAX_SYMBOL_SCALE)) {
       reject(`${at}.scale must be a number from ${MIN_SYMBOL_SCALE} to ${MAX_SYMBOL_SCALE}`);
     }
-    symbols.push({ kind, x, y, scale });
+    symbols.push(asset === null ? { kind, x, y, scale } : { kind, asset, x, y, scale });
   }
   return symbols;
 }
@@ -437,7 +450,8 @@ function parseOrReject(text: string): MapProject {
     }
   }
 
-  const symbols = parseSymbols(obj, width, height);
+  const assets = parseAssets(obj);
+  const symbols = parseSymbols(obj, width, height, new Set(assets.map((a) => a.id)));
   const paths = parsePaths(obj, width, height);
   const labels = parseLabels(obj, width, height);
 
@@ -470,7 +484,7 @@ function parseOrReject(text: string): MapProject {
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
 
-  return {
+  const project: MapProject = {
     version: MAP_PROJECT_VERSION,
     width,
     height,
@@ -484,6 +498,9 @@ function parseOrReject(text: string): MapProject {
     labels,
     settings: parsedSettings,
   };
+  // The icon slot exists only with icons, so an explicit [] is normalised away.
+  if (assets.length > 0) project.assets = assets;
+  return project;
 }
 
 /** Never throws: every problem, including unexpected ones, becomes { ok: false }. */

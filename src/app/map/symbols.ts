@@ -39,9 +39,18 @@ export type SymbolKind = (typeof SYMBOL_KINDS)[number];
 
 export const DEFAULT_SYMBOL_KIND: SymbolKind = 'mountain';
 
-/** A symbol on the map. x and y are its centre in map units (origin top-left). */
+/** The kind of a symbol that draws an imported icon (A1); never a built-in SymbolKind. */
+export const CUSTOM_SYMBOL_KIND = 'custom';
+
+/**
+ * A symbol on the map. x and y are its centre in map units (origin top-left).
+ * A built-in has exactly {kind, x, y, scale}. A custom symbol (A1) is exactly
+ * {kind: 'custom', asset, x, y, scale}, where asset is the id of an icon in MapProject.assets.
+ * Read it through isCustomSymbol, never through the kind alone.
+ */
 export interface PlacedSymbol {
-  kind: SymbolKind;
+  kind: SymbolKind | typeof CUSTOM_SYMBOL_KIND;
+  asset?: string;
   x: number;
   y: number;
   scale: number;
@@ -85,6 +94,22 @@ export function symbolEntry(kind: unknown): SymbolCatalogEntry | undefined {
 
 export function isSymbolKind(value: unknown): value is SymbolKind {
   return symbolEntry(value) !== undefined;
+}
+
+/** A custom symbol: kind 'custom' together with a string asset id. */
+export function isCustomSymbol(symbol: PlacedSymbol): boolean {
+  return symbol.kind === CUSTOM_SYMBOL_KIND && typeof symbol.asset === 'string';
+}
+
+/** True when the symbol is a custom symbol that refers to the icon id. */
+export function symbolUsesAsset(symbol: PlacedSymbol, id: string): boolean {
+  return isCustomSymbol(symbol) && symbol.asset === id;
+}
+
+/** A fresh copy with exactly the keys of its shape: {kind, x, y, scale}, or {kind, asset, x, y, scale} for a custom symbol. */
+export function copyPlacedSymbol(s: PlacedSymbol): PlacedSymbol {
+  if (isCustomSymbol(s)) return { kind: CUSTOM_SYMBOL_KIND, asset: s.asset, x: s.x, y: s.y, scale: s.scale };
+  return { kind: s.kind, x: s.x, y: s.y, scale: s.scale };
 }
 
 /**
