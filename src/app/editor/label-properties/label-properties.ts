@@ -101,10 +101,18 @@ export class LabelProperties {
     select.value = this.store.labelFont();
   }
 
+  /**
+   * The Colour swatches are native radios in one fieldset. After the store call the radio that
+   * matches the store value is checked again, so exactly one swatch stays checked also when the
+   * store rejects or ignores the choice (the browser has already unchecked the previous one).
+   */
   onColor(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.store.setLabelColor(select.value);
-    select.value = this.store.labelColor();
+    const input = event.target as HTMLInputElement;
+    this.store.setLabelColor(input.value);
+    const color = this.store.labelColor();
+    const group = input.closest('fieldset');
+    const radios = group ? Array.from(group.querySelectorAll<HTMLInputElement>('input[type="radio"]')) : [input];
+    for (const radio of radios) radio.checked = radio.value === color;
   }
 
   onBold(event: Event): void {

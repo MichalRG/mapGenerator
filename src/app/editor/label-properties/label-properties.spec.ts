@@ -66,8 +66,16 @@ describe('LabelProperties (mounted alone)', () => {
   const spacing = (): HTMLInputElement =>
     root.querySelector<HTMLInputElement>('input#label-letter-spacing') as HTMLInputElement;
   const font = (): HTMLSelectElement => root.querySelector<HTMLSelectElement>('select#label-font') as HTMLSelectElement;
-  const color = (): HTMLSelectElement =>
-    root.querySelector<HTMLSelectElement>('select#label-color') as HTMLSelectElement;
+  // C2: the Colour control is a group of native radio swatches inside fieldset#label-color.
+  const swatch = (id: string): HTMLInputElement =>
+    root.querySelector<HTMLInputElement>(`#label-color input[type="radio"][value="${id}"]`) as HTMLInputElement;
+  const checkedColor = (): string => {
+    const checked = Array.from(
+      root.querySelectorAll<HTMLInputElement>('#label-color input[type="radio"]'),
+    ).filter((r) => r.checked);
+    expect(checked.length, 'exactly one checked colour swatch').toBe(1);
+    return checked[0].value;
+  };
   const bold = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input#label-bold') as HTMLInputElement;
   const italic = (): HTMLInputElement =>
     root.querySelector<HTMLInputElement>('input#label-italic') as HTMLInputElement;
@@ -112,7 +120,7 @@ describe('LabelProperties (mounted alone)', () => {
       expect(text().value).toBe('New label');
       expect(size().value).toBe('32');
       expect(font().value).toBe('serif');
-      expect(color().value).toBe('ink');
+      expect(checkedColor()).toBe('ink');
       expect(spacing().value).toBe('0');
       expect(bold().checked).toBe(false);
       expect(italic().checked).toBe(false);
@@ -139,7 +147,7 @@ describe('LabelProperties (mounted alone)', () => {
       expect(text().value).toBe('Port');
       expect(size().value).toBe('48');
       expect(font().value).toBe('sans');
-      expect(color().value).toBe('red');
+      expect(checkedColor()).toBe('red');
       expect(spacing().value).toBe('5');
       expect(bold().checked).toBe(true);
       expect(italic().checked).toBe(true);
@@ -419,11 +427,11 @@ describe('LabelProperties (mounted alone)', () => {
     it('commits Colour through setLabelColor and shows the store value', async () => {
       store.selectTool(tid('add-label'));
       await settle(fixture);
-      color().value = 'blue';
-      change(color());
+      swatch('blue').checked = true;
+      change(swatch('blue'));
       await settle(fixture);
       expect(ed.labelColor()).toBe('blue');
-      expect(color().value).toBe('blue');
+      expect(checkedColor()).toBe('blue');
     });
 
     it('edits the selected label font as one undo step and adds none when the same value is committed again', async () => {
@@ -443,11 +451,11 @@ describe('LabelProperties (mounted alone)', () => {
     it('edits the selected label colour as one undo step and adds none when the same value is committed again', async () => {
       selectSeeded();
       await settle(fixture);
-      color().value = 'green';
-      change(color());
+      swatch('green').checked = true;
+      change(swatch('green'));
       await settle(fixture);
       expect(store.project.labels[0].color).toBe('green');
-      change(color());
+      change(swatch('green'));
       await settle(fixture);
       store.undo();
       expect(store.project.labels[0].color).toBe('ink');

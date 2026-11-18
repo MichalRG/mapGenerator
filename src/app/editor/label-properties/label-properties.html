@@ -38,14 +38,24 @@
   <label for="label-italic">Italic</label>
   <input id="label-italic" type="checkbox" [checked]="store.labelItalic()" (change)="onItalic($event)" />
 </div>
-<div class="field">
-  <label for="label-color">Colour</label>
-  <select id="label-color" (change)="onColor($event)">
+<fieldset id="label-color" class="field colour-field">
+  <legend>Colour</legend>
+  <div class="swatch-row">
     @for (c of colors; track c.id) {
-      <option [value]="c.id" [selected]="store.labelColor() === c.id">{{ c.label }}</option>
+      <input
+        type="radio"
+        name="label-color"
+        [value]="c.id"
+        [attr.aria-label]="c.label"
+        [attr.title]="c.label"
+        [style.--swatch-fill]="c.fill"
+        [style.--swatch-halo]="c.halo"
+        [checked]="store.labelColor() === c.id"
+        (change)="onColor($event)"
+      />
     }
-  </select>
-</div>
+  </div>
+</fieldset>
 <div class="field">
   <label for="label-halo">Halo</label>
   <input id="label-halo" type="checkbox" [checked]="store.labelHalo()" (change)="onHalo($event)" />

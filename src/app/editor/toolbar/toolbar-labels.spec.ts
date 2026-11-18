@@ -123,10 +123,12 @@ describe('Toolbar Labels group and label controls (Toolbar mounted alone)', () =
       expect(labelFor(id)).toBe(caption);
     }
 
-    const c = one<HTMLSelectElement>('select#label-color');
-    expect(Array.from(c.options).map((o) => o.value)).toEqual([...LABEL_COLORS]);
-    expect(Array.from(c.options).map((o) => text(o))).toEqual(LABEL_COLOR_CATALOG.map((e) => e.label));
-    expect(labelFor('label-color')).toMatch(/^colou?r$/i);
+    // C2: the Colour control is a fieldset of native radio swatches with a legend.
+    const c = one<HTMLFieldSetElement>('fieldset#label-color');
+    expect(text(c.querySelector('legend'))).toMatch(/^colou?r$/i);
+    const swatches = all<HTMLInputElement>('input[type="radio"]', c);
+    expect(swatches.map((r) => r.value)).toEqual([...LABEL_COLORS]);
+    expect(swatches.map((r) => r.getAttribute('aria-label'))).toEqual(LABEL_COLOR_CATALOG.map((e) => e.label));
 
     const l = one<HTMLInputElement>('input#label-letter-spacing');
     expect(l.getAttribute('type')).toBe('number');
@@ -211,7 +213,10 @@ describe('Toolbar Labels group and label controls (Toolbar mounted alone)', () =
       expect(one<HTMLInputElement>('#label-text').value).toBe('New label');
       expect(one<HTMLInputElement>('#label-size').value).toBe('32');
       expect(one<HTMLSelectElement>('#label-font').value).toBe('serif');
-      expect(one<HTMLSelectElement>('#label-color').value).toBe('ink');
+      const checkedSwatches = all<HTMLInputElement>('#label-color input[type="radio"]', properties()).filter(
+        (r) => r.checked,
+      );
+      expect(checkedSwatches.map((r) => r.value)).toEqual(['ink']);
       expect(one<HTMLInputElement>('#label-letter-spacing').value).toBe('0');
       expect(one<HTMLInputElement>('#label-bold').checked).toBe(false);
       expect(one<HTMLInputElement>('#label-italic').checked).toBe(false);
