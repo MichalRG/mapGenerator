@@ -17,8 +17,8 @@ import {
   MIN_EXPORT_QUALITY,
   exportSize,
   formatExportSize,
-  type ExportFormat,
 } from '../../map/export-options';
+import type { ExportDialogFormat } from '../../map/export-format-choices';
 import {
   EXPORT_TILE_SIZES,
   TILED_EXPORT_SCALES,
@@ -35,13 +35,14 @@ import { MapImageExporter } from '../map-image-export';
 const FOCUSABLE = 'button, input, select, textarea, [href], [tabindex]';
 
 interface FormatChoice {
-  id: ExportFormat;
+  id: ExportDialogFormat;
   label: string;
 }
 
 const FORMAT_CHOICES: readonly FormatChoice[] = [
   { id: 'png', label: 'PNG' },
   { id: 'jpeg', label: 'JPEG' },
+  { id: 'svg', label: 'SVG' },
 ];
 
 const LAYOUT_CHOICES: readonly { id: ExportLayout; label: string }[] = [
@@ -82,7 +83,9 @@ export class ExportDialog {
   readonly formats = FORMAT_CHOICES;
   readonly layouts = LAYOUT_CHOICES;
   readonly tileSizes = EXPORT_TILE_SIZES;
-  readonly tiled = computed(() => this.store.exportLayout() === 'tiles');
+  /** X3: SVG is one file at the map size; scale, layout, tile size and quality do not apply. */
+  readonly svg = computed(() => this.store.exportFormat() === 'svg');
+  readonly tiled = computed(() => !this.svg() && this.store.exportLayout() === 'tiles');
   readonly minQuality = MIN_EXPORT_QUALITY;
   readonly maxQuality = MAX_EXPORT_QUALITY;
   readonly qualityStep = EXPORT_QUALITY_STEP;
@@ -112,6 +115,7 @@ export class ExportDialog {
   /** The size rule for the remembered scale on the current map. */
   private readonly chosenSize = computed(() => {
     const { width, height } = this.mapSize();
+    if (this.svg()) return { ok: true as const };
     const scale = this.store.exportScale();
     if (this.tiled()) return tileGrid(width, height, scale, this.store.exportTileSize());
     const tiledOnly = singleScaleRefusal(scale);
@@ -133,7 +137,7 @@ export class ExportDialog {
 
   readonly sizeText = computed(() => {
     const { width, height } = this.mapSize();
-    const scale = this.store.exportScale();
+    const scale = this.svg() ? 1 : this.store.exportScale();
     return formatExportSize(width * scale, height * scale);
   });
 
@@ -173,7 +177,7 @@ export class ExportDialog {
     });
   }
 
-  onFormat(id: ExportFormat): void {
+  onFormat(id: ExportDialogFormat): void {
     if (this.locked()) return;
     this.store.setExportFormat(id);
   }

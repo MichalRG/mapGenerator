@@ -54,68 +54,73 @@
     </div>
   }
 
-  <fieldset class="choices">
-    <legend>Scale</legend>
-    @for (s of scales(); track s.scale) {
-      <span class="choice">
-        <input
-          type="radio"
-          name="export-scale"
-          [id]="'export-scale-' + s.scale"
-          [value]="s.scale"
-          [checked]="store.exportScale() === s.scale"
-          [disabled]="locked() || !s.allowed"
-          [attr.aria-describedby]="s.allowed ? null : 'export-scale-hint-' + s.scale"
-          (change)="onScale(s.scale)"
-        />
-        <label [for]="'export-scale-' + s.scale">{{ s.label }}</label>
-      </span>
-    }
-  </fieldset>
-  @for (s of scales(); track s.scale) {
-    @if (!s.allowed) {
-      <p class="hint" [id]="'export-scale-hint-' + s.scale">{{ s.reason }}</p>
-    }
-  }
-  <p class="size">Output size: {{ sizeText() }}</p>
-
-  <fieldset class="choices">
-    <legend>Layout</legend>
-    @for (l of layouts; track l.id) {
-      <span class="choice">
-        <input
-          type="radio"
-          name="export-layout"
-          [id]="'export-layout-' + l.id"
-          [value]="l.id"
-          [checked]="store.exportLayout() === l.id"
-          [disabled]="locked()"
-          (change)="onLayout(l.id)"
-        />
-        <label [for]="'export-layout-' + l.id">{{ l.label }}</label>
-      </span>
-    }
-  </fieldset>
-  @if (tiled()) {
+  @if (svg()) {
+    <p class="hint">SVG is exported once at the map size and scales without loss; scale, layout and quality do not apply.</p>
+    <p class="size">Output size: {{ sizeText() }}</p>
+  } @else {
     <fieldset class="choices">
-      <legend>Tile size</legend>
-      @for (t of tileSizes; track t) {
+      <legend>Scale</legend>
+      @for (s of scales(); track s.scale) {
         <span class="choice">
           <input
             type="radio"
-            name="export-tile-size"
-            [id]="'export-tile-size-' + t"
-            [value]="t"
-            [checked]="store.exportTileSize() === t"
-            [disabled]="locked()"
-            (change)="onTileSize(t)"
+            name="export-scale"
+            [id]="'export-scale-' + s.scale"
+            [value]="s.scale"
+            [checked]="store.exportScale() === s.scale"
+            [disabled]="locked() || !s.allowed"
+            [attr.aria-describedby]="s.allowed ? null : 'export-scale-hint-' + s.scale"
+            (change)="onScale(s.scale)"
           />
-          <label [for]="'export-tile-size-' + t">{{ t }} px</label>
+          <label [for]="'export-scale-' + s.scale">{{ s.label }}</label>
         </span>
       }
     </fieldset>
-    @if (gridText()) {
-      <p class="size">{{ gridText() }}</p>
+    @for (s of scales(); track s.scale) {
+      @if (!s.allowed) {
+        <p class="hint" [id]="'export-scale-hint-' + s.scale">{{ s.reason }}</p>
+      }
+    }
+    <p class="size">Output size: {{ sizeText() }}</p>
+
+    <fieldset class="choices">
+      <legend>Layout</legend>
+      @for (l of layouts; track l.id) {
+        <span class="choice">
+          <input
+            type="radio"
+            name="export-layout"
+            [id]="'export-layout-' + l.id"
+            [value]="l.id"
+            [checked]="store.exportLayout() === l.id"
+            [disabled]="locked()"
+            (change)="onLayout(l.id)"
+          />
+          <label [for]="'export-layout-' + l.id">{{ l.label }}</label>
+        </span>
+      }
+    </fieldset>
+    @if (tiled()) {
+      <fieldset class="choices">
+        <legend>Tile size</legend>
+        @for (t of tileSizes; track t) {
+          <span class="choice">
+            <input
+              type="radio"
+              name="export-tile-size"
+              [id]="'export-tile-size-' + t"
+              [value]="t"
+              [checked]="store.exportTileSize() === t"
+              [disabled]="locked()"
+              (change)="onTileSize(t)"
+            />
+            <label [for]="'export-tile-size-' + t">{{ t }} px</label>
+          </span>
+        }
+      </fieldset>
+      @if (gridText()) {
+        <p class="size">{{ gridText() }}</p>
+      }
     }
   }
 

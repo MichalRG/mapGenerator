@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { exportFileName, formatExportSize, isExportScale } from '../map/export-options';
+import { exportFileName, formatExportSize, isExportFormat, isExportScale } from '../map/export-options';
+import { svgExportFileName } from '../map/svg-export';
 import {
   MAX_TILE_ARCHIVE_BYTES,
   TILE_MANIFEST_NAME,
@@ -15,10 +16,12 @@ import type { EditorStore } from './editor-store';
 import { FileDownload } from './file-download';
 import { IconImages } from './icon-images';
 import { PngEncoder, snapshotProject } from './png-export';
+import { SvgEncoder } from './svg-encoder';
 import { TextureImages } from './texture-images';
 import { TileEncoder, type TiledExportJob } from './tile-encoder';
 
 const FAILED_PREFIX = 'Could not export image: ';
+const RASTER_FORMAT_REFUSED = 'the image format must be PNG or JPEG';
 
 /** One macrotask, so the 'Exporting…' status is painted before the synchronous drawing starts. */
 function nextTask(): Promise<void> {
@@ -51,18 +54,23 @@ export class MapImageExporter {
   private readonly icons = inject(IconImages);
   private readonly textures = inject(TextureImages);
   private readonly tiles = inject(TileEncoder);
+  private readonly svg = inject(SvgEncoder);
 
   /** Never rejects. A second call while an export runs does nothing. */
   async run(store: EditorStore): Promise<void> {
+    // X3: SVG is always one file at the map size, whatever scale, layout or quality is remembered.
+    if (store.exportFormat() === 'svg') return this.runSvg(store);
     if (store.exportLayout() === 'tiles') return this.runTiles(store);
     if (!store.beginExport()) return;
     // The choices and the project at the press.
     const project = store.project;
-    const format = store.exportFormat();
+    const chosenFormat = store.exportFormat();
     const chosen = store.exportScale();
     const quality = store.exportQuality();
     try {
       await nextTask();
+      if (!isExportFormat(chosenFormat)) throw new Error(RASTER_FORMAT_REFUSED);
+      const format = chosenFormat;
       // The store's scale may be a remembered 8x (Tiles only); the single image refuses it before
       // anything is encoded. The dialog disables Export then, so this guards direct calls.
       if (!isExportScale(chosen)) throw new Error(singleScaleRefusal(chosen) || 'the scale must be 1x, 2x or 4x');
@@ -76,12 +84,30 @@ export class MapImageExporter {
     }
   }
 
+  /**
+   * The SVG export (X3): one image/svg+xml file at the map size from the snapshot taken at the press. It
+   * never reaches the PNG or the tile encoder and reports no tile progress.
+   */
+  private async runSvg(store: EditorStore): Promise<void> {
+    if (!store.beginExport()) return;
+    const project = snapshotProject(store.project);
+    try {
+      await nextTask();
+      const blob = await this.svg.encode(project, this.icons, this.textures);
+      const name = svgExportFileName(project.settings.name);
+      this.downloader.download(blob, name);
+      store.finishExport(`Exported ${name} (${formatExportSize(project.width, project.height)}).`);
+    } catch (e) {
+      store.finishExport(`${FAILED_PREFIX}${sentence(reason(e))}`);
+    }
+  }
+
   /** The tiled export (X2): one store-only ZIP with manifest.json and the tiles in row-major order. */
   private async runTiles(store: EditorStore): Promise<void> {
     if (!store.beginTiledExport()) return;
     // The choices and the project at the press.
     const project = snapshotProject(store.project);
-    const format = store.exportFormat();
+    const chosenFormat = store.exportFormat();
     const scale = store.exportScale();
     const quality = store.exportQuality();
     const tileSize = store.exportTileSize();
@@ -90,6 +116,8 @@ export class MapImageExporter {
     let job: TiledExportJob | null = null;
     try {
       await nextTask();
+      if (!isExportFormat(chosenFormat)) throw new Error(RASTER_FORMAT_REFUSED);
+      const format = chosenFormat;
       if (store.exportCancelRequested()) throw new Cancelled();
       // The runner owns this snapshot, so the encoder uses it without copying it again.
       job = await this.tiles.prepareSnapshot(project, this.icons, this.textures, { format, scale, quality, tileSize });

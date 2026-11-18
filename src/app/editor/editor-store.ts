@@ -31,11 +31,10 @@ import {
   DEFAULT_EXPORT_FORMAT,
   DEFAULT_EXPORT_QUALITY,
   DEFAULT_EXPORT_SCALE,
-  isExportFormat,
   isExportScale,
   normalizeExportQuality,
-  type ExportFormat,
 } from '../map/export-options';
+import { isExportDialogFormat, type ExportDialogFormat } from '../map/export-format-choices';
 import {
   DEFAULT_EXPORT_LAYOUT,
   DEFAULT_EXPORT_TILE_SIZE,
@@ -250,11 +249,12 @@ export interface ExportDialogState {
   openExportDialog(): void;
   closeExportDialog(): void;
   /** The remembered choices, kept across Close, New and Open for the store's lifetime; not undo steps. */
-  readonly exportFormat: Signal<ExportFormat>;
+  /** X3: 'svg' as well as the raster formats. */
+  readonly exportFormat: Signal<ExportDialogFormat>;
   readonly exportQuality: Signal<number>;
   /** X2: 8 only after it was chosen in Tiles layout (a remembered 8 stands in Single image). */
   readonly exportScale: Signal<TiledExportScale>;
-  /** Accepts only 'png' or 'jpeg'. */
+  /** Accepts only 'png', 'jpeg' or 'svg'. */
   setExportFormat(input: unknown): void;
   /** Commits through normalizeExportQuality(input, current). */
   setExportQuality(input: unknown): void;
@@ -792,7 +792,7 @@ export class EditorStore
   private readonly exportDialogOpenState = signal(false);
   readonly exportDialogOpen = this.exportDialogOpenState.asReadonly();
   readonly modalDialogOpen = computed(() => this.generateDialogOpenState() || this.exportDialogOpenState());
-  private readonly exportFormatState = signal<ExportFormat>(DEFAULT_EXPORT_FORMAT);
+  private readonly exportFormatState = signal<ExportDialogFormat>(DEFAULT_EXPORT_FORMAT);
   readonly exportFormat = this.exportFormatState.asReadonly();
   private readonly exportQualityState = signal(DEFAULT_EXPORT_QUALITY);
   readonly exportQuality = this.exportQualityState.asReadonly();
@@ -1578,7 +1578,7 @@ export class EditorStore
   }
 
   setExportFormat(input: unknown): void {
-    if (isExportFormat(input)) this.exportFormatState.set(input);
+    if (isExportDialogFormat(input)) this.exportFormatState.set(input);
   }
 
   setExportQuality(input: unknown): void {

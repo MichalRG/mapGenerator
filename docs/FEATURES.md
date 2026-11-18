@@ -32,9 +32,9 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Export map dialog** (X1): a small modal window over the whole editor, opened with **Export…** in the
   menu bar and rendered only while it is open (a lazy chunk). Only one of the two dialogs is open at a time.
   X2 adds **Layout** (Single image or Tiles), **Tile size**, an **8x** scale in Tiles and **Cancel** during a
-  tiled export.
+  tiled export. X3 adds **SVG** as a third **Format**.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Layers list (L1) | **Layers** list (`section[aria-label="Layers"]` with the visible heading **Layers**) at the top of the left column, above the Tools strip and outside it, rendered by the Toolbar between the menu bar and the Tools strip (so it also comes first in tab order). One row per layer from top to bottom: **Labels**, **Symbols**, **Paths**, **Land**, **Water**. Each row has an eye button (a plain `button type="button"`, no `aria-pressed`, no checkbox) whose accessible name and tooltip say what a click does: **Hide Symbols** while shown, **Show Symbols** while hidden. The state is not shown by colour alone: the glyph changes from an open eye to a struck-through eye, and the row name is struck through and dimmed. All layers are visible on New and in files without hidden layers. A toggle is **not** an undo step (like the theme): undo and redo never change visibility, and a toggle never clears the redo stack. The menu bar is unchanged. See *Layers (L1)* below for what each layer holds and the rules | `src/app/editor/layer-list/` (`LayerList`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/map-editor/map-editor.scss` (the `layers` grid row), `src/app/map/layers.ts`, `src/app/editor/editor-store.ts` (`LayerVisibility`: `hiddenLayers`, `isLayerHidden`, `setLayerVisible`, `layersChanged`), `src/app/editor/tools.ts` (`toolLayer`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts`, `src/app/map/raster-renderer.ts`, `src/app/map/coastline-render.ts` (`drawVisibleCoastline`), `src/app/map/project-file.ts` |
 | Layer locks (L2) | A padlock button (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` SVG glyph) at the end of every Layers-list row, after the eye button. Its accessible name and tooltip say what a click does: **Lock Symbols** while unlocked, **Unlock Symbols** while locked; the glyph changes from an open to a closed padlock, so the state is not shown by colour alone. All layers are unlocked on New and in files without locks. A lock blocks every edit of its layer (see *Layer locks (L2)* below), Generate when it would change a locked layer, and adds a ` · <Layer> layer locked` status note. Locked items draw exactly as before, on the canvas and in Export PNG. Lock and visibility are independent. A toggle is **not** an undo step | `src/app/editor/layer-list/` (`LayerList.isLocked`, `toggleLock`), `src/app/map/layers.ts` (`projectLockedLayers`, `isProjectLayerLocked`, `setProjectLayerLocked`), `src/app/map/layer-locks.ts`, `src/app/editor/editor-store.ts` (`LayerLocking`: `lockedLayers`, `isLayerLocked`, `setLayerLocked`, `locksChanged`, `generationLockedLayers`; the gates; `paintSegment`; `runGeneration`), `src/app/editor/tools.ts` (`toolLockLayers`), `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/map/project-file.ts` |
 | Layer order (L3) | Two buttons (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` chevron SVG) in each of the **Labels**, **Symbols** and **Paths** rows of the Layers list, between the name and the padlock: **Move <Layer> up** and **Move <Layer> down** (accessible name and tooltip). The rows show the item layers in the chosen order, then **Land** and **Water**, which never move and have no move buttons. The top row's *up* and the bottom item row's *down* are natively `disabled`. After a move the focus stays on the pressed button, or moves to the row's other move button when the pressed one became disabled. The top row is drawn last (in front) on the canvas and in Export PNG; see *Layer order (L3)* below. The default order Labels, Symbols, Paths is the pre-L3 look. A move is **not** an undo step, ends nothing (drags, drafts, strokes, selections, tool and status stay) and leaves hit-testing alone; hidden and locked states move with their layer, and hidden or locked layers can be moved | `src/app/editor/layer-list/` (`LayerList.rows`, `move`), `src/app/map/layer-order.ts`, `src/app/editor/editor-store.ts` (`LayerOrdering`: `layerOrder`, `moveLayer`, `layerOrderChanged`), `src/app/editor/map-canvas/map-canvas.ts` (`applyLayerOrder`), `src/app/editor/png-export.ts`, `src/app/map/project-file.ts` |
-| Export dialog (X1) | **Export…** button (`button type="button"`, no `aria-pressed`) in the menu bar directly after **Export PNG** and before **Generate…**; always enabled, also while a generation runs. Opens the modal **Export map** dialog with **Format** (PNG or JPEG radios), **Quality** (slider plus number box, JPEG only), **Scale** (1x, 2x or 4x radios) with the output size, **Export**, **Close** and a status line. The choices are remembered while the editor is open and never saved; see *Export dialog (X1)* below. X2 adds **Layout** (**Single image** or **Tiles** radios), **Tile size** (2048 px or 4096 px, Tiles only), **8x** (Tiles only), the grid line and **Cancel**; see *Export dialog: tiles (X2)* below. **Export PNG** keeps its one-click 1x PNG behaviour | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onExportClosed`), `src/app/editor/export-dialog/` (`ExportDialog`), `src/app/editor/map-image-export.ts` (`MapImageExporter`), `src/app/editor/png-export.ts` (`encode` 4th argument), `src/app/map/export-options.ts`, `src/app/editor/editor-store.ts` (`ExportDialogState`, `ExportRunState`, `modalDialogOpen`; X2 `ExportTileChoice`, `ExportTileRunState`), `src/app/editor/tile-encoder.ts`, `src/app/map/export-tiles.ts`, `src/app/map/zip-store.ts` (X2), `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-canvas/map-canvas.ts` |
+| Export dialog (X1) | **Export…** button (`button type="button"`, no `aria-pressed`) in the menu bar directly after **Export PNG** and before **Generate…**; always enabled, also while a generation runs. Opens the modal **Export map** dialog with **Format** (PNG or JPEG radios), **Quality** (slider plus number box, JPEG only), **Scale** (1x, 2x or 4x radios) with the output size, **Export**, **Close** and a status line. The choices are remembered while the editor is open and never saved; see *Export dialog (X1)* below. X2 adds **Layout** (**Single image** or **Tiles** radios), **Tile size** (2048 px or 4096 px, Tiles only), **8x** (Tiles only), the grid line and **Cancel**; see *Export dialog: tiles (X2)* below. X3 adds **SVG** to **Format** (`#export-format-svg`); with SVG chosen, Quality, Scale, Layout and Tile size are hidden behind a short hint; see *Export dialog: SVG (X3)* below. **Export PNG** keeps its one-click 1x PNG behaviour | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onExportClosed`), `src/app/editor/export-dialog/` (`ExportDialog`), `src/app/editor/map-image-export.ts` (`MapImageExporter`), `src/app/editor/png-export.ts` (`encode` 4th argument), `src/app/map/export-options.ts`, `src/app/editor/editor-store.ts` (`ExportDialogState`, `ExportRunState`, `modalDialogOpen`; X2 `ExportTileChoice`, `ExportTileRunState`), `src/app/editor/tile-encoder.ts`, `src/app/map/export-tiles.ts`, `src/app/map/zip-store.ts` (X2), `src/app/map/export-format-choices.ts`, `src/app/map/svg-export.ts`, `src/app/map/svg-writer.ts`, `src/app/map/svg-recording-context.ts`, `src/app/editor/svg-encoder.ts` (X3), `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-canvas/map-canvas.ts` |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -216,11 +216,16 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/layer-locks.ts` (L2) | Pure lock rules: `TerrainLocks`, `terrainLocks(locked)`, `isCellPaintAllowed(brush, terrain, biome, locks)` (false when the cell's current or resulting area is locked; Land cells are the `land` area, Water and Sea cells the `water` area), `generationBlockingLayers(locked, {decorate, clearItems})` and `generationLockedMessage(blocking)`. `layers.ts` also has the lock helpers `projectLockedLayers`, `isProjectLayerLocked` and `setProjectLayerLocked` (a fresh canonical array; the key is deleted when nothing is locked) | implemented, activated (L2) |
 | `src/app/map/layer-order.ts` (L3) | The item-layer order: `ITEM_LAYERS`, `ItemLayer`, `LayerOrder`, `LayerMoveDirection`, `DEFAULT_LAYER_ORDER` (frozen `labels`, `symbols`, `paths`, top first), `isItemLayer`, `isLayerOrder`, the own-property settings helpers `projectLayerOrder` (a fresh copy; missing, inherited or malformed gives the default) and `setProjectLayerOrder` (stores a copy, deletes the key for the default, ignores invalid input), `moveLayerInOrder(order, layer, direction)` (a fresh swapped copy, or null for any no-op or invalid input), `layerListOrder(order)` (the item order, then `land`, `water`) and `ItemDrawStep` / `itemDrawSteps(order)`, the one bottom-to-top drawing sequence shared by the canvas and Export PNG. Pure specs for the L2 rules were added in L3: `src/app/map/layer-locks.spec.ts` and `src/app/editor/tools-locks.spec.ts` | implemented, activated (L3) |
 | `src/app/map/export-options.ts` (X1) | Pure export rules: `EXPORT_FORMATS` (`png`, `jpeg`), `EXPORT_SCALES` (1, 2, 4), `isExportFormat`, `isExportScale`, `MIN/MAX/DEFAULT_EXPORT_QUALITY` 0.5/1/0.9, `EXPORT_QUALITY_STEP` 0.05, `normalizeExportQuality(input, previous)`, `MAX_EXPORT_SIDE` 16384, `MAX_EXPORT_PIXELS` 100000000, `exportSize(width, height, scale)` (the size or a refusal reason; never throws), `formatExportSize`, `ExportImageOptions` and `exportFileName(name, format, scale)`. | implemented, activated (X1) |
-| `src/app/editor/map-image-export.ts` (X1, editor layer) | `MapImageExporter.run(store)`: one export from the dialog (begin, one macrotask, `PngEncoder.encode` with the options, one download, the final status in the store); never rejects. Imported only by the Export dialog, so it is in the lazy chunk. X2: with Layout Tiles it runs the tiled export instead (progress, yields, cancel, per-tile failures, one ZIP download). | implemented, activated (X1, X2) |
+| `src/app/editor/map-image-export.ts` (X1, editor layer) | `MapImageExporter.run(store)`: one export from the dialog (begin, one macrotask, `PngEncoder.encode` with the options, one download, the final status in the store); never rejects. Imported only by the Export dialog, so it is in the lazy chunk. X2: with Layout Tiles it runs the tiled export instead (progress, yields, cancel, per-tile failures, one ZIP download). X3: with Format SVG it runs `runSvg` first (snapshot at the press, `SvgEncoder.encode`, one `.svg` download), whatever layout or scale is remembered. | implemented, activated (X1, X2, X3) |
 | `src/app/map/export-tile-choices.ts` (X2) | The tiled choices the store needs: `EXPORT_LAYOUTS` (`single`, `tiles`), `DEFAULT_EXPORT_LAYOUT`, `isExportLayout`, `TILED_EXPORT_SCALES` (1, 2, 4, 8), `isTiledExportScale`, `EXPORT_TILE_SIZES` (2048, 4096), `DEFAULT_EXPORT_TILE_SIZE` 4096, `isExportTileSize`, `MAX_TILED_EXPORT_PIXELS` 1073741824, `MAX_EXPORT_TILES` 256, `MAX_TILE_ARCHIVE_BYTES` 2147483648. Kept apart so the grid code stays out of the initial bundle. | implemented, activated (X2) |
 | `src/app/map/export-tiles.ts` (X2) | Re-exports the choices above and adds `ExportTile`, `TileGridResult`, `tileGrid(mapWidth, mapHeight, scale, tileSize)` (row-major tiles, edge remainders, pixel cap then tile count; never throws), `singleScaleRefusal`, `formatTileGrid`, `formatTileCount`, `tileFileName`, `tileArchiveName`, `TILE_MANIFEST_NAME` and `tileManifest`. Imported by the store only through `export-tile-choices.ts`. | implemented, activated (X2) |
 | `src/app/map/zip-store.ts` (X2) | Pure store-only ZIP writer: `crc32(bytes, previous)` (IEEE), `dosDateTime(date)`, `StoreZipWriter(date)` with `add(name, crc, size)` (local header bytes), `projectedSize()`, `finish()` (central directory and end record) and `entryCount`. It never holds entry data. | implemented, activated (X2) |
 | `src/app/editor/tile-encoder.ts` (X2, editor layer) | `TileEncoder.prepareSnapshot(project, icons, textures, {format, scale, quality, tileSize})`: takes the snapshot the runner made at the press (MapImageExporter copies the project once with snapshotProject), tiled caps re-checked before any load or canvas, icons and textures loaded once, the raster rendered once on a map-size scratch canvas, the coastline and paper look built once; returns a job with `grid`, `encodeTile(tile)` (one canvas of exactly the tile size, released afterwards) and `release()`. Shares `snapshotProject`, `loadUsedIcons`, `loadTextures`, `renderRasterScratch`, `buildMapLayers`, `drawMapLayers` and `encodeCanvas` with `png-export.ts`. Lazy chunk only. | implemented, activated (X2) |
+| `src/app/map/export-format-choices.ts` (X3) | The formats the store needs: `EXPORT_DIALOG_FORMATS` (`png`, `jpeg`, `svg`), `ExportDialogFormat`, `isExportDialogFormat` (strict equality). `EXPORT_FORMATS` in `export-options.ts` stays the raster formats that `PngEncoder` and `TileEncoder` accept. The only X3 module in the initial bundle. | implemented, activated (X3) |
+| `src/app/map/svg-export.ts` (X3) | `MAX_SVG_EXPORT_BYTES` 16777216, `SVG_TOO_LARGE` ('the SVG would be larger than 16 MiB'), `SVG_UNTITLED_TITLE` ('Untitled map'), `svgExportFileName(name)` (the PNG name with `.svg`, never a scale suffix). | implemented, activated (X3) |
+| `src/app/map/svg-writer.ts` (X3) | Pure SVG writer: `sanitizeXmlChars` (XML 1.0-forbidden characters and unpaired surrogates become U+FFFD), `escapeXmlText`, `escapeXmlAttr`, `formatSvgNumber` (at most 3 decimals, never `-0` or an exponent), `isSafeImageHref` (base64 PNG or SVG data URLs only), `svgElement`, `SvgDocumentWriter(width, height, title)` (separate defs and body chunks, generated ids `c1`/`p1`/`i1`, nested clip groups, a running UTF-8 byte count that throws `SVG_TOO_LARGE` as soon as the cap is passed, `finish()` returns the chunks). | implemented, activated (X3) |
+| `src/app/map/svg-recording-context.ts` (X3) | `SvgRecordingContext(writer, resolveImage, measure)`: the members of `CanvasRenderingContext2D` that the shared drawing uses, recorded as SVG elements (see *Export dialog: SVG (X3)*); `SvgPatternToken`, `SvgImageSource`. | implemented, activated (X3) |
+| `src/app/editor/svg-encoder.ts` (X3, editor layer) | `SvgEncoder.encode(project, icons?, textures?)`: snapshot at the call, icons and textures loaded through recording wrappers (image to data URL), the terrain raster and one grain tile encoded as PNG data URLs, then `drawMapLayers` on the recorder with the `drawGrain` hook; resolves an `image/svg+xml` Blob. Root-provided, no constructor side effects, lazy chunk only. | implemented, activated (X3) |
 
 Key constants:
 
@@ -770,7 +775,7 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
 - **Large exports**: drawing and encoding run on the main thread, so a 4x export of a 2048 map (8192 × 8192,
   a 256 MiB canvas plus a 16 MiB scratch canvas) freezes the editor for its duration. A worker with
   OffscreenCanvas is later work if needed.
-- **Not in X1 or X2**: SVG export (X3), print sizes, DPI metadata and other formats.
+- **Not in X1, X2 or X3**: print sizes, DPI metadata, PDF and other formats. SVG export is X3 (see below).
 
 ## Manual browser check for the Export dialog (X1)
 
@@ -852,6 +857,76 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
    `-r2c2`, and each tile's PNG IHDR (bytes 16–24) gives 4096 × 4096.
 5. Export again and press **Cancel** during the run: the status ends with `Export cancelled.` and nothing
    downloads.
+
+## Export dialog: SVG (X3)
+
+- **Where**: **Export…** → **Format** has the radios **PNG**, **JPEG** and **SVG** (`#export-format-svg`), in
+  that order. The choice lives in the store (`exportFormat()` is now `'png' | 'jpeg' | 'svg'`, set through
+  `isExportDialogFormat`), is remembered while the editor is open, is not an undo step and is never saved.
+- **What it hides**: with SVG chosen the dialog renders no Quality, Scale, Layout or Tile size control and
+  shows the hint *SVG is exported once at the map size and scales without loss; scale, layout and quality do
+  not apply.* The remembered quality, scale (also 8x), layout and tile size are kept and come back when PNG or
+  JPEG is chosen again. **Output size** is the map size, Export is enabled whenever no export runs, no scale
+  or tile refusal is shown, and there is no Cancel.
+- **File**: one `image/svg+xml` file named like the PNG with `.svg` (`untitled-map.svg`, `northmere.svg`),
+  never with `@<n>x`. The status ends with `Exported <file> (<W> × <H> px).` with the map size.
+- **Same drawing**: `MapImageExporter.run` branches on SVG before the Tiles branch (`runSvg`: snapshot at the
+  press, one macrotask, `SvgEncoder.encode`, one download). The encoder draws through `drawMapLayers` – the
+  same function as Export PNG and the tiles – on `SvgRecordingContext`, so theme, paper look, textures, icons,
+  curved labels, frame and compass, hidden layers and the layer order all apply, and on-screen highlights
+  never appear. `MapDrawing` has one new optional `drawGrain` hook used for the coastline and margin grain;
+  without it the PNG calls are unchanged.
+- **Vector**: the coastline fringe fills, inner shading, ripples and ink outline, the paths (rivers piece by
+  piece, as on the canvas; sea routes dashed), the built-in symbols, the labels (straight labels as a halo
+  `<text>` then a filled `<text>`; curved labels one rotated `<text>` per character), the compass rose and its
+  `N`, the margin paper and both frame lines. Each painting call of the shared drawing becomes one `<path>`,
+  `<rect>` or `<text>`; transforms are written as `matrix(…)`, clips as untransformed nested
+  `<g clip-path>` groups, `globalAlpha` as `opacity`, miter joins get `stroke-miterlimit="10"`.
+- **Embedded** (data URLs): the terrain raster, first, at 1 px per map unit with a nearest-neighbour hint
+  (`image-rendering="optimizeSpeed"` plus `style="image-rendering:pixelated"`; Chromium honours it, other
+  viewers may smooth the cells); one 256 × 256 paper-grain tile drawn by `drawPaperGrain` and used as a
+  `<pattern>` (Parchment and Monochrome only); each imported texture as a `<pattern>` (Parchment: the stored
+  data URL; Monochrome: the grey copy re-encoded as PNG) at the texture opacity 0.4; each used icon once in
+  `<defs>` as an `<image>` with its stored PNG or SVG data URL, placed with `<use>`.
+- **Size cap**: 16 MiB of UTF-8 (`MAX_SVG_EXPORT_BYTES`; exactly 16 MiB is allowed). The writer counts bytes
+  while it builds and stops at once; the status is `Could not export image: the SVG would be larger than
+  16 MiB.` and nothing downloads. Rivers on very detailed maps are the largest vector part.
+- **Fonts**: label text refers to the same font family names as the canvas (`LABEL_FONT_CATALOG`); fonts are
+  not embedded, so another machine may substitute fonts and SVG text may differ slightly from the canvas text
+  (letter spacing and the `dominant-baseline="central"` match for canvas `middle` are approximate). Curved
+  glyphs are placed by widths measured on a hidden canvas in the same browser.
+- **Safety**: XML 1.0 with a declaration, no DOCTYPE or entities, `version="1.1"`, `width`/`height` and
+  `viewBox="0 0 <W> <H>"` in map units, a `<title>` with the project name (or `Untitled map`). All user text
+  (label text, project name) is escaped and forbidden characters become U+FFFD. No script, style,
+  foreignObject or event-handler attribute; every `href` is a base64 PNG or SVG data URL or an internal
+  `#id`, every `url()` points to an id in the document, ids come from counters. Imported SVG icons are only
+  ever an `<image>` with a data URL, never inlined markup; icon names are not written.
+- **Errors**: the PNG reasons are kept (coastline, paper texture, paths, symbols, labels, border frame,
+  compass rose, icon, texture, `this browser cannot draw the image`, `the map is too large to draw`); a raster
+  that does not encode gives `the terrain image could not be encoded`, a grain tile that does not encode
+  `the paper texture could not be drawn`.
+- **Main thread**: the document is built synchronously after the `Exporting…` paint, like X1.
+- **Bundle**: the writer, recorder, encoder and constants are in the lazy Export dialog chunk; only
+  `export-format-choices.ts` reaches the initial bundle.
+- **Not in X3**: importing SVG maps, editable layer groups, font embedding, PDF or print, a raster resolution
+  choice, scaled or tiled SVG.
+
+## Manual browser check for the SVG export (X3)
+
+1. Open http://localhost:4800, **Generate…**, **Generate**, **Close**; switch **Theme** to **Parchment** and
+   tick **Border frame** and **Compass rose**. Add a label with **Curve** set (for example 60) and place an
+   imported icon (**Place symbol**, **Import icons…**).
+2. **Export…**, choose **SVG**: Quality, Scale, Layout and Tile size disappear, the hint shows and the output
+   size is the map size. Press **Export**; the status reads `Exported untitled-map.svg (2048 × 2048 px).`.
+3. Save the download outside the repository and, in a separate shell, check it with `python3 -I` and
+   `xml.etree.ElementTree`: it parses; the root `viewBox` is `0 0 2048 2048` and `width`/`height` are 2048;
+   there is at least one `path`; a `text` holds the label characters; every image `href` is a `data:` URL;
+   there is no `script` element and no attribute starting with `on`.
+4. Open the SVG in Chromium and take a screenshot next to a screenshot of the canvas (or the PNG export) of
+   the same map: land, sea, coastline with ripples, frame, compass, label and icon should look the same,
+   apart from font rendering.
+5. Optional: in Monochrome with an imported land texture, Paths moved above Labels and Symbols hidden, export
+   SVG again: grey textured land, paths over the label text, no symbols.
 
 ## Manual browser check for imported textures (A2)
 
