@@ -27,6 +27,7 @@ import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } fr
 import type { CellRect } from '../../map/map-project';
 import { samplePath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
+import { rasterDisplay } from '../../map/raster-display';
 import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
 import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
@@ -284,7 +285,9 @@ export class MapCanvas {
     const imageData = ctx.createImageData(project.columns, project.rows);
     renderHiddenTerrainMask(project, imageData, undefined, area);
     ctx.putImageData(imageData, 0, 0);
-    const node = new KonvaImage({ image: canvas, width: project.width, height: project.height, listening: false });
+    // D1: whole cells of CELL_SIZE map units, like the raster; the raster layer's clip crops the last ones.
+    const display = rasterDisplay(project);
+    const node = new KonvaImage({ image: canvas, width: display.imageWidth, height: display.imageHeight, listening: false });
     layer.add(node);
     const mask: TerrainMask = { canvas, ctx, imageData, node };
     this.terrainMasks[area] = mask;
@@ -630,7 +633,20 @@ export class MapCanvas {
     renderCells(project, imageData, undefined, this.store.theme());
     ctx.putImageData(imageData, 0, 0);
     this.imageData = imageData;
-    image.size({ width: project.width, height: project.height });
+    // D1: one offscreen pixel is exactly one CELL_SIZE x CELL_SIZE cell, and the layer clip (in map units,
+    // so it follows the stage pan and zoom) crops the last column and row at the map edge, like Export PNG.
+    // Maps whose size is a multiple of CELL_SIZE get no clip, so they draw exactly as before.
+    const display = rasterDisplay(project);
+    image.size({ width: display.imageWidth, height: display.imageHeight });
+    if (display.cropped) {
+      layer.clip(display.clip);
+    } else {
+      // Konva treats a clip as present only while clipWidth and clipHeight are numbers; 0 x 0 would hide all.
+      layer.clipX(undefined);
+      layer.clipY(undefined);
+      layer.clipWidth(undefined);
+      layer.clipHeight(undefined);
+    }
     layer.batchDraw();
   }
 

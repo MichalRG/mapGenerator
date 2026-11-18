@@ -151,6 +151,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/history.ts` | Per-stroke diff recording (`StrokeRecorder`, `EditPatch`, `applyPatch`) and the stroke-only `EditHistory`. | active (`StrokeRecorder` used by `editor-store.ts`, `applyPatch` by `project-history.ts`) |
 | `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100) for stroke entries, symbol add, move and delete entries, (S4a1) path add, delete and edit entries and (S4b1) label add, delete and edit entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region, a symbols change, a paths change or a labels change). Entries hold deep copies; undoing or redoing a path or label edit replaces the element with a fresh copy. | active for strokes, symbols, paths and labels (used by `editor-store.ts`, which routes each effect to `regionChanged`, `symbolsChanged`, `pathsChanged` or (S4b1) `labelsChanged`, declared in the exported `LabelStreams` interface); label entries are active too (S4b2b) |
 | `src/app/map/raster-renderer.ts` | Raster colour renderer that writes cell colours into a pixel buffer, with dirty-region updates; `renderMapImage` (S2b) renders the whole map at 1 pixel per map unit with sharp 4 × 4 cells for PNG export. | active (used by `map-canvas.ts` and `png-export.ts`) |
+| `src/app/map/raster-display.ts` (D1) | `rasterDisplay(project)` returning `{imageWidth, imageHeight, clip, cropped}`: the canvas raster image is `columns × CELL_SIZE` by `rows × CELL_SIZE` map units (one offscreen pixel per 4 × 4 cell), `clip` is the map rectangle `{x: 0, y: 0, width, height}`, and `cropped` is true when the image differs from the map. Pure. | active (used by `map-canvas.ts`) |
 | `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols, paths and (S4b1) labels, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`; paths drawn in the editor are saved and opened) |
 | `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`; A1: `CUSTOM_SYMBOL_KIND` `custom`, an optional `asset` id, `isCustomSymbol`, `copyPlacedSymbol`, `symbolUsesAsset`; `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | active (used by `editor-store.ts`, `toolbar.ts`, `map-canvas.ts` and `project-file.ts`) |
 | `src/app/map/base64.ts` (A1) | The canonical RFC 4648 base64 codec (`encodeBase64`, `decodeBase64(text, byteLength)`, `base64Length`, `decodedBase64Length`), moved out of `project-file.ts` unchanged and shared by the rasters and the icon data URLs. | active (used by `project-file.ts` and `assets.ts`) |
@@ -419,7 +420,8 @@ without textures is saved byte for byte as before A2.
   `a–z`, `0–9`, `_` and `-` replaced by `-`, leading and trailing dashes removed, at most 100
   characters, `untitled-map` when nothing is left, then `.json` or `.png`.
 - PNG export draws 1 pixel per map unit, each 4 × 4 cell as one sharp block; the last cell column and
-  row are cropped when the size is not a multiple of 4. There is no size cap; if the browser cannot
+  row are cropped when the size is not a multiple of 4 (the editor canvas, the tiles and the SVG raster
+  follow the same rule, see [Raster cells at the map edge (D1)](#raster-cells-at-the-map-edge-d1)). There is no size cap; if the browser cannot
   draw or encode the image, the error message is shown instead. The smoothed coastline (S5c) is drawn
   over the terrain first; if it cannot be drawn, the message ends with
   `the coastline could not be drawn.` and nothing else is drawn. The project's paths (S4a1) are drawn
@@ -1087,6 +1089,47 @@ Check the map decorations in a browser at http://localhost:4800:
    compass disappear. Undo and Redo never change either checkbox; **Export PNG** with both ticked shows
    the same frame and compass.
 
+## Raster cells at the map edge (D1)
+
+- Rule: on the editor canvas, in Export PNG, in the tiled export and in the SVG raster, every terrain
+  cell covers exactly `CELL_SIZE` (4) map units. On a map whose width or height is not a multiple of 4
+  the last cell column and row are cropped at the map edge, so the raster, the coastline, the paths and
+  the frame line up at every zoom.
+- Canvas: `MapCanvas.rebuildRaster` sizes the Konva raster image with `rasterDisplay` (columns × 4 by
+  rows × 4) and, only when `cropped` is true, clips the raster layer to the map rectangle in map units
+  (the stage carries pan and zoom, so the clip follows both). The hidden-layer grey masks
+  (`createTerrainMask`) use the same size and sit on the same clipped layer. Maps whose size is a
+  multiple of 4 get no clip and draw exactly as before. A replaced project clears an old clip by setting
+  `clipX`, `clipY`, `clipWidth` and `clipHeight` to undefined (a 0 × 0 clip would hide the raster).
+- Specs added in D1 for behaviour that earlier slices built without a dedicated spec:
+  `src/app/map/raster-display.spec.ts` (the rule above), `src/app/map/svg-recording-context.spec.ts`
+  (the SVG recorder on its own: colours, transforms and stroke widths, full arcs, `lineTo` without a
+  current point, nested clips, dashes, alpha, text, images and patterns through the resolver, and that
+  nothing unsafe is emitted), `src/app/editor/tile-encoder.spec.ts` (one canvas of the exact tile size
+  per tile, the per-tile translation, one shared nearest-neighbour raster render, and every canvas
+  released on success and on failure) and `src/app/editor/png-export-snapshot.spec.ts` (edits made to
+  the live project while icons and textures load never reach the encoded image).
+- Fix found by the recorder spec: `SvgRecordingContext.drawImage` remembered an image id before its
+  definition was built, so a second draw of the same unsafe source emitted a `<use>` pointing at a
+  definition that was never written. The definition is now built first, so every unsafe draw throws
+  and emits nothing.
+
+## Manual browser check for raster cells at the map edge (D1)
+
+1. **Generate…** a map with **Decorations** off, Close the dialog and **Save** it. Copy the JSON to a
+   temporary folder outside the repository and change only the top-level `width` to 2046 and `height`
+   to 2045. `columns` and `rows` stay 512, which Open requires (columns = ceil(width / 4),
+   rows = ceil(height / 4)). A height of 2042 would need `rows` 511 and shorter rasters, so a copy
+   with only width 2046 and height 2042 changed is rejected with `rows must be 511 for a height of 2042`.
+2. **Open** the copy, zoom to about 800% on the bottom-right corner and take a screenshot: the last
+   cell column and row are narrower and end exactly at the map edge, and the coastline lines up with
+   the raster cells.
+3. Hide **Water** (then **Land**) in the Layers list: the grey cells sit exactly on the raster cells and
+   end at the map edge.
+4. **Export PNG**: the image is 2046 × 2045 px (width × height of the file).
+5. **New**, Generate a map and zoom to the bottom-right corner: the raster reaches the map edge with no
+   gap or leftover clip, as before D1.
+
 ## P1 notes for coastlines
 
 - Theme palettes (Coloured, Parchment, Monochrome) are done in T1, the paper grain, inner shading and ripple lines in T2, and the border frame and compass rose in T3, so the P1 **Themes** work is done.
@@ -1095,10 +1138,7 @@ Check the map decorations in a browser at http://localhost:4800:
   or Monochrome canvas frame draws four wide shading strokes and up to three ripple strokes over the
   cached geometry plus one pattern fill, and Export PNG of a large paper-theme map issues one
   `fillRect` per grain speckle (about 370 000 on a 2048 x 2048 map).
-- On maps whose width or height is not a multiple of 4, the canvas raster stretches its last cell
-  column and row while the coastline uses the exact cropped cells, so they can differ by up to about
-  3 map units near the right and bottom edges (the PNG crops and matches). Fixing the canvas raster
-  is P1 work.
+- Raster cells on every map size (D1): see [Raster cells at the map edge (D1)](#raster-cells-at-the-map-edge-d1).
 - Worst-case patterns such as checkerboards on very large opened maps produce one loop per cell and
   can cost a lot of memory and recompute and redraw time; P0 has no cap or fallback. Konva layer
   caching or chunked coastline paths are options if pan and zoom redraws get slow.
