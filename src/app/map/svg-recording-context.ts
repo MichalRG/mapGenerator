@@ -426,18 +426,19 @@ export class SvgRecordingContext {
     let id = this.imageIds.get(source.href);
     if (!id) {
       id = this.writer.nextId('i');
+      // The definition is built first: svgElement throws for an unsafe href, and the id is remembered only
+      // once its definition exists, so a repeated unsafe draw throws again instead of using a missing id.
+      const definition = svgElement('image', [
+        ['id', id],
+        ['x', 0],
+        ['y', 0],
+        ['width', 1],
+        ['height', 1],
+        ['preserveAspectRatio', 'none'],
+        ['xlink:href', source.href],
+      ]);
+      this.writer.addDefinition(definition);
       this.imageIds.set(source.href, id);
-      this.writer.addDefinition(
-        svgElement('image', [
-          ['id', id],
-          ['x', 0],
-          ['y', 0],
-          ['width', 1],
-          ['height', 1],
-          ['preserveAspectRatio', 'none'],
-          ['xlink:href', source.href],
-        ]),
-      );
     }
     const m = multiply(this.state.matrix, [dw, 0, 0, dh, dx, dy]);
     const attrs: SvgAttribute[] = [['xlink:href', `#${id}`], ['transform', matrixText(m)]];
