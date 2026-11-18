@@ -71,6 +71,7 @@ import {
   isCellPaintAllowed,
   terrainLocks,
 } from '../map/layer-locks';
+import { moveLayerInOrder, projectLayerOrder, setProjectLayerOrder, type ItemLayer } from '../map/layer-order';
 import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import {
@@ -396,6 +397,25 @@ export interface LayerLocking {
   generationLockedLayers(options: unknown, keepExisting?: boolean): readonly MapLayer[];
 }
 
+/**
+ * The item-layer order of the current project (P1 LAYERS L3): the Layers list's Move up and Move down
+ * buttons. The order is the drawing order (top first = drawn last). A move is not an undo step and
+ * changes only the drawing order: no drag, draft, stroke, selection, tool or status changes. Hidden and
+ * locked layers can be moved. Hit-testing never depends on the order.
+ */
+export interface LayerOrdering {
+  /** Labels, Symbols and Paths, top first; New gives the default and Open the file's order. */
+  readonly layerOrder: Signal<readonly ItemLayer[]>;
+  /**
+   * Accepts only an item layer id and 'up' or 'down' that really move it: swaps it with its neighbour,
+   * updates the project settings and the signal, emits layerOrderChanged once and returns true. Any
+   * other input, and up at the top or down at the bottom, returns false without change. Never throws.
+   */
+  moveLayer(layer: unknown, direction: unknown): boolean;
+  /** Emits after an accepted moveLayer, once the state reflects it. New and Open emit only projectReplaced. */
+  readonly layerOrderChanged: Observable<void>;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -450,7 +470,8 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
-    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking
+    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
+    LayerOrdering
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -567,6 +588,23 @@ export class EditorStore
     setProjectLayerLocked(this.project, layer, locked);
     this.lockedLayersState.set(projectLockedLayers(this.project));
     this.locksSubject.next();
+    return true;
+  }
+
+  // Mirrors projectLayerOrder(project), because settings is mutated in place by moveLayer.
+  private readonly layerOrderState = signal<readonly ItemLayer[]>(projectLayerOrder(this.projectState()));
+  readonly layerOrder: Signal<readonly ItemLayer[]> = this.layerOrderState.asReadonly();
+  private readonly layerOrderSubject = new Subject<void>();
+  readonly layerOrderChanged: Observable<void> = this.layerOrderSubject.asObservable();
+
+  moveLayer(layer: unknown, direction: unknown): boolean {
+    // moveLayerInOrder validates the layer id and the direction and gives null for any no-op.
+    const next = moveLayerInOrder(this.layerOrderState(), layer, direction);
+    if (!next) return false;
+    // Not an undo step, and nothing else ends or changes: only the drawing order moves (A3).
+    setProjectLayerOrder(this.project, next);
+    this.layerOrderState.set(projectLayerOrder(this.project));
+    this.layerOrderSubject.next();
     return true;
   }
 
@@ -1664,6 +1702,8 @@ export class EditorStore
     this.hiddenLayersState.set(projectHiddenLayers(project));
     // The locks follow the new project silently too (L2).
     this.lockedLayersState.set(projectLockedLayers(project));
+    // And the item-layer order (L3).
+    this.layerOrderState.set(projectLayerOrder(project));
     this.history = new ProjectHistory();
     this.syncHistory();
     this.setPointer(null);

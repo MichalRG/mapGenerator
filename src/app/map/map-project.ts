@@ -1,6 +1,7 @@
 import type { MapAsset } from './assets';
 import { BiomeCode, TerrainCode } from './catalog';
 import type { PlacedLabel } from './labels';
+import type { ItemLayer } from './layer-order';
 import type { MapLayer } from './layers';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
@@ -31,6 +32,11 @@ export interface MapSettings {
    * at least one layer is locked (see setProjectLayerLocked in layers.ts).
    */
   lockedLayers?: MapLayer[];
+  /**
+   * The item-layer order (P1 LAYERS L3), top first. The key exists only while the order differs from
+   * the default Labels, Symbols, Paths (see setProjectLayerOrder in layer-order.ts).
+   */
+  layerOrder?: ItemLayer[];
 }
 
 export interface MapProject {

@@ -1,0 +1,420 @@
+import { MAP_LAYERS } from './layers';
+import {
+  DEFAULT_LAYER_ORDER,
+  ITEM_LAYERS,
+  isLayerOrder,
+  layerListOrder,
+  moveLayerInOrder,
+  itemDrawSteps,
+  projectLayerOrder,
+  setProjectLayerOrder,
+} from './layer-order';
+import { createMapProject, type MapProject } from './map-project';
+import { setProjectLayerHidden, setProjectLayerLocked } from './layers';
+import { setProjectBorderFrame, setProjectCompassRose } from './map-decorations';
+import { setProjectTheme } from './themes';
+
+/**
+ * The pure item-layer order of P1 LAYERS L3 (AC1 to AC7): the three movable layers Labels, Symbols and
+ * Paths listed top first, the project setting settings.layerOrder, the swap helper, the rows of the
+ * Layers list and the one shared bottom-to-top drawing sequence of the canvas and Export PNG. Values
+ * of the new module are read through casts to local types, so only the missing module fails at base.
+ */
+
+type Id = string;
+type Order = Id[];
+
+const isOrder = isLayerOrder as unknown as (value: unknown) => boolean;
+const getOrder = projectLayerOrder as unknown as (project: unknown) => Id[];
+const setOrder = setProjectLayerOrder as unknown as (project: unknown, order: unknown) => void;
+const moveIn = moveLayerInOrder as unknown as (order: unknown, layer: unknown, direction: unknown) => Id[] | null;
+const rows = layerListOrder as unknown as (order: unknown) => Id[];
+const steps = itemDrawSteps as unknown as (order: unknown) => Id[];
+
+const DEFAULT: Order = ['labels', 'symbols', 'paths'];
+
+const PERMUTATIONS: Order[] = [
+  ['labels', 'symbols', 'paths'],
+  ['labels', 'paths', 'symbols'],
+  ['symbols', 'labels', 'paths'],
+  ['symbols', 'paths', 'labels'],
+  ['paths', 'labels', 'symbols'],
+  ['paths', 'symbols', 'labels'],
+];
+
+const NON_DEFAULT: Order[] = PERMUTATIONS.slice(1);
+
+/** An independent swap of the layer with its neighbour; null when there is no such neighbour. */
+function swapped(order: Order, layer: Id, direction: 'up' | 'down'): Order | null {
+  const index = order.indexOf(layer);
+  const other = direction === 'up' ? index - 1 : index + 1;
+  if (index < 0 || other < 0 || other >= order.length) return null;
+  const next = [...order];
+  next[index] = order[other];
+  next[other] = order[index];
+  return next;
+}
+
+/** All legal single moves of one order, as [layer, direction, result]. */
+function legalMovesOf(order: Order): Array<[Id, 'up' | 'down', Order]> {
+  const result: Array<[Id, 'up' | 'down', Order]> = [];
+  for (const layer of order) {
+    for (const direction of ['up', 'down'] as const) {
+      const next = swapped(order, layer, direction);
+      if (next) result.push([layer, direction, next]);
+    }
+  }
+  return result;
+}
+
+function projectWith(raw: unknown): MapProject {
+  const project = createMapProject({ width: 20, height: 8 });
+  (project.settings as unknown as Record<string, unknown>)['layerOrder'] = raw;
+  return project;
+}
+
+describe('the item layers and the default order', () => {
+  it('lists Labels, Symbols and Paths, top first, as the default order equal to the first three canonical layers', () => {
+    expect([...ITEM_LAYERS].sort()).toEqual(['labels', 'paths', 'symbols']);
+    expect([...DEFAULT_LAYER_ORDER]).toEqual(DEFAULT);
+    expect([...DEFAULT_LAYER_ORDER]).toEqual(MAP_LAYERS.slice(0, 3));
+  });
+
+  it('freezes the default order', () => {
+    expect(Object.isFrozen(DEFAULT_LAYER_ORDER)).toBe(true);
+    expect(DEFAULT_LAYER_ORDER.length).toBe(3);
+  });
+});
+
+describe('isLayerOrder', () => {
+  it('accepts each of the six permutations of the three item layers', () => {
+    for (const order of PERMUTATIONS) expect(isOrder(order), order.join()).toBe(true);
+    expect(isOrder([...DEFAULT_LAYER_ORDER])).toBe(true);
+  });
+
+  it('rejects values that are not arrays', () => {
+    // Anchor: a real order is accepted by the same predicate.
+    expect(isOrder(['paths', 'labels', 'symbols'])).toBe(true);
+    const values: unknown[] = [undefined, null, 'labels,symbols,paths', 'labels', 3, true, {}, { 0: 'labels', 1: 'symbols', 2: 'paths', length: 3 }, () => DEFAULT];
+    for (const value of values) expect(isOrder(value), String(value)).toBe(false);
+  });
+
+  it('rejects arrays of the wrong length', () => {
+    expect(isOrder(['paths', 'labels', 'symbols'])).toBe(true);
+    expect(isOrder([])).toBe(false);
+    expect(isOrder(['labels'])).toBe(false);
+    expect(isOrder(['labels', 'symbols'])).toBe(false);
+    expect(isOrder(['labels', 'symbols', 'paths', 'labels'])).toBe(false);
+    expect(isOrder(['labels', 'symbols', 'paths', 'land', 'water'])).toBe(false);
+  });
+
+  it('rejects duplicates, Land, Water, unknown ids and non-string entries', () => {
+    expect(isOrder(['paths', 'labels', 'symbols'])).toBe(true);
+    const bad: unknown[][] = [
+      ['labels', 'labels', 'paths'],
+      ['paths', 'paths', 'paths'],
+      ['labels', 'symbols', 'land'],
+      ['labels', 'symbols', 'water'],
+      ['land', 'water', 'labels'],
+      ['labels', 'symbols', 'Paths'],
+      ['labels', 'symbols', '__proto__'],
+      ['labels', 'symbols', 'toString'],
+      ['labels', 'symbols', 3],
+      ['labels', 'symbols', null],
+      ['labels', 'symbols', undefined],
+      ['labels', 'symbols', ['paths']],
+      new Array<unknown>(3),
+    ];
+    for (const value of bad) expect(isOrder(value), JSON.stringify(value)).toBe(false);
+  });
+});
+
+describe('projectLayerOrder', () => {
+  it('gives a fresh default for a project that never reordered', () => {
+    const project = createMapProject({ width: 20, height: 8 });
+    const order = getOrder(project);
+    expect(order).toEqual(DEFAULT);
+    order.reverse();
+    expect(getOrder(project)).toEqual(DEFAULT);
+    expect(getOrder(project)).not.toBe(getOrder(project));
+    // Anchor: the same getter reads a stored order.
+    setOrder(project, ['paths', 'labels', 'symbols']);
+    expect(getOrder(project)).toEqual(['paths', 'labels', 'symbols']);
+  });
+
+  it('reads each valid stored order and returns a fresh copy that cannot change the project', () => {
+    for (const stored of NON_DEFAULT) {
+      const project = projectWith([...stored]);
+      const order = getOrder(project);
+      expect(order, stored.join()).toEqual(stored);
+      expect(order).not.toBe((project.settings as unknown as Record<string, unknown>)['layerOrder']);
+      order.reverse();
+      order.push('land');
+      expect(getOrder(project), stored.join()).toEqual(stored);
+    }
+  });
+
+  it('gives the default for a missing, null or non-object settings and for a null or undefined project', () => {
+    expect(getOrder(null)).toEqual(DEFAULT);
+    expect(getOrder(undefined)).toEqual(DEFAULT);
+    expect(getOrder({})).toEqual(DEFAULT);
+    expect(getOrder({ settings: null })).toEqual(DEFAULT);
+    expect(getOrder({ settings: 'paths' })).toEqual(DEFAULT);
+    expect(getOrder({ settings: 5 })).toEqual(DEFAULT);
+    // Anchor: the same helper does read an order from a well-formed settings object.
+    expect(getOrder({ settings: { layerOrder: ['paths', 'labels', 'symbols'] } })).toEqual(['paths', 'labels', 'symbols']);
+  });
+
+  it('gives the default for a malformed stored order', () => {
+    const malformed: unknown[] = [
+      'paths,labels,symbols',
+      null,
+      {},
+      [],
+      ['paths'],
+      ['paths', 'labels'],
+      ['paths', 'labels', 'labels'],
+      ['paths', 'labels', 'land'],
+      ['paths', 'labels', 'symbols', 'land'],
+      ['paths', 'labels', 3],
+      { 0: 'paths', 1: 'labels', 2: 'symbols', length: 3 },
+    ];
+    for (const raw of malformed) expect(getOrder(projectWith(raw)), JSON.stringify(raw)).toEqual(DEFAULT);
+    // Anchor: a valid order in the same position is read.
+    expect(getOrder(projectWith(['paths', 'labels', 'symbols']))).toEqual(['paths', 'labels', 'symbols']);
+  });
+
+  it('ignores an order that settings only inherits', () => {
+    const settings = Object.create({ layerOrder: ['paths', 'labels', 'symbols'] }) as Record<string, unknown>;
+    settings['name'] = 'x';
+    expect(getOrder({ settings })).toEqual(DEFAULT);
+    const own = Object.create({ layerOrder: ['paths', 'labels', 'symbols'] }) as Record<string, unknown>;
+    own['layerOrder'] = ['symbols', 'paths', 'labels'];
+    expect(getOrder({ settings: own })).toEqual(['symbols', 'paths', 'labels']);
+  });
+});
+
+describe('setProjectLayerOrder', () => {
+  it('stores a fresh copy of a valid non-default order under settings.layerOrder', () => {
+    for (const next of NON_DEFAULT) {
+      const project = createMapProject({ width: 20, height: 8 });
+      const input = [...next];
+      setOrder(project, input);
+      const stored = (project.settings as unknown as Record<string, unknown>)['layerOrder'];
+      expect(stored, next.join()).toEqual(next);
+      expect(stored).not.toBe(input);
+      input.reverse();
+      expect(getOrder(project), next.join()).toEqual(next);
+    }
+  });
+
+  it('deletes the key when the order equals the default', () => {
+    const project = createMapProject({ width: 20, height: 8 });
+    setOrder(project, ['paths', 'labels', 'symbols']);
+    expect(Object.prototype.hasOwnProperty.call(project.settings, 'layerOrder')).toBe(true);
+    setOrder(project, [...DEFAULT]);
+    expect(Object.prototype.hasOwnProperty.call(project.settings, 'layerOrder')).toBe(false);
+    expect(getOrder(project)).toEqual(DEFAULT);
+    // The default on a project that never had the key leaves it absent.
+    setOrder(project, [...DEFAULT]);
+    expect(Object.prototype.hasOwnProperty.call(project.settings, 'layerOrder')).toBe(false);
+  });
+
+  it('leaves the project untouched for invalid input, with and without a stored order', () => {
+    const invalid: unknown[] = [null, undefined, 'paths', {}, [], ['paths'], ['paths', 'labels'], ['paths', 'paths', 'labels'], ['paths', 'labels', 'land'], ['paths', 'labels', 3]];
+    for (const value of invalid) {
+      const fresh = createMapProject({ width: 20, height: 8 });
+      setOrder(fresh, value);
+      expect(Object.prototype.hasOwnProperty.call(fresh.settings, 'layerOrder'), JSON.stringify(value)).toBe(false);
+
+      const stored = createMapProject({ width: 20, height: 8 });
+      setOrder(stored, ['symbols', 'paths', 'labels']);
+      setOrder(stored, value);
+      expect(getOrder(stored), JSON.stringify(value)).toEqual(['symbols', 'paths', 'labels']);
+    }
+    // Anchor: the same call stores a valid order.
+    const ok = createMapProject({ width: 20, height: 8 });
+    setOrder(ok, ['symbols', 'paths', 'labels']);
+    expect(getOrder(ok)).toEqual(['symbols', 'paths', 'labels']);
+  });
+
+  it('touches no other setting or project field', () => {
+    const project = createMapProject({ width: 20, height: 8 });
+    project.settings.name = 'Order';
+    setProjectTheme(project, 'parchment');
+    setProjectBorderFrame(project, true);
+    setProjectCompassRose(project, true);
+    setProjectLayerHidden(project, 'symbols', true);
+    setProjectLayerLocked(project, 'water', true);
+    const others = (): string => {
+      const { layerOrder: _ignored, ...rest } = project.settings as unknown as Record<string, unknown>;
+      return JSON.stringify({ ...project, settings: rest });
+    };
+    const before = others();
+    setOrder(project, ['paths', 'symbols', 'labels']);
+    expect((project.settings as unknown as Record<string, unknown>)['layerOrder']).toEqual(['paths', 'symbols', 'labels']);
+    expect(others()).toBe(before);
+    setOrder(project, [...DEFAULT]);
+    expect(others()).toBe(before);
+  });
+});
+
+describe('moveLayerInOrder', () => {
+  // One plain it() per permutation: every legal single move gives the expected swap.
+  it('swaps every legal move of the order Labels, Symbols, Paths', () => {
+    const order = [...PERMUTATIONS[0]];
+    const legal = legalMovesOf(order);
+    expect(legal.length).toBe(4);
+    for (const [layer, direction, expected] of legal) {
+      expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
+    }
+  });
+
+  it('swaps every legal move of the order Labels, Paths, Symbols', () => {
+    const order = [...PERMUTATIONS[1]];
+    for (const [layer, direction, expected] of legalMovesOf(order)) {
+      expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
+    }
+    expect(moveIn(order, 'paths', 'up')).toEqual(['paths', 'labels', 'symbols']);
+  });
+
+  it('swaps every legal move of the order Symbols, Labels, Paths', () => {
+    const order = [...PERMUTATIONS[2]];
+    for (const [layer, direction, expected] of legalMovesOf(order)) {
+      expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
+    }
+    expect(moveIn(order, 'labels', 'down')).toEqual(['symbols', 'paths', 'labels']);
+  });
+
+  it('swaps every legal move of the order Symbols, Paths, Labels', () => {
+    const order = [...PERMUTATIONS[3]];
+    for (const [layer, direction, expected] of legalMovesOf(order)) {
+      expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
+    }
+    expect(moveIn(order, 'symbols', 'down')).toEqual(['paths', 'symbols', 'labels']);
+  });
+
+  it('swaps every legal move of the order Paths, Labels, Symbols', () => {
+    const order = [...PERMUTATIONS[4]];
+    for (const [layer, direction, expected] of legalMovesOf(order)) {
+      expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
+    }
+    expect(moveIn(order, 'symbols', 'up')).toEqual(['paths', 'symbols', 'labels']);
+  });
+
+  it('swaps every legal move of the order Paths, Symbols, Labels', () => {
+    const order = [...PERMUTATIONS[5]];
+    for (const [layer, direction, expected] of legalMovesOf(order)) {
+      expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
+    }
+    expect(moveIn(order, 'labels', 'up')).toEqual(['paths', 'labels', 'symbols']);
+  });
+
+  it('returns a fresh array and never changes the input order', () => {
+    const order = ['labels', 'symbols', 'paths'];
+    const result = moveIn(order, 'symbols', 'up');
+    expect(result).toEqual(['symbols', 'labels', 'paths']);
+    expect(result).not.toBe(order);
+    expect(order).toEqual(['labels', 'symbols', 'paths']);
+    const frozen = Object.freeze(['labels', 'symbols', 'paths']);
+    expect(() => moveIn(frozen, 'paths', 'up')).not.toThrow();
+    expect(moveIn(frozen, 'paths', 'up')).toEqual(['labels', 'paths', 'symbols']);
+  });
+
+  it('gives null for up at the top and down at the bottom, in every order', () => {
+    for (const order of PERMUTATIONS) {
+      expect(moveIn([...order], order[0], 'up'), `${order.join()} top up`).toBeNull();
+      expect(moveIn([...order], order[2], 'down'), `${order.join()} bottom down`).toBeNull();
+      // Anchor: the opposite directions at the same ends are legal.
+      expect(moveIn([...order], order[0], 'down'), `${order.join()} top down`).not.toBeNull();
+      expect(moveIn([...order], order[2], 'up'), `${order.join()} bottom up`).not.toBeNull();
+    }
+  });
+
+  it('gives null for Land, Water, unknown layers, unknown directions and invalid orders', () => {
+    const order = ['labels', 'symbols', 'paths'];
+    expect(moveIn(order, 'symbols', 'up')).not.toBeNull();
+    for (const layer of ['land', 'water', 'moon', '', '__proto__', 'Symbols', 3, null, undefined, {}, ['symbols']]) {
+      for (const direction of ['up', 'down']) expect(moveIn(order, layer, direction), `${String(layer)} ${direction}`).toBeNull();
+    }
+    for (const direction of ['sideways', 'UP', 'Down', '', 0, 1, true, null, undefined, {}]) {
+      expect(moveIn(order, 'symbols', direction), String(direction)).toBeNull();
+    }
+    for (const bad of [null, undefined, [], ['labels', 'symbols'], ['labels', 'labels', 'paths'], ['labels', 'symbols', 'land'], 'labels,symbols,paths']) {
+      expect(moveIn(bad, 'symbols', 'up'), JSON.stringify(bad)).toBeNull();
+    }
+  });
+});
+
+describe('layerListOrder', () => {
+  it('gives exactly the canonical layers for the default order', () => {
+    // Anchor: another order gives another list.
+    expect(rows(['paths', 'labels', 'symbols'])).toEqual(['paths', 'labels', 'symbols', 'land', 'water']);
+    expect(rows([...DEFAULT])).toEqual([...MAP_LAYERS]);
+    expect(rows([...DEFAULT_LAYER_ORDER])).toEqual(['labels', 'symbols', 'paths', 'land', 'water']);
+  });
+
+  it('gives the item order followed by Land and then Water for every other order', () => {
+    for (const order of NON_DEFAULT) {
+      expect(rows([...order]), order.join()).toEqual([...order, 'land', 'water']);
+    }
+    expect(rows(['paths', 'symbols', 'labels'])).toEqual(['paths', 'symbols', 'labels', 'land', 'water']);
+  });
+
+  it('returns a fresh array', () => {
+    expect(rows(['paths', 'labels', 'symbols'])).toEqual(['paths', 'labels', 'symbols', 'land', 'water']);
+    const a = rows([...DEFAULT]);
+    a.reverse();
+    expect(rows([...DEFAULT])).toEqual(['labels', 'symbols', 'paths', 'land', 'water']);
+  });
+});
+
+describe('itemDrawSteps', () => {
+  it('draws paths, symbols, compass, margin, labels for the order Labels, Symbols, Paths (the T3 default)', () => {
+    expect(steps(['labels', 'symbols', 'paths'])).toEqual(['paths', 'symbols', 'compass', 'margin', 'labels']);
+    // Anchor: another order gives another sequence.
+    expect(steps(['paths', 'symbols', 'labels'])).not.toEqual(['paths', 'symbols', 'compass', 'margin', 'labels']);
+  });
+
+  it('draws symbols, paths, compass, margin, labels for the order Labels, Paths, Symbols', () => {
+    expect(steps(['labels', 'paths', 'symbols'])).toEqual(['symbols', 'paths', 'compass', 'margin', 'labels']);
+  });
+
+  it('draws paths, margin, labels, compass, symbols for the order Symbols, Labels, Paths', () => {
+    expect(steps(['symbols', 'labels', 'paths'])).toEqual(['paths', 'margin', 'labels', 'compass', 'symbols']);
+  });
+
+  it('draws margin, labels, paths, compass, symbols for the order Symbols, Paths, Labels', () => {
+    expect(steps(['symbols', 'paths', 'labels'])).toEqual(['margin', 'labels', 'paths', 'compass', 'symbols']);
+  });
+
+  it('draws symbols, margin, labels, compass, paths for the order Paths, Labels, Symbols', () => {
+    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['symbols', 'margin', 'labels', 'compass', 'paths']);
+  });
+
+  it('draws margin, labels, symbols, compass, paths for the order Paths, Symbols, Labels', () => {
+    expect(steps(['paths', 'symbols', 'labels'])).toEqual(['margin', 'labels', 'symbols', 'compass', 'paths']);
+  });
+
+  it('gives the default sequence for an invalid order', () => {
+    const defaultSteps = ['paths', 'symbols', 'compass', 'margin', 'labels'];
+    // Anchor: the default order itself gives that sequence, a custom order does not.
+    expect(steps([...DEFAULT])).toEqual(defaultSteps);
+    expect(steps(['paths', 'labels', 'symbols'])).not.toEqual(defaultSteps);
+    for (const bad of [null, undefined, [], ['paths'], ['paths', 'paths', 'labels'], ['paths', 'labels', 'land'], 'paths,labels,symbols', {}]) {
+      expect(steps(bad), JSON.stringify(bad)).toEqual(defaultSteps);
+    }
+  });
+
+  it('returns a fresh array of the five steps, each once, for every order', () => {
+    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['symbols', 'margin', 'labels', 'compass', 'paths']);
+    for (const order of PERMUTATIONS) {
+      const result = steps([...order]);
+      expect(result.length, order.join()).toBe(5);
+      expect([...result].sort(), order.join()).toEqual(['compass', 'labels', 'margin', 'paths', 'symbols']);
+      result.reverse();
+      expect(steps([...order]).length).toBe(5);
+      expect(steps([...order])).not.toBe(result);
+    }
+  });
+});

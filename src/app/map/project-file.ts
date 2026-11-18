@@ -28,6 +28,7 @@ import {
   type PlacedLabel,
 } from './labels';
 import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type MapLayer } from './layers';
+import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, projectLayerOrder, type ItemLayer } from './layer-order';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject, type MapSettings } from './map-project';
 import {
@@ -125,7 +126,7 @@ const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
 /** The allow-listed keys of the settings object. */
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'hiddenLayers', 'lockedLayers']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -139,9 +140,12 @@ function serializeSettings(project: MapProject): MapSettings {
   // P1 LAYERS L1: only while some layer is hidden, so files with every layer visible stay unchanged.
   const hidden = projectHiddenLayers(project);
   if (hidden.length > 0) settings.hiddenLayers = hidden;
-  // P1 LAYERS L2: the last settings key, only while some layer is locked.
+  // P1 LAYERS L2: after hiddenLayers, only while some layer is locked.
   const locked = projectLockedLayers(project);
   if (locked.length > 0) settings.lockedLayers = locked;
+  // P1 LAYERS L3: the last settings key, only while the item-layer order differs from the default.
+  const order = projectLayerOrder(project);
+  if (!isDefaultLayerOrder(order)) settings.layerOrder = order;
   return settings;
 }
 
@@ -200,6 +204,28 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     !Array.isArray(value) &&
     Object.getPrototypeOf(value) === Object.prototype
   );
+}
+
+/**
+ * Optional settings.layerOrder (P1 LAYERS L3): the three item layer ids once each, top first. Absent
+ * gives null; an explicit default order is returned too and normalised away by the caller.
+ */
+function parseLayerOrder(raw: unknown): ItemLayer[] | null {
+  // JSON never yields an own property whose value is undefined, so undefined means absent.
+  if (raw === undefined) return null;
+  if (!Array.isArray(raw)) reject('settings.layerOrder must be an array');
+  const seen = new Set<ItemLayer>();
+  const order: ItemLayer[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const id: unknown = raw[i];
+    if (!isItemLayer(id)) reject(`settings.layerOrder[${i}] must be one of ${ITEM_LAYERS.join(', ')}`);
+    if (seen.has(id)) reject(`settings.layerOrder[${i}] must not repeat a layer`);
+    seen.add(id);
+    // Rebuilt from the validated ids, never the parsed array itself.
+    order.push(id);
+  }
+  if (order.length !== ITEM_LAYERS.length) reject('settings.layerOrder must list labels, symbols and paths once each');
+  return order;
 }
 
 /**
@@ -563,11 +589,13 @@ function parseOrReject(text: string): MapProject {
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
   const hiddenLayers = parseLayerList(own(settings, 'hiddenLayers'), 'hiddenLayers');
   const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers');
+  const layerOrder = parseLayerOrder(own(settings, 'layerOrder'));
   const parsedSettings: MapSettings = theme === 'coloured' ? { name } : { name, theme };
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
   if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;
   if (lockedLayers.length > 0) parsedSettings.lockedLayers = lockedLayers;
+  if (layerOrder && !isDefaultLayerOrder(layerOrder)) parsedSettings.layerOrder = layerOrder;
 
   const project: MapProject = {
     version: MAP_PROJECT_VERSION,
