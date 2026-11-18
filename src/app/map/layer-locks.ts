@@ -25,7 +25,7 @@ function terrainCellLayer(terrain: number): 'land' | 'water' {
 
 /**
  * Whether a brush may paint a cell: false when the cell's current area or the area of the brush
- * result is locked. A cell that the brush would not change is allowed (it stays as it is anyway).
+ * result is locked, also for a cell that the brush would not change (it stays as it is either way).
  */
 export function isCellPaintAllowed(brush: Brush, terrain: number, biome: number, locks: TerrainLocks): boolean {
   if (!locks.land && !locks.water) return true;
