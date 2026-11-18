@@ -229,15 +229,15 @@ describe('Generate… menu button and dialog', () => {
   }
 
   describe('menu button', () => {
-    it('is the fifth button of .menu-actions, directly after Export PNG and before Undo', () => {
-      expect(menuButtons().slice(0, 6).map((b) => text(b))).toEqual([
-        'New',
-        'Open',
-        'Save',
-        'Export PNG',
-        GENERATE,
-        'Undo',
-      ]);
+    it('comes after Export PNG and before Undo in .menu-actions, with at most Export… between them', () => {
+      const labels = menuButtons().map((b) => text(b));
+      expect(labels.slice(0, 4)).toEqual(['New', 'Open', 'Save', 'Export PNG']);
+      const generateAt = labels.indexOf(GENERATE);
+      expect(generateAt).toBeGreaterThan(3);
+      expect(generateAt).toBeLessThan(labels.indexOf('Undo'));
+      const between = labels.slice(4, generateAt);
+      expect(between.length).toBeLessThanOrEqual(1);
+      for (const label of between) expect(label).toBe('Export…');
     });
 
     it('appears exactly once in the menu bar', () => {

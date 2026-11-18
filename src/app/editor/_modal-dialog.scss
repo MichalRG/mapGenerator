@@ -1,0 +1,104 @@
+// Shared modal-dialog styles (Generate and Export dialogs). Emulated encapsulation scopes each
+// component's rules, so both dialog stylesheets include these mixins instead of copying them.
+
+// The overlay host, the backdrop, the dialog box and its title row.
+@mixin dialog-shell {
+  // The whole viewport, above the canvas: the backdrop takes every press, drag and wheel over the map.
+  :host {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .dialog {
+    position: relative;
+    width: 20rem;
+    padding: 1rem;
+    border: 1px solid #1a1a1a;
+    border-radius: 6px;
+    background: #2b2b2b;
+    color: #e6e6e6;
+    font-size: 0.875rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+// A slider and its number box on one row.
+@mixin dialog-slider {
+  .pair {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  input[type='range'] {
+    width: 6rem;
+    padding: 0;
+    border: 0;
+  }
+}
+
+// The hint lines and the role=status line.
+@mixin dialog-notes {
+  .hint,
+  .status {
+    margin: 0.25rem 0 0;
+    color: #b8b8b8;
+    font-size: 0.75rem;
+  }
+
+  .status {
+    min-height: 1rem;
+  }
+}
+
+// The action row and the dialog buttons, including the × dismiss button.
+@mixin dialog-actions {
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  button {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid #4a4a4a;
+    border-radius: 4px;
+    background: #3a3a3a;
+    color: inherit;
+    cursor: pointer;
+
+    &.dismiss {
+      padding: 0 0.5rem;
+      border-color: transparent;
+      background: transparent;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}

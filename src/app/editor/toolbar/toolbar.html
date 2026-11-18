@@ -4,6 +4,7 @@
     <button type="button" (click)="openPicker()">Open</button>
     <button type="button" (click)="save()">Save</button>
     <button type="button" (click)="exportPng()">Export PNG</button>
+    <button #exportButton type="button" (click)="store.openExportDialog()">Export…</button>
     <button #generateButton type="button" (click)="store.openGenerateDialog()">Generate…</button>
     <button type="button" [disabled]="!store.canUndo()" (click)="store.undo()">Undo</button>
     <button type="button" [disabled]="!store.canRedo()" (click)="store.redo()">Redo</button>
@@ -192,4 +193,11 @@
 
 @if (store.generateDialogOpen()) {
   <app-generate-dialog (closed)="onGenerateClosed()" />
+}
+
+<!-- X1: the Export dialog and its export runner are a lazy chunk; nothing is rendered while it is closed. -->
+@if (store.exportDialogOpen()) {
+  @defer (on immediate) {
+    <app-export-dialog (closed)="onExportClosed()" />
+  }
 }

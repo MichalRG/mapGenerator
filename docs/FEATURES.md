@@ -6,7 +6,7 @@ implement them. Every later slice (S2, S3, S4, S5) keeps it up to date.
 Run `npm start` and open http://localhost:4800. The editor uses a dark layout with flat catalog colours:
 
 - **Page heading** (Fantasy Map Generator) as a slim row at the very top.
-- **Menu bar** (dark, across the top): **New**, **Open**, **Save**, **Export PNG**, **Generate…**, **Undo**, **Redo**,
+- **Menu bar** (dark, across the top): **New**, **Open**, **Save**, **Export PNG**, **Export…** (X1), **Generate…**, **Undo**, **Redo**,
   then at its right end **Zoom out**, **Zoom in**, **Reset view** and the zoom percentage (for example
   `100%`). File errors appear as a message in the menu bar.
 - **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Symbols**, **Paths**,
@@ -29,8 +29,10 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Status bar** across the bottom.
 - **Generate map dialog** (S5b): a small modal window over the whole editor, opened with **Generate…**
   in the menu bar and rendered only while it is open.
+- **Export map dialog** (X1): a small modal window over the whole editor, opened with **Export…** in the
+  menu bar and rendered only while it is open (a lazy chunk). Only one of the two dialogs is open at a time.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -92,7 +94,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Delete / Backspace for labels | With Select label active and a label selected, Delete or Backspace deletes it as one undo step (a selected symbol, then a selected path, is tried first). Ignored with Ctrl, Meta or Alt held and while focus is in a text or number field, select or checkbox (also for undo and redo) | `src/app/editor/map-editor/map-editor.ts` (`onKeydown`), `src/app/editor/shortcuts.ts`, `src/app/editor/editor-store.ts` (`deleteSelectedLabel`) |
 | Label undo/redo | Placing, moving, restyling, erasing and deleting labels share the one undo/redo history with strokes, symbols and paths, capped together at 100 steps; undo and redo end an open label drag first and clear the label selection | `src/app/map/project-history.ts`, `src/app/editor/editor-store.ts` (`undo`, `redo`, `labelsChanged`) |
 | Labels in project files and PNG export | Save writes the labels, Open loads them (now also shown on the canvas), and Export PNG draws them on top of the symbols; the selection outline is never exported | `src/app/map/project-file.ts`, `src/app/editor/png-export.ts`, `src/app/map/label-render.ts` |
-| Generate… | **Generate…** button in the menu bar, the fifth button: after **Export PNG** and before **Undo**. Always enabled, also while a generation runs. Opens the **Generate map** dialog; pressing it again while the dialog is open does nothing more (S5b) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onGenerateClosed`), `src/app/editor/editor-store.ts` (`openGenerateDialog`, `generateDialogOpen`) |
+| Generate… | **Generate…** button in the menu bar, after **Export PNG** and **Export…** (X1) and before **Undo**. Always enabled, also while a generation runs. Opens the **Generate map** dialog; pressing it again while the dialog is open does nothing more (S5b) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onGenerateClosed`), `src/app/editor/editor-store.ts` (`openGenerateDialog`, `generateDialogOpen`) |
 | Generate map dialog | A modal `role="dialog"` (`aria-modal="true"`, labelled by its **Generate map** heading) with a full-viewport backdrop (`data-testid="generate-backdrop"`, fixed positioning, above the map canvas). It is rendered by the Toolbar after the Properties panel, only while it is open, outside the menu bar, the Tools strip, the Properties panel and the map canvas. Clicking the backdrop does not close it. It has no `<form>` and no `<dialog>` element (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.scss`, `src/app/editor/toolbar/toolbar.html` |
 | Generate: Style | **Style** select in the dialog: Continents (default), Islands, Archipelago, Pangaea, in `LANDMASS_STYLE_CATALOG` order. Kept while the editor is open (also across Close, New and Open); not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationStyle`, `setGenerationStyle`), `src/app/map/generation-options.ts` |
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
@@ -118,6 +120,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Layers list (L1) | **Layers** list (`section[aria-label="Layers"]` with the visible heading **Layers**) at the top of the left column, above the Tools strip and outside it, rendered by the Toolbar between the menu bar and the Tools strip (so it also comes first in tab order). One row per layer from top to bottom: **Labels**, **Symbols**, **Paths**, **Land**, **Water**. Each row has an eye button (a plain `button type="button"`, no `aria-pressed`, no checkbox) whose accessible name and tooltip say what a click does: **Hide Symbols** while shown, **Show Symbols** while hidden. The state is not shown by colour alone: the glyph changes from an open eye to a struck-through eye, and the row name is struck through and dimmed. All layers are visible on New and in files without hidden layers. A toggle is **not** an undo step (like the theme): undo and redo never change visibility, and a toggle never clears the redo stack. The menu bar is unchanged. See *Layers (L1)* below for what each layer holds and the rules | `src/app/editor/layer-list/` (`LayerList`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/map-editor/map-editor.scss` (the `layers` grid row), `src/app/map/layers.ts`, `src/app/editor/editor-store.ts` (`LayerVisibility`: `hiddenLayers`, `isLayerHidden`, `setLayerVisible`, `layersChanged`), `src/app/editor/tools.ts` (`toolLayer`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts`, `src/app/map/raster-renderer.ts`, `src/app/map/coastline-render.ts` (`drawVisibleCoastline`), `src/app/map/project-file.ts` |
 | Layer locks (L2) | A padlock button (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` SVG glyph) at the end of every Layers-list row, after the eye button. Its accessible name and tooltip say what a click does: **Lock Symbols** while unlocked, **Unlock Symbols** while locked; the glyph changes from an open to a closed padlock, so the state is not shown by colour alone. All layers are unlocked on New and in files without locks. A lock blocks every edit of its layer (see *Layer locks (L2)* below), Generate when it would change a locked layer, and adds a ` · <Layer> layer locked` status note. Locked items draw exactly as before, on the canvas and in Export PNG. Lock and visibility are independent. A toggle is **not** an undo step | `src/app/editor/layer-list/` (`LayerList.isLocked`, `toggleLock`), `src/app/map/layers.ts` (`projectLockedLayers`, `isProjectLayerLocked`, `setProjectLayerLocked`), `src/app/map/layer-locks.ts`, `src/app/editor/editor-store.ts` (`LayerLocking`: `lockedLayers`, `isLayerLocked`, `setLayerLocked`, `locksChanged`, `generationLockedLayers`; the gates; `paintSegment`; `runGeneration`), `src/app/editor/tools.ts` (`toolLockLayers`), `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/map/project-file.ts` |
 | Layer order (L3) | Two buttons (`button type="button"`, no `aria-pressed`, no text, an `aria-hidden` chevron SVG) in each of the **Labels**, **Symbols** and **Paths** rows of the Layers list, between the name and the padlock: **Move <Layer> up** and **Move <Layer> down** (accessible name and tooltip). The rows show the item layers in the chosen order, then **Land** and **Water**, which never move and have no move buttons. The top row's *up* and the bottom item row's *down* are natively `disabled`. After a move the focus stays on the pressed button, or moves to the row's other move button when the pressed one became disabled. The top row is drawn last (in front) on the canvas and in Export PNG; see *Layer order (L3)* below. The default order Labels, Symbols, Paths is the pre-L3 look. A move is **not** an undo step, ends nothing (drags, drafts, strokes, selections, tool and status stay) and leaves hit-testing alone; hidden and locked states move with their layer, and hidden or locked layers can be moved | `src/app/editor/layer-list/` (`LayerList.rows`, `move`), `src/app/map/layer-order.ts`, `src/app/editor/editor-store.ts` (`LayerOrdering`: `layerOrder`, `moveLayer`, `layerOrderChanged`), `src/app/editor/map-canvas/map-canvas.ts` (`applyLayerOrder`), `src/app/editor/png-export.ts`, `src/app/map/project-file.ts` |
+| Export dialog (X1) | **Export…** button (`button type="button"`, no `aria-pressed`) in the menu bar directly after **Export PNG** and before **Generate…**; always enabled, also while a generation runs. Opens the modal **Export map** dialog with **Format** (PNG or JPEG radios), **Quality** (slider plus number box, JPEG only), **Scale** (1x, 2x or 4x radios) with the output size, **Export**, **Close** and a status line. The choices are remembered while the editor is open and never saved; see *Export dialog (X1)* below. **Export PNG** keeps its one-click 1x PNG behaviour | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onExportClosed`), `src/app/editor/export-dialog/` (`ExportDialog`), `src/app/editor/map-image-export.ts` (`MapImageExporter`), `src/app/editor/png-export.ts` (`encode` 4th argument), `src/app/map/export-options.ts`, `src/app/editor/editor-store.ts` (`ExportDialogState`, `ExportRunState`, `modalDialogOpen`), `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-canvas/map-canvas.ts` |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -178,7 +181,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/editor/generation-protocol.ts` (S5a2) | The worker message protocol, shared by the worker entry and the specs (no Angular, rxjs, Konva or DOM): `GenerationRequest` `{id, options, width, height}`, `GenerationResult`, `GenerationResponse` and `handleGenerationRequest(message, generate = generateLandmass)`, which never throws. It answers `{id, ok: true, columns, rows, terrain, biome, symbols}` with the generator's own fresh arrays, or `{id, ok: false, error}` for invalid options, a size outside 1–8192 or a generator throw (id -1 when the message has no usable non-negative integer id). | active (S5b: used by the Generate dialog) |
 | `src/app/editor/generation.worker.ts` (S5a2) | The Web Worker entry: listens for `message` on `self`, answers with `handleGenerationRequest(event.data)` and transfers the terrain and biome buffers of a success response. It is bundled as a separate `worker-*.js` chunk through the `new Worker(new URL('./generation.worker', import.meta.url), {type: 'module'})` call in `generation-worker-factory.ts`, excluded from `tsconfig.app.json` and type-checked with `npx tsc -p tsconfig.worker.json --noEmit` (lib `es2022` + `webworker`). | active (S5b: used by the Generate dialog) |
 | `src/app/editor/generation-client.ts` (S5a2) | `createWorkerGenerationClient(createWorker, timers?)` returning a `GenerationClient` `{generate(request), dispose()}`: the worker is created on the first `generate`, every request gets a unique increasing id, responses are matched by id (unknown or late ids are ignored), and an `ok: false` response, an `error` or `messageerror` event, a throwing `postMessage` or factory, or the `GENERATION_TIMEOUT_MS` (30000 ms) timeout reject with an `Error`. A timeout, error event, messageerror event or `dispose()` terminates the worker and rejects every request pending on it; the next `generate` starts a fresh worker. | active (S5b: used by the Generate dialog) |
-| `src/app/editor/error-text.ts` (S5a2) | `errorText(value)`: short, non-empty text for a thrown value or an error field, never throwing; shared by the worker protocol and the worker client. | active (S5b: used by the Generate dialog) |
+| `src/app/editor/error-text.ts` (S5a2) | `errorText(value)`: short, non-empty text for a thrown value or an error field, never throwing; shared by the worker protocol and the worker client. X1: `messageReason(e)` (blank becomes 'unknown error', never throws) and `messageSentence(text)` (adds a final '.'), shared by the Toolbar's 'Could not …' messages and the Export dialog's 'Could not export image: …'. | active (S5b: used by the Generate dialog) |
 | `src/app/editor/generation-worker-factory.ts` (S5a2) | `createGenerationWorker()` (the only code that names `Worker`) and `createDefaultGenerationClient()`. Nothing runs at load; without a usable `Worker` the first generation fails with 'Map not generated: the generator failed.'. | active (S5b: used by the Generate dialog) |
 | `src/app/editor/generation-result.ts` (S5a2) | `checkGenerationResult(value, project)`: the strict, never-throwing check of a worker result (matching columns and rows, `Uint8Array` rasters of columns × rows, terrain codes 0–2, biome codes 0–7 and None off Land, symbols with a catalog kind, finite in-map x and y and a scale of 0.25–4), returning the rasters and fresh `{kind, x, y, scale}` symbol copies, or null. | active (S5b: used by the Generate dialog) |
 | `src/app/editor/editor-store.ts` (`MapGeneration`, S5a2) | The exported `MapGeneration` interface and `GenerationOutcome` (`applied`, `invalid`, `busy`, `failed`, `stale`), implemented by `EditorStore`: the signals `generating` and `generationMessage`, `setGenerationClient(client \| null)` and `generateMap(options)`, which never rejects. A call while one is pending resolves `busy`; invalid options resolve `invalid`; otherwise the result is checked, then the store ends open drafts, strokes and drags and clears selections as undo does, writes terrain and biome in place, appends the decorations that fit under `MAX_SYMBOLS` after the existing symbols (`generateMap(options)`, used outside the dialog, always keeps symbols, paths and labels, whatever the dialog's keep choice; only `generateMapFromDialog(options, false)` removes them, see `GenerateKeepChoice`) and fires `regionChanged` once with the full map and `symbolsChanged` once when decorations were added. An identical result with no decoration added is a no-op. New and Open make a pending request stale. The default worker client is created on the first valid, non-busy call and lives as long as the store; disposing it when the editor is destroyed is follow-up work (the editor lives for the whole app session). | active (S5b: used by the Generate dialog) |
@@ -210,6 +213,8 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/editor/layer-list/` (L1, editor layer) | `LayerList` (`app-layer-list`): the Layers list with its eye toggles; a click calls `setLayerVisible(id, isLayerHidden(id))`. L2: a lock toggle per row; a click calls `setLayerLocked(id, !isLayerLocked(id))` | implemented, activated (L1, L2) |
 | `src/app/map/layer-locks.ts` (L2) | Pure lock rules: `TerrainLocks`, `terrainLocks(locked)`, `isCellPaintAllowed(brush, terrain, biome, locks)` (false when the cell's current or resulting area is locked; Land cells are the `land` area, Water and Sea cells the `water` area), `generationBlockingLayers(locked, {decorate, clearItems})` and `generationLockedMessage(blocking)`. `layers.ts` also has the lock helpers `projectLockedLayers`, `isProjectLayerLocked` and `setProjectLayerLocked` (a fresh canonical array; the key is deleted when nothing is locked) | implemented, activated (L2) |
 | `src/app/map/layer-order.ts` (L3) | The item-layer order: `ITEM_LAYERS`, `ItemLayer`, `LayerOrder`, `LayerMoveDirection`, `DEFAULT_LAYER_ORDER` (frozen `labels`, `symbols`, `paths`, top first), `isItemLayer`, `isLayerOrder`, the own-property settings helpers `projectLayerOrder` (a fresh copy; missing, inherited or malformed gives the default) and `setProjectLayerOrder` (stores a copy, deletes the key for the default, ignores invalid input), `moveLayerInOrder(order, layer, direction)` (a fresh swapped copy, or null for any no-op or invalid input), `layerListOrder(order)` (the item order, then `land`, `water`) and `ItemDrawStep` / `itemDrawSteps(order)`, the one bottom-to-top drawing sequence shared by the canvas and Export PNG. Pure specs for the L2 rules were added in L3: `src/app/map/layer-locks.spec.ts` and `src/app/editor/tools-locks.spec.ts` | implemented, activated (L3) |
+| `src/app/map/export-options.ts` (X1) | Pure export rules: `EXPORT_FORMATS` (`png`, `jpeg`), `EXPORT_SCALES` (1, 2, 4), `isExportFormat`, `isExportScale`, `MIN/MAX/DEFAULT_EXPORT_QUALITY` 0.5/1/0.9, `EXPORT_QUALITY_STEP` 0.05, `normalizeExportQuality(input, previous)`, `MAX_EXPORT_SIDE` 16384, `MAX_EXPORT_PIXELS` 100000000, `exportSize(width, height, scale)` (the size or a refusal reason; never throws), `formatExportSize`, `ExportImageOptions` and `exportFileName(name, format, scale)`. | implemented, activated (X1) |
+| `src/app/editor/map-image-export.ts` (X1, editor layer) | `MapImageExporter.run(store)`: one export from the dialog (begin, one macrotask, `PngEncoder.encode` with the options, one download, the final status in the store); never rejects. Imported only by the Export dialog, so it is in the lazy chunk. | implemented, activated (X1) |
 
 Key constants:
 
@@ -711,6 +716,68 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
 5. In a 1280 × 720 window with the Tools strip scrolled to the top, take a screenshot of the left column:
    the whole Layers list (one line per row, full names, eye, move and lock buttons, the top *up* and bottom
    *down* disabled) and the View and Terrain groups are visible without scrolling.
+
+## Export dialog (X1)
+
+- **Where**: **Export…** in the menu bar, directly after **Export PNG** and before **Generate…**. It opens the
+  modal **Export map** dialog, built like the Generate dialog: focus moves to the first enabled control,
+  Tab and Shift+Tab wrap inside the dialog, **Close**, the mouse-only **×** (*Close dialog*) and **Escape**
+  close it and return the focus to **Export…**; clicking the backdrop does nothing. While it is open no
+  editor shortcut (undo, redo, Delete/Backspace, Enter, Escape for paths) acts and the canvas ignores Space,
+  the wheel and pointer presses (`modalDialogOpen` in the store gates MapEditor and MapCanvas).
+- **Controls**: **Format** PNG or JPEG; **Quality** (shown only for JPEG) from 0.5 to 1 in steps of 0.05,
+  as a slider and a number box (*Quality value*) kept in sync, typed values snapped and clamped
+  (`normalizeExportQuality`, blank or non-numeric input keeps the previous value); **Scale** 1x, 2x or 4x
+  with the output size, for example `Output size: 4096 × 4096 px` for a 2048 map at 2x.
+- **Defaults and remembering**: PNG, quality 0.9, 1x. The choices live in the store: they are kept across
+  Close and reopening, New and Open while the editor is open, are not undo steps and are never written to the
+  project file (Save output is unchanged).
+- **Cap**: at most 16384 px on a side (`MAX_EXPORT_SIDE`) and at most 100000000 pixels
+  (`MAX_EXPORT_PIXELS`, 100 megapixels); exactly the cap is allowed and the side cap is checked first. A scale
+  over the cap for the current map is disabled, with its reason under the Scale radios, for example
+  `4x would be 16384 × 16384 px, more than 100000000 pixels` on a 4096 map. A 2048 map allows 4x
+  (8192 × 8192); an 8192 map allows only 1x. If the remembered scale is refused for the current map, the
+  status line shows the reason and **Export** is disabled until an allowed scale is chosen; the remembered
+  scale is not changed. The encoder checks the same rule again before it creates any canvas.
+- **Picture**: the same shared pure drawing code as Export PNG, with every current feature (theme and paper
+  look, textures, icons, curved labels, frame, compass, hidden layers left out, the layer order); on-screen
+  highlights never appear. Above 1x the terrain raster is rendered at 1 px per map unit into a scratch
+  canvas and magnified **nearest-neighbour** (`imageSmoothingEnabled = false`), so cells stay sharp; every
+  later step is drawn in map units under `scale(s, s)`, so the coastline, paper grain, ripples, paths,
+  symbols, labels, frame and compass stay crisp. Imported texture patterns are magnified with the map
+  (smoothing on), so the tiles sit where they sit at 1x.
+- **JPEG**: no transparency; the whole image is first filled with opaque white `#ffffff`. A browser that
+  returns another type than `image/jpeg` is reported as `this browser cannot encode JPEG images`.
+- **File names**: the project-based name as today, `.png` or `.jpg`, with `@2x` or `@4x` before the
+  extension above 1x: `untitled-map.png`, `untitled-map.jpg`, `untitled-map@2x.png`, `my-kingdom@4x.jpg`.
+- **Running and status**: **Export** sets the status line to `Exporting…` and disables Export and the
+  options until the export ends (Close stays enabled); the drawing starts after one macrotask so the status is
+  painted first. Success: `Exported <file> (<W> × <H> px).`, the dialog stays open. Failure:
+  `Could not export image: <reason>.` in the status line, nothing is downloaded. Closing during an export
+  keeps it running; its file still downloads and reopening shows `Exporting…` or the final status (kept in
+  the store until the next Export).
+- **Picture at the press**: `PngEncoder.encode` copies the project (rasters, symbols, paths, labels,
+  settings, icons, textures) as soon as it is called, before it waits for icons and textures, so edits
+  made after closing the dialog during an export do not reach the image. Export PNG uses the same copy.
+- **Styles**: both modal dialogs share `src/app/editor/_modal-dialog.scss` (shell, slider, notes and
+  action-button mixins); each dialog stylesheet adds only its own rules.
+- **Large exports**: drawing and encoding run on the main thread, so a 4x export of a 2048 map (8192 × 8192,
+  a 256 MiB canvas plus a 16 MiB scratch canvas) freezes the editor for its duration. A worker with
+  OffscreenCanvas is later work if needed.
+- **Not in X1**: tiled export (X2), SVG export (X3), print sizes, DPI metadata and other formats.
+
+## Manual browser check for the Export dialog (X1)
+
+1. Open http://localhost:4800 in a 1280 × 720 window. Click **Generate…**, **Generate**, then **Close**.
+   Switch **Theme** to **Parchment** and tick **Border frame** and **Compass rose**.
+2. The menu bar is one row (about 34 px high) and **Export…** sits between **Export PNG** and **Generate…**,
+   with no control clipped or wrapped.
+3. Click **Export…**, choose **JPEG**, set quality **0.8**, choose **2x** and press **Export**: the status line
+   reads `Exporting…`, then `Exported untitled-map@2x.jpg (4096 × 4096 px).`, and a 4096 × 4096 JPEG with
+   that name downloads; no error shows.
+4. Choose **4x**: the dialog shows `Output size: 8192 × 8192 px`. Screenshot.
+5. Press **Escape** (the focus returns to **Export…**), then click **Export PNG**: `untitled-map.png`
+   downloads at 2048 × 2048 and no dialog opens.
 
 ## Manual browser check for imported textures (A2)
 

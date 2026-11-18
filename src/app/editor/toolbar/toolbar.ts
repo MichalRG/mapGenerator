@@ -14,12 +14,14 @@ import { symbolThumbnail } from '../../map/symbol-render';
 import { TEXTURE_AREAS, projectTexture, textureSizeOk } from '../../map/textures';
 import { MAP_THEME_CATALOG } from '../../map/themes';
 import { EditorStore } from '../editor-store';
+import { ExportDialog } from '../export-dialog/export-dialog';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
 import { LayerList } from '../layer-list/layer-list';
 import { FileDownload } from '../file-download';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
+import { messageReason as reason, messageSentence as sentence } from '../error-text';
 import { PngEncoder } from '../png-export';
 import { TextureImages } from '../texture-images';
 import { TEXTURE_MESSAGE_SINK, type TextureMessageSink } from '../texture-message';
@@ -38,15 +40,6 @@ const OPEN_PREFIX = 'Could not open file: ';
 const NEW_PREFIX = 'Could not start a new map: ';
 const OVERSIZED_MESSAGE = `${OPEN_PREFIX}${PROJECT_FILE_TOO_LARGE_REASON}.`;
 
-function reason(e: unknown): string {
-  const text = e instanceof Error ? e.message : String(e);
-  return text.trim() === '' ? 'unknown error' : text;
-}
-
-function sentence(text: string): string {
-  return /[.!?]$/.test(text) ? text : `${text}.`;
-}
-
 function group(label: string, kind: ToolDef['group']): { label: string; tools: ToolButton[] } {
   return {
     label,
@@ -56,8 +49,8 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 
 @Component({
   selector: 'app-toolbar',
-  // TextureProperties is used only inside @defer, so it is a lazy chunk (A2).
-  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList],
+  // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
+  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -148,6 +141,7 @@ export class Toolbar implements TextureMessageSink {
   /** The visible reason next to a disabled Remove icon; '' while it is enabled. */
   readonly removeReason = computed(() => (this.removal() === 'removable' ? '' : this.removeTitle()));
   private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
+  private readonly exportButton = viewChild.required<ElementRef<HTMLButtonElement>>('exportButton');
 
   /** The Open/Save/Export error shown as role="alert" in the menu bar, or null. */
   readonly message = signal<string | null>(null);
@@ -307,6 +301,10 @@ export class Toolbar implements TextureMessageSink {
   /** The dialog already closed itself in the store; the focus returns to the Generate… button. */
   onGenerateClosed(): void {
     this.generateButton().nativeElement.focus();
+  }
+
+  onExportClosed(): void {
+    this.exportButton().nativeElement.focus();
   }
 
   onSymbolScale(event: Event): void {
