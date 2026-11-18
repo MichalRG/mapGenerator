@@ -1,0 +1,68 @@
+// The Layers list sits in the 'layers' area of the map editor grid, above the Tools strip, with the
+// strip's width so the left column keeps its size.
+:host {
+  grid-area: layers;
+  display: block;
+  width: 9.5rem;
+  padding: 0.5rem 0.5rem 0.25rem;
+  border-right: 1px solid #1a1a1a;
+  border-bottom: 1px solid #1a1a1a;
+}
+
+.heading {
+  margin: 0 0 0.25rem;
+  color: #9a9a9a;
+  font-size: 0.75rem;
+  font-weight: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  background: #3a3a3a;
+  color: inherit;
+  cursor: pointer;
+}
+
+.eye:focus-visible {
+  outline: 2px solid #ffd34d;
+  outline-offset: 1px;
+}
+
+.glyph {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.is-hidden .layer-name {
+  opacity: 0.55;
+  text-decoration: line-through;
+}

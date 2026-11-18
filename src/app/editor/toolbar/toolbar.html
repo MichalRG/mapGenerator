@@ -34,6 +34,9 @@
   </div>
 </nav>
 
+<!-- P1 LAYERS L1: before the Tools strip in DOM and tab order, outside it, so the tool guards never see it. -->
+<app-layer-list />
+
 <aside class="tools" aria-label="Tools">
   @for (group of groups; track group.label) {
     <div role="group" [attr.aria-label]="group.label" class="group">

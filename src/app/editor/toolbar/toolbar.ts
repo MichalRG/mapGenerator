@@ -16,6 +16,7 @@ import { MAP_THEME_CATALOG } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
+import { LayerList } from '../layer-list/layer-list';
 import { FileDownload } from '../file-download';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
@@ -56,7 +57,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties is used only inside @defer, so it is a lazy chunk (A2).
-  imports: [LabelProperties, GenerateDialog, TextureProperties],
+  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],

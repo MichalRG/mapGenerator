@@ -9,7 +9,9 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Menu bar** (dark, across the top): **New**, **Open**, **Save**, **Export PNG**, **Generate…**, **Undo**, **Redo**,
   then at its right end **Zoom out**, **Zoom in**, **Reset view** and the zoom percentage (for example
   `100%`). File errors appear as a message in the menu bar.
-- **Tools strip** (left column): the **View** group (Pan), the **Terrain** group (Land, Water, Sea),
+- **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Symbols**, **Paths**,
+  **Land** and **Water**, each with an eye button that hides or shows the layer.
+- **Tools strip** (left column, under the Layers list; it scrolls when the window is short): the **View** group (Pan), the **Terrain** group (Land, Water, Sea),
   the **Biomes** group (the biome brushes), the **Symbols** group (Place symbol, Select symbol,
   Erase symbol), the **Paths** group (Draw path, Select path, Erase path) and the **Labels** group
   (Add label, Select label, Erase label).
@@ -25,7 +27,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Generate map dialog** (S5b): a small modal window over the whole editor, opened with **Generate…**
   in the menu bar and rendered only while it is open.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -110,6 +112,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Imported icons on the map (A1) | With an icon active, a **Place symbol** press places a custom symbol that refers to the icon. It is selected, dragged, scaled (Symbol scale at placement), erased, deleted (Delete/Backspace), undone and redone exactly like a built-in symbol, and hit-tested and outlined in the same SYMBOL_DESIGN_SIZE × scale square. The icon image is fitted inside that square, keeping its aspect ratio, centred on the symbol point; themes never recolour it. The canvas draws an icon once its image is decoded and redraws the symbol layer then; Export PNG waits for every icon a placed symbol uses and reports `Could not export PNG: the icon "<name>" could not be drawn.` instead of skipping one | `src/app/map/symbol-render.ts` (`drawSymbol` 4th argument, `customSymbolBox`), `src/app/editor/map-canvas/map-canvas.ts` (`drawSymbolLayer`), `src/app/editor/png-export.ts` (`encode` 2nd argument), `src/app/editor/editor-store.ts` (`placeSymbol`) |
 | Remove icon (A1) | **Remove icon** button in the Properties panel under Place symbol, directly after **Import icons…**, shown only while the project has imported icons. It removes the active Custom icon when no placed symbol and no undo or redo step refers to it. Disabled with a reason (tooltip and a visible text next to it, linked through `aria-describedby`) while a built-in kind is the choice (*Choose an imported icon in the Custom section to remove it.*) or the active icon is in use (*The icon "<name>" is used on the map or in the undo history, so it cannot be removed.*); enabled with the tooltip *Remove the icon "<name>" from the palette.* Removing is **not** an undo step, clears an earlier menu-bar message and returns the choice to the last built-in kind; no shortcut removes an icon | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`removal`, `removeTitle`, `removeReason`, `removeActiveIcon`), `src/app/editor/editor-store.ts` (`IconRemoval`: `activeIconRemoval`, `isIconInUse`, `removeIcon`), `src/app/map/project-history.ts` (`usesAsset`), `src/app/map/assets.ts` (`removeProjectAsset`) |
 | Textures (A2) | **Textures** disclosure (`details.textures` with the summary **Textures**) at the end of the Properties panel, shown under every tool but only while the Theme is **Parchment** or **Monochrome** (absent in Coloured; textures saved in a project stay in it and come back with a paper theme). It starts closed and remembers open or closed for the editor session (not saved); pressing the summary toggles it. Open, it shows two groups, **Land texture** and **Sea and water texture** (`role="group"`), each with its state (the texture name, or **No texture**), a button **Import land texture…** / **Import sea and water texture…** that opens a hidden single-file picker (`input#texture-file-land` / `#texture-file-sea`, accept `.png,image/png`), and **Remove land texture** / **Remove sea and water texture**, disabled without a texture. Nothing was added to the menu bar. Importing a file for an area replaces that area's texture without confirmation; the other area is untouched. Importing and removing are **not** undo steps: Undo and Redo never change textures. A rejected file changes nothing and shows `Could not import texture "<file name>": <reason>.` in the menu-bar alert; a successful import or removal clears it. An import that finishes after New, Open or another project replacement is discarded. See *Imported textures (A2)* for the drawing, limits and messages | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`paperTheme`, `texturesOpen`, `toggleTextures`), `src/app/editor/texture-properties/` (`TextureProperties`, loaded lazily through `@defer`), `src/app/editor/texture-import.ts` (`TextureImporter`, provided by TextureProperties), `src/app/editor/texture-images.ts`, `src/app/editor/texture-greyscale.ts`, `src/app/editor/texture-patterns.ts`, `src/app/map/textures.ts`, `src/app/map/texture-render.ts`, `src/app/editor/editor-store.ts` (`TextureChoice`: `textures`, `setTexture`, `removeTexture`, `texturesChanged`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts` (`encode` 3rd argument), `src/app/map/project-file.ts` |
+| Layers list (L1) | **Layers** list (`section[aria-label="Layers"]` with the visible heading **Layers**) at the top of the left column, above the Tools strip and outside it, rendered by the Toolbar between the menu bar and the Tools strip (so it also comes first in tab order). One row per layer from top to bottom: **Labels**, **Symbols**, **Paths**, **Land**, **Water**. Each row has an eye button (a plain `button type="button"`, no `aria-pressed`, no checkbox) whose accessible name and tooltip say what a click does: **Hide Symbols** while shown, **Show Symbols** while hidden. The state is not shown by colour alone: the glyph changes from an open eye to a struck-through eye, and the row name is struck through and dimmed. All layers are visible on New and in files without hidden layers. A toggle is **not** an undo step (like the theme): undo and redo never change visibility, and a toggle never clears the redo stack. The menu bar is unchanged. See *Layers (L1)* below for what each layer holds and the rules | `src/app/editor/layer-list/` (`LayerList`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/map-editor/map-editor.scss` (the `layers` grid row), `src/app/map/layers.ts`, `src/app/editor/editor-store.ts` (`LayerVisibility`: `hiddenLayers`, `isLayerHidden`, `setLayerVisible`, `layersChanged`), `src/app/editor/tools.ts` (`toolLayer`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts`, `src/app/map/raster-renderer.ts`, `src/app/map/coastline-render.ts` (`drawVisibleCoastline`), `src/app/map/project-file.ts` |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -124,7 +127,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 `landmass.ts` (S5a1), and `coastline.ts` and `coastline-render.ts` (S5c), and `themes.ts` (T1), and
 `contour-geometry.ts`, `distance-field.ts`, `paper-look.ts` and `paper-look-render.ts` (T2), and
 `map-decorations.ts` and `map-decorations-render.ts` (T3), and `base64.ts`, `svg-safety.ts` and
-`assets.ts` (A1), and `textures.ts` and `texture-render.ts` (A2). The A1 editor-layer modules
+`assets.ts` (A1), and `textures.ts` and `texture-render.ts` (A2), and `layers.ts` (L1). The A1 editor-layer modules
 `icon-decoder.ts`, `icon-images.ts` and `icon-import.ts` and the A2 editor-layer modules `texture-images.ts`,
 `texture-greyscale.ts`, `texture-patterns.ts`, `texture-import.ts` and `texture-properties/` under
 `src/app/editor/` are listed at the end of the table; they are the only icon and texture code that uses the DOM.
@@ -198,6 +201,8 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/editor/texture-patterns.ts` (A2, editor layer) | `TexturePatterns.create(drawable)`: the repeating `CanvasPattern` of a texture for the canvas; `texturePatternFill(ctx, pattern, width, height)`: the fill callback shared by the canvas and Export PNG. | active (used by the canvas and Export PNG) |
 | `src/app/editor/texture-import.ts` (A2, editor layer) | `TextureImporter.importFile(area, file)`: checks and imports one picked PNG (type, size, read, signature, decode, decoded size), never rejects, discards stale imports, runs imports in start order; `TextureFile`, `TextureImportReport`, `TEXTURE_IMPORT_PREFIX`. | active (provided by TextureProperties) |
 | `src/app/editor/texture-properties/` (A2, editor layer) | `TextureProperties`: the Textures controls, loaded lazily through `@defer` inside the Toolbar's Textures section; emits `message` for the menu-bar alert; a result that arrives after the section was closed or the theme became Coloured goes to the Toolbar through `TEXTURE_MESSAGE_SINK` (`texture-message.ts`), so it is never dropped. | active (lazy chunk `texture-properties`) |
+| `src/app/map/layers.ts` (L1) | The layer model: `MAP_LAYERS` (`labels`, `symbols`, `paths`, `land`, `water`, top to bottom), `MapLayer`, `MAP_LAYER_CATALOG` (labels **Labels**, **Symbols**, **Paths**, **Land**, **Water**), the prototype-safe `mapLayerEntry` and `isMapLayer`, `HIDDEN_LAYER_COLOR` (`#c4c4c4`), `TerrainVisibility` `{land, water}` (true = shown), `ALL_TERRAIN_VISIBLE`, `terrainVisibility(hidden)`, `canonicalHiddenLayers(list)`, and the own-property settings helpers `projectHiddenLayers`, `isProjectLayerHidden` and `setProjectLayerHidden` (writes a fresh canonical array, deletes the key when nothing is hidden). Also: `renderCells`/`renderMapImage` take an optional `TerrainVisibility` and `renderHiddenTerrainMask` draws one hidden area's mask (`raster-renderer.ts`); `drawVisibleCoastline` (`coastline-render.ts`) and `drawPaperArea` (`texture-render.ts`) draw the coastline and paper look of the shown terrain only | implemented, activated (L1) |
+| `src/app/editor/layer-list/` (L1, editor layer) | `LayerList` (`app-layer-list`): the Layers list with its eye toggles; a click calls `setLayerVisible(id, isLayerHidden(id))` | implemented, activated (L1) |
 
 Key constants:
 
@@ -355,6 +360,15 @@ without textures is saved byte for byte as before A2.
   is rejected with `settings.borderFrame must be a boolean` or `settings.compassRose must be a boolean`,
   checked after the name and theme, borderFrame first. The file version stays 1, but builds before T3
   reject files that contain either key (`settings has an unknown key ...`).
+- `settings` may also hold `"hiddenLayers"` (L1): an array of the hidden layer ids. Save writes it only
+  while at least one layer is hidden, last, after `name`, `theme`, `borderFrame` and `compassRose`, in the
+  canonical top-to-bottom order `labels`, `symbols`, `paths`, `land`, `water` restricted to the hidden ones;
+  a map with every layer visible is written byte for byte as before L1. Open accepts an absent key or an
+  empty array (normalised away) and the ids in any order (normalised to the canonical order); it is checked
+  after `compassRose`, and rejected with `settings.hiddenLayers must be an array`,
+  `settings.hiddenLayers[i] must be one of labels, symbols, paths, land, water` or
+  `settings.hiddenLayers[i] must not repeat a layer`. The file version stays 1, but builds before L1
+  reject a file with a hidden layer (`settings has an unknown key "hiddenLayers"`).
 - Unknown top-level keys and unknown `settings` keys are rejected, and so are files larger than 16 MiB.
 - Open validates everything before changing anything. A rejected file shows the error message and
   leaves the map, the undo history and the view unchanged.
@@ -506,6 +520,70 @@ The artwork is original vector path data authored for this app in `src/app/map/s
    section, and both placed icons stay drawn on the map (screenshot).
 6. Click **Export PNG**: a PNG downloads and no alert appears. Switch the Theme to Monochrome: the
    imported icons keep their colours while the built-in symbols turn grey.
+
+## Layers (L1)
+
+The **Layers** list sits at the top of the left column, above the Tools strip (see the activated features).
+What each layer holds, on the canvas and in Export PNG:
+
+- **Labels**: every label. **Symbols**: every symbol, built-in and custom. **Paths**: every river, road and
+  sea route, and the line of an open path draft (its point markers stay visible).
+- **Land**: the Land cells of every biome, the land side of the smoothed coastline fills, the ink
+  coastline outline, the inner shading and the land grain or land texture.
+- **Water**: the Sea and Water cells, the water side of the coastline fills, the sea grain or sea
+  texture and the ripples.
+- The border frame, the margin paper (which keeps the land texture) and the compass rose are not a layer:
+  they stay under their menu-bar checkboxes and are drawn whatever the layer visibility. On-screen
+  selection outlines, handles and draft markers are never hidden as a layer.
+
+A hidden Land or Water area is drawn in one fixed, opaque, theme-independent grey, `HIDDEN_LAYER_COLOR`
+`#c4c4c4`, with no grain, texture, shading or ripples on it; it is the same on the canvas and in the PNG
+(not transparent). The fringe cells of the hidden side along the smoothed coast are filled in that grey too,
+so the edge between the shown and the hidden terrain stays smooth. With both hidden, the whole map is grey.
+
+Rules:
+
+- Items of a hidden layer cannot be selected, dragged or erased: Select symbol, Select path (handles
+  included), Select label, Erase symbol, Erase path and Erase label skip their hit-test, so nothing is
+  selected and no control value is loaded. Hiding a layer ends an open drag of its items like a release (one
+  undo step only if the item moved) and clears that layer's selection, so Delete and Backspace remove
+  nothing; the selections of the other kinds stay. Hiding Paths keeps an open path draft. Showing a layer
+  selects nothing.
+- The tools that create items keep working on a hidden layer (Place symbol, Draw path, Add label), and so
+  do the terrain and biome brushes and Generate (its decorations are added even while Symbols is hidden).
+- Status note: while the active tool's layer is hidden, the status line ends with
+  ` · <Layer> layer hidden`, for example `Select symbol · Symbols layer hidden` or
+  `Terrain brush: Land · Size 32 · Land layer hidden`. Symbol tools belong to Symbols, path tools to
+  Paths, label tools to Labels, the Land brush and every biome brush to Land, the Water and Sea brushes to
+  Water, and Pan to none.
+- Export PNG follows the visibility (what you see is what you export). While Symbols is hidden it does
+  not load custom icons, so a broken icon cannot fail an export that draws no symbols. Texture loading is
+  unchanged, so a broken texture can still fail an export with its area hidden.
+- Visibility is saved in the project file as `settings.hiddenLayers` (see the file format); New and Open
+  take the visibility of the new project. A toggle is not an undo step.
+- The canvas switches cheaply: the path, symbol and label Konva layers are hidden with `visible(false)`.
+  Hidden terrain is covered by a mask image per area inside the raster layer (no new Konva layer), built
+  once the first time the area is hidden (one pass over the cells; on a 512 × 512-cell map about 1 MiB per
+  mask) and kept in step per stroke rectangle; a toggle then only flips its visibility and redraws the
+  coastline from the cached geometry and paper look. The raster, the coastline geometry, the paper look and
+  the texture and grain patterns are never rebuilt on a toggle.
+
+## Manual browser check for layers (L1)
+
+1. Open http://localhost:4800 in a 1280 × 720 window. The **Layers** list (Labels, Symbols, Paths, Land,
+   Water, each with an eye button) sits above the Tools strip; the menu bar is on one row; scroll the Tools
+   strip down to **Erase label** and click it to check every tool button is reachable.
+2. Click **Generate…**, **Generate**, then **Close**. Place a symbol, draw a path (Enter finishes) and add a
+   label. Take a screenshot.
+3. Click **Hide Symbols** (screenshot: no symbols, everything else intact), then **Hide Labels**
+   (screenshot: no labels either), then **Hide Water** (screenshot: the sea and lakes are flat grey with no
+   ripples; the land keeps its ink coastline).
+4. Choose **Select symbol** and click where the symbol was: nothing is selected and the status line ends
+   with `Symbols layer hidden`.
+5. Click **Show Water**, **Show Labels** and **Show Symbols**. The final screenshot matches the one from
+   step 2.
+6. Switch the Theme to **Parchment** and hide **Land**: the land is flat grey with a smooth edge, no ink
+   outline, inner shading or grain, and the sea keeps its grain and ripples. Export PNG shows the same.
 
 ## Manual browser check for imported textures (A2)
 

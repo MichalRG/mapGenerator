@@ -1,9 +1,11 @@
 :host {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  // The Layers list (L1) sits above the Tools strip; the strip takes the remaining height and scrolls.
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     'menu menu menu'
+    'layers canvas props'
     'tools canvas props'
     'status status status';
   flex: 1;
