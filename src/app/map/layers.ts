@@ -2,7 +2,8 @@ import type { MapProject } from './map-project';
 
 /**
  * Map layers (P1 LAYERS L1): the five layers of the Layers list, from top to bottom, their display
- * labels, the colour of a hidden terrain area and own-property helpers for settings.hiddenLayers.
+ * labels, the colour of a hidden terrain area and own-property helpers for settings.hiddenLayers and
+ * settings.lockedLayers (L2).
  * Pure module: no DOM, Angular, Konva, Path2D or Image.
  */
 
@@ -58,14 +59,29 @@ export function canonicalHiddenLayers(list: readonly unknown[]): MapLayer[] {
 
 type SettingsHolder = Pick<MapProject, 'settings'>;
 
-/** A fresh canonical copy of the project's own settings.hiddenLayers array; anything else gives []. */
-export function projectHiddenLayers(project: SettingsHolder): MapLayer[] {
+type LayerListKey = 'hiddenLayers' | 'lockedLayers';
+
+/** A fresh canonical copy of the project's own settings array under key; anything else gives []. */
+function projectLayerList(project: SettingsHolder, key: LayerListKey): MapLayer[] {
   const settings = (project as { settings?: unknown } | null | undefined)?.settings;
   if (typeof settings !== 'object' || settings === null) return [];
-  if (!Object.prototype.hasOwnProperty.call(settings, 'hiddenLayers')) return [];
-  const value = (settings as Record<string, unknown>)['hiddenLayers'];
+  if (!Object.prototype.hasOwnProperty.call(settings, key)) return [];
+  const value = (settings as Record<string, unknown>)[key];
   if (!Array.isArray(value)) return [];
   return canonicalHiddenLayers(value);
+}
+
+/** Stores a fresh canonical array under key, or deletes the key when it would be empty. */
+function setProjectLayerListed(project: SettingsHolder, key: LayerListKey, layer: MapLayer, listed: boolean): void {
+  const current = projectLayerList(project, key).filter((id) => id !== layer);
+  const next = canonicalHiddenLayers(listed ? [...current, layer] : current);
+  if (next.length > 0) project.settings[key] = next;
+  else delete project.settings[key];
+}
+
+/** A fresh canonical copy of the project's own settings.hiddenLayers array; anything else gives []. */
+export function projectHiddenLayers(project: SettingsHolder): MapLayer[] {
+  return projectLayerList(project, 'hiddenLayers');
 }
 
 export function isProjectLayerHidden(project: SettingsHolder, layer: MapLayer): boolean {
@@ -74,8 +90,22 @@ export function isProjectLayerHidden(project: SettingsHolder, layer: MapLayer): 
 
 /** Stores a fresh canonical array, or deletes the key when nothing is hidden. Other settings are untouched. */
 export function setProjectLayerHidden(project: SettingsHolder, layer: MapLayer, hidden: boolean): void {
-  const current = projectHiddenLayers(project).filter((id) => id !== layer);
-  const next = canonicalHiddenLayers(hidden ? [...current, layer] : current);
-  if (next.length > 0) project.settings.hiddenLayers = next;
-  else delete project.settings.hiddenLayers;
+  setProjectLayerListed(project, 'hiddenLayers', layer, hidden);
+}
+
+/**
+ * A fresh canonical copy of the project's own settings.lockedLayers array (P1 LAYERS L2); missing,
+ * inherited or malformed values give [].
+ */
+export function projectLockedLayers(project: SettingsHolder): MapLayer[] {
+  return projectLayerList(project, 'lockedLayers');
+}
+
+export function isProjectLayerLocked(project: SettingsHolder, layer: MapLayer): boolean {
+  return projectLockedLayers(project).includes(layer);
+}
+
+/** Stores a fresh canonical array, or deletes the key when nothing is locked. Other settings are untouched. */
+export function setProjectLayerLocked(project: SettingsHolder, layer: MapLayer, locked: boolean): void {
+  setProjectLayerListed(project, 'lockedLayers', layer, locked);
 }

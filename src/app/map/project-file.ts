@@ -27,7 +27,7 @@ import {
   isLabelText,
   type PlacedLabel,
 } from './labels';
-import { MAP_LAYERS, isMapLayer, projectHiddenLayers, type MapLayer } from './layers';
+import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type MapLayer } from './layers';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject, type MapSettings } from './map-project';
 import {
@@ -124,6 +124,9 @@ function allowedCodes(entries: readonly { code: number }[]): Uint8Array {
 const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
+/** The allow-listed keys of the settings object. */
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'hiddenLayers', 'lockedLayers']);
+
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
  * compassRose (P1 THEME T3), each only when true. A project with both off is written as before T3.
@@ -136,6 +139,9 @@ function serializeSettings(project: MapProject): MapSettings {
   // P1 LAYERS L1: only while some layer is hidden, so files with every layer visible stay unchanged.
   const hidden = projectHiddenLayers(project);
   if (hidden.length > 0) settings.hiddenLayers = hidden;
+  // P1 LAYERS L2: the last settings key, only while some layer is locked.
+  const locked = projectLockedLayers(project);
+  if (locked.length > 0) settings.lockedLayers = locked;
   return settings;
 }
 
@@ -197,18 +203,18 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Optional settings.hiddenLayers (P1 LAYERS L1): an array of distinct layer ids in any order, returned
- * in the canonical order; absent or empty means every layer is visible.
+ * Optional settings.hiddenLayers (P1 LAYERS L1) and settings.lockedLayers (L2): an array of distinct
+ * layer ids in any order, returned in the canonical order; absent or empty means no layer is listed.
  */
-function parseHiddenLayers(raw: unknown): MapLayer[] {
+function parseLayerList(raw: unknown, key: 'hiddenLayers' | 'lockedLayers'): MapLayer[] {
   // JSON never yields an own property whose value is undefined, so undefined means absent.
   if (raw === undefined) return [];
-  if (!Array.isArray(raw)) reject('settings.hiddenLayers must be an array');
+  if (!Array.isArray(raw)) reject(`settings.${key} must be an array`);
   const seen = new Set<MapLayer>();
   for (let i = 0; i < raw.length; i++) {
     const id: unknown = raw[i];
-    if (!isMapLayer(id)) reject(`settings.hiddenLayers[${i}] must be one of ${MAP_LAYERS.join(', ')}`);
-    if (seen.has(id)) reject(`settings.hiddenLayers[${i}] must not repeat a layer`);
+    if (!isMapLayer(id)) reject(`settings.${key}[${i}] must be one of ${MAP_LAYERS.join(', ')}`);
+    if (seen.has(id)) reject(`settings.${key}[${i}] must not repeat a layer`);
     seen.add(id);
   }
   // Rebuilt from the validated ids, in the canonical order.
@@ -533,7 +539,7 @@ function parseOrReject(text: string): MapProject {
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
   for (const key of Object.keys(settings)) {
-    if (key !== 'name' && key !== 'theme' && key !== 'borderFrame' && key !== 'compassRose' && key !== 'hiddenLayers') {
+    if (!SETTINGS_KEYS.has(key)) {
       reject(`settings has an unknown key ${quoteKey(key)}`);
     }
   }
@@ -555,11 +561,13 @@ function parseOrReject(text: string): MapProject {
   if (rawFrame !== undefined && typeof rawFrame !== 'boolean') reject('settings.borderFrame must be a boolean');
   const rawCompass = own(settings, 'compassRose');
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
-  const hiddenLayers = parseHiddenLayers(own(settings, 'hiddenLayers'));
+  const hiddenLayers = parseLayerList(own(settings, 'hiddenLayers'), 'hiddenLayers');
+  const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers');
   const parsedSettings: MapSettings = theme === 'coloured' ? { name } : { name, theme };
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
   if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;
+  if (lockedLayers.length > 0) parsedSettings.lockedLayers = lockedLayers;
 
   const project: MapProject = {
     version: MAP_PROJECT_VERSION,

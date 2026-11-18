@@ -26,6 +26,11 @@ export interface MapSettings {
    * at least one layer is hidden (see setProjectLayerHidden in layers.ts).
    */
   hiddenLayers?: MapLayer[];
+  /**
+   * The locked layers (P1 LAYERS L2), in the canonical order of MAP_LAYERS. The key exists only while
+   * at least one layer is locked (see setProjectLayerLocked in layers.ts).
+   */
+  lockedLayers?: MapLayer[];
 }
 
 export interface MapProject {
