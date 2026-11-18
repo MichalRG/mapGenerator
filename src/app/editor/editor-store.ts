@@ -18,6 +18,15 @@ import {
   validateGenerationOptions,
   type LandmassStyle,
 } from '../map/generation-options';
+import {
+  findProjectAsset,
+  iconLimitProblem,
+  nextIconId,
+  projectAssets,
+  removeProjectAsset,
+  type IconData,
+  type MapAsset,
+} from '../map/assets';
 import { StrokeRecorder } from '../map/history';
 import { hitTestLabel } from '../map/label-geometry';
 import {
@@ -72,6 +81,7 @@ import {
   type HistoryEntry,
 } from '../map/project-history';
 import {
+  CUSTOM_SYMBOL_KIND,
   DEFAULT_SYMBOL_KIND,
   DEFAULT_SYMBOL_SCALE,
   MAX_SYMBOLS,
@@ -81,6 +91,7 @@ import {
   isSymbolKind,
   normalizeSymbolScale,
   symbolEntry,
+  symbolUsesAsset,
   type PlacedSymbol,
   type SymbolKind,
 } from '../map/symbols';
@@ -262,6 +273,40 @@ export interface MapDecorationsChoice {
   readonly decorationsChanged: Observable<void>;
 }
 
+/**
+ * The imported icons of the current project and the active palette choice (A1). Importing is not an
+ * undo step, and undo and redo never add or remove icons.
+ */
+export interface IconChoice {
+  /** A fresh copy of project.assets after every change; [] without icons. */
+  readonly icons: Signal<readonly MapAsset[]>;
+  /** The id of the active Custom palette choice, or null while a built-in kind is the choice. */
+  readonly activeIconId: Signal<string | null>;
+  /** Makes an icon of the project the active choice; anything else is ignored. No history step. */
+  selectIcon(id: unknown): void;
+  /**
+   * Appends the icons to the project, which must still be the current one, as {id, name, data} with
+   * fresh 'icon-<n>' ids, and makes the first one active. All or nothing: returns [] and changes nothing
+   * when the project was replaced or the icons would pass the count or total-size limit.
+   */
+  addIcons(project: MapProject, icons: readonly IconData[]): readonly MapAsset[];
+}
+
+/** Whether the active palette choice can be removed: no icon is active, it is in use, or it is removable. */
+export type IconRemovalState = 'no-icon' | 'in-use' | 'removable';
+
+/**
+ * Removing an imported icon that is not in use (A1 T14). An icon is in use while a placed symbol or
+ * any undo or redo step refers to it. Removing is not an undo step.
+ */
+export interface IconRemoval {
+  readonly activeIconRemoval: Signal<IconRemovalState>;
+  /** True only for an icon of the project that a placed symbol or an undo or redo step refers to. */
+  isIconInUse(id: unknown): boolean;
+  /** Removes an icon of the project that is not in use and returns true; anything else returns false. */
+  removeIcon(id: unknown): boolean;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -316,7 +361,7 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
-    MapDecorationsChoice
+    MapDecorationsChoice, IconChoice, IconRemoval
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -396,6 +441,13 @@ export class EditorStore
 
   private readonly activeSymbolKindState = signal<SymbolKind>(DEFAULT_SYMBOL_KIND);
   readonly activeSymbolKind = this.activeSymbolKindState.asReadonly();
+  // Imported icons (A1): a copy of project.assets, the active Custom choice and its removal state.
+  private readonly iconsState = signal<readonly MapAsset[]>([]);
+  readonly icons = this.iconsState.asReadonly();
+  private readonly activeIconIdState = signal<string | null>(null);
+  readonly activeIconId = this.activeIconIdState.asReadonly();
+  private readonly activeIconRemovalState = signal<IconRemovalState>('no-icon');
+  readonly activeIconRemoval = this.activeIconRemovalState.asReadonly();
   private readonly symbolScaleState = signal(DEFAULT_SYMBOL_SCALE);
   readonly symbolScale = this.symbolScaleState.asReadonly();
   /** Index into project.symbols of the selected symbol, or -1 for none. */
@@ -497,7 +549,9 @@ export class EditorStore
     if (tool.group === 'view') return tool.label;
     if (tool.group === 'symbol') {
       if (tool.id !== 'place-symbol') return tool.label;
-      const label = symbolEntry(this.activeSymbolKind())?.label ?? this.activeSymbolKind();
+      const iconId = this.activeIconId();
+      const icon = iconId === null ? undefined : this.icons().find((a) => a.id === iconId);
+      const label = icon ? icon.name : (symbolEntry(this.activeSymbolKind())?.label ?? this.activeSymbolKind());
       return `${tool.label}: ${label} · Scale ${String(this.symbolScale())}`;
     }
     if (tool.group === 'path') {
@@ -901,7 +955,63 @@ export class EditorStore
   }
 
   selectSymbolKind(kind: unknown): void {
-    if (isSymbolKind(kind)) this.activeSymbolKindState.set(kind);
+    if (!isSymbolKind(kind)) return;
+    this.activeSymbolKindState.set(kind);
+    this.activeIconIdState.set(null);
+    this.syncIconRemoval();
+  }
+
+  selectIcon(id: unknown): void {
+    const asset = findProjectAsset(this.project, id);
+    if (!asset) return;
+    this.activeIconIdState.set(asset.id);
+    this.syncIconRemoval();
+  }
+
+  addIcons(project: MapProject, icons: readonly IconData[]): readonly MapAsset[] {
+    if (project !== this.project || !Array.isArray(icons) || icons.length === 0) return [];
+    // All or nothing: check every limit before touching the project.
+    const pending: { data: string }[] = [...projectAssets(project)];
+    for (const icon of icons) {
+      if (iconLimitProblem(pending, icon.data) !== null) return [];
+      pending.push(icon);
+    }
+    const list = project.assets ?? [];
+    const added: MapAsset[] = [];
+    for (const icon of icons) {
+      const asset: MapAsset = { id: nextIconId(list), name: icon.name, data: icon.data };
+      list.push(asset);
+      added.push(asset);
+    }
+    project.assets = list;
+    this.iconsState.set([...list]);
+    this.activeIconIdState.set(added[0].id);
+    this.syncIconRemoval();
+    return added;
+  }
+
+  isIconInUse(id: unknown): boolean {
+    const asset = findProjectAsset(this.project, id);
+    if (!asset) return false;
+    return this.project.symbols.some((s) => symbolUsesAsset(s, asset.id)) || this.history.usesAsset(asset.id);
+  }
+
+  removeIcon(id: unknown): boolean {
+    const asset = findProjectAsset(this.project, id);
+    if (!asset || this.isIconInUse(asset.id)) return false;
+    if (!removeProjectAsset(this.project, asset.id)) return false;
+    this.iconsState.set([...projectAssets(this.project)]);
+    if (this.activeIconId() === asset.id) this.activeIconIdState.set(null);
+    this.syncIconRemoval();
+    return true;
+  }
+
+  /** Recomputes activeIconRemoval for the active choice; no scan while a built-in kind is active. */
+  private syncIconRemoval(): void {
+    const id = this.activeIconIdState();
+    let state: IconRemovalState = 'no-icon';
+    if (id !== null) state = this.isIconInUse(id) ? 'in-use' : 'removable';
+    this.activeIconRemovalState.set(state);
   }
 
   setSymbolScale(input: unknown): void {
@@ -914,7 +1024,11 @@ export class EditorStore
     if (this.activeToolId() !== 'place-symbol' || !p) return;
     const symbols = this.project.symbols;
     if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
-    const symbol = { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
+    const iconId = this.activeIconId();
+    const symbol: PlacedSymbol =
+      iconId !== null && findProjectAsset(this.project, iconId)
+        ? { kind: CUSTOM_SYMBOL_KIND, asset: iconId, x: p.x, y: p.y, scale: this.symbolScale() }
+        : { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();
@@ -1297,6 +1411,9 @@ export class EditorStore
     this.dialogGenerationClearedOnTopState.set(false);
     this.dialogGenerationAppliedState.set(false);
     this.projectState.set(project);
+    // The icons follow the new project; the active choice returns to the last built-in kind (A1).
+    this.iconsState.set([...projectAssets(project)]);
+    this.activeIconIdState.set(null);
     // The theme follows the new project silently; projectReplaced tells the canvas.
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));
@@ -1400,6 +1517,7 @@ export class EditorStore
   private syncHistory(): void {
     this.canUndoState.set(this.history.canUndo);
     this.canRedoState.set(this.history.canRedo);
+    this.syncIconRemoval();
   }
 
   private viewportCentre(): Point {

@@ -15,7 +15,8 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   (Add label, Select label, Erase label).
 - **Map canvas** in the dark centre, between the Tools strip and the Properties panel.
 - **Properties panel** (right column): **Brush size** while a terrain or biome brush is active;
-  **Symbol scale** (slider and number box) and the **Symbol palette** while Place symbol is active;
+  **Symbol scale** (slider and number box), the **Symbol palette** (with its **Custom** section of imported
+  icons), **Import icons…** and, while the map has imported icons, **Remove icon** while Place symbol is active;
   **Path kind** and **Path width** while any path tool is active; the **label controls** (Label text,
   Size, Font, Bold, Italic, Colour swatches, Halo, Letter spacing, Curve and a status line) while any label tool is
   active; nothing for Pan, Select symbol and Erase symbol.
@@ -23,7 +24,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Generate map dialog** (S5b): a small modal window over the whole editor, opened with **Generate…**
   in the menu bar and rendered only while it is open.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
@@ -103,6 +104,10 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Paper look (T2) | Activated by the **Theme** select: on in **Parchment** and in its grey **Monochrome** version, off in **Coloured**, which stays exactly as in T1 (same raster, coastline and PNG calls). Procedural and deterministic, with no image, texture or font files and nothing copied from the reference tool. **Grain**: fine 1 x 1 unit speckles in a 256-unit tile anchored at the map origin (one candidate per 2 x 2 square, about 35 % present, fixed seed through `hash2`), opacities 0.05, 0.08 and 0.11 (mean about 0.08, never above 0.15), warm dark brown `#5a4630` on Parchment and neutral grey `#4d4d4d` on Monochrome; it depends only on the theme, so it is the same on land, sea and water and never moves when painting; it repeats every 256 units. **Inner shading**: on the land side of every coastline (sea coasts and lake shores), four nested strokes of the smoothed contours (12, 9, 6 and 3 units deep, about 0.102 opacity each) clipped to the smoothed land, so the band is 0.35 at the coast in the theme ink (Parchment `#3b2a1a`, Monochrome `#000000`), steps down inland and is 0 from 12 units in; butt caps, so no band runs along the map frame. **Ripples**: lines of equal distance to the nearest Land cell centre at 8, 16 and 24 units, 0.6 units wide, solid, in the theme sea-route colour (Parchment `#4a5e70`, Monochrome `#404040`) at opacities 0.55, 0.35 and 0.18; they merge between nearby coasts and disappear in narrow straits and small lakes. **Order** (canvas and PNG): terrain raster, coastline fringe fills, grain, inner shading, ripples, coastline ink outline, paths, symbols, labels; everything is clipped to the map, and selection highlights stay on screen only. **Updates**: the paper look is rebuilt with the coastline, at most once per animation frame after terrain changes and at once on a theme change, New or Open; pan, zoom, resize and symbol, path or label edits reuse it. The canvas draws the grain from a 256 x 256 pattern tile (rendered once per theme with the pure grain drawing, one `fillRect` per frame); Export PNG draws the same speckles directly at 1 px per unit, so they match in content, not pixel for pixel at high zoom. If the paper texture cannot be drawn during Export PNG the message ends with `the paper texture could not be drawn.`; failures inside the coastline drawing (shading, ripples, outline) keep `the coastline could not be drawn.` | `src/app/map/contour-geometry.ts`, `src/app/map/distance-field.ts`, `src/app/map/paper-look.ts`, `src/app/map/paper-look-render.ts`, `src/app/map/coastline-render.ts` (`drawCoastline` 4th and 5th arguments), `src/app/editor/map-canvas/map-canvas.ts` (`rebuildCoastline`, `rebuildGrainPattern`, `redrawWholeMap`), `src/app/editor/png-export.ts` |
 | Border frame (T3) | **Border frame** checkbox (`input[type=checkbox]#map-frame`, labelled with a native `<label for="map-frame">`) in the menu bar, right after the **Theme** select. One of the two *map decorations (border frame, compass rose)*, not to be confused with the generator's decorations (auto-placed mountains and trees). Off for New maps and for every file saved before T3. Drawn **inside** the map edge, so the map size, canvas extent, PNG size and coordinates do not change: a margin band of depth m = 0.03 × min(width, height) (not rounded) filled with the theme's Land colour, with the T2 paper grain on it in Parchment and Monochrome (none in Coloured), then a heavier outer line (width min(4, m / 4), flush with the map edge) and a thin inner line (width min(1.5, m / 10), at the inner edge of the band) in the theme ink. The inner line reaches its full 1.5 units from a smaller side of 500 units, and the outer line its full 4 units from about 534 units (533⅓); a 512-unit map draws 3.84 and 1.5. The margin paper covers the terrain, coastline, paths, symbols and compass inside the band; labels draw above it, so a title can sit in the margin; the two lines are drawn above everything. Works in every theme. Saved as `settings.borderFrame` (see *Project file format*). A toggle is **not** an undo step: Undo and Redo never change it, and it touches no selection, draft, tool, view or Generate marker. While the checkbox has focus editor shortcuts and Space-pan do not act (it is a typing target). If it cannot be drawn during Export PNG the message ends with `the border frame could not be drawn.` (also for a margin grain failure) | `src/app/map/map-decorations.ts`, `src/app/map/map-decorations-render.ts` (`drawFrameMargin`, `drawFrameLines`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onBorderFrameChange`), `src/app/editor/editor-store.ts` (`MapDecorationsChoice`: `borderFrame`, `setBorderFrame`, `decorationsChanged`), `src/app/editor/map-canvas/map-canvas.ts` (`onDecorationsChanged`, `drawDecorationLayer`, `drawFrameLayer`), `src/app/editor/png-export.ts`, `src/app/map/project-file.ts` |
 | Compass rose (T3) | **Compass rose** checkbox (`input[type=checkbox]#map-compass`, `<label for="map-compass">`) right after **Border frame**. Off for New maps and older files. An original eight-point rose: four long cardinal points (north up) and four shorter intercardinal points, each split into an ink half and a half in the theme Land colour, outlined in the theme ink, with a thin ring and a small bold serif **N** (the Serif label font family) above the north point; Monochrome draws only greys. Fixed in the bottom-right corner, not draggable and with no size control: diameter min(0.12 × min(width, height), 320) units, its right and bottom edges 0.02 × min(width, height) from the inner frame line when the border frame is on, or from the map edge when it is off. Drawn above the paths and symbols and below the margin paper and the labels. Saved as `settings.compassRose`. Not an undo step; a typing target while focused. Export PNG failure message: `the compass rose could not be drawn.` | `src/app/map/map-decorations.ts` (`compassLayout`), `src/app/map/map-decorations-render.ts` (`drawCompassRose`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onCompassRoseChange`), `src/app/editor/editor-store.ts` (`compassRose`, `setCompassRose`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts`, `src/app/map/project-file.ts` |
+| Import icons (A1) | **Import icons…** button in the Properties panel while **Place symbol** is active, under the Symbol palette (not in the menu bar). It opens a hidden multi-file picker (`input[type=file][multiple]`, accept `.png,.svg,image/png,image/svg+xml`, placed after the menu-bar Open input). Every chosen file is checked and imported in picker order; the input is then cleared, so the same file can be chosen again. Each accepted file becomes one icon `{id, name, data}` of the project: `name` is the file name without its last extension (trimmed, at most 100 characters, `Icon` when empty), `data` a base64 data URL of the exact file bytes. Identical files become separate icons. The first new icon becomes the active palette choice. Importing is **not** an undo step: Undo and Redo never add or remove icons. A rejected file changes nothing; its message appears in the menu-bar alert (see *Imported icons* under *Symbols*), the other files of the pick are still imported, and a fully successful import clears an earlier message. An import that finishes after New, Open or another project replacement is discarded; overlapping imports run in the order they started | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`openIconPicker`, `onIconsChosen`), `src/app/editor/icon-import.ts` (`IconImporter`, provided by the Toolbar), `src/app/editor/icon-images.ts`, `src/app/editor/icon-decoder.ts`, `src/app/map/assets.ts`, `src/app/map/svg-safety.ts`, `src/app/editor/editor-store.ts` (`IconChoice`: `icons`, `activeIconId`, `selectIcon`, `addIcons`) |
+| Custom palette section (A1) | Inside the **Symbol palette** radiogroup, after the 16 built-in symbols, while the project has at least one imported icon: the heading **Custom**, then one radio button per icon in project order, with the icon name as its accessible name and tooltip and its thumbnail as an `<img src="data:…" alt="" aria-hidden="true">` (never inline SVG markup). Exactly one palette choice is checked: clicking a Custom radio makes that icon the active choice (status bar `Place symbol: <icon name> · Scale <s>`), clicking a built-in radio makes that kind active again. New gives no icons and Open shows the file's icons; both return the choice to the last built-in kind | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/editor-store.ts` (`selectIcon`, `selectSymbolKind`, `statusText`) |
+| Imported icons on the map (A1) | With an icon active, a **Place symbol** press places a custom symbol that refers to the icon. It is selected, dragged, scaled (Symbol scale at placement), erased, deleted (Delete/Backspace), undone and redone exactly like a built-in symbol, and hit-tested and outlined in the same SYMBOL_DESIGN_SIZE × scale square. The icon image is fitted inside that square, keeping its aspect ratio, centred on the symbol point; themes never recolour it. The canvas draws an icon once its image is decoded and redraws the symbol layer then; Export PNG waits for every icon a placed symbol uses and reports `Could not export PNG: the icon "<name>" could not be drawn.` instead of skipping one | `src/app/map/symbol-render.ts` (`drawSymbol` 4th argument, `customSymbolBox`), `src/app/editor/map-canvas/map-canvas.ts` (`drawSymbolLayer`), `src/app/editor/png-export.ts` (`encode` 2nd argument), `src/app/editor/editor-store.ts` (`placeSymbol`) |
+| Remove icon (A1) | **Remove icon** button in the Properties panel under Place symbol, directly after **Import icons…**, shown only while the project has imported icons. It removes the active Custom icon when no placed symbol and no undo or redo step refers to it. Disabled with a reason (tooltip and a visible text next to it, linked through `aria-describedby`) while a built-in kind is the choice (*Choose an imported icon in the Custom section to remove it.*) or the active icon is in use (*The icon "<name>" is used on the map or in the undo history, so it cannot be removed.*); enabled with the tooltip *Remove the icon "<name>" from the palette.* Removing is **not** an undo step, clears an earlier menu-bar message and returns the choice to the last built-in kind; no shortcut removes an icon | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`removal`, `removeTitle`, `removeReason`, `removeActiveIcon`), `src/app/editor/editor-store.ts` (`IconRemoval`: `activeIconRemoval`, `isIconInUse`, `removeIcon`), `src/app/map/project-history.ts` (`usesAsset`), `src/app/map/assets.ts` (`removeProjectAsset`) |
 
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
@@ -116,7 +121,9 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 `label-render.ts` (S4b1), and `prng.ts`, `noise.ts`, `generation-options.ts` and
 `landmass.ts` (S5a1), and `coastline.ts` and `coastline-render.ts` (S5c), and `themes.ts` (T1), and
 `contour-geometry.ts`, `distance-field.ts`, `paper-look.ts` and `paper-look-render.ts` (T2), and
-`map-decorations.ts` and `map-decorations-render.ts` (T3).
+`map-decorations.ts` and `map-decorations-render.ts` (T3), and `base64.ts`, `svg-safety.ts` and
+`assets.ts` (A1). The A1 editor-layer modules `icon-decoder.ts`, `icon-images.ts` and `icon-import.ts`
+under `src/app/editor/` are listed at the end of the table; they are the only icon code that uses the DOM.
 
 | Path | What it does | Status |
 | --- | --- | --- |
@@ -128,9 +135,12 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100) for stroke entries, symbol add, move and delete entries, (S4a1) path add, delete and edit entries and (S4b1) label add, delete and edit entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region, a symbols change, a paths change or a labels change). Entries hold deep copies; undoing or redoing a path or label edit replaces the element with a fresh copy. | active for strokes, symbols, paths and labels (used by `editor-store.ts`, which routes each effect to `regionChanged`, `symbolsChanged`, `pathsChanged` or (S4b1) `labelsChanged`, declared in the exported `LabelStreams` interface); label entries are active too (S4b2b) |
 | `src/app/map/raster-renderer.ts` | Raster colour renderer that writes cell colours into a pixel buffer, with dirty-region updates; `renderMapImage` (S2b) renders the whole map at 1 pixel per map unit with sharp 4 × 4 cells for PNG export. | active (used by `map-canvas.ts` and `png-export.ts`) |
 | `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols, paths and (S4b1) labels, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`; paths drawn in the editor are saved and opened) |
-| `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`, `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | active (used by `editor-store.ts`, `toolbar.ts`, `map-canvas.ts` and `project-file.ts`) |
+| `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`; A1: `CUSTOM_SYMBOL_KIND` `custom`, an optional `asset` id, `isCustomSymbol`, `copyPlacedSymbol`, `symbolUsesAsset`; `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | active (used by `editor-store.ts`, `toolbar.ts`, `map-canvas.ts` and `project-file.ts`) |
+| `src/app/map/base64.ts` (A1) | The canonical RFC 4648 base64 codec (`encodeBase64`, `decodeBase64(text, byteLength)`, `base64Length`, `decodedBase64Length`), moved out of `project-file.ts` unchanged and shared by the rasters and the icon data URLs. | active (used by `project-file.ts` and `assets.ts`) |
+| `src/app/map/svg-safety.ts` (A1) | `hasSvgRoot` and `svgSafetyProblem`: the conservative SVG scan shared by Import icons… and Open (see *Imported icons* under *Symbols*). No DOMParser; linear regular expressions only. | active (used by `assets.ts`) |
+| `src/app/map/assets.ts` (A1) | Imported icon rules: `MapAsset` `{id, name, data}`, `IconData`, the limits (`MAX_ICON_FILE_BYTES` 262144, `MAX_ICONS` 64, `MAX_ICON_DATA_TOTAL` 4194304 characters, `MAX_ICON_NAME_LENGTH` 100, `DEFAULT_ICON_NAME`), `iconNameFromFileName`, `iconFileKind` (MIME type, extension only for an empty or generic type), `isPngSignature`, `iconContentProblem`, `iconDataUrl`, `parseIconDataUrl`, `isAssetId`, `nextIconId`, prototype-safe `projectAssets` and `findProjectAsset`, `iconDataTotal`, `iconLimitProblem` and `removeProjectAsset`. | active (used by `project-file.ts`, `editor-store.ts`, the importer, the toolbar and the canvas) |
 | `src/app/map/symbol-art.ts` | Original ink-outline and flat-colour vector artwork for every catalog kind, as pure path data in a 64 × 64 design box (`PathCommand`, `SymbolShape`, `SymbolArt`, `INK`). | active (through `SYMBOL_CATALOG`) |
-| `src/app/map/symbol-render.ts` | Shared canvas drawing (`drawSymbol`, `drawSymbols`, no Path2D or images) and palette thumbnail path data (`symbolThumbnail`, `SYMBOL_VIEWBOX`). | active (`drawSymbols` used by `map-canvas.ts` and `png-export.ts`, `symbolThumbnail` by `toolbar.ts`) |
+| `src/app/map/symbol-render.ts` | Shared canvas drawing (`drawSymbol`, `drawSymbols`, no Path2D or Image) and palette thumbnail path data (`symbolThumbnail`, `SYMBOL_VIEWBOX`). A1: an optional 4th argument, a `SymbolIconLookup` from icon id to a decoded `SymbolIcon` `{image, width, height}`, draws a custom symbol as one `drawImage` in its `customSymbolBox`; a missing image throws an error naming the icon before anything is drawn; built-in symbols make exactly the earlier calls. | active (`drawSymbols` used by `map-canvas.ts` and `png-export.ts`, `symbolThumbnail` by `toolbar.ts`) |
 | `src/app/map/numeric-input.ts` | `parseNumericInput`: the one rule for numeric editor input (a finite number or a non-blank numeric string, otherwise null so the previous value is kept), shared by `normalizeSymbolScale`, `normalizePathWidth`, `normalizeLabelSize` and `normalizeLabelLetterSpacing`. | active (used by `symbols.ts` and `paths.ts`; `labels.ts` uses it too) |
 | `src/app/map/paths.ts` | Path model and constants (`PlacedPath` `{kind, width, points}`, `PathKind` and `PATH_KINDS` river, road, sea-route, `DEFAULT_PATH_KIND` river, width 1–32 default 4 step 1, 2–500 points per path, `MAX_PATHS` 2000, hit tolerance 6 px, handle radius 8 px, draft point spacing 4 px, `RIVER_SOURCE_WIDTH_RATIO` 0.4), the frozen `PATH_CATALOG` (River, Road, Sea route), prototype-safe `pathEntry` and `isPathKind`, and `normalizePathWidth`. | active (used by `editor-store.ts`, `toolbar.ts`, `project-file.ts`, `project-history.ts` and `path-render.ts`) |
 | `src/app/map/path-geometry.ts` | Curve geometry: uniform Catmull-Rom through the control points as cubic Bezier segments (`pathSegments`, `CubicSegment`), sampling (`samplePath`, `PATH_SAMPLES_PER_SEGMENT` 16), `distanceToPath`, `hitTestPath` (topmost path within width / 2 plus 6 screen pixels) and `hitTestHandle` (nearest control point within 8 screen pixels, ties to the later point). | active (`hitTestPath` and `hitTestHandle` used by `editor-store.ts`, `samplePath` by `map-canvas.ts` and `path-render.ts`) |
@@ -173,6 +183,9 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/editor/editor-store.ts` (`statusText`, S4b2a) | Status text `Add label: Serif · Size 32` (font label and label size) for Add label, and only the tool name for Select label and Erase label. | active (S4b2b) |
 | `src/app/editor/shortcuts.ts` | Undo/redo keyboard shortcut mapping, `isSymbolDeleteKey` (Delete/Backspace without Ctrl, Meta or Alt) and (S4a2) `isPathFinishKey` (Enter) and `isPathCancelKey` (Escape), all ignoring keys typed into form fields. | active (used by `map-editor.ts` and `space-pan.ts`) |
 | `src/app/editor/space-pan.ts` | Space-as-pan-modifier state: decides pan or paint on pointer down, and whether to cancel the Space key default so a focused button is not pressed after a Space+drag. | active (used by `map-canvas.ts`) |
+| `src/app/editor/icon-decoder.ts` (A1, editor layer) | `IconDecoder.decode(dataUrl)`: decodes an icon data URL with `new Image()` into a `SymbolIcon`; the only module that names Image. Never inserts markup. | active (used by `icon-images.ts`; specs replace it with a fake) |
+| `src/app/editor/icon-images.ts` (A1, editor layer) | `IconImages` (an `IconSource`): the decoded-image cache keyed by the data URL, so a reused id with other data never shows an old image; one shared decode per data URL, failed decodes are retried, `icon`, `lookup(project)`, `retain(assets)` and `changed`. | active (used by the toolbar, the canvas and Export PNG) |
+| `src/app/editor/icon-import.ts` (A1, editor layer) | `IconImporter.importFiles(files)`: checks and imports picked files in order (type, size, read, content, limits, decode), never rejects, discards stale imports and runs overlapping imports in start order; `IconFile`, `IconImportReport`, `ICON_IMPORT_PREFIX`. | active (provided by the Toolbar) |
 
 Key constants:
 
@@ -203,7 +216,9 @@ Paint rules:
 
 Save writes, and Open reads, a JSON object with exactly these keys in this order:
 `format`, `version`, `width`, `height`, `cellSize`, `columns`, `rows`, `terrain`, `biome`, `symbols`,
-`paths`, `labels`, `settings`.
+`paths`, `labels`, `settings`. A1 adds the optional `assets` slot, directly between `biome` and
+`symbols`, written only when the project has imported icons; a project without icons is saved byte for
+byte as before A1.
 
 - `format` is `fantasy-map-generator/project` and `version` is `1`.
 - `cellSize` is `4`. `width` and `height` are integers from 1 to 8192.
@@ -222,6 +237,34 @@ Save writes, and Open reads, a JSON object with exactly these keys in this order
   `symbols[i].kind must be a known symbol kind`, `symbols[i].x must be a number from 0 to <width>`,
   `symbols[i].y must be a number from 0 to <height>` and `symbols[i].scale must be a number from 0.25 to 4`.
   Save writes each symbol with exactly those four keys.
+- `assets` (A1, optional) is an array of at most 64 imported icons, each exactly `{ "id", "name", "data" }`
+  in that order. `id` is 1 to 64 letters, digits, `-` or `_` starting with a letter or digit, unique in
+  the file (the app writes `icon-<n>`); `name` is a string of 1 to 100 characters; `data` is a
+  `data:image/png;base64,` or `data:image/svg+xml;base64,` URL with canonical base64 of at most 262144
+  bytes, PNG data must start with the PNG signature and SVG data must be UTF-8 with an `<svg` root that
+  passes the SVG safety scan. The data URLs together hold at most 4 MiB (4194304 characters). Each icon
+  is stored once; unused icons are allowed. Open accepts files without the slot and an empty array
+  (normalised away). It checks `assets` after the rasters and before `symbols`, reporting the first
+  problem: `assets must be an array`, `assets must have at most 64 entries`, then for entry *i*
+  `assets[i] must be an object`, `assets[i] has an unknown key "…"`,
+  `assets[i].id must be 1 to 64 letters, digits, "-" or "_", starting with a letter or digit`,
+  `assets[i].id must be unique`, `assets[i].name must be a string of 1 to 100 characters`,
+  `assets[i].data must be a PNG or SVG data URL`, `assets[i].data must be at most 262144 bytes`,
+  `assets[i].data must be a PNG image`, `assets[i].data must be an SVG image`,
+  `assets[i].data must be a safe SVG image: the SVG …`, and after the entries
+  `assets must hold at most 4 MiB of image data`. Open then decodes every icon as an image before the
+  project replaces the current one; an icon that cannot be decoded rejects the file with
+  `Could not open file: assets[i] could not be decoded as an image.` and the map is unchanged.
+- A1 custom symbols: a symbol that shows an imported icon is written as `{ "asset", "x", "y", "scale" }`,
+  where `asset` is the `id` of an entry in `assets` (a built-in stays `{ "kind", "x", "y", "scale" }`).
+  `symbols[i] must have either kind or asset, not both` and
+  `symbols[i].asset must be the id of an entry in assets` are reported after the unknown-key check;
+  an entry with neither keeps `symbols[i].kind must be a known symbol kind`. In memory such a symbol is
+  `{kind: 'custom', asset, x, y, scale}`.
+- Compatibility: `version` stays `1`. Builds before A1 reject files with icons (unknown key `assets`
+  and unknown symbol key `asset`); files without icons are unchanged. Save adds no size check, so on an
+  8192 × 8192 map the rasters (about 10.7 MiB of base64) plus 4 MiB of icons can approach the 16 MiB
+  Open limit.
 - `paths` (S4a1) is an array of at most 2000 paths, drawn in array order (later entries on top). Each
   entry is exactly `{ "kind", "width", "points" }` and each point exactly `{ "x", "y" }`: `kind` is
   `river`, `road` or `sea-route`; `width` is any finite number from 1 to 32 (kept exactly, also when
@@ -331,6 +374,62 @@ Symbol catalog (`SYMBOL_CATALOG` in `src/app/map/symbols.ts`; kind and label, in
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
 
+### Imported icons (A1)
+
+- **Where**: choose **Place symbol** in the Tools strip; the Properties panel shows Symbol scale, the
+  Symbol palette, **Import icons…** and (with icons) **Remove icon**. Nothing was added to the menu bar.
+- **Custom section**: the imported icons follow the 16 built-in symbols inside the same palette, under
+  the heading **Custom**, with their thumbnails and file names (without the extension) as accessible
+  names and tooltips. One palette choice is active at a time.
+- **Editing parity**: a custom symbol is placed, selected, dragged, scaled, erased, deleted, undone and
+  redone like a built-in, in the same 64 × scale square; themes never recolour icons (the canvas, Export
+  PNG and the palette show the original image).
+- **Limits** (`assets.ts`): at most 256 KiB (262144 bytes) per file, 64 icons per project, 4 MiB of data
+  URLs in total, names cut to 100 characters (`Icon` when empty). A pick that would pass the count or
+  total limit imports the files in order up to the limit and rejects the rest.
+- **Messages** (menu-bar alert): `Could not import icon "<file name>": <reason>.` with the reason
+  `only PNG and SVG files can be imported` (the MIME type must be `image/png` or `image/svg+xml`; only
+  an empty or `application/octet-stream` type falls back to the `.png` or `.svg` extension),
+  `the file is larger than 256 KiB` (checked from the file size before reading),
+  `the file could not be read`, `the file is not a PNG image` (no PNG signature),
+  `the file is not an SVG image` (not UTF-8 or no `<svg` root), `the SVG …` (the safety scan),
+  `the map already has 64 icons`, `the icons would exceed 4 MiB in total` or
+  `the image could not be decoded`. When several files are rejected the first is named and
+  ` <n> more file(s) were not imported.` follows. A rejected file never changes the project.
+- **SVG safety** (`svg-safety.ts`, used by Import and Open): numeric character references and the five
+  XML entities are decoded first, then an SVG is rejected, case-insensitively, for a `<!DOCTYPE` or
+  `<!ENTITY` declaration, a `<script` element (any prefix), a `<foreignObject>`, `<iframe>`, `<embed>`
+  or `<object>` element, an `on…=` event-handler attribute, `javascript:`, an `href`, `xlink:href` or
+  `src` value (or a SMIL `attributeName` of href) that does not start with `#`, a CSS `url(` whose
+  argument does not start with `#`, `@import`, or any backslash (CSS escapes). Shapes, gradients,
+  `<use href="#id">`, `fill="url(#id)"` and an `<?xml?>` declaration are fine. SVG is only ever decoded
+  as an image from its data URL; it is never inserted into the page as markup.
+- **Undo**: importing and removing icons are not undo steps; Undo and Redo never add or remove icons.
+- **Remove icon**: removes the active Custom icon while it is not in use. An icon is in use while a
+  placed symbol or any undo or redo step (a placement, an erase or delete, or a generation that removed
+  it) refers to it, so Undo and Redo can never bring back a symbol whose icon is gone. An icon looks
+  unused on the map but stays in use until a new edit clears the redo stack, its steps are pushed out
+  of the 100-step history, or New or Open starts a fresh history. The button shows its state as
+  described in *Remove icon (A1)* above. After a removal the choice returns to the last built-in kind,
+  the next Save omits the icon, and a project left without icons is saved without the `assets` slot.
+  The next import may reuse a freed id (`icon-<n>` counts on from the largest remaining one); the image
+  cache is keyed by the data, so the new icon always shows its own image.
+- **Ids** are kept within one project; each file becomes a new icon even when identical to another.
+
+## Manual browser check for imported icons (A1)
+
+1. Create a small PNG, a small SVG and a third small icon in a temporary folder outside the repository.
+2. Open http://localhost:4800, click **Generate…**, **Generate**, then **Close**.
+3. Choose **Place symbol**, click **Import icons…** and choose all three files: three thumbnails appear
+   under **Custom** after the built-in symbols, with no message in the menu bar.
+4. Place the first two icons on land, choose **Select symbol**, select one of them and drag it. Take a
+   screenshot showing both icons on the map and the Custom section.
+5. Choose **Place symbol**, choose a placed icon in the Custom section: **Remove icon** is disabled and
+   its reason is shown. Choose the unused third icon and click **Remove icon**: it leaves the Custom
+   section, and both placed icons stay drawn on the map (screenshot).
+6. Click **Export PNG**: a PNG downloads and no alert appears. Switch the Theme to Monochrome: the
+   imported icons keep their colours while the built-in symbols turn grey.
+
 ## Reference look roadmap
 
 The layout follows the owner's reference arrangement (S2a). The finished look is planned like this:
@@ -343,7 +442,8 @@ The layout follows the owner's reference arrangement (S2a). The finished look is
   version in Monochrome). T3 adds the decorative **Border frame** and the **Compass rose**.
 - **Symbols** (S3) are original hand-drawn-style vector path data built into the app, placed, moved
   and erased on the map canvas and drawn into PNG exports.
-- **Importing the owner's own PNG/SVG asset packs** is the P1 **Asset packs** work.
+- **Importing the owner's own icons** is done in A1 (single PNG and SVG files, see *Imported icons*);
+  textures (A2) and asset pack files (ZIP or folders) remain P1 **Asset packs** work.
 - No third-party artwork, textures or other assets are copied into the app.
 
 ## Manual browser check for the path layer (S4a2)

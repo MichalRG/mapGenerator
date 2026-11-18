@@ -117,7 +117,7 @@
           type="button"
           role="radio"
           [attr.aria-label]="item.label"
-          [attr.aria-checked]="store.activeSymbolKind() === item.kind"
+          [attr.aria-checked]="store.activeIconId() === null && store.activeSymbolKind() === item.kind"
           [attr.title]="item.label"
           (click)="store.selectSymbolKind(item.kind)"
         >
@@ -133,7 +133,44 @@
           </svg>
         </button>
       }
+      @if (store.icons().length > 0) {
+        <span class="palette-heading">Custom</span>
+        @for (icon of store.icons(); track icon.id) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-label]="icon.name"
+            [attr.aria-checked]="store.activeIconId() === icon.id"
+            [attr.title]="icon.name"
+            (click)="store.selectIcon(icon.id)"
+          >
+            <img [src]="icon.data" alt="" aria-hidden="true" />
+          </button>
+        }
+      }
     </div>
+    <button type="button" class="import-icons" (click)="openIconPicker()">Import icons…</button>
+    <input
+      #iconInput
+      type="file"
+      accept=".png,.svg,image/png,image/svg+xml"
+      multiple
+      hidden
+      (change)="onIconsChosen($event)"
+    />
+    @if (store.icons().length > 0) {
+      <button
+        type="button"
+        class="remove-icon"
+        [disabled]="removal() !== 'removable'"
+        [attr.title]="removeTitle()"
+        [attr.aria-describedby]="removeReason() ? 'remove-icon-reason' : null"
+        (click)="removeActiveIcon()"
+      >Remove icon</button>
+      @if (removeReason()) {
+        <span id="remove-icon-reason" class="remove-reason">{{ removeReason() }}</span>
+      }
+    }
   }
   @if (labelToolActive()) {
     <app-label-properties />

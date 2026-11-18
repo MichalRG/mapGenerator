@@ -1,0 +1,347 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { MapAsset } from '../../map/assets';
+import { SYMBOL_CATALOG } from '../../map/symbols';
+import { EditorStore, type IconChoice } from '../editor-store';
+import { IconDecoder } from '../icon-decoder';
+import type { IconFile } from '../icon-import';
+import { ALL_TOOLS } from '../tools';
+import { FileDownload } from '../file-download';
+import { PngEncoder } from '../png-export';
+import { Toolbar } from './toolbar';
+
+/**
+ * A1 T12 (AC1, AC2, AC5, AC7, AC9, AC11, AC12): the Import icons… control and the Custom section of
+ * the Symbol palette. Toolbar is mounted alone on a plain host. Decoding is a fake IconDecoder and
+ * the file picker is driven by defining `files` on the hidden input.
+ */
+
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  await fixture.whenStable();
+  fixture.detectChanges();
+  await fixture.whenStable();
+}
+const flush = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const SVG_TEXT = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>';
+function png(name: string, tag = 0): IconFile {
+  const bytes = new Uint8Array(16);
+  bytes.set(SIGNATURE);
+  bytes[8] = tag;
+  return {
+    name,
+    type: 'image/png',
+    size: bytes.length,
+    arrayBuffer: () => Promise.resolve(bytes.buffer.slice(0)),
+  };
+}
+function svg(name: string, text = SVG_TEXT): IconFile {
+  const bytes = new TextEncoder().encode(text);
+  return {
+    name,
+    type: 'image/svg+xml',
+    size: bytes.length,
+    arrayBuffer: () => Promise.resolve(bytes.buffer.slice(0)),
+  };
+}
+const pngData = (n: number): string =>
+  'data:image/png;base64,' + btoa(String.fromCharCode(...SIGNATURE, n));
+
+describe('Toolbar icon import and the Custom palette section (Toolbar mounted alone)', () => {
+  let fixture: ComponentFixture<Toolbar>;
+  let toolbar: Toolbar;
+  let store: EditorStore;
+  let choice: IconChoice;
+  let root: HTMLElement;
+
+  beforeEach(async () => {
+    const decoder = {
+      decode: vi.fn((url: string) =>
+        Promise.resolve({ image: { url } as unknown as CanvasImageSource, width: 8, height: 8 }),
+      ),
+    };
+    await TestBed.configureTestingModule({
+      imports: [Toolbar],
+      providers: [
+        EditorStore,
+        { provide: IconDecoder, useValue: decoder },
+        { provide: FileDownload, useValue: { download: vi.fn() } },
+        { provide: PngEncoder, useValue: { encode: vi.fn(() => Promise.resolve(new Blob(['png']))) } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(Toolbar);
+    toolbar = fixture.componentInstance;
+    store = TestBed.inject(EditorStore);
+    choice = store as unknown as IconChoice;
+    root = fixture.nativeElement as HTMLElement;
+    await settle(fixture);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const all = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root): T[] =>
+    Array.from(scope.querySelectorAll<T>(selector));
+  const text = (el: Element | null | undefined): string => el?.textContent?.trim() ?? '';
+  const properties = (): HTMLElement => {
+    const found = all('aside.properties[aria-label="Properties"]');
+    expect(found.length, 'one Properties panel').toBe(1);
+    return found[0];
+  };
+  const menuBar = (): HTMLElement => {
+    const found = all('nav.menu-bar');
+    expect(found.length, 'one menu bar').toBe(1);
+    return found[0];
+  };
+  const palette = (): HTMLElement => {
+    const found = all('[role="radiogroup"][aria-label="Symbol palette"]');
+    expect(found.length, 'exactly one Symbol palette').toBe(1);
+    return found[0];
+  };
+  const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette());
+  const customRadios = (): HTMLButtonElement[] => radios().slice(SYMBOL_CATALOG.length);
+  const importButtons = (): HTMLButtonElement[] =>
+    all<HTMLButtonElement>('button', properties()).filter((b) => text(b) === 'Import icons…');
+  const importButton = (): HTMLButtonElement => {
+    const found = importButtons();
+    expect(found.length, 'exactly one Import icons… button').toBe(1);
+    return found[0];
+  };
+  const fileInputs = (): HTMLInputElement[] => all<HTMLInputElement>('input[type="file"]');
+  const importInput = (): HTMLInputElement => {
+    const found = all<HTMLInputElement>('input[type="file"]', properties());
+    expect(found.length, 'exactly one file input in the Properties panel').toBe(1);
+    return found[0];
+  };
+  const alerts = (): HTMLElement[] => all('[role="alert"]');
+
+  async function useTool(id: Parameters<EditorStore['selectTool']>[0]): Promise<void> {
+    store.selectTool(id);
+    await settle(fixture);
+  }
+
+  /** Drives the hidden import input like a file picker and returns every value assigned to it. */
+  async function pick(files: IconFile[] | null): Promise<string[]> {
+    const input = importInput();
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    const assigned: string[] = [];
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => 'C:\\fakepath\\icon.png',
+      set: (v: string) => {
+        assigned.push(v);
+      },
+    });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    await settle(fixture);
+    return assigned;
+  }
+
+  async function withIcons(...names: string[]): Promise<void> {
+    await useTool('place-symbol');
+    choice.addIcons(
+      store.project,
+      names.map((name, i) => ({ name, data: pngData(i + 1) })),
+    );
+    await settle(fixture);
+  }
+
+  describe('the Import icons… control', () => {
+    it('is a button after the Symbol palette, outside it, with a hidden multiple PNG and SVG file input', async () => {
+      await useTool('place-symbol');
+      const button = importButton();
+      expect(button.type).toBe('button');
+      expect(palette().contains(button)).toBe(false);
+      expect(palette().compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const input = importInput();
+      expect(input.multiple).toBe(true);
+      expect(input.hidden).toBe(true);
+      expect(input.accept).toMatch(/png/i);
+      expect(input.accept).toMatch(/svg/i);
+      expect(palette().contains(input)).toBe(false);
+      expect(radios().length).toBe(SYMBOL_CATALOG.length);
+      expect(all('button', palette()).length).toBe(SYMBOL_CATALOG.length);
+    });
+
+    it('opens the picker by clicking the hidden input', async () => {
+      await useTool('place-symbol');
+      const click = vi.spyOn(importInput(), 'click').mockImplementation(() => undefined);
+      importButton().click();
+      expect(click).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the menu-bar Open input as the first file input in the document', async () => {
+      await useTool('place-symbol');
+      importButton();
+      expect(fileInputs().length).toBe(2);
+      expect(menuBar().contains(fileInputs()[0])).toBe(true);
+      expect(fileInputs()[0].accept).toMatch(/json/);
+    });
+
+    it('exists only under Place symbol: no other tool has the button or a second file input', async () => {
+      await useTool('place-symbol');
+      expect(importButtons().length).toBe(1);
+      expect(fileInputs().length).toBe(2);
+      for (const tool of ALL_TOOLS) {
+        if (tool.id === 'place-symbol') continue;
+        await useTool(tool.id);
+        expect(importButtons().length, `Import icons… under ${tool.id}`).toBe(0);
+        expect(fileInputs().length, `file inputs under ${tool.id}`).toBe(1);
+        expect(menuBar().contains(fileInputs()[0])).toBe(true);
+      }
+    });
+
+    it('adds no control to the menu bar', async () => {
+      await useTool('place-symbol');
+      importButton();
+      const labels = all('button', menuBar()).map((b) => text(b));
+      expect(labels.some((l) => /import|icon/i.test(l))).toBe(false);
+    });
+  });
+
+  describe('choosing files', () => {
+    it('imports every chosen file in picker order and resets the input value', async () => {
+      await useTool('place-symbol');
+      const assigned = await pick([png('Dragon.png', 1), svg('Tree.svg'), png('Castle two.png', 3)]);
+      expect(assigned).toContain('');
+      expect(customRadios().map((r) => r.getAttribute('aria-label'))).toEqual(['Dragon', 'Tree', 'Castle two']);
+      expect(choice.icons().map((a: MapAsset) => a.name)).toEqual(['Dragon', 'Tree', 'Castle two']);
+      expect(alerts()).toEqual([]);
+    });
+
+    it('changes nothing and shows no message for a change without files', async () => {
+      await useTool('place-symbol');
+      importButton();
+      for (const files of [[], null]) {
+        await pick(files);
+        expect(choice.icons()).toEqual([]);
+        expect(alerts()).toEqual([]);
+      }
+    });
+
+    it('shows one located message in the menu-bar alert for a rejected file and still imports the others', async () => {
+      await useTool('place-symbol');
+      const bad: IconFile = { name: 'notes.txt', type: 'text/plain', size: 3, arrayBuffer: () => Promise.resolve(new ArrayBuffer(3)) };
+      await pick([bad, png('Good.png', 2)]);
+      expect(alerts().length).toBe(1);
+      expect(menuBar().contains(alerts()[0])).toBe(true);
+      expect(text(alerts()[0]).startsWith('Could not import icon ')).toBe(true);
+      expect(text(alerts()[0])).toContain('notes.txt');
+      expect(choice.icons().map((a: MapAsset) => a.name)).toEqual(['Good']);
+      expect(store.canUndo()).toBe(false);
+    });
+
+    it('changes nothing when every file of the pick is rejected', async () => {
+      await useTool('place-symbol');
+      await pick([{ name: 'a.gif', type: 'image/gif', size: 1, arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) }]);
+      expect(alerts().length).toBe(1);
+      expect(choice.icons()).toEqual([]);
+      expect('assets' in store.project).toBe(false);
+      expect(radios().length).toBe(SYMBOL_CATALOG.length);
+    });
+
+    it('clears an earlier message when a later import succeeds', async () => {
+      await useTool('place-symbol');
+      toolbar.message.set('Could not import icon "old.gif": only PNG and SVG files can be imported.');
+      await settle(fixture);
+      expect(alerts().length).toBe(1);
+      await pick([png('Fine.png', 1)]);
+      expect(alerts()).toEqual([]);
+      expect(customRadios().length).toBe(1);
+    });
+  });
+
+  describe('the Custom section', () => {
+    it('is absent without icons: the palette holds exactly the built-in radios', async () => {
+      await useTool('place-symbol');
+      importButton();
+      expect(radios().length).toBe(SYMBOL_CATALOG.length);
+      expect(all('button', palette()).length).toBe(SYMBOL_CATALOG.length);
+      expect(text(properties())).not.toContain('Custom');
+    });
+
+    it('lists one radio button per icon after the built-ins, in project order, with name and thumbnail', async () => {
+      await withIcons('Dragon', 'Tree');
+      const group = palette();
+      expect(radios().length).toBe(SYMBOL_CATALOG.length + 2);
+      const [dragon, tree] = customRadios();
+      for (const [radio, name, n] of [[dragon, 'Dragon', 1], [tree, 'Tree', 2]] as const) {
+        expect(radio.type).toBe('button');
+        expect(radio.getAttribute('role')).toBe('radio');
+        expect(radio.getAttribute('aria-label')).toBe(name);
+        expect(radio.getAttribute('title')).toBe(name);
+        expect(radio.hasAttribute('aria-pressed')).toBe(false);
+        expect(group.contains(radio)).toBe(true);
+        const image = radio.querySelector('img');
+        expect(image, `thumbnail of ${name}`).not.toBeNull();
+        expect(image?.getAttribute('alt')).toBe('');
+        expect(image?.getAttribute('aria-hidden')).toBe('true');
+        expect(image?.getAttribute('src')).toBe(pngData(n));
+        expect(radio.querySelector('svg')).toBeNull();
+      }
+    });
+
+    it('is headed "Custom", between the built-ins and the imported icons', async () => {
+      await withIcons('Dragon');
+      const headings = Array.from(properties().querySelectorAll('*')).filter(
+        (el) => el.children.length === 0 && text(el) === 'Custom',
+      );
+      expect(headings.length).toBe(1);
+      const lastBuiltIn = radios()[SYMBOL_CATALOG.length - 1];
+      expect(lastBuiltIn.compareDocumentPosition(headings[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(headings[0].compareDocumentPosition(customRadios()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('keeps every button inside the palette a radio', async () => {
+      await withIcons('Dragon', 'Tree');
+      expect(all('button', palette()).length).toBe(radios().length);
+    });
+
+    it('makes the first imported icon the active choice, with no built-in checked', async () => {
+      await withIcons('Dragon', 'Tree');
+      expect(customRadios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+      expect(radios().slice(0, SYMBOL_CATALOG.length).some((r) => r.getAttribute('aria-checked') === 'true')).toBe(false);
+    });
+
+    it('checks only the clicked Custom radio and shows its name in the status text', async () => {
+      await withIcons('Dragon', 'Tree');
+      customRadios()[1].click();
+      await settle(fixture);
+      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true')).toEqual([customRadios()[1]]);
+      expect(choice.activeIconId()).toBe('icon-2');
+      expect(store.statusText()).toBe('Place symbol: Tree · Scale 1');
+      expect(store.canUndo()).toBe(false);
+      expect(store.project.symbols).toEqual([]);
+    });
+
+    it('returns to a built-in kind when its radio is clicked, with no Custom radio checked', async () => {
+      await withIcons('Dragon');
+      radios()[4].click();
+      await settle(fixture);
+      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true')).toEqual([radios()[4]]);
+      expect(customRadios()[0].getAttribute('aria-checked')).toBe('false');
+      expect(choice.activeIconId()).toBeNull();
+      expect(store.activeSymbolKind()).toBe(SYMBOL_CATALOG[4].kind);
+    });
+
+    it('shows an icon name as plain text, never as markup', async () => {
+      const name = '<img src=x onerror=alert(1)>';
+      await withIcons(name);
+      const radio = customRadios()[0];
+      expect(radio.getAttribute('aria-label')).toBe(name);
+      expect(radio.getAttribute('title')).toBe(name);
+      expect(root.querySelector('img[src="x"]')).toBeNull();
+    });
+
+    it('disappears after New, leaving only the built-in radios', async () => {
+      await withIcons('Dragon', 'Tree');
+      expect(customRadios().length).toBe(2);
+      Array.from(menuBar().querySelectorAll('button')).find((b) => text(b) === 'New')?.click();
+      await settle(fixture);
+      expect(radios().length).toBe(SYMBOL_CATALOG.length);
+      expect(text(properties())).not.toContain('Custom');
+    });
+  });
+});

@@ -1,4 +1,5 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { findProjectAsset, projectAssets } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import {
   MAX_PROJECT_FILE_BYTES,
@@ -15,6 +16,8 @@ import { EditorStore } from '../editor-store';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
 import { FileDownload } from '../file-download';
+import { IconImages } from '../icon-images';
+import { IconImporter, type IconFile } from '../icon-import';
 import { PngEncoder } from '../png-export';
 import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
 
@@ -49,6 +52,8 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   imports: [LabelProperties, GenerateDialog],
+  // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
+  providers: [IconImporter],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss'
 })
@@ -100,7 +105,25 @@ export class Toolbar {
 
   private readonly downloader = inject(FileDownload);
   private readonly encoder = inject(PngEncoder);
+  private readonly images = inject(IconImages);
+  private readonly importer = inject(IconImporter);
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
+  // Rendered only under Place symbol, after the menu-bar Open input (A1).
+  private readonly iconInput = viewChild<ElementRef<HTMLInputElement>>('iconInput');
+
+  /** The removal state of the active palette choice (A1 T14). */
+  readonly removal = computed(() => this.store.activeIconRemoval());
+  /** The tooltip of Remove icon, for each state. */
+  readonly removeTitle = computed(() => {
+    const state = this.removal();
+    if (state === 'no-icon') return 'Choose an imported icon in the Custom section to remove it.';
+    const name = findProjectAsset(this.store.project, this.store.activeIconId())?.name ?? '';
+    return state === 'in-use'
+      ? `The icon "${name}" is used on the map or in the undo history, so it cannot be removed.`
+      : `Remove the icon "${name}" from the palette.`;
+  });
+  /** The visible reason next to a disabled Remove icon; '' while it is enabled. */
+  readonly removeReason = computed(() => (this.removal() === 'removable' ? '' : this.removeTitle()));
   private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
 
   /** The Open/Save/Export error shown as role="alert" in the menu bar, or null. */
@@ -130,6 +153,29 @@ export class Toolbar {
     if (file) void this.openFile(file);
   }
 
+  openIconPicker(): void {
+    this.iconInput()?.nativeElement.click();
+  }
+
+  /** Imports the chosen icon files; the menu-bar message shows rejected files. Never rejects. */
+  async onIconsChosen(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const files: IconFile[] = input.files ? Array.from(input.files) : [];
+    // Cleared so that choosing the same files again fires another change event.
+    input.value = '';
+    if (files.length === 0) return;
+    const report = await this.importer.importFiles(files);
+    if (report.message !== null) this.message.set(report.message);
+    else if (report.added.length > 0) this.message.set(null);
+  }
+
+  /** Removes the active imported icon when it is not in use; not an undo step (A1 T14). */
+  removeActiveIcon(): void {
+    if (!this.store.removeIcon(this.store.activeIconId())) return;
+    this.message.set(null);
+    this.images.retain(projectAssets(this.store.project));
+  }
+
   /** Reads, validates and loads a project file. Never rejects; failures become the message. */
   async openFile(file: Blob): Promise<void> {
     const token = ++this.readToken;
@@ -148,6 +194,18 @@ export class Toolbar {
       if (token !== this.readToken) return;
       const result = parseProjectFile(text);
       if (result.ok) {
+        // Every icon is decoded before the project replaces the current one (A1); a file without
+        // icons takes no extra asynchronous step.
+        const assets = projectAssets(result.project);
+        for (let i = 0; i < assets.length; i++) {
+          try {
+            await this.images.load(assets[i]);
+          } catch {
+            if (token === this.readToken) this.message.set(`${OPEN_PREFIX}assets[${i}] could not be decoded as an image.`);
+            return;
+          }
+          if (token !== this.readToken) return;
+        }
         this.readToken++;
         this.message.set(null);
         try {
@@ -179,7 +237,7 @@ export class Toolbar {
   async exportPng(): Promise<void> {
     try {
       const project = this.store.project;
-      const blob = await this.encoder.encode(project);
+      const blob = await this.encoder.encode(project, this.images);
       this.downloader.download(blob, projectFileName(project.settings.name, 'png'));
     } catch (e) {
       this.message.set(`Could not export PNG: ${sentence(reason(e))}`);
