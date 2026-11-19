@@ -58,7 +58,11 @@ export class TextureImporter {
       if (error instanceof Stale) return NOTHING;
       throw error;
     }
-    if (this.store.project !== project) return NOTHING;
+    if (this.store.project !== project) {
+      // D2b: a texture accepted for a project that was replaced afterwards leaves the cache too.
+      if (typeof result !== 'string') this.textures.evict(result.data, this.store.textures());
+      return NOTHING;
+    }
     if (typeof result === 'string') {
       return { applied: false, message: `${TEXTURE_IMPORT_PREFIX}${JSON.stringify(String(file.name))}: ${result}.` };
     }
