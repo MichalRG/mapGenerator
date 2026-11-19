@@ -25,7 +25,7 @@
   </div>
   <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileChosen($event)" />
   @if (message(); as text) {
-    <p role="alert" class="message" [attr.title]="text">{{ text }}</p>
+    <app-message-banner [text]="text" (dismissed)="dismissMessage()" />
   }
   <div class="menu-view">
     <button type="button" (click)="store.zoomOut()">Zoom out</button>

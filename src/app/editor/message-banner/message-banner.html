@@ -1,0 +1,4 @@
+<p role="alert" class="message" [attr.title]="text()">{{ text() }}</p>
+<button type="button" class="dismiss" aria-label="Dismiss message" (click)="dismissed.emit()">
+  <span aria-hidden="true">×</span>
+</button>

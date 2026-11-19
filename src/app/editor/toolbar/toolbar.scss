@@ -20,16 +20,13 @@
   gap: 0.25rem;
   padding: 0.25rem 0.5rem;
   border-bottom: 1px solid #1a1a1a;
-  // One row: labels never wrap, and only the alert message shrinks (with its ellipsis).
+  // Anchors the message banner (U1), which floats out of flow under the bar.
+  position: relative;
+  // One row: labels never wrap and nothing shrinks; the message wraps in its banner instead.
   white-space: nowrap;
 
   > * {
     flex-shrink: 0;
-  }
-
-  > .message {
-    flex-shrink: 1;
-    min-width: 0;
   }
 }
 
@@ -68,14 +65,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.message {
-  margin: 0 0 0 0.5rem;
-  color: #ff9b8f;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .zoom {

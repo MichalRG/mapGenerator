@@ -18,6 +18,7 @@ import { ExportDialog } from '../export-dialog/export-dialog';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
 import { LayerList } from '../layer-list/layer-list';
+import { MessageBanner } from '../message-banner/message-banner';
 import { FileDownload } from '../file-download';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
@@ -50,7 +51,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog],
+  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -143,7 +144,7 @@ export class Toolbar implements TextureMessageSink {
   private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
   private readonly exportButton = viewChild.required<ElementRef<HTMLButtonElement>>('exportButton');
 
-  /** The Open/Save/Export error shown as role="alert" in the menu bar, or null. */
+  /** The Open/Save/Export error shown as role="alert" in the banner under the menu bar (U1), or null. */
   readonly message = signal<string | null>(null);
   // Bumped by every Open, New and successful load, so only the latest pending read is applied.
   private readToken = 0;
@@ -154,6 +155,15 @@ export class Toolbar implements TextureMessageSink {
       const problem = this.store.canvasMessage();
       if (problem !== '') untracked(() => this.message.set(problem));
     });
+  }
+
+  /**
+   * The banner's 'Dismiss message' button (U1): clears the shown message and the store's canvas problem,
+   * so the same problem reported again shows again. Changes nothing else; a pending Open still finishes.
+   */
+  dismissMessage(): void {
+    this.message.set(null);
+    this.store.dismissCanvasProblem();
   }
 
   newMap(): void {
