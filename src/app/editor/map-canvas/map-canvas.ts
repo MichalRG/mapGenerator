@@ -41,7 +41,7 @@ import { TextureImages } from '../texture-images';
 import { TexturePatterns, texturePatternFill } from '../texture-patterns';
 import { EditorStore } from '../editor-store';
 import { CoastlineCapNotice } from '../coastline-cap-notice';
-import { createFrameThrottle, type FrameThrottle } from '../frame-throttle';
+import { createCoastlineSchedule, defersStrokeCoastline, type CoastlineSchedule } from '../coastline-schedule';
 import { isTypingTarget } from '../shortcuts';
 import { TerrainMaskAllocator, terrainMaskMessage } from '../terrain-mask-canvas';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
@@ -127,10 +127,12 @@ export class MapCanvas {
   // the only layer without image smoothing and the only one with the D1 clip.
   private layer: KonvaLayer | null = null;
   // The smoothed coastline sits between the raster and the paths. Its geometry is cached, so pan,
-  // zoom and resize redraws reuse it; regionChanged rebuilds it at most once per animation frame.
+  // zoom and resize redraws reuse it; regionChanged rebuilds it at most once per animation frame, and
+  // on grids above 262144 cells only once at the end of a stroke (D3b, coastline-schedule.ts).
   private coastlineLayer: KonvaLayer | null = null;
   private coastline: CoastlineGeometry | null = null;
-  private coastlineThrottle: FrameThrottle | null = null;
+  private coastlineSchedule: CoastlineSchedule | null = null;
+  private strokeEndedSubscription: Subscription | null = null;
   // Above the coastal-cell cap the coastline falls back to the raster only; the menu-bar alert says so
   // once per project (D3b). Reset only in onProjectReplaced, never by theme or other redraws.
   private readonly capNotice = new CoastlineCapNotice((message: string) => this.store.reportCanvasProblem(message));
@@ -249,7 +251,7 @@ export class MapCanvas {
     if (this.destroyed) return;
     const targets = canvasRedrawTargets(change);
     for (const id of targets.now) this.layerById(id)?.batchDraw();
-    if (targets.nextFrame.includes('coastline')) this.coastlineThrottle?.schedule();
+    if (targets.nextFrame.includes('coastline')) this.coastlineSchedule?.regionChanged();
   }
 
   private onProjectReplaced(): void {
@@ -544,7 +546,7 @@ export class MapCanvas {
 
   /** Rebuilds the coastline now, dropping any pending frame. */
   private refreshCoastline(): void {
-    this.coastlineThrottle?.cancel();
+    this.coastlineSchedule?.cancel();
     const layer = this.coastlineLayer;
     if (this.destroyed || !layer) return;
     this.rebuildCoastline();
@@ -751,10 +753,19 @@ export class MapCanvas {
     coastlineLayer.add(this.drawShape((c) => this.drawCoastlineLayer(c)));
     this.coastlineLayer = coastlineLayer;
     // The browser frame scheduler is referenced only here, after the getContext probe.
-    this.coastlineThrottle = createFrameThrottle(() => this.updateCoastline(), {
-      request: (callback) => requestAnimationFrame(() => callback()),
-      cancel: (id) => cancelAnimationFrame(id),
-    });
+    this.coastlineSchedule = createCoastlineSchedule(
+      () => this.updateCoastline(),
+      {
+        request: (callback) => requestAnimationFrame(() => callback()),
+        cancel: (id) => cancelAnimationFrame(id),
+      },
+      {
+        strokeActive: () => this.store.strokeActive(),
+        deferStrokes: () => defersStrokeCoastline(this.store.project.columns, this.store.project.rows),
+      },
+    );
+    // On large grids the deferred coastline is rebuilt once on the frame after the stroke ends (D3b).
+    this.strokeEndedSubscription = this.store.strokeEnded.subscribe(() => this.coastlineSchedule?.strokeEnded());
     const itemLayer = layers.items;
     const draws: Record<ItemGroupId, (ctx: CanvasRenderingContext2D) => void> = {
       paths: (c) => this.drawPathLayer(c),
@@ -1033,8 +1044,10 @@ export class MapCanvas {
     this.layerOrderSubscription = null;
     this.terrainMasks.land = null;
     this.terrainMasks.water = null;
-    this.coastlineThrottle?.cancel();
-    this.coastlineThrottle = null;
+    this.strokeEndedSubscription?.unsubscribe();
+    this.strokeEndedSubscription = null;
+    this.coastlineSchedule?.cancel();
+    this.coastlineSchedule = null;
     this.coastlineLayer = null;
     this.coastline = null;
     this.paperLook = null;

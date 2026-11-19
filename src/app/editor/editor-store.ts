@@ -502,6 +502,17 @@ export interface CanvasProblemReport {
   reportCanvasProblem(message: unknown): void;
 }
 
+/**
+ * Whether a terrain stroke is open, and when one ended (P1 DEBT D3b). The canvas defers the coastline
+ * rebuild of large grids to the stroke end.
+ */
+export interface StrokeActivity {
+  /** True only while a stroke recorder exists; already true at the first region change of the stroke. */
+  readonly strokeActive: Signal<boolean>;
+  /** Emits once for each stroke that endStroke ends; New and Open drop a stroke without emitting. */
+  readonly strokeEnded: Observable<void>;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -557,7 +568,8 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
-    LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport
+    LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
+    StrokeActivity
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -712,6 +724,10 @@ export class EditorStore
   }
 
   private recorder: StrokeRecorder | null = null;
+  private readonly strokeActiveState = signal(false);
+  readonly strokeActive: Signal<boolean> = this.strokeActiveState.asReadonly();
+  private readonly strokeEndedSubject = new Subject<void>();
+  readonly strokeEnded: Observable<void> = this.strokeEndedSubject.asObservable();
   // Captured at beginStroke so a tool or size change mid-stroke cannot switch brushes or widths.
   private strokeBrush: Brush | null = null;
   private strokeRadius = DEFAULT_BRUSH_RADIUS;
@@ -1522,6 +1538,7 @@ export class EditorStore
     this.strokeBrush = brush;
     this.strokeRadius = this.brushRadius();
     this.lastPoint = { x: p.x, y: p.y };
+    this.strokeActiveState.set(true);
     this.paintSegment(this.lastPoint, this.lastPoint);
   }
 
@@ -1541,6 +1558,8 @@ export class EditorStore
     this.strokeBrush = null;
     this.lastPoint = null;
     this.syncHistory();
+    this.strokeActiveState.set(false);
+    this.strokeEndedSubject.next();
   }
 
   undo(): void {
@@ -1849,6 +1868,7 @@ export class EditorStore
     this.recorder = null;
     this.strokeBrush = null;
     this.lastPoint = null;
+    this.strokeActiveState.set(false);
     // Likewise drop a symbol drag and the selection silently; projectReplaced tells the canvas.
     this.symbolDrag = null;
     this.selectedSymbolIndexState.set(-1);
