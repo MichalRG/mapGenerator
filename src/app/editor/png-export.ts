@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { findProjectAsset } from '../map/assets';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
+import { emptyCoastline, exceedsCoastlineCap } from '../map/coastline-cap';
 import { drawCoastline, drawVisibleCoastline, type CoastlineContext } from '../map/coastline-render';
 import {
   DEFAULT_EXPORT_QUALITY,
@@ -210,6 +211,8 @@ export function releaseCanvas(canvas: HTMLCanvasElement): void {
 export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry: CoastlineGeometry; look: PaperLook | null } {
   let geometry: CoastlineGeometry;
   try {
+    // D3b: above the coastal-cell cap every export draws the raster only, like the canvas.
+    if (exceedsCoastlineCap(project)) return { geometry: emptyCoastline(project.width, project.height), look: null };
     geometry = buildCoastline(project, theme);
   } catch {
     throw new Error('the coastline could not be drawn');

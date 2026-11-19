@@ -12,9 +12,10 @@ import type { Subscription } from 'rxjs';
 import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
-import { buildCoastline, type CoastlineGeometry } from '../../map/coastline';
+import type { CoastlineGeometry } from '../../map/coastline';
+import { buildCoastlineLayers } from '../../map/coastline-cap';
 import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render';
-import { buildPaperLook, type PaperLook } from '../../map/paper-look';
+import type { PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
@@ -39,6 +40,7 @@ import type { TextureFill, TextureFills } from '../../map/texture-render';
 import { TextureImages } from '../texture-images';
 import { TexturePatterns, texturePatternFill } from '../texture-patterns';
 import { EditorStore } from '../editor-store';
+import { CoastlineCapNotice } from '../coastline-cap-notice';
 import { createFrameThrottle, type FrameThrottle } from '../frame-throttle';
 import { isTypingTarget } from '../shortcuts';
 import { TerrainMaskAllocator, terrainMaskMessage } from '../terrain-mask-canvas';
@@ -129,6 +131,9 @@ export class MapCanvas {
   private coastlineLayer: KonvaLayer | null = null;
   private coastline: CoastlineGeometry | null = null;
   private coastlineThrottle: FrameThrottle | null = null;
+  // Above the coastal-cell cap the coastline falls back to the raster only; the menu-bar alert says so
+  // once per project (D3b). Reset only in onProjectReplaced, never by theme or other redraws.
+  private readonly capNotice = new CoastlineCapNotice((message: string) => this.store.reportCanvasProblem(message));
   // The paper look (Parchment, Monochrome) is built with the coastline and cached the same way; null
   // for Coloured. Its grain depends only on the theme, so it is drawn once into a tile pattern that a
   // pan or zoom frame paints with one fillRect; the pattern is rebuilt only when the theme changes.
@@ -253,6 +258,8 @@ export class MapCanvas {
     // A mask that failed for the old project is tried again for the new one (D2); only here, so theme
     // and decoration redraws, which rebuild the raster too, never report the same failure again.
     this.maskAllocator.reset();
+    // The coastline fallback of the new project is reported again (D3b).
+    this.capNotice.reset();
     // Images of icons that the new project does not hold are dropped from the cache.
     this.images.retain(projectAssets(this.store.project));
     this.textureImages.retain(projectTextures(this.store.project));
@@ -502,10 +509,14 @@ export class MapCanvas {
   private rebuildCoastline(): void {
     const project = this.store.project;
     const theme = this.store.theme();
-    this.coastline = buildCoastline(project, theme);
-    // The grain depends only on the theme, so terrain frames reuse the grain and its pattern.
-    this.paperLook = buildPaperLook(project, theme, this.paperLook?.grain);
-    if (this.grainPatternTheme !== theme) this.rebuildGrainPattern(theme);
+    // The grain depends only on the theme, so terrain frames reuse the grain and its pattern. Above the
+    // coastal-cell cap the geometry is empty and the look null, like every export (D3b).
+    const layers = buildCoastlineLayers(project, theme, this.paperLook?.grain);
+    this.coastline = layers.geometry;
+    this.paperLook = layers.look;
+    this.capNotice.note(layers.capped);
+    // Also when a look appears again after a capped build left no pattern for this theme.
+    if (this.grainPatternTheme !== theme || (this.paperLook && !this.grainPattern)) this.rebuildGrainPattern(theme);
   }
 
   /** The grain tile as a repeating pattern, drawn with the pure drawPaperGrain; null for Coloured. */
