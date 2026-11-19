@@ -34,13 +34,13 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   X2 adds **Layout** (Single image or Tiles), **Tile size**, an **8x** scale in Tiles and **Cancel** during a
   tiled export. X3 adds **SVG** as a third **Format**.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
 | Menu-bar layout (C1 fix) | The menu bar stays on one row in a 1280 px wide window: no button or label text wraps (`white-space: nowrap`), the groups do not shrink, and only the error message shrinks with an ellipsis. The **Border frame** and **Compass rose** checkboxes sit directly next to their labels (they no longer get the Properties field width, padding and border). CSS only; every control, label and order is unchanged | `src/app/editor/toolbar/toolbar.scss` |
 | Layout | Always visible: menu bar at the top, Tools strip on the left, Properties panel on the right, map in the centre, status bar at the bottom (all controls are rendered by the Toolbar component) | `src/app/editor/toolbar/toolbar.ts`, `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/map-editor/map-editor.scss`, `src/app/app.scss`, `src/app/editor/tools.ts` |
-| Map canvas | Always visible; a new map is all Sea and fitted to the view. The canvas follows a replaced project (New or Open): it resizes its raster to the new map, redraws it fully, fits it to the view and stops any stroke or pan in progress | `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/map-canvas/map-canvas.html`, `src/app/editor/map-canvas/map-canvas.scss`, `src/app/map/raster-renderer.ts`, `src/app/map/map-project.ts` |
+| Map canvas | Always visible; a new map is all Sea and fitted to the view. The canvas follows a replaced project (New or Open): it resizes its raster to the new map, redraws it fully, fits it to the view and stops any stroke or pan in progress. Since D3a the stage has 4 Konva layers, created once in init from `canvasLayerPlan` (bottom to top): **terrain** (the raster image and the hidden Land and Water mask images; the only layer without image smoothing and the only one with the D1 clip), **coastline** (the coastline with the paper look), **items** (one Konva group per item draw step: paths with the draft line, symbols, labels, compass rose and margin paper, stacked by `itemDrawSteps`, then the frame-lines group always on top) and **overlay** (on-screen selection outlines, draft point markers and path handles). The fifth layer Konva allows without a warning is left free; no layer is added or removed later, so Konva logs no layer-count warning. See *Canvas layers and redraws (D3a)* | `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/map-canvas/canvas-layer-plan.ts`, `src/app/editor/map-canvas/map-canvas.html`, `src/app/editor/map-canvas/map-canvas.scss`, `src/app/map/raster-renderer.ts`, `src/app/map/map-project.ts` |
 | Pan | **Pan** button (Tools strip, View group) then drag; or middle-mouse drag; or hold Space and drag with any tool. Space+drag pans even when a menu-bar or tool button has focus and never paints; releasing Space after such a pan (primary or middle-button drag) does not press that button; a plain Space press (no drag) still presses a focused button; Space is ignored while typing in an input, textarea, select or editable text; releasing Space or leaving the window ends Space mode | `src/app/editor/space-pan.ts`, `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/editor-store.ts` (`panBy`), `src/app/editor/tools.ts` |
 | Zoom in / Zoom out | **Zoom in** / **Zoom out** buttons in the menu bar (around the view centre); mouse wheel (around the cursor) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/editor-store.ts` (`zoomIn`, `zoomOut`, `zoomAt`), `src/app/map/coordinates.ts` |
 | Reset view | **Reset view** button in the menu bar; also applied when the canvas starts | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`resetView`), `src/app/map/coordinates.ts` (`fitView`) |
@@ -68,7 +68,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Place symbol | **Place symbol** button (Tools strip, Symbols group), then click on the map: one symbol of the palette's kind at the current Symbol scale per press, centred on the pointer. Presses outside the map, and presses once the map holds 10000 symbols, place nothing. Each placement is one undo step | `src/app/editor/tools.ts` (`SYMBOL_TOOLS`), `src/app/editor/editor-store.ts` (`placeSymbol`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbols.ts` (`isInsideMap`, `MAX_SYMBOLS`) |
 | Select symbol | **Select symbol** button (Tools strip, Symbols group), then press on a symbol to select the topmost one there (a dashed outline marks it on screen only); press on empty map to deselect. Drag to move it: it keeps the grab offset and its centre is clamped to the map. A move is one undo step, and only if the position changed. Switching tools, undo, redo, New and Open clear the selection | `src/app/editor/editor-store.ts` (`selectSymbolAt`, `dragSymbol`, `endSymbolDrag`, `selectedSymbolIndex`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbols.ts` (`hitTestSymbol`, `clampToMap`) |
 | Erase symbol | **Erase symbol** button (Tools strip, Symbols group), then press on a symbol: removes the topmost one under the pointer, one per press, one undo step each (undo puts it back at its place in the drawing order) | `src/app/editor/editor-store.ts` (`eraseSymbolAt`), `src/app/editor/map-canvas/map-canvas.ts` |
-| Symbol layer | The map canvas draws the project's symbols above the terrain in placement order, following pan and zoom; it is redrawn on every symbol change and on New/Open. Space+drag and middle-drag still pan with every symbol tool | `src/app/editor/map-canvas/map-canvas.ts` (Konva symbol layer), `src/app/map/symbol-render.ts` (`drawSymbols`) |
+| Symbol layer | The map canvas draws the project's symbols above the terrain in placement order, following pan and zoom; it is redrawn on every symbol change and on New/Open. Space+drag and middle-drag still pan with every symbol tool | `src/app/editor/map-canvas/map-canvas.ts` (symbols group in the Konva items layer), `src/app/map/symbol-render.ts` (`drawSymbols`) |
 | Symbol palette | Properties panel while Place symbol is active: a `role="radiogroup"` **Symbol palette** with one thumbnail button per catalog kind (see the catalog below); click one to choose the kind to place (default Mountain) | `src/app/editor/toolbar/toolbar.ts` (`palette`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/editor-store.ts` (`selectSymbolKind`, `activeSymbolKind`), `src/app/map/symbol-render.ts` (`symbolThumbnail`) |
 | Symbol scale | Properties panel while Place symbol is active: the **Symbol scale** slider and the **Symbol scale value** number box (0.25–4, step 0.05, default 1; invalid values are rejected). It applies to new placements only; placed symbols keep their scale. The kind and scale are kept across New and Open and are not saved in files | `src/app/editor/toolbar/toolbar.ts` (`onSymbolScale`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`setSymbolScale`, `symbolScale`), `src/app/map/symbols.ts` (`normalizeSymbolScale`) |
 | Delete / Backspace | With Select symbol active and a symbol selected, Delete or Backspace deletes it as one undo step. Ignored with Ctrl, Meta or Alt held and while typing in an input, textarea, select or editable text | `src/app/editor/map-editor/map-editor.ts` (`onKeydown`), `src/app/editor/shortcuts.ts` (`isSymbolDeleteKey`), `src/app/editor/editor-store.ts` (`deleteSelectedSymbol`) |
@@ -80,7 +80,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Erase path | **Erase path** button (Tools strip, Paths group), then press on a path: removes the topmost one under the pointer as one undo step (undo puts it back at its place in the drawing order) | `src/app/editor/editor-store.ts` (`erasePathAt`), `src/app/editor/map-canvas/map-canvas.ts` |
 | Delete / Backspace for paths | With Select path active and a path selected, Delete or Backspace deletes it as one undo step (a selected symbol is tried first). Ignored with Ctrl, Meta or Alt held and while typing | `src/app/editor/map-editor/map-editor.ts` (`onKeydown`), `src/app/editor/shortcuts.ts` (`isSymbolDeleteKey`), `src/app/editor/editor-store.ts` (`deleteSelectedPath`) |
 | Path kind / Path width | Properties panel while any of the three path tools is active: the **Path kind** select (River, Road, Sea route; default River) and the **Path width** number input (1–32, step 1, default 4; invalid entries revert, out-of-range values are clamped and rounded). Under Draw path they set the style of the draft preview and of the path produced by the next finish. Under Select path with a path selected, a change restyles that path as one undo step and also becomes the default for the next drawn path (a value equal to the path's style adds no step). Under Erase path, or with nothing selected, they only set the defaults | `src/app/editor/toolbar/toolbar.ts` (`pathToolActive`, `onPathKind`, `onPathWidth`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/editor-store.ts` (`selectPathKind`, `setPathWidth`, `activePathKind`, `pathWidth`) |
-| Path layer | The map canvas draws the project's paths between the terrain and the symbols, following pan and zoom; it also draws the draft preview in the current style (2 or more points) with dots at the draft points, and, for the selected path, a highlight line and control-point handles sized in screen pixels. The highlight, handles and draft are on screen only. Redrawn on every path change and on New/Open | `src/app/editor/map-canvas/map-canvas.ts` (Konva path layer, `drawPathLayer`), `src/app/map/path-render.ts` (`drawPaths`), `src/app/map/path-geometry.ts` (`samplePath`) |
+| Path layer | The map canvas draws the project's paths between the terrain and the symbols, following pan and zoom; it also draws the draft preview in the current style (2 or more points) with dots at the draft points, and, for the selected path, a highlight line and control-point handles sized in screen pixels. The highlight, handles and draft are on screen only. Redrawn on every path change and on New/Open | `src/app/editor/map-canvas/map-canvas.ts` (paths group in the Konva items layer, `drawPathLayer`), `src/app/map/path-render.ts` (`drawPaths`), `src/app/map/path-geometry.ts` (`samplePath`) |
 | Path undo/redo | Drawing, moving, restyling, erasing and deleting paths share the one undo/redo history with strokes and symbol edits, in strict order, capped together at 100 steps | `src/app/map/project-history.ts` (`ProjectHistory`), `src/app/editor/editor-store.ts` (`undo`, `redo`, `pathsChanged`) |
 | Paths in project files | Save writes the project's rivers, roads and sea routes and Open loads them (see the file format below). An unfinished draft is never saved | `src/app/map/project-file.ts`, `src/app/editor/toolbar/toolbar.ts` |
 | Paths in PNG export | Export PNG draws the project's paths after the terrain and below the symbols, in array order, in flat colours (rivers blue and tapering, roads dark ink, sea routes dashed). The draft, the highlight and the handles are never exported | `src/app/editor/png-export.ts`, `src/app/map/path-render.ts` (`drawPaths`) |
@@ -91,7 +91,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Label text | Properties panel, label tools only: the **Label text** field (at most 100 characters). Enter or leaving the field (blur) commits it, typing alone does not; Escape reverts the field to the stored text. An Enter or Escape that belongs to an IME composition (CJK input and similar) is left to the composition and neither commits nor reverts. Switching away from the browser window (for example alt-tab) does not commit: the edit stays pending in the field, which gets focus back with the window. Surrounding spaces are trimmed. With a label selected under Select label a commit edits that label as one undo step and an empty text is rejected (the field shows the label's text again); without a selection it sets the text for new labels, and an empty text leaves the field empty so Add label places nothing. Text is typed only here: there is no in-canvas or double-click text editing (owner decision) | `src/app/editor/label-properties/label-properties.ts`, `src/app/editor/label-properties/label-properties.html`, `src/app/editor/label-properties/label-properties.scss`, `src/app/editor/editor-store.ts` (`setLabelText`, `labelText`) |
 | Label style controls | Properties panel, label tools only: **Size** (8–256, step 1), **Font** select (Serif, Sans-serif), **Bold**, **Italic**, **Colour** swatches (C2: `fieldset#label-color` with the legend Colour, holding one native radio per catalog colour in catalog order: Ink, Sepia, Red, Blue, Green, White; each chip is filled with the label fill colour and ringed in its halo colour, so Ink and White show on the dark panel; the colour name is its accessible name and tooltip; the checked swatch is marked by a yellow outer ring and a check mark; Tab reaches the group and the arrow keys move the choice, a click selects; with a selected label each move is one undo step, with no selection it sets the next label's colour; New and Open keep the choice; the swatches always show the label catalog colours, in every theme; a focused swatch is a typing target, so editor shortcuts do not act), **Halo**, **Letter spacing** (0–64, step 1) and **Curve** (C1: `#label-curve`, −180 to 180 degrees, step 1, default 0; the angle of arc that the text spans: 0 is straight, positive arches the text with its ends down, negative bends it with its ends up; New and Open keep the value). Numbers are rounded and clamped; unusable entries revert. Each change edits the selected label as one undo step (a value equal to the label's adds no step), or else sets the style for new labels. Resizing a label is done with Size (no canvas resize handles) | `src/app/editor/label-properties/label-properties.ts`, `src/app/editor/label-properties/label-properties.html` (Colour swatches), `src/app/editor/label-properties/label-properties.scss` (swatch styles), `src/app/editor/editor-store.ts` (`setLabelSize`, `setLabelFont`, `setLabelBold`, `setLabelItalic`, `setLabelColor`, `setLabelHalo`, `setLabelLetterSpacing`; `LabelCurveEditing`: `labelCurve`, `setLabelCurve`), `src/app/map/labels.ts` |
 | Label status line | Properties panel, label tools only: a `role="status"` line (`data-testid="label-message"`) reading `Label not placed: enter a label text first.` or `Label not placed: the map already has 2000 labels.`; cleared by a successful placement, any tool change, New and Open | `src/app/editor/label-properties/label-properties.html`, `src/app/editor/editor-store.ts` (`labelMessage`) |
-| Label layer | The map canvas draws the project's labels above the symbols in array order, following pan and zoom, through the same `drawLabels` as Export PNG; the selected label gets a dashed outline of its box whose line keeps its screen size; for a curved label (C1) the outline follows the curved text (`labelOutline`) instead of the straight box. The outline is on screen only. Redrawn on every label change and on New/Open, so labels from an opened file appear on the canvas | `src/app/editor/map-canvas/map-canvas.ts` (Konva label layer, `drawLabelLayer`), `src/app/map/label-render.ts` (`drawLabels`), `src/app/map/label-geometry.ts` (`labelBounds`, `labelArc`, `labelOutline`) |
+| Label layer | The map canvas draws the project's labels above the symbols in array order, following pan and zoom, through the same `drawLabels` as Export PNG; the selected label gets a dashed outline of its box whose line keeps its screen size; for a curved label (C1) the outline follows the curved text (`labelOutline`) instead of the straight box. The outline is on screen only. Redrawn on every label change and on New/Open, so labels from an opened file appear on the canvas | `src/app/editor/map-canvas/map-canvas.ts` (labels group in the Konva items layer, `drawLabelLayer`), `src/app/map/label-render.ts` (`drawLabels`), `src/app/map/label-geometry.ts` (`labelBounds`, `labelArc`, `labelOutline`) |
 | Blur-before-press | Before the canvas acts on a press (any press that paints, places, selects, erases or pans), it blurs a focused text, number, select or checkbox field, so a pending edit commits first: typed text is never lost, Add label uses the text just typed, and with Select label the pending text goes to the previously selected label before the new selection or drag starts. Presses that are ignored (right button, a second pointer) do not blur. Clicking **Undo** with an uncommitted edit also commits it first (the field loses focus), so that Undo then reverts it | `src/app/editor/map-canvas/map-canvas.ts` (`blurTypingFocus`), `src/app/editor/shortcuts.ts` (`isTypingTarget`) |
 | Delete / Backspace for labels | With Select label active and a label selected, Delete or Backspace deletes it as one undo step (a selected symbol, then a selected path, is tried first). Ignored with Ctrl, Meta or Alt held and while focus is in a text or number field, select or checkbox (also for undo and redo) | `src/app/editor/map-editor/map-editor.ts` (`onKeydown`), `src/app/editor/shortcuts.ts`, `src/app/editor/editor-store.ts` (`deleteSelectedLabel`) |
 | Label undo/redo | Placing, moving, restyling, erasing and deleting labels share the one undo/redo history with strokes, symbols and paths, capped together at 100 steps; undo and redo end an open label drag first and clear the label selection | `src/app/map/project-history.ts`, `src/app/editor/editor-store.ts` (`undo`, `redo`, `labelsChanged`) |
@@ -152,6 +152,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/project-history.ts` | `ProjectHistory`: one bounded undo/redo history (`MAX_HISTORY` 100 entries and, since D2, `MAX_HISTORY_BYTES` 256 MiB of estimated memory from `historyEntryBytes`, oldest dropped first, newest always kept; `new ProjectHistory(maxEntries?, maxBytes?)`, `historyBytes`) for stroke entries, symbol add, move and delete entries, (S4a1) path add, delete and edit entries and (S4b1) label add, delete and edit entries (`HistoryEntry`), returning a `HistoryEffect` (a redrawn region, a symbols change, a paths change or a labels change). Entries hold deep copies; undoing or redoing a path or label edit replaces the element with a fresh copy. | active for strokes, symbols, paths and labels (used by `editor-store.ts`, which routes each effect to `regionChanged`, `symbolsChanged`, `pathsChanged` or (S4b1) `labelsChanged`, declared in the exported `LabelStreams` interface); label entries are active too (S4b2b) |
 | `src/app/map/raster-renderer.ts` | Raster colour renderer that writes cell colours into a pixel buffer, with dirty-region updates; `renderMapImage` (S2b) renders the whole map at 1 pixel per map unit with sharp 4 × 4 cells for PNG export. | active (used by `map-canvas.ts` and `png-export.ts`) |
 | `src/app/editor/terrain-mask-canvas.ts` (D2, editor layer) | `TerrainMaskAllocator` (`allocate(project, area)`, `release(mask)`, `fail(area, mask)`, `reset()`), `terrainMaskMessage(area, error)`, `TerrainMaskBuffer`, `TerrainMaskAllocation`: allocates the grey mask canvas of a hidden Land or Water area without throwing; see *Hidden terrain mask failures (D2)*. No Konva, no Angular. | active (used by `map-canvas.ts`) |
+| `src/app/editor/map-canvas/canvas-layer-plan.ts` (D3a, editor layer) | `MAX_CANVAS_LAYERS` (5), `CanvasLayerId`, `ItemGroupId`, `CanvasContent`, `CanvasLayerPlanEntry`, `canvasLayerPlan(order)` (the four canvas layers bottom to top with their image-smoothing flag and contents), `itemGroupOrder(order)` (`[...itemDrawSteps(order), 'frame']`), `CanvasChange`, `CanvasRedraw`, `canvasRedrawTargets(change)` (the layers each kind of change redraws now and once per frame). Pure: no Konva, DOM or Angular; fresh arrays on every call. | active (used by `map-canvas.ts`) |
 | `src/app/map/raster-display.ts` (D1) | `rasterDisplay(project)` returning `{imageWidth, imageHeight, clip, cropped}`: the canvas raster image is `columns × CELL_SIZE` by `rows × CELL_SIZE` map units (one offscreen pixel per 4 × 4 cell), `clip` is the map rectangle `{x: 0, y: 0, width, height}`, and `cropped` is true when the image differs from the map. Pure. | active (used by `map-canvas.ts`) |
 | `src/app/map/project-file.ts` | Strict, versioned JSON project files: `serializeProject`, `parseProjectFile` (validates untrusted files, including symbols, paths and (S4b1) labels, and never throws) and `projectFileName` (safe download names). | active (used by `toolbar.ts`; paths drawn in the editor are saved and opened) |
 | `src/app/map/symbols.ts` | Symbol model and constants (`PlacedSymbol`, `SymbolKind`; A1: `CUSTOM_SYMBOL_KIND` `custom`, an optional `asset` id, `isCustomSymbol`, `copyPlacedSymbol`, `symbolUsesAsset`; `SYMBOL_DESIGN_SIZE` 64, scale 0.25–4 default 1 step 0.05, `MAX_SYMBOLS` 10000, `DEFAULT_SYMBOL_KIND` mountain), the `SYMBOL_CATALOG`, prototype-safe lookups (`symbolEntry`, `isSymbolKind`), `normalizeSymbolScale`, `hitTestSymbol` (topmost symbol under a point) and bounds helpers (`isInsideMap`, `clampToMap`). | active (used by `editor-store.ts`, `toolbar.ts`, `map-canvas.ts` and `project-file.ts`) |
@@ -608,8 +609,9 @@ Rules:
   unchanged, so a broken texture can still fail an export with its area hidden.
 - Visibility is saved in the project file as `settings.hiddenLayers` (see the file format); New and Open
   take the visibility of the new project. A toggle is not an undo step.
-- The canvas switches cheaply: the path, symbol and label Konva layers are hidden with `visible(false)`.
-  Hidden terrain is covered by a mask image per area inside the raster layer (no new Konva layer), built
+- The canvas switches cheaply: the path, symbol and label groups of the Konva items layer (D3a) are
+  hidden with `visible(false)`; the compass, margin and frame groups are never hidden by an item toggle.
+  Hidden terrain is covered by a mask image per area inside the terrain layer (no new Konva layer), built
   once the first time the area is hidden (one pass over the cells; on a 512 × 512-cell map about 1 MiB per
   mask) and kept in step per stroke rectangle; a toggle then only flips its visibility and redraws the
   coastline from the cached geometry and paper look. The raster, the coastline geometry, the paper look and
@@ -708,10 +710,11 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
   a road running into the margin stays visible there with Paths on top), while the default order hides
   paths and symbols under the margin paper.
 - Hidden item layers are skipped at their step; the compass and margin keep their rule positions.
-- The canvas has 9 Konva layers (raster, coastline, paths, symbols, compass, margin, labels, frame, overlay);
-  the compass and margin got separate layers in L3, so each can sit at its place and hiding an item layer
-  never hides them. A move only restacks the Konva layers (`moveToTop` in `applyLayerOrder`) and redraws;
-  it rebuilds no raster, coastline, paper look or texture pattern.
+- On the canvas (since D3a) the paths, symbols, compass, margin and labels are Konva groups inside one
+  items layer, with the frame-lines group always on top; the compass and margin have groups of their own,
+  so each can sit at its place and hiding an item layer never hides them. A move only restacks the groups
+  (`moveToTop` on each group in `itemGroupOrder` order, in `applyLayerOrder`; no Konva layer moves) and
+  redraws the items layer; it rebuilds no raster, coastline, paper look or texture pattern.
 - A move is not an undo step: undo and redo never change the order, New gives the default and Open the
   file's order. Hit-testing is unchanged: each Select or Erase tool hits only its own kind, and
   Delete/Backspace still deletes the selected symbol, else path, else label. The Generate dialog, lock
@@ -964,7 +967,7 @@ The layout follows the owner's reference arrangement (S2a). The finished look is
 
 ## Manual browser check for the path layer (S4a2)
 
-The Konva path layer cannot be built under the jsdom unit tests, so check it by hand at
+The Konva paths group (items layer, D3a) cannot be built under the jsdom unit tests, so check it by hand at
 http://localhost:4800: the paths sit between the terrain and the symbols and follow pan and zoom;
 the draft preview shows in the current style with dots at the draft points; the selected path shows
 a highlight and handles that keep their screen size while zooming; an exported PNG contains the
@@ -973,7 +976,7 @@ and does not finish the draft.
 
 ## Manual browser check for the label layer (S4b2b)
 
-The Konva label layer cannot be built under the jsdom unit tests, so check it by hand at
+The Konva labels group (items layer, D3a) cannot be built under the jsdom unit tests, so check it by hand at
 http://localhost:4800: labels sit above the symbols and follow pan and zoom; the selected label's
 dashed outline keeps its screen size while zooming and follows a drag; restyling a selected label
 redraws it; typing in Label text and then clicking the map commits the text first; labels from an
@@ -1072,9 +1075,10 @@ Check the paper look in a browser at http://localhost:4800:
 - Draw order (canvas and Export PNG): terrain raster, coastline with the paper look, paths (with the
   draft path line), symbols, compass rose, margin paper, labels, frame lines. On screen only, an
   overlay layer above everything holds the selected symbol and label outlines, the path draft point
-  markers and the selected path highlight and handles; it never appears in Export PNG. The canvas
-  Konva layers are raster, coastline, paths, symbols, compass, margin, labels, frame, overlay (L3 split
-  the decoration layer; this is the default order, see *Layer order (L3)* for the others). A toggle redraws the whole map through `redrawWholeMap`.
+  markers and the selected path highlight and handles; it never appears in Export PNG. On the canvas
+  (D3a) the Konva layers are terrain, coastline, items and overlay; the items layer holds the groups
+  paths, symbols, compass, margin, labels and frame in this default order (see *Layer order (L3)* for
+  the others and *Canvas layers and redraws (D3a)*). A toggle redraws the whole map through `redrawWholeMap`.
 
 ## Manual browser check for the border frame and compass rose (T3)
 
@@ -1173,6 +1177,53 @@ Check the map decorations in a browser at http://localhost:4800:
 5. **New**, Generate a map and zoom to the bottom-right corner: the raster reaches the map edge with no
    gap or leftover clip, as before D1.
 
+## Canvas layers and redraws (D3a)
+
+- Layers, bottom to top (`canvasLayerPlan` in `src/app/editor/map-canvas/canvas-layer-plan.ts`, created
+  once in `MapCanvas.init`; never added, removed or moved afterwards):
+  1. **terrain**: the raster image and the hidden Land and Water mask images. `imageSmoothingEnabled`
+     false, so cells stay crisp; the only layer with the D1 clip (cleared with `undefined`).
+  2. **coastline**: the coastline with the paper look (grain, inner shading, ripples, textures). Smoothed.
+  3. **items**: one Konva group per draw step, stacked by `itemDrawSteps(layerOrder)` (paths with the
+     draft line, symbols, compass, margin paper, labels in the default order), then the frame-lines group
+     always on top. Smoothed.
+  4. **overlay**: selection outlines, draft point markers and path handles (on screen only). Smoothed.
+- 4 layers instead of 9, so Konva (which warns from `Stage.add` above 5 layers) logs no layer-count
+  warning and pan and zoom composite 4 canvases instead of 9. The fifth slot is left free for D3b.
+- No group is cached or isolated (no Konva `cache()`), so the pixels stay the same at every zoom.
+- Redraws per kind of change (before D3a → after D3a; `canvasRedrawTargets`):
+
+| Change | Before D3a | After D3a |
+| --- | --- | --- |
+| Brush stroke, stroke undo or redo, Generate (region) | raster layer now, coastline once per frame | terrain layer now, coastline once per frame |
+| Symbol change (place, drag, erase, delete, scale) | symbol layer + overlay | items layer (all item groups) + overlay |
+| Path change (incl. draft) | path layer + overlay | items layer (all item groups) + overlay |
+| Label change | label layer + overlay | items layer (all item groups) + overlay |
+| Icon decode | symbol layer | items layer |
+| Texture import or removal | coastline + margin layers | coastline + items layers |
+| Hide or show a layer | raster, coastline, path, symbol, label and overlay layers | all 4 layers (from cached data) |
+| Lock or unlock | no direct redraw (only through the item streams when a drag or selection ends) | the same |
+| Layer move (reorder) | `stage.batchDraw` (all 9 layers) after restacking layers | items layer after restacking groups |
+| Theme, Border frame or Compass rose, New or Open | `redrawWholeMap` (raster and coastline rebuilt, every layer drawn) | the same content through `redrawWholeMap` |
+| Pan, zoom, resize | `stage.batchDraw` (9 canvases) | `stage.batchDraw` (4 canvases) |
+
+- Cost accepted with D3a: an item edit (including each pointer move of a drag) now repaints every item
+  group, the margin paper pattern fill and the frame lines, instead of one kind. The raster and the
+  coastline are never repainted or rebuilt for an item edit.
+
+## Manual browser check for canvas layers (D3a)
+
+1. Open http://localhost:4800, **Generate…** a 2048 map and close the dialog. Switch **Theme** to
+   Parchment and tick **Border frame** and **Compass rose**. Screenshot: the look is unchanged.
+2. Paint a Land stroke, place a symbol, add a label, hide and show **Paths**, move **Labels** below
+   **Symbols** in the Layers list, zoom in and pan, with a screenshot after each step. After the move,
+   symbols are drawn over labels; the compass and margin paper sit where `itemDrawSteps` puts them.
+3. Zoom to about 800% at a coast and hide **Land**: the raster cells and the grey mask have crisp,
+   unsmoothed edges, while the coastline, paths and symbols stay smooth. Show Land again; a selected
+   symbol's outline is drawn above the frame lines.
+4. The console shows no errors and no `Recommended maximum number of layers` warning; at most 5 (4
+   expected) canvas elements sit inside `.konvajs-content`.
+
 ## P1 notes for coastlines
 
 - Theme palettes (Coloured, Parchment, Monochrome) are done in T1, the paper grain, inner shading and ripple lines in T2, and the border frame and compass rose in T3, so the P1 **Themes** work is done.
@@ -1183,8 +1234,9 @@ Check the map decorations in a browser at http://localhost:4800:
   `fillRect` per grain speckle (about 370 000 on a 2048 x 2048 map).
 - Raster cells on every map size (D1): see [Raster cells at the map edge (D1)](#raster-cells-at-the-map-edge-d1).
 - Worst-case patterns such as checkerboards on very large opened maps produce one loop per cell and
-  can cost a lot of memory and recompute and redraw time; P0 has no cap or fallback. Konva layer
-  caching or chunked coastline paths are options if pan and zoom redraws get slow.
+  can cost a lot of memory and recompute and redraw time; P0 has no cap or fallback. Chunked coastline
+  paths are an option if pan and zoom redraws get slow. D3a merged the canvas into at most 5 Konva layers
+  (4 used), so Konva logs no layer-count warning; it caches no group (see *Canvas layers and redraws (D3a)*).
 
 ## Not yet activated
 

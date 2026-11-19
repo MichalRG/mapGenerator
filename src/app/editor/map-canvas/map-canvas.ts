@@ -20,7 +20,6 @@ import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
 import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
-import { itemDrawSteps, type ItemDrawStep } from '../../map/layer-order';
 import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
@@ -44,8 +43,18 @@ import { createFrameThrottle, type FrameThrottle } from '../frame-throttle';
 import { isTypingTarget } from '../shortcuts';
 import { TerrainMaskAllocator, terrainMaskMessage } from '../terrain-mask-canvas';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
+import {
+  canvasLayerPlan,
+  canvasRedrawTargets,
+  itemGroupOrder,
+  type CanvasChange,
+  type CanvasLayerId,
+  type ItemGroupId,
+} from './canvas-layer-plan';
 
 type Stage = InstanceType<typeof Konva.Stage>;
+type KonvaLayer = InstanceType<typeof Konva.Layer>;
+type KonvaGroup = InstanceType<typeof Konva.Group>;
 
 type TerrainArea = 'land' | 'water';
 
@@ -112,10 +121,12 @@ export class MapCanvas {
   private ctx: CanvasRenderingContext2D | null = null;
   private imageData: ImageData | null = null;
   private image: InstanceType<typeof KonvaImage> | null = null;
-  private layer: InstanceType<typeof Konva.Layer> | null = null;
+  // D3a: the terrain layer (canvas-layer-plan.ts) holds the raster and the hidden-terrain masks; it is
+  // the only layer without image smoothing and the only one with the D1 clip.
+  private layer: KonvaLayer | null = null;
   // The smoothed coastline sits between the raster and the paths. Its geometry is cached, so pan,
   // zoom and resize redraws reuse it; regionChanged rebuilds it at most once per animation frame.
-  private coastlineLayer: InstanceType<typeof Konva.Layer> | null = null;
+  private coastlineLayer: KonvaLayer | null = null;
   private coastline: CoastlineGeometry | null = null;
   private coastlineThrottle: FrameThrottle | null = null;
   // The paper look (Parchment, Monochrome) is built with the coastline and cached the same way; null
@@ -124,23 +135,23 @@ export class MapCanvas {
   private paperLook: PaperLook | null = null;
   private grainPattern: CanvasPattern | null = null;
   private grainPatternTheme: MapTheme | null = null;
-  // Symbols are drawn above the raster through the shared drawSymbols, redrawn on symbolsChanged.
-  private symbolLayer: InstanceType<typeof Konva.Layer> | null = null;
   private symbolSubscription: Subscription | null = null;
-  // Paths sit between the raster and the symbols, with the draft and on-screen-only selection handles.
-  private pathLayer: InstanceType<typeof Konva.Layer> | null = null;
   private pathSubscription: Subscription | null = null;
-  // Labels sit above the symbols, drawn through the shared drawLabels, with an on-screen-only outline.
-  private labelLayer: InstanceType<typeof Konva.Layer> | null = null;
   private labelSubscription: Subscription | null = null;
-  // Map decorations (P1 THEME T3): the compass and the margin paper each have a layer of their own, so
-  // the item layer order (L3) can put them at their places (itemDrawSteps); the frame lines sit above
-  // everything drawn. The overlay holds the on-screen-only selection outlines, draft point markers and
-  // path handles above everything; it never appears in Export PNG.
-  private compassLayer: InstanceType<typeof Konva.Layer> | null = null;
-  private marginLayer: InstanceType<typeof Konva.Layer> | null = null;
-  private frameLayer: InstanceType<typeof Konva.Layer> | null = null;
-  private overlayLayer: InstanceType<typeof Konva.Layer> | null = null;
+  // D3a: one items layer holds a group per item draw step (paths with the draft line, symbols, labels,
+  // compass, margin paper), stacked by itemDrawSteps (L3), and the frame-lines group always on top.
+  // The overlay holds the on-screen-only selection outlines, draft point markers and path handles
+  // above everything; it never appears in Export PNG.
+  private itemLayer: KonvaLayer | null = null;
+  private overlayLayer: KonvaLayer | null = null;
+  private readonly itemGroups: Record<ItemGroupId, KonvaGroup | null> = {
+    paths: null,
+    symbols: null,
+    labels: null,
+    compass: null,
+    margin: null,
+    frame: null,
+  };
   private readonly removers: (() => void)[] = [];
   private destroyed = false;
 
@@ -177,7 +188,7 @@ export class MapCanvas {
     this.decorationSubscription = this.store.decorationsChanged.subscribe(() => this.onDecorationsChanged());
     // Also here, so a finished icon decode is a safe no-op under jsdom.
     this.iconSubscription = this.images.changed.subscribe(() => {
-      if (!this.destroyed) this.symbolLayer?.batchDraw();
+      if (!this.destroyed) this.redraw('icons');
     });
     // Also here, so texture patterns are kept in step under jsdom, where no layers exist (A2).
     this.texturesSubscription = this.store.texturesChanged.subscribe(() => {
@@ -197,28 +208,43 @@ export class MapCanvas {
     inject(DestroyRef).onDestroy(() => this.teardown());
   }
 
-  /** Restacks the Konva layers in the new item layer order; no data is rebuilt (L3). */
+  /** Restacks the item groups in the new item layer order; no data is rebuilt (L3). */
   private onLayerOrderChanged(): void {
     if (this.destroyed) return;
     this.applyLayerOrder();
-    this.stage?.batchDraw();
+    this.redraw('order');
   }
 
   /**
-   * Stacks the layers bottom to top: raster, coastline, the steps of itemDrawSteps (paths, symbols,
-   * labels, compass, margin paper in the shared order of Export PNG), the frame lines, then the overlay.
+   * Stacks the groups of the items layer bottom to top: the steps of itemDrawSteps (paths, symbols,
+   * labels, compass, margin paper in the shared order of Export PNG), then the frame lines. The Konva
+   * layers themselves never move (D3a).
    */
   private applyLayerOrder(): void {
     if (this.destroyed || !this.stage) return;
-    const byStep: Record<ItemDrawStep, InstanceType<typeof Konva.Layer> | null> = {
-      paths: this.pathLayer,
-      symbols: this.symbolLayer,
-      labels: this.labelLayer,
-      compass: this.compassLayer,
-      margin: this.marginLayer,
-    };
-    const stack = [this.layer, this.coastlineLayer, ...itemDrawSteps(this.store.layerOrder()).map((step) => byStep[step]), this.frameLayer, this.overlayLayer];
-    for (const layer of stack) layer?.moveToTop();
+    for (const id of itemGroupOrder(this.store.layerOrder())) this.itemGroups[id]?.moveToTop();
+  }
+
+  /** The Konva layer of a plan id; null under jsdom or after teardown. */
+  private layerById(id: CanvasLayerId): KonvaLayer | null {
+    switch (id) {
+      case 'terrain':
+        return this.layer;
+      case 'coastline':
+        return this.coastlineLayer;
+      case 'items':
+        return this.itemLayer;
+      case 'overlay':
+        return this.overlayLayer;
+    }
+  }
+
+  /** Draws the layers that the plan lists for a change; the coastline follows once per frame when listed. */
+  private redraw(change: CanvasChange): void {
+    if (this.destroyed) return;
+    const targets = canvasRedrawTargets(change);
+    for (const id of targets.now) this.layerById(id)?.batchDraw();
+    if (targets.nextFrame.includes('coastline')) this.coastlineThrottle?.schedule();
   }
 
   private onProjectReplaced(): void {
@@ -253,23 +279,20 @@ export class MapCanvas {
   private onLayersChanged(): void {
     if (this.destroyed) return;
     this.syncLayerVisibility();
-    this.layer?.batchDraw();
-    // The coastline follows the terrain visibility from its cached geometry and paper look.
-    this.coastlineLayer?.batchDraw();
-    this.pathLayer?.batchDraw();
-    this.symbolLayer?.batchDraw();
-    this.labelLayer?.batchDraw();
-    this.overlayLayer?.batchDraw();
+    // Every layer from cached data; the coastline follows the terrain visibility from its cached
+    // geometry and paper look.
+    this.redraw('visibility');
   }
 
-  /** Applies the store's layer visibility to the path, symbol and label layers and the terrain masks. */
+  /** Applies the store's layer visibility to the path, symbol and label groups and the terrain masks. */
   private syncLayerVisibility(): void {
     if (this.destroyed) return;
     const hidden = this.store.hiddenLayers();
-    // The path layer holds the draft line too, so it is hidden with the paths (A4).
-    this.pathLayer?.visible(!hidden.includes('paths'));
-    this.symbolLayer?.visible(!hidden.includes('symbols'));
-    this.labelLayer?.visible(!hidden.includes('labels'));
+    // The path group holds the draft line too, so it is hidden with the paths (A4). The compass,
+    // margin and frame groups are never hidden by an item-layer toggle.
+    this.itemGroups.paths?.visible(!hidden.includes('paths'));
+    this.itemGroups.symbols?.visible(!hidden.includes('symbols'));
+    this.itemGroups.labels?.visible(!hidden.includes('labels'));
     for (const area of TERRAIN_AREAS) {
       const hide = hidden.includes(area);
       let mask = this.terrainMasks[area];
@@ -347,7 +370,7 @@ export class MapCanvas {
   /**
    * The shared redraw of a project replacement, a theme change and a decoration toggle: the raster,
    * then the coastline and paper look rebuilt now (a pending frame is dropped), the layer stacking of
-   * the item layer order, then the path, symbol, compass, margin, label, frame and overlay layers. Every step is a no-op under jsdom, where no layers exist.
+   * the item layer order, then the items and overlay layers. Every step is a no-op under jsdom, where no layers exist.
    */
   private redrawWholeMap(): void {
     this.syncTexturePatterns();
@@ -358,12 +381,7 @@ export class MapCanvas {
     this.refreshCoastline();
     // The item layer order of the project (L3).
     this.applyLayerOrder();
-    this.pathLayer?.batchDraw();
-    this.symbolLayer?.batchDraw();
-    this.compassLayer?.batchDraw();
-    this.marginLayer?.batchDraw();
-    this.labelLayer?.batchDraw();
-    this.frameLayer?.batchDraw();
+    this.itemLayer?.batchDraw();
     // Removes stale selection outlines after a replacement.
     this.overlayLayer?.batchDraw();
   }
@@ -396,10 +414,9 @@ export class MapCanvas {
     return changed;
   }
 
-  /** The coastline and the margin paper are the layers that draw textures. */
+  /** The coastline and the margin paper (in the items layer) draw textures. */
   private redrawTextureLayers(): void {
-    this.coastlineLayer?.batchDraw();
-    this.marginLayer?.batchDraw();
+    this.redraw('textures');
   }
 
   /** The texture fills of the ready patterns, or null when no area has one. */
@@ -706,59 +723,46 @@ export class MapCanvas {
       width: host.clientWidth,
       height: host.clientHeight,
     });
-    const layer = new Konva.Layer({ imageSmoothingEnabled: false, listening: false });
+    // D3a: every layer of the plan is created and added here, once, bottom to top; none is added,
+    // removed or moved later, so the stage stays within Konva's recommended layer count.
+    const layers = {} as Record<CanvasLayerId, KonvaLayer>;
+    for (const entry of canvasLayerPlan(this.store.layerOrder())) {
+      const created = entry.imageSmoothing
+        ? new Konva.Layer({ listening: false })
+        : new Konva.Layer({ imageSmoothingEnabled: false, listening: false });
+      layers[entry.id] = created;
+      stage.add(created);
+    }
+    const layer = layers.terrain;
     const image = new KonvaImage({ image: offscreen });
     layer.add(image);
-    stage.add(layer);
-    const coastlineLayer = new Konva.Layer({ listening: false });
-    coastlineLayer.add(
-      new Shape({
-        listening: false,
-        perfectDrawEnabled: false,
-        sceneFunc: (con) => this.drawCoastlineLayer(con._context),
-      }),
-    );
-    stage.add(coastlineLayer);
+    const coastlineLayer = layers.coastline;
+    coastlineLayer.add(this.drawShape((c) => this.drawCoastlineLayer(c)));
     this.coastlineLayer = coastlineLayer;
     // The browser frame scheduler is referenced only here, after the getContext probe.
     this.coastlineThrottle = createFrameThrottle(() => this.updateCoastline(), {
       request: (callback) => requestAnimationFrame(() => callback()),
       cancel: (id) => cancelAnimationFrame(id),
     });
-    const pathLayer = new Konva.Layer({ listening: false });
-    pathLayer.add(
-      new Shape({
-        listening: false,
-        perfectDrawEnabled: false,
-        sceneFunc: (con) => this.drawPathLayer(con._context),
-      }),
-    );
-    stage.add(pathLayer);
-    this.pathLayer = pathLayer;
-    const symbolLayer = new Konva.Layer({ listening: false });
-    symbolLayer.add(
-      new Shape({
-        listening: false,
-        perfectDrawEnabled: false,
-        sceneFunc: (con) => this.drawSymbolLayer(con._context),
-      }),
-    );
-    stage.add(symbolLayer);
-    this.symbolLayer = symbolLayer;
-    this.compassLayer = this.addShapeLayer(stage, (c) => this.drawCompassLayer(c));
-    this.marginLayer = this.addShapeLayer(stage, (c) => this.drawMarginLayer(c));
-    const labelLayer = new Konva.Layer({ listening: false });
-    labelLayer.add(
-      new Shape({
-        listening: false,
-        perfectDrawEnabled: false,
-        sceneFunc: (con) => this.drawLabelLayer(con._context),
-      }),
-    );
-    stage.add(labelLayer);
-    this.labelLayer = labelLayer;
-    this.frameLayer = this.addShapeLayer(stage, (c) => this.drawFrameLayer(c));
-    this.overlayLayer = this.addShapeLayer(stage, (c) => this.drawOverlayLayer(c));
+    const itemLayer = layers.items;
+    const draws: Record<ItemGroupId, (ctx: CanvasRenderingContext2D) => void> = {
+      paths: (c) => this.drawPathLayer(c),
+      symbols: (c) => this.drawSymbolLayer(c),
+      labels: (c) => this.drawLabelLayer(c),
+      compass: (c) => this.drawCompassLayer(c),
+      margin: (c) => this.drawMarginLayer(c),
+      frame: (c) => this.drawFrameLayer(c),
+    };
+    for (const id of itemGroupOrder(this.store.layerOrder())) {
+      const group = new Konva.Group({ listening: false });
+      group.add(this.drawShape(draws[id]));
+      itemLayer.add(group);
+      this.itemGroups[id] = group;
+    }
+    this.itemLayer = itemLayer;
+    const overlayLayer = layers.overlay;
+    overlayLayer.add(this.drawShape((c) => this.drawOverlayLayer(c)));
+    this.overlayLayer = overlayLayer;
     this.stage = stage;
     this.offscreen = offscreen;
     this.ctx = ctx;
@@ -767,7 +771,7 @@ export class MapCanvas {
     this.rebuildRaster();
     this.syncLayerVisibility();
     this.refreshCoastline();
-    // The item layer order of the project (L3); the layers above were added in the default order.
+    // The item group order of the project (L3); the groups above were added in that order already.
     this.applyLayerOrder();
 
     // Reads the current project and ImageData, so it keeps working after a replacement.
@@ -785,23 +789,13 @@ export class MapCanvas {
         rect.maxRow - rect.minRow + 1,
       );
       this.updateTerrainMasks(rect);
-      this.layer?.batchDraw();
-      // Strokes, undo, redo and generation all arrive here; the coastline follows once per frame.
-      this.coastlineThrottle?.schedule();
+      // Strokes, undo, redo and generation all arrive here: the terrain now, the coastline once per frame.
+      this.redraw('region');
     });
 
-    this.symbolSubscription = this.store.symbolsChanged.subscribe(() => {
-      this.symbolLayer?.batchDraw();
-      this.overlayLayer?.batchDraw();
-    });
-    this.pathSubscription = this.store.pathsChanged.subscribe(() => {
-      this.pathLayer?.batchDraw();
-      this.overlayLayer?.batchDraw();
-    });
-    this.labelSubscription = this.store.labelsChanged.subscribe(() => {
-      this.labelLayer?.batchDraw();
-      this.overlayLayer?.batchDraw();
-    });
+    this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.redraw('symbols'));
+    this.pathSubscription = this.store.pathsChanged.subscribe(() => this.redraw('paths'));
+    this.labelSubscription = this.store.labelsChanged.subscribe(() => this.redraw('labels'));
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -831,17 +825,13 @@ export class MapCanvas {
   }
 
   /** Adds a non-listening layer holding one Shape that draws through the given routine. */
-  private addShapeLayer(stage: Stage, draw: (ctx: CanvasRenderingContext2D) => void): InstanceType<typeof Konva.Layer> {
-    const layer = new Konva.Layer({ listening: false });
-    layer.add(
-      new Shape({
-        listening: false,
-        perfectDrawEnabled: false,
-        sceneFunc: (con) => draw(con._context),
-      }),
-    );
-    stage.add(layer);
-    return layer;
+  /** One non-listening Shape that draws through a shared draw routine; never cached (D3a, A2). */
+  private drawShape(draw: (ctx: CanvasRenderingContext2D) => void): InstanceType<typeof Shape> {
+    return new Shape({
+      listening: false,
+      perfectDrawEnabled: false,
+      sceneFunc: (con) => draw(con._context),
+    });
   }
 
   private listen(
@@ -1044,12 +1034,8 @@ export class MapCanvas {
     this.imageData = null;
     this.image = null;
     this.layer = null;
-    this.symbolLayer = null;
-    this.pathLayer = null;
-    this.labelLayer = null;
-    this.compassLayer = null;
-    this.marginLayer = null;
-    this.frameLayer = null;
+    this.itemLayer = null;
+    for (const id of Object.keys(this.itemGroups) as ItemGroupId[]) this.itemGroups[id] = null;
     this.overlayLayer = null;
     this.stage?.destroy();
     this.stage = null;
