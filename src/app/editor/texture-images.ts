@@ -75,6 +75,18 @@ export class TextureImages implements TextureSource {
     }
   }
 
+  /**
+   * Drops the plain and grey images of one data URL at once (D2), unless the land or sea texture of keep
+   * has that data. Input that is not a string and data that is not cached are ignored. A decode that is
+   * still running resolves for its caller but is not stored.
+   */
+  evict(data: unknown, keep: ProjectTextures): void {
+    if (typeof data !== 'string') return;
+    if (keep.land?.data === data || keep.sea?.data === data) return;
+    this.plain.delete(data);
+    this.grey.delete(data);
+  }
+
   private cached(cache: Map<string, CacheEntry>, data: string, start: () => Promise<TextureDrawable>): Promise<TextureDrawable> {
     const existing = cache.get(data);
     if (existing) return existing.promise;

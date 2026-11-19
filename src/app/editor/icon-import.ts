@@ -54,7 +54,11 @@ export class IconImporter {
     const rejections: string[] = [];
     for (const file of files) {
       const reason = await this.check(file, project, accepted);
-      if (this.store.project !== project) return EMPTY_REPORT;
+      if (this.store.project !== project) {
+        // D2: the icons loaded for the old project leave the cache, unless the new one uses their data.
+        this.evict(typeof reason === 'string' ? accepted : [...accepted, reason]);
+        return EMPTY_REPORT;
+      }
       if (typeof reason === 'string') {
         rejections.push(`${ICON_IMPORT_PREFIX}${JSON.stringify(String(file.name))}: ${reason}.`);
       } else {
@@ -62,12 +66,18 @@ export class IconImporter {
       }
     }
     const added = accepted.length > 0 ? this.store.addIcons(project, accepted) : [];
+    if (accepted.length > 0 && added.length === 0) this.evict(accepted);
     let message: string | null = null;
     if (rejections.length > 0) {
       message = rejections[0];
       if (rejections.length > 1) message += ` ${rejections.length - 1} more file(s) were not imported.`;
     }
     return { added, message };
+  }
+
+  private evict(icons: readonly IconData[]): void {
+    const keep = projectAssets(this.store.project);
+    for (const icon of icons) this.images.evict(icon.data, keep);
   }
 
   /** The accepted icon, or the reason why the file is rejected. */

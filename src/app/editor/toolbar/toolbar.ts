@@ -1,5 +1,5 @@
 import { Component, ElementRef, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
-import { findProjectAsset, projectAssets } from '../../map/assets';
+import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import {
   MAX_PROJECT_FILE_BYTES,
@@ -11,7 +11,7 @@ import {
 import { PATH_CATALOG } from '../../map/paths';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
-import { TEXTURE_AREAS, projectTexture, textureSizeOk } from '../../map/textures';
+import { TEXTURE_AREAS, projectTexture, projectTextures, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { ExportDialog } from '../export-dialog/export-dialog';
@@ -204,6 +204,10 @@ export class Toolbar implements TextureMessageSink {
   /** Reads, validates and loads a project file. Never rejects; failures become the message. */
   async openFile(file: Blob): Promise<void> {
     const token = ++this.readToken;
+    // D2: the images this Open decoded; unless it loads its project, they leave the caches at once.
+    const loadedIcons: MapAsset[] = [];
+    const loadedTextures: MapTexture[] = [];
+    let opened = false;
     try {
       if (file.size > MAX_PROJECT_FILE_BYTES) {
         this.message.set(OVERSIZED_MESSAGE);
@@ -223,6 +227,7 @@ export class Toolbar implements TextureMessageSink {
         // icons takes no extra asynchronous step.
         const assets = projectAssets(result.project);
         for (let i = 0; i < assets.length; i++) {
+          loadedIcons.push(assets[i]);
           try {
             await this.images.load(assets[i]);
           } catch {
@@ -236,6 +241,7 @@ export class Toolbar implements TextureMessageSink {
           const texture = projectTexture(result.project, area);
           if (!texture) continue;
           let size: { width: number; height: number };
+          loadedTextures.push(texture);
           try {
             size = await this.textureImages.decode(texture);
           } catch {
@@ -250,6 +256,7 @@ export class Toolbar implements TextureMessageSink {
         }
         this.readToken++;
         this.message.set(null);
+        opened = true;
         try {
           this.store.loadProject(result.project);
         } catch (e) {
@@ -262,7 +269,18 @@ export class Toolbar implements TextureMessageSink {
       }
     } catch (e) {
       if (token === this.readToken) this.message.set(OPEN_PREFIX + sentence(reason(e)));
+    } finally {
+      if (!opened) this.evictOpenImages(loadedIcons, loadedTextures);
     }
+  }
+
+  /** Drops the images of an aborted Open, except those the current project uses (D2). */
+  private evictOpenImages(icons: readonly MapAsset[], textures: readonly MapTexture[]): void {
+    const project = this.store.project;
+    const assets = projectAssets(project);
+    for (const icon of icons) this.images.evict(icon.data, assets);
+    const kept = projectTextures(project);
+    for (const texture of textures) this.textureImages.evict(texture.data, kept);
   }
 
   save(): void {

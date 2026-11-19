@@ -62,7 +62,10 @@ export class TextureImporter {
     if (typeof result === 'string') {
       return { applied: false, message: `${TEXTURE_IMPORT_PREFIX}${JSON.stringify(String(file.name))}: ${result}.` };
     }
-    if (!this.store.setTexture(project, area, result)) return NOTHING;
+    if (!this.store.setTexture(project, area, result)) {
+      this.textures.evict(result.data, this.store.textures());
+      return NOTHING;
+    }
     this.textures.retain(this.store.textures());
     return { applied: true, message: null };
   }
@@ -92,8 +95,15 @@ export class TextureImporter {
       this.checkCurrent(project);
       return 'the image could not be decoded';
     }
-    this.checkCurrent(project);
-    if (!textureSizeOk(width, height)) return 'the image must be 1 to 1024 pixels wide and high';
+    // D2: a decoded texture that is not used leaves the cache at once, unless the project uses its data.
+    if (this.store.project !== project) {
+      this.textures.evict(texture.data, this.store.textures());
+      throw new Stale();
+    }
+    if (!textureSizeOk(width, height)) {
+      this.textures.evict(texture.data, this.store.textures());
+      return 'the image must be 1 to 1024 pixels wide and high';
+    }
     return texture;
   }
 

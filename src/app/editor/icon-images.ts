@@ -72,6 +72,17 @@ export class IconImages implements IconSource {
     };
   }
 
+  /**
+   * Drops the image of one data URL at once (D2), unless an asset of keep holds that data. Input that is
+   * not a string and data that is not cached are ignored. A decode that is still running resolves for
+   * its caller but is not stored.
+   */
+  evict(data: unknown, keep: readonly MapAsset[]): void {
+    if (typeof data !== 'string') return;
+    if (keep.some((a) => a.data === data)) return;
+    this.cache.delete(data);
+  }
+
   /** Drops every cached image whose data is not among these assets. */
   retain(assets: readonly MapAsset[]): void {
     const keep = new Set(assets.map((a) => a.data));
