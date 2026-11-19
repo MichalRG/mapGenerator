@@ -503,6 +503,15 @@ export interface CanvasProblemReport {
 }
 
 /**
+ * Clears the canvas problem shown in the menu-bar banner (P1 POLISH U1), used by its 'Dismiss message'
+ * button, so that the same problem reported again is a change and shows again.
+ */
+export interface CanvasProblemDismissal {
+  /** Sets canvasMessage to ''; touches nothing else (no history, settings, layers or events). */
+  dismissCanvasProblem(): void;
+}
+
+/**
  * Whether a terrain stroke is open, and when one ended (P1 DEBT D3b). The canvas defers the coastline
  * rebuild of large grids to the stroke end.
  */
@@ -569,7 +578,7 @@ export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
     LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
-    StrokeActivity
+    CanvasProblemDismissal, StrokeActivity
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -581,6 +590,11 @@ export class EditorStore
   reportCanvasProblem(message: unknown): void {
     // Never touches the hidden layers, the settings or the history (D2).
     if (typeof message === 'string' && message.trim() !== '') this.canvasMessageState.set(message);
+  }
+
+  dismissCanvasProblem(): void {
+    // U1: only the message; the same text reported later is a signal change again.
+    this.canvasMessageState.set('');
   }
 
   /** The current project. Replaced as a whole by newProject and loadProject. */
