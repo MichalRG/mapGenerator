@@ -1,3 +1,4 @@
+import { buildBiomeBorders, type BiomeBorders } from './biome-borders';
 import { TerrainCode } from './catalog';
 import { MARCHING_SEGMENTS, chaikinPass, clipSegment, insideFrame, isPositiveInteger, squareEdgeId } from './contour-geometry';
 import { CELL_SIZE, type MapProject } from './map-project';
@@ -55,6 +56,11 @@ export interface CoastlineGeometry {
   /** Closed rings inside the map whose even-odd union is the smoothed Land region. */
   readonly fillRings: readonly Float64Array[];
   readonly fringe: readonly CoastFringeCell[];
+  /**
+   * The smooth biome regions (P1 DEBT D5), present only when a Land cell borders Land of another
+   * colour class and the map is under the biome-border cap; drawn over the inside fringe fills.
+   */
+  readonly biomes?: BiomeBorders;
 }
 
 export const COASTLINE_SMOOTHING_PASSES = 2;
@@ -88,7 +94,12 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
   }
 
   const fringe = buildFringe(width, height, columns, rows, terrain, biome, theme);
-  if (fringe.length === 0) return emptyGeometry(width, height);
+  const biomes = buildBiomeBorders(project, theme);
+  if (fringe.length === 0) {
+    // An all-Land map (or one without a coast) keeps only its biome borders.
+    const empty = emptyGeometry(width, height);
+    return biomes ? { ...empty, biomes } : empty;
+  }
 
   const loops = traceLoops(columns, rows, terrain);
   const contours: CoastContour[] = [];
@@ -106,7 +117,8 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
     const ring = clipRing(loop, width, height);
     if (ring) fillRings.push(ring);
   }
-  return { width, height, contours, fillRings, fringe };
+  const geometry: CoastlineGeometry = { width, height, contours, fillRings, fringe };
+  return biomes ? { ...geometry, biomes } : geometry;
 }
 
 // ---- fringe ------------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
-import { addLandAreaPath } from './land-area-path';
+import type { BiomeBorders } from './biome-borders';
+import { addLandAreaPath, addLandRings } from './land-area-path';
 import { HIDDEN_LAYER_COLOR, type TerrainVisibility } from './layers';
 import { INK } from './symbol-art';
 import type { PaperLook } from './paper-look';
@@ -16,7 +17,9 @@ export type { PaperLookContext } from './paper-look-render';
  * so everything is drawn in map units.
  *
  * Order: a clip to the map rectangle; the Land fringe cells in their neighbour colour outside the
- * smoothed land; the non-Land fringe cells in their Land colour inside it; then the ink outline.
+ * smoothed land; the non-Land fringe cells in their Land colour inside it; then the smooth biome
+ * regions (P1 DEBT D5), when the geometry has them, inside the smoothed land (inside the map clip
+ * alone on a map without a coast); then the ink outline.
  */
 
 /** The subset of CanvasRenderingContext2D that coastline drawing uses. */
@@ -100,8 +103,9 @@ function fillGroup(
   geometry: CoastlineGeometry,
   batches: readonly FillBatch[],
   outsideLand: boolean,
+  biomes?: BiomeBorders | null,
 ): void {
-  if (batches.length === 0) return;
+  if (batches.length === 0 && !biomes) return;
   ctx.save();
   try {
     ctx.beginPath();
@@ -114,8 +118,42 @@ function fillGroup(
       for (const cell of batch.cells) ctx.rect(cell.x, cell.y, cell.width, cell.height);
       ctx.fill();
     }
+    if (biomes) fillBiomeRegions(ctx, biomes);
   } finally {
     ctx.restore();
+  }
+}
+
+/** The biome borders of the geometry when they have regions, else null. */
+function biomesOf(geometry: CoastlineGeometry): BiomeBorders | null {
+  const biomes = geometry.biomes;
+  return biomes && biomes.regions.length > 0 ? biomes : null;
+}
+
+/** True when the geometry draws nothing without a look: no contour, ring, fringe cell or biome region. */
+function isBlank(geometry: CoastlineGeometry, withBiomes: boolean): boolean {
+  const { contours, fillRings, fringe } = geometry;
+  return contours.length === 0 && fillRings.length === 0 && fringe.length === 0 && !(withBiomes && biomesOf(geometry));
+}
+
+/**
+ * The inside fringe fills and then, in the same clip to the smoothed land, the smooth biome regions:
+ * one even-odd fill per region, in ascending class order. On a map without a coast (no fringe) the
+ * regions are filled inside the enclosing map clip alone. Without biome regions this is exactly the
+ * inside fillGroup.
+ */
+function fillInsideAndBiomes(ctx: CoastlineContext, geometry: CoastlineGeometry, batches: readonly FillBatch[]): void {
+  const biomes = biomesOf(geometry);
+  if (biomes && geometry.fringe.length === 0) fillBiomeRegions(ctx, biomes);
+  else fillGroup(ctx, geometry, batches, false, biomes);
+}
+
+function fillBiomeRegions(ctx: CoastlineContext, biomes: BiomeBorders): void {
+  for (const region of biomes.regions) {
+    ctx.fillStyle = coastlineFillStyle(region.rgb);
+    ctx.beginPath();
+    addLandRings(ctx, region.rings);
+    ctx.fill('evenodd');
   }
 }
 
@@ -172,17 +210,16 @@ export function drawCoastline(
     drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain, textures);
     return;
   }
-  const { contours, fillRings, fringe } = geometry;
   // Nothing to draw touches no context member at all.
-  if (contours.length === 0 && fillRings.length === 0 && fringe.length === 0) return;
-  const { outside, inside } = fillPlan(fringe);
+  if (isBlank(geometry, true)) return;
+  const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
     ctx.beginPath();
     ctx.rect(0, 0, geometry.width, geometry.height);
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
-    fillGroup(ctx, geometry, inside, false);
+    fillInsideAndBiomes(ctx, geometry, inside);
     strokeOutline(ctx, geometry, theme);
   } finally {
     ctx.restore();
@@ -204,7 +241,7 @@ function drawWithPaperLook(
     ctx.rect(0, 0, geometry.width, geometry.height);
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
-    fillGroup(ctx, geometry, inside, false);
+    fillInsideAndBiomes(ctx, geometry, inside);
     if (hasTextureFills(textures)) drawPaperSurface(ctx, geometry, look, drawGrain, textures);
     else if (drawGrain) drawGrain();
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
@@ -249,9 +286,9 @@ export function drawVisibleCoastline(
     return;
   }
   if (!land && !water) return;
-  const { contours, fillRings, fringe } = geometry;
-  if (!look && contours.length === 0 && fillRings.length === 0 && fringe.length === 0) return;
-  const { outside, inside } = fillPlan(fringe);
+  // The biome regions belong to Land, so with Land hidden they count as nothing to draw.
+  if (!look && isBlank(geometry, land)) return;
+  const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
     ctx.beginPath();
@@ -259,7 +296,7 @@ export function drawVisibleCoastline(
     ctx.clip();
     if (land) {
       fillGroup(ctx, geometry, hiddenBatch(outside), true);
-      fillGroup(ctx, geometry, inside, false);
+      fillInsideAndBiomes(ctx, geometry, inside);
     } else {
       fillGroup(ctx, geometry, outside, true);
       fillGroup(ctx, geometry, hiddenBatch(inside), false);
