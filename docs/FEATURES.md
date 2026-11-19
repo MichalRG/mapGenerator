@@ -1138,10 +1138,10 @@ Check the map decorations in a browser at http://localhost:4800:
 ## Image cache rule (D2)
 
 - Decoded icons (`IconImages`) and textures (`TextureImages`) that are not used are evicted at once:
-  a texture import rejected for its decoded size, or made stale by New or Open during its decode; an
-  icon import whose icons the store refuses to add, or that is made stale by a replaced project; and an
-  Open that stops after it decoded images (an icon or texture that cannot be decoded, a texture that is
-  too large, or a newer Open). Data that the current project still uses (an asset, or the land or sea
+  a texture import rejected for its decoded size, or made stale by New or Open during or after its
+  decode (D2b); an icon import whose icons the store refuses to add, or that is made stale by a
+  replaced project; and an Open that stops after it decoded images (an icon or texture that cannot be
+  decoded, a texture that is too large, a newer Open, or a project that fails to load (D2b)). Data that the current project still uses (an asset, or the land or sea
   texture) is never evicted.
 - Accepted imports and successful Opens keep their images cached as before; `retain` on project
   replacement, accepted imports and removals is unchanged, and a failed decode still removes itself.

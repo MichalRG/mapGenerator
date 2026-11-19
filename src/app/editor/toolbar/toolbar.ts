@@ -256,9 +256,10 @@ export class Toolbar implements TextureMessageSink {
         }
         this.readToken++;
         this.message.set(null);
-        opened = true;
         try {
           this.store.loadProject(result.project);
+          // D2b: only a load that returns keeps the images; a throwing load evicts them in finally.
+          opened = true;
         } catch (e) {
           // The token is already bumped, so report a synchronous loadProject failure here.
           // RxJS 7 reports projectReplaced subscriber errors asynchronously, so those never reach this catch.
