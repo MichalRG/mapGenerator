@@ -42,6 +42,7 @@ import { TexturePatterns, texturePatternFill } from '../texture-patterns';
 import { EditorStore } from '../editor-store';
 import { createFrameThrottle, type FrameThrottle } from '../frame-throttle';
 import { isTypingTarget } from '../shortcuts';
+import { TerrainMaskAllocator, terrainMaskMessage } from '../terrain-mask-canvas';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
 
 type Stage = InstanceType<typeof Konva.Stage>;
@@ -97,6 +98,8 @@ export class MapCanvas {
   // Built lazily the first time an area is hidden for the current raster, kept in step per stroke rect
   // and dropped only by rebuildRaster, so a toggle only flips the node's visibility.
   private readonly terrainMasks: Record<TerrainArea, TerrainMask | null> = { land: null, water: null };
+  // D2: allocates the mask canvases without throwing; a failed area is reported once per project.
+  private readonly maskAllocator = new TerrainMaskAllocator();
   // One pattern per area with the `${theme}|${data}` it was built for; rebuilt only when that changes,
   // never on pan, zoom or terrain frames. A null key means no pattern (Coloured, no texture, or the
   // image is still decoding, in which case textureImages.changed retries).
@@ -221,6 +224,9 @@ export class MapCanvas {
   private onProjectReplaced(): void {
     this.stopInteraction();
     this.spacePan.reset();
+    // A mask that failed for the old project is tried again for the new one (D2); only here, so theme
+    // and decoration redraws, which rebuild the raster too, never report the same failure again.
+    this.maskAllocator.reset();
     // Images of icons that the new project does not hold are dropped from the cache.
     this.images.retain(projectAssets(this.store.project));
     this.textureImages.retain(projectTextures(this.store.project));
@@ -277,18 +283,25 @@ export class MapCanvas {
     const layer = this.layer;
     if (!layer || !this.imageData) return null;
     const project = this.store.project;
-    const canvas = document.createElement('canvas');
-    canvas.width = project.columns;
-    canvas.height = project.rows;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    const imageData = ctx.createImageData(project.columns, project.rows);
-    renderHiddenTerrainMask(project, imageData, undefined, area);
-    ctx.putImageData(imageData, 0, 0);
-    // D1: whole cells of CELL_SIZE map units, like the raster; the raster layer's clip crops the last ones.
-    const display = rasterDisplay(project);
-    const node = new KonvaImage({ image: canvas, width: display.imageWidth, height: display.imageHeight, listening: false });
-    layer.add(node);
+    // D2: a failed allocation keeps the layer hidden in the store and the file; it is reported once.
+    const allocation = this.maskAllocator.allocate(project, area);
+    if (allocation.status === 'failed') {
+      this.store.reportCanvasProblem(allocation.message);
+      return null;
+    }
+    if (allocation.status !== 'ok') return null;
+    const { canvas, ctx, imageData } = allocation.mask;
+    let node: InstanceType<typeof KonvaImage>;
+    try {
+      // D1: whole cells of CELL_SIZE map units, like the raster; the raster layer's clip crops the last ones.
+      const display = rasterDisplay(project);
+      node = new KonvaImage({ image: canvas, width: display.imageWidth, height: display.imageHeight, listening: false });
+      layer.add(node);
+    } catch (error) {
+      this.maskAllocator.fail(area, allocation.mask);
+      this.store.reportCanvasProblem(terrainMaskMessage(area, error));
+      return null;
+    }
     const mask: TerrainMask = { canvas, ctx, imageData, node };
     this.terrainMasks[area] = mask;
     return mask;
@@ -315,7 +328,12 @@ export class MapCanvas {
 
   private dropTerrainMasks(): void {
     for (const area of TERRAIN_AREAS) {
-      this.terrainMasks[area]?.node.destroy();
+      const mask = this.terrainMasks[area];
+      if (mask) {
+        mask.node.destroy();
+        // D2: the old pixels are freed at once rather than left to the garbage collector.
+        this.maskAllocator.release(mask);
+      }
       this.terrainMasks[area] = null;
     }
   }

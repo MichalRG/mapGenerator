@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, forwardRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { findProjectAsset, projectAssets } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import {
@@ -147,6 +147,14 @@ export class Toolbar implements TextureMessageSink {
   readonly message = signal<string | null>(null);
   // Bumped by every Open, New and successful load, so only the latest pending read is applied.
   private readToken = 0;
+
+  constructor() {
+    // A problem the canvas reports through the store (D2) replaces the menu-bar alert text.
+    effect(() => {
+      const problem = this.store.canvasMessage();
+      if (problem !== '') untracked(() => this.message.set(problem));
+    });
+  }
 
   newMap(): void {
     this.readToken++;

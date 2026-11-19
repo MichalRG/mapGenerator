@@ -491,6 +491,17 @@ export interface LayerOrdering {
   readonly layerOrderChanged: Observable<void>;
 }
 
+/**
+ * A problem the editor canvas reports to the menu-bar alert (P1 DEBT D2), for example a hidden-terrain
+ * mask that could not be allocated. MapCanvas and the Toolbar are siblings, so the store carries it.
+ */
+export interface CanvasProblemReport {
+  /** The latest reported problem; '' means none. New and Open clear it. */
+  readonly canvasMessage: Signal<string>;
+  /** Accepts only a non-blank string, which replaces the earlier message; anything else is ignored. */
+  reportCanvasProblem(message: unknown): void;
+}
+
 /** A Select label drag: the label index, the press point and the label anchor at the press. */
 interface LabelDrag {
   index: number;
@@ -546,11 +557,19 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
-    LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState
+    LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
+
+  private readonly canvasMessageState = signal('');
+  readonly canvasMessage: Signal<string> = this.canvasMessageState.asReadonly();
+
+  reportCanvasProblem(message: unknown): void {
+    // Never touches the hidden layers, the settings or the history (D2).
+    if (typeof message === 'string' && message.trim() !== '') this.canvasMessageState.set(message);
+  }
 
   /** The current project. Replaced as a whole by newProject and loadProject. */
   get project(): MapProject {
@@ -1865,6 +1884,8 @@ export class EditorStore
     this.lockedLayersState.set(projectLockedLayers(project));
     // And the item-layer order (L3).
     this.layerOrderState.set(projectLayerOrder(project));
+    // A canvas problem belonged to the old project; the canvas tries again for the new one (D2).
+    this.canvasMessageState.set('');
     this.history = new ProjectHistory();
     this.syncHistory();
     this.setPointer(null);
