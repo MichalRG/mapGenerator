@@ -219,7 +219,7 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
   }
   let look: PaperLook | null;
   try {
-    look = buildPaperLook(project, theme);
+    look = buildPaperLook(project, theme, undefined, geometry);
   } catch {
     throw new Error(PAPER_FAILED);
   }

@@ -44,8 +44,9 @@ export function drawPaperGrain(ctx: PaperLookContext, grain: PaperGrain | null |
 }
 
 /**
- * The inner shading: nested wide strokes of the coastline contours in the theme ink, clipped to the
- * smoothed land (even-odd, so lakes are holes). Butt caps keep the band from running along the frame
+ * The inner shading: nested wide strokes of the look's shading lines (D4: the coastline contours
+ * resampled and smoothed, see shading-lines.ts) in the theme ink, clipped to the smoothed land
+ * (even-odd, so lakes are holes). Butt caps keep the band from running along the frame
  * where an open contour ends on it.
  */
 export function drawInnerShading(
@@ -56,6 +57,8 @@ export function drawInnerShading(
   if (!look || !geometry) return;
   const { contours, fillRings } = geometry;
   if (contours.length === 0 || fillRings.length === 0 || look.shading.length === 0) return;
+  const lines = look.shadingLines;
+  if (!lines || lines.length === 0) return;
   ctx.save();
   try {
     ctx.beginPath();
@@ -74,12 +77,12 @@ export function drawInnerShading(
       ctx.globalAlpha = step.opacity;
       ctx.lineWidth = 2 * step.reach;
       ctx.beginPath();
-      for (const contour of contours) {
-        const p = contour.points;
+      for (const line of lines) {
+        const p = line.points;
         if (p.length < 4) continue;
         ctx.moveTo(p[0], p[1]);
         for (let i = 2; i + 1 < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-        if (contour.closed) ctx.closePath();
+        if (line.closed) ctx.closePath();
       }
       ctx.stroke();
     }

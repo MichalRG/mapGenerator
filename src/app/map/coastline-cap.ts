@@ -101,5 +101,6 @@ export function buildCoastlineLayers(
   if (exceedsCoastlineCap(project, limit)) {
     return { geometry: emptyCoastline(project.width, project.height), look: null, capped: true };
   }
-  return { geometry: buildCoastline(project, theme), look: buildPaperLook(project, theme, reuseGrain), capped: false };
+  const geometry = buildCoastline(project, theme);
+  return { geometry, look: buildPaperLook(project, theme, reuseGrain, geometry), capped: false };
 }

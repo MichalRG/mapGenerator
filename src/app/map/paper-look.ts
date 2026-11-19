@@ -1,7 +1,9 @@
+import { buildCoastline, type CoastContour, type CoastlineGeometry } from './coastline';
 import { isPositiveInteger } from './contour-geometry';
 import { buildLandDistance, traceIsolines, type IsoLine } from './distance-field';
 import type { MapProject } from './map-project';
 import { hash2 } from './prng';
+import { buildShadingLines, type PaperShadingLines } from './shading-lines';
 import { isMapTheme, mapThemePalette } from './themes';
 
 /**
@@ -68,7 +70,7 @@ export interface PaperRippleLevel {
   readonly lines: readonly IsoLine[];
 }
 
-export interface PaperLook {
+export interface PaperLook extends PaperShadingLines {
   readonly theme: PaperTheme;
   readonly width: number;
   readonly height: number;
@@ -133,8 +135,18 @@ function shadingSteps(): PaperShadingStep[] {
  * The grain depends only on the theme, so a caller that rebuilds the look on every terrain change
  * (the canvas) passes the grain of its previous look as `reuseGrain`; it is kept when it is the grain
  * of the same theme (same tile size and colour) and built afresh otherwise.
+ *
+ * The inner shading follows shadingLines (D4): buildShadingLines of the coastline contours. A caller
+ * that has just built the coastline of the same project (buildCoastline(project, theme)) passes it as
+ * `coastline`, so it is not built twice; without it the contours are built here. Contours depend only
+ * on which cells are Land, so the result is the same either way.
  */
-export function buildPaperLook(project: PaperLookSource, theme?: unknown, reuseGrain?: PaperGrain | null): PaperLook | null {
+export function buildPaperLook(
+  project: PaperLookSource,
+  theme?: unknown,
+  reuseGrain?: PaperGrain | null,
+  coastline?: Pick<CoastlineGeometry, 'contours'> | null,
+): PaperLook | null {
   const paper = paperTheme(theme);
   if (!paper || !project) return null;
   const { width, height, columns, rows, terrain } = project;
@@ -152,12 +164,18 @@ export function buildPaperLook(project: PaperLookSource, theme?: unknown, reuseG
     lines: field ? traceIsolines(field, columns, rows, distance, width, height) : [],
   }));
   const palette = mapThemePalette(paper);
+  let contours: readonly CoastContour[] = [];
+  if (coastline && Array.isArray(coastline.contours)) contours = coastline.contours;
+  else if (valid) {
+    contours = buildCoastline({ width, height, columns, rows, terrain, biome: new Uint8Array(terrain.length) }).contours;
+  }
   return {
     theme: paper,
     width,
     height,
     grain,
     shading: shadingSteps(),
+    shadingLines: buildShadingLines(contours),
     ripples,
     inkColor: palette.ink,
     rippleColor: palette.seaRoute,
