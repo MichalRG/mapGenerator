@@ -262,13 +262,107 @@ function entryUsesAsset(entry: HistoryEntry, id: string): boolean {
   }
 }
 
+/**
+ * The byte budget of the undo history (P1 DEBT D2, A1): the estimated size of the undo and redo stacks
+ * together. A push that goes over it drops the oldest undo entries first, but always keeps the newest.
+ */
+export const MAX_HISTORY_BYTES = 268435456;
+
+const ENTRY_BYTES = 64;
+const SYMBOL_BYTES = 64;
+const MOVE_BYTES = 32;
+const PATH_BYTES = 64;
+const PATH_POINT_BYTES = 16;
+const LABEL_BYTES = 128;
+const CHAR_BYTES = 2;
+
+function symbolBytes(s: PlacedSymbol): number {
+  return SYMBOL_BYTES + (typeof s.asset === 'string' ? CHAR_BYTES * s.asset.length : 0);
+}
+
+function pathBytes(p: PlacedPath): number {
+  return PATH_BYTES + PATH_POINT_BYTES * (Array.isArray(p.points) ? p.points.length : 0);
+}
+
+function labelBytes(l: PlacedLabel): number {
+  return LABEL_BYTES + CHAR_BYTES * (typeof l.text === 'string' ? l.text.length : 0);
+}
+
+function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number): number {
+  let total = 0;
+  if (items) for (const item of items) total += cost(item);
+  return total;
+}
+
+/**
+ * The estimated memory of one history entry (D2, A2): the byteLength of every typed array it holds
+ * (a stroke's shared patch counted once), 64 B per entry, 64 B per symbol plus 2 B per character of a
+ * custom asset id, 64 B plus 16 B per point per path, 128 B plus 2 B per text character per label, and
+ * 32 B for a symbol move. Pure; reads only the entry, never the project.
+ */
+export function historyEntryBytes(entry: HistoryEntry): number {
+  let total = ENTRY_BYTES;
+  switch (entry.type) {
+    case 'stroke': {
+      const p = entry.patch;
+      total +=
+        p.indices.byteLength +
+        p.terrainBefore.byteLength +
+        p.terrainAfter.byteLength +
+        p.biomeBefore.byteLength +
+        p.biomeAfter.byteLength;
+      break;
+    }
+    case 'symbol-add':
+    case 'symbol-delete':
+      total += symbolBytes(entry.symbol);
+      break;
+    case 'symbol-move':
+      total += MOVE_BYTES;
+      break;
+    case 'path-add':
+    case 'path-delete':
+      total += pathBytes(entry.path);
+      break;
+    case 'path-edit':
+      total += pathBytes(entry.before) + pathBytes(entry.after);
+      break;
+    case 'label-add':
+    case 'label-delete':
+      total += labelBytes(entry.label);
+      break;
+    case 'label-edit':
+      total += labelBytes(entry.before) + labelBytes(entry.after);
+      break;
+    case 'generate':
+      total +=
+        entry.before.byteLength +
+        entry.after.byteLength +
+        sumBytes(entry.symbols, symbolBytes) +
+        sumBytes(entry.removedSymbols, symbolBytes) +
+        sumBytes(entry.removedPaths, pathBytes) +
+        sumBytes(entry.removedLabels, labelBytes);
+      break;
+  }
+  return Number.isFinite(total) && total > 0 ? Math.floor(total) : 0;
+}
+
+/** A stored entry with its estimate, computed once at push. */
+interface StoredEntry {
+  readonly entry: HistoryEntry;
+  readonly bytes: number;
+}
+
 export class ProjectHistory implements AssetHistoryQuery {
   private readonly maxEntries: number;
-  private readonly undoStack: HistoryEntry[] = [];
-  private readonly redoStack: HistoryEntry[] = [];
+  private readonly maxBytes: number;
+  private readonly undoStack: StoredEntry[] = [];
+  private readonly redoStack: StoredEntry[] = [];
+  private totalBytes = 0;
 
-  constructor(maxEntries = MAX_HISTORY) {
+  constructor(maxEntries = MAX_HISTORY, maxBytes = MAX_HISTORY_BYTES) {
     this.maxEntries = Number.isFinite(maxEntries) ? Math.max(1, Math.floor(maxEntries)) : MAX_HISTORY;
+    this.maxBytes = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.max(1, Math.floor(maxBytes)) : MAX_HISTORY_BYTES;
   }
 
   get canUndo(): boolean {
@@ -287,11 +381,25 @@ export class ProjectHistory implements AssetHistoryQuery {
     return this.redoStack.length;
   }
 
+  /** The estimated size of the undo and redo stacks together (D2). */
+  get historyBytes(): number {
+    return this.totalBytes;
+  }
+
   push(entry: HistoryEntry): void {
-    this.undoStack.push(copyEntry(entry));
+    const copy = copyEntry(entry);
+    for (const stored of this.redoStack) this.totalBytes -= stored.bytes;
     this.redoStack.length = 0;
-    while (this.undoStack.length > this.maxEntries) {
-      this.undoStack.shift();
+    const bytes = historyEntryBytes(copy);
+    this.undoStack.push({ entry: copy, bytes });
+    this.totalBytes += bytes;
+    // Oldest first; the newest entry is always kept, even when it alone is over the budget.
+    while (
+      this.undoStack.length > this.maxEntries ||
+      (this.totalBytes > this.maxBytes && this.undoStack.length > 1)
+    ) {
+      const dropped = this.undoStack.shift();
+      if (dropped) this.totalBytes -= dropped.bytes;
     }
   }
 
@@ -299,21 +407,21 @@ export class ProjectHistory implements AssetHistoryQuery {
   usesAsset(id: unknown): boolean {
     if (typeof id !== 'string' || id === '') return false;
     return (
-      this.undoStack.some((e) => entryUsesAsset(e, id)) || this.redoStack.some((e) => entryUsesAsset(e, id))
+      this.undoStack.some((e) => entryUsesAsset(e.entry, id)) || this.redoStack.some((e) => entryUsesAsset(e.entry, id))
     );
   }
 
   undo(project: MapProject): HistoryEffect {
-    const entry = this.undoStack.pop();
-    if (!entry) return null;
-    this.redoStack.push(entry);
-    return apply(project, entry, 'undo');
+    const stored = this.undoStack.pop();
+    if (!stored) return null;
+    this.redoStack.push(stored);
+    return apply(project, stored.entry, 'undo');
   }
 
   redo(project: MapProject): HistoryEffect {
-    const entry = this.redoStack.pop();
-    if (!entry) return null;
-    this.undoStack.push(entry);
-    return apply(project, entry, 'redo');
+    const stored = this.redoStack.pop();
+    if (!stored) return null;
+    this.undoStack.push(stored);
+    return apply(project, stored.entry, 'redo');
   }
 }
