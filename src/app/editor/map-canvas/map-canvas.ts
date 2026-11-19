@@ -12,6 +12,7 @@ import type { Subscription } from 'rxjs';
 import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
+import { withoutBiomeBorders } from '../../map/biome-borders';
 import type { CoastlineGeometry } from '../../map/coastline';
 import { buildCoastlineLayers } from '../../map/coastline-cap';
 import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render';
@@ -132,6 +133,10 @@ export class MapCanvas {
   private coastlineLayer: KonvaLayer | null = null;
   private coastline: CoastlineGeometry | null = null;
   private coastlineSchedule: CoastlineSchedule | null = null;
+  // D5 (AC16): while a stroke on a grid above 262144 cells defers the rebuild, the cached smooth biome
+  // fills would cover the cells being painted, so the layer draws this copy without them (stepped
+  // raster and the fringe squares, as before D5) until rebuildCoastline runs at the stroke end.
+  private biomeless: CoastlineGeometry | null = null;
   private strokeEndedSubscription: Subscription | null = null;
   // Above the coastal-cell cap the coastline falls back to the raster only; the menu-bar alert says so
   // once per project (D3b). Reset only in onProjectReplaced, never by theme or other redraws.
@@ -491,7 +496,7 @@ export class MapCanvas {
   }
 
   private drawCoastlineLayer(ctx: CanvasRenderingContext2D): void {
-    const coastline = this.coastline;
+    const coastline = this.biomeless ?? this.coastline;
     if (!coastline) return;
     const theme = this.store.theme();
     const look = this.paperLook;
@@ -507,6 +512,17 @@ export class MapCanvas {
     else drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look));
   }
 
+  /**
+   * D5: the first region change of a deferred stroke drops the cached biome fills from the drawing (one
+   * coastline redraw), so the painted cells show their raster colour until the end-of-stroke rebuild.
+   */
+  private hideStaleBiomes(): void {
+    const coastline = this.coastline;
+    if (this.biomeless || !coastline?.biomes || !this.coastlineSchedule?.deferred) return;
+    this.biomeless = withoutBiomeBorders(coastline);
+    this.coastlineLayer?.batchDraw();
+  }
+
   /** Builds the coastline and the paper look of the current project and theme together. */
   private rebuildCoastline(): void {
     const project = this.store.project;
@@ -515,6 +531,7 @@ export class MapCanvas {
     // coastal-cell cap the geometry is empty and the look null, like every export (D3b).
     const layers = buildCoastlineLayers(project, theme, this.paperLook?.grain);
     this.coastline = layers.geometry;
+    this.biomeless = null;
     this.paperLook = layers.look;
     this.capNotice.note(layers.capped);
     // Also when a look appears again after a capped build left no pattern for this theme.
@@ -813,6 +830,7 @@ export class MapCanvas {
       this.updateTerrainMasks(rect);
       // Strokes, undo, redo and generation all arrive here: the terrain now, the coastline once per frame.
       this.redraw('region');
+      this.hideStaleBiomes();
     });
 
     this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.redraw('symbols'));
