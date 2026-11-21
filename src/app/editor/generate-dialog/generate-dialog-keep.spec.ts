@@ -22,12 +22,12 @@ import { GenerateDialog } from './generate-dialog';
  * are reached only through GenerateKeepChoice; the checkbox is read through the DOM.
  */
 
-const KEEP_LABEL = 'Keep existing symbols, paths and labels';
+const KEEP_LABEL = 'Keep existing symbols, paths, labels and regions';
 const FIRST_SENTENCE = 'Replace the terrain and biomes of this map?';
 const REMOVE_TEXT =
-  'Replace the terrain and biomes of this map? Symbols, paths and labels are removed too. Undo restores the previous map.';
+  'Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.';
 const KEEP_TEXT =
-  'Replace the terrain and biomes of this map? Symbols, paths and labels are kept. Undo restores the previous terrain.';
+  'Replace the terrain and biomes of this map? Symbols, paths, labels and regions are kept. Undo restores the previous terrain.';
 const PLAIN_OPTS = { seed: 9, style: 'islands', landAmount: 0.4, decorate: true };
 
 const D1: PlacedSymbol = { kind: 'mountain', x: 20, y: 20, scale: 1 };

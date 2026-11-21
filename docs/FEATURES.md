@@ -9,14 +9,14 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Menu bar** (dark, across the top): **New**, **Open**, **Save**, **Export PNG**, **Export…** (X1), **Generate…**, **Theme**, **Map details…** (M1), **Undo**, **Redo**,
   then at its right end **Zoom out**, **Zoom in**, **Reset view** and the zoom percentage (for example
   `100%`). File errors appear as a message in the menu bar.
-- **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Symbols**, **Paths**,
+- **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Symbols**, **Paths**, **Regions**,
   **Land** and **Water**, each on one compact row with an eye button that hides or shows the layer and,
-  at the row end, a padlock button that locks or unlocks it (L2). The Labels, Symbols and Paths rows
+  at the row end, a padlock button that locks or unlocks it (L2). The Labels, Symbols, Paths and Regions rows
   also hold **Move <Layer> up** / **Move <Layer> down** buttons between the name and the padlock (L3);
   their order is the drawing order.
 - **Tools strip** (left column, under the Layers list; it scrolls when the window is short): the **View** group (Pan), the **Terrain** group (Land, Water, Sea),
   the **Biomes** group (the biome brushes), the **Symbols** group (Place symbol, Select symbol,
-  Erase symbol), the **Paths** group (Draw path, Select path, Erase path) and the **Labels** group
+  Erase symbol), the **Paths** group (Draw path, Select path, Erase path), **Regions** (Draw region, Select region) and the **Labels** group
   (Add label, Select label, Erase label).
 - **Map canvas** in the dark centre, between the Tools strip and the Properties panel.
 - **Properties panel** (right column): **Brush size** while a terrain or biome brush is active;
@@ -24,7 +24,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   icons), **Import icons…** and, while the map has imported icons, **Remove icon** while Place symbol is active;
   **Path kind** and **Path width** while any path tool is active; the **label controls** (Label text,
   Size, Font, Bold, Italic, Colour swatches, Halo, Letter spacing, Curve and a status line) while any label tool is
-  active; **Place notes** (M1) when Select symbol or Select label has an item selected;
+  active; **Kind**, **Colour** and **Border style** for a selected region; **Place notes** (M1/M2) when Select symbol, Select label or Select region has an item selected;
   nothing for Pan or Erase symbol. In **Parchment** and **Monochrome** the panel also
   ends, under every tool, with a collapsed **Textures** section (A2) for importing a Land and a Sea and water texture.
 - **Status bar** across the bottom.
@@ -37,10 +37,11 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5, M1)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5, M1, M2)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
+| Regions and kingdoms (P2 META M2) | **Regions** after Paths in Tools: **Draw region** clicks control points; Enter or the first point closes. **Select region** picks the curved interior/border and exposes point handles, styling and **Place notes**. The **Regions** item layer supports show/hide, lock and reorder; Save/Open v3 and all exports preserve committed boundaries | `src/app/map/regions.ts`, `region-geometry.ts`, `region-render.ts`, `project-file.ts`, `project-history.ts`, `src/app/editor/editor-store.ts`, `region-properties/`, `map-canvas/`, `png-export.ts`, `tile-encoder.ts`, `svg-encoder.ts` |
 | Map details and place notes (P2 META M1) | **Map details…** before Undo opens Title and Description. Select a symbol or label to edit Name and Description in the right **Place notes** panel. Each committed field is one undo step; Save/Open preserve metadata. Notes are not drawn or exported as image content | `src/app/map/place-notes.ts`, `src/app/map/map-project.ts`, `src/app/map/project-file.ts`, `src/app/map/project-history.ts`, `src/app/editor/editor-store.ts`, `src/app/editor/map-details-dialog/`, `src/app/editor/item-notes/`, `src/app/editor/toolbar/` |
 | Menu-bar layout (C1 fix) | The menu bar stays on one row in a 1280 px wide window: no button or label text wraps (`white-space: nowrap`), the groups do not shrink, and nothing shrinks with an ellipsis: since U1 the error message no longer sits in the row but shows in a wrapping banner under the menu bar, so the row stays one line with or without a message. The **Border frame** and **Compass rose** checkboxes sit directly next to their labels (they no longer get the Properties field width, padding and border). CSS only; every control, label and order is unchanged | `src/app/editor/toolbar/toolbar.scss` |
 | Layout | Always visible: menu bar at the top, Tools strip on the left, Properties panel on the right, map in the centre, status bar at the bottom (all controls are rendered by the Toolbar component) | `src/app/editor/toolbar/toolbar.ts`, `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/map-editor/map-editor.scss`, `src/app/app.scss`, `src/app/editor/tools.ts` |
@@ -105,10 +106,10 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 | Generate: Style | **Style** select in the dialog: Continents (default), Islands, Archipelago, Pangaea, in `LANDMASS_STYLE_CATALOG` order. Kept while the editor is open (also across Close, New and Open); not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationStyle`, `setGenerationStyle`), `src/app/map/generation-options.ts` |
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
 | Generate: Seed | **Seed** number field (an integer 0–4294967295, step 1) and the **New seed** button. Every opening of the dialog shows a fresh random seed, also while a generation is pending; **New seed** picks another. Typed values are rounded and clamped through `normalizeSeed` on change and at the Generate press; blank or non-numeric entries revert. After a generation the field still shows the seed that was used. The seed is not saved in the project file (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`seed`, `newSeed`), `src/app/editor/seed-source.ts` (`SeedSource`, `randomSeed`), `src/app/map/generation-options.ts` (`normalizeSeed`) |
-| Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place mountain and tree symbols*: when on, the generation also places spaced mountain and tree symbols (up to the 10000-symbol limit; with **Keep existing symbols, paths and labels** off the limit applies after the removal, so all decorations fit). Kept while the editor is open (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts` |
-| Generate: Keep existing symbols, paths and labels | **Keep existing symbols, paths and labels** checkbox (`#generate-keep`) after the Decorations field and its hint, **off by default**. Kept while the editor is open (also across Close, New, Open, Undo and Redo), not saved in project files; disabled while a generation runs or the confirmation is shown. The value is captured when **Generate** (or **Replace terrain**) is pressed, so changing it while a request is pending or the confirmation is shown does not affect that request or the shown text (S5d) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.ts` (`onKeepExisting`), `src/app/editor/editor-store.ts` (`GenerateKeepChoice`: `generationKeepExisting`, `setGenerationKeepExisting`) |
-| Generate: Generate button | **Generate** generates a landmass with the values the dialog shows, in the Web Worker, and applies it as one undo step: terrain and biomes are replaced. With **Keep existing symbols, paths and labels** off (the default) every existing symbol, path and label (also ones added while the request was pending) is removed in the same undo step, then the new decorations are added, so repeated tries replace the previous attempt's decorations; one **Undo** restores the previous terrain, biomes, symbols, paths and labels exactly (same values and order) and **Redo** removes them again. With the box ticked, existing symbols, paths and labels are kept and the decorations are appended (S5d). While it runs the button reads **Generating…** and is disabled, Style, both Land amount inputs, Seed, New seed, Decorations and Keep existing are disabled too, and focus moves to **Close**; a second press cannot start a second request. After the result the dialog stays open (so another seed can be tried), the controls are enabled again and focus stays in the dialog (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`generate`), `src/app/editor/editor-store.ts` (`generateMapFromDialog`, `generating`) |
-| Generate: confirmation | Checked at each press, shown inside the dialog with **Replace terrain** (generates with the values and keep choice captured at the press) and **Back** (hides it, changes nothing and focuses Generate); Escape closes the dialog without generating. The text and rule follow the keep choice captured at the press (S5d). **Keep off** (default): asked when the terrain is not all Sea or the biomes are not all None, **or** the map has any symbol, path or label, with the text *Replace the terrain and biomes of this map? Symbols, paths and labels are removed too. Undo restores the previous map.*; it is skipped only while the top undo step is a dialog generation that was itself made with keep off (`dialogGenerationClearedOnTop`), so after a keep-on dialog generation a keep-off Generate on a map with painted terrain or items asks again. An all-Sea, all-None map without items generates at once. **Keep on**: asked only when the terrain or biomes are painted, with the text *Replace the terrain and biomes of this map? Symbols, paths and labels are kept. Undo restores the previous terrain.*; a map that is all Sea and None with only symbols, paths or labels generates at once and keeps them; it is skipped while the top undo step is any dialog generation (`dialogGenerationOnTop`). In both cases trying several seeds in a row asks only once; any other undo step (stroke, symbol, path or label edit, or a generation not started from the dialog), Undo, Redo, New and Open bring it back. Exactly one text is shown at a time. No `window.confirm` or alert is used (S5b, S5d) | `src/app/editor/generate-dialog/generate-dialog.ts` (`pendingConfirm`, `confirmText`, `confirmReplace`, `back`), `src/app/map/map-content.ts` (`hasPaintedTerrain`, `hasPlacedItems`), `src/app/editor/editor-store.ts` (`dialogGenerationOnTop`, `dialogGenerationClearedOnTop`) |
+| Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place mountain and tree symbols*. Places spaced mountain/tree symbols up to 10000; with Keep existing off that limit applies after removing old items. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts` |
+| Generate: Keep existing symbols, paths, labels and regions | **Keep existing symbols, paths, labels and regions** (`#generate-keep`) after Decorations, **off by default**. Remembered across Close, New, Open, Undo and Redo, not saved; disabled during generation/confirmation. Generate or Replace terrain captures the choice once, so later changes do not affect that request or confirmation | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.ts` (`onKeepExisting`), `src/app/editor/editor-store.ts` (`GenerateKeepChoice`) |
+| Generate: Generate button | **Generate** runs the Web Worker and replaces terrain/biomes in one undo step. Keep existing off removes all symbols, paths, labels and regions present at apply time, then adds decorations; Undo restores exact values/order and Redo removes them again. Keep existing on retains items and appends decorations. During **Generating…**, generation controls are disabled and focus moves to Close. The dialog stays open after completion with controls re-enabled | `src/app/editor/generate-dialog/generate-dialog.ts` (`generate`), `src/app/editor/editor-store.ts` (`generateMapFromDialog`, `generating`) |
+| Generate: confirmation | **Replace terrain** runs with the captured options/keep choice; **Back** changes nothing and focuses Generate; Escape closes without generating. Keep off asks for painted terrain or any item, including a region alone: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.* Keep on asks for painted terrain: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are kept. Undo restores the previous terrain.* Keep-off skips only immediately after its own keep-off generation; keep-on skips after any dialog generation. Other edits, Undo, Redo, New and Open reset the skip markers. No window confirmation or alert is used | `src/app/editor/generate-dialog/generate-dialog.ts` (`pendingConfirm`, `confirmText`, `confirmReplace`, `back`), `src/app/map/map-content.ts`, `src/app/editor/editor-store.ts` (`dialogGenerationOnTop`, `dialogGenerationClearedOnTop`) |
 | Generate: status line | One `role="status"` line in the dialog (never `role="alert"`): the store message when there is one (`Map not generated: the generator failed.`, `Map not generated: the generator returned an invalid result.`, `Map not generated: <reason>`, `Map generated without some decorations: the map already has 10000 symbols.`), otherwise **Map generated.** after a dialog generation was applied. The success note is cleared when the dialog opens, when a new request starts, and by New and Open (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationMessage`, `dialogGenerationApplied`) |
 | Generate: Close, Escape and focus | **Close**, the mouse-only **×** button in the heading (*Close dialog*, `tabindex="-1"`, so it is outside the Tab order and never takes the initial focus) and **Escape** (wherever the focus is) close the dialog and return focus to **Generate…**. They also work while generating: the request keeps running and its result is still applied as one undo step; reopening while it is pending shows the disabled *Generating…* state. Opening focuses the Style select (or the first enabled control while a request is pending); Tab and Shift+Tab wrap inside the dialog and skip disabled controls. New and Open while the dialog is open keep it open and make a pending request stale (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onKeydown`, `close`), `src/app/editor/toolbar/toolbar.ts` (`onGenerateClosed`), `src/app/editor/editor-store.ts` (`closeGenerateDialog`) |
 | Modal guard | While the Generate dialog is open no editor shortcut acts, wherever the focus is: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y, Delete, Backspace, Enter (finish path) and Escape (cancel path; it only closes the dialog). The canvas ignores presses, wheel zoom and Space-pan while it is open, and the backdrop covers it (S5b) | `src/app/editor/map-editor/map-editor.ts` (`onKeydown`), `src/app/editor/map-canvas/map-canvas.ts` (`onKeydown`, `onPointerDown`, `onWheel`), `src/app/editor/generate-dialog/generate-dialog.scss` |
@@ -270,14 +271,15 @@ Paint rules:
 
 Save writes, and Open reads, a JSON object with exactly these keys in this order:
 `format`, `version`, `width`, `height`, `cellSize`, `columns`, `rows`, `terrain`, `biome`, `symbols`,
-`paths`, `labels`, `settings`. A1 adds the optional `assets` slot, directly between `biome` and
+`paths`, `labels`, `regions`, `settings`. A1 adds the optional `assets` slot, directly between `biome` and
 `symbols`, written only when the project has imported icons; a project without icons is saved byte for
 byte as before A1. A2 adds the optional `textures` slot directly after `assets` (or after `biome` when
 the project has no icons) and before `symbols`, written only when the project has a texture; a project
 without textures is saved byte for byte as before A2.
 
-- `format` is `fantasy-map-generator/project`; Save now writes `version: 2` (M1).
-  Open accepts versions 1 and 2; the in-memory model version stays 1.
+- `format` is `fantasy-map-generator/project`; Save now writes `version: 3` (M2).
+  Open accepts versions 1, 2 and 3; the in-memory model version stays 1.
+  Version 3 includes `regions` after `labels` and before `settings`, even when empty.
   The version-1 references below describe the earlier P1 format. Without metadata, version-2
   files differ from that format only in the written version number.
 - `cellSize` is `4`. `width` and `height` are integers from 1 to 8192.
@@ -704,7 +706,7 @@ Each row of the **Layers** list has a padlock button after the eye button and th
 
 ## Layer order (L3)
 
-The **Labels**, **Symbols** and **Paths** rows of the Layers list can be reordered with their **Move <Layer>
+The **Labels**, **Symbols**, **Paths** and **Regions** rows of the Layers list can be reordered with their **Move <Layer>
 up** / **Move <Layer> down** buttons (keyboard: Tab to the button, Enter or Space). Land and Water stay at
 the bottom, in that order. The row order is the drawing order: the top row is drawn last, in front.
 
@@ -712,13 +714,10 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
   coastline with the paper look, then the item layers bottom to top, with the **compass rose directly under
   the topmost item layer** and the **margin paper of the border frame directly under the labels**, then the
   **frame lines on top**. On screen the overlay (selection outlines, path draft markers, handles) stays above
-  everything. The six orders (top first → bottom to top):
-  - Labels, Symbols, Paths (default, as T3) → paths, symbols, compass, margin, labels
-  - Labels, Paths, Symbols → symbols, paths, compass, margin, labels
-  - Symbols, Labels, Paths → paths, margin, labels, compass, symbols
-  - Symbols, Paths, Labels → margin, labels, paths, compass, symbols
-  - Paths, Labels, Symbols → symbols, margin, labels, compass, paths
-  - Paths, Symbols, Labels → margin, labels, symbols, compass, paths
+  everything. M2 adds Regions as the bottom item in the default order:
+  Labels, Symbols, Paths, Regions → regions, paths, symbols, compass, margin, labels.
+  All four item layers can move. A valid older three-item order, in a file or passed directly to a
+  runtime helper, has Regions appended at the bottom without rearranging its other items.
 - Consequence: an item layer above the Labels is drawn over the margin paper in the frame band (for example
   a road running into the margin stays visible there with Paths on top), while the default order hides
   paths and symbols under the margin paper.
@@ -1429,10 +1428,10 @@ Locked Symbols/Labels block note editing; hiding a layer keeps its notes. New cl
 Generate with **Keep existing** retains kept items' notes; with it off, Undo restores removed items
 and their notes. Generation does not change the map title or description.
 
-Save writes version 2: optional `settings.description` after name/theme, and optional item `name`
+M1 introduced version 2; Save now writes version 3 (M2): optional `settings.description` after name/theme, and optional item `name`
 and `description` after existing symbol/label fields, only when non-empty. Version 1 still opens
 with empty metadata and upgrades through ordinary Save. Metadata keys in a version-1 file are
-rejected as unknown keys. Older builds reject version-2 files; there is no downgrade writer.
+rejected as unknown keys. Pre-M2 builds reject version-3 files; there is no downgrade writer.
 Keep the original P1 file if older-build compatibility is needed. Notes and descriptions never
 change canvas, PNG, JPEG, tiled or SVG drawing. Existing title-based filenames and SVG document
 titles remain unchanged. Hover-name tooltips are deferred to M3.
@@ -1452,12 +1451,79 @@ notes, with no alert. Save it and open that saved file again. Do not substitute 
 whose version number was changed. Check the console for errors and take screenshots of the
 Map details form and Properties panel.
 
+## Regions and kingdoms (P2 META M2)
+
+Find **Regions** in the left Tools strip immediately after Paths and before Labels.
+**Draw region** adds control points with primary clicks inside the map. Enter or a click on the
+first point closes a smooth cyclic outline with 3 to 500 points, without a duplicate closing point.
+Escape cancels; Enter discards a draft with fewer than three points. Space+drag pans without adding
+points. There are at most 500 regions; deleting one makes room. A normal tool switch or Undo/Redo
+finishes a valid draft; New/Open discard it.
+
+**Select region** picks the topmost curved interior or border, including a dashed gap. Drag a
+selected handle to move just that point, clamped within the map. Interior dragging does not move
+the whole region. Delete or Backspace removes the selection outside typing fields and modal dialogs.
+Drafts, point previews and handles are on-screen only: Save and exports capture committed data.
+Releasing a changed point, closing a draft, deletion and each changed property or note commit are
+individual undo steps. Undo/Redo clear selection; reselect before reading or editing properties.
+
+The selected region's right Properties panel offers **Kind** (Kingdom, Province, Region),
+fixed **Colour** swatches and **Border style** (Solid, Dashed), followed by the reused **Place notes**.
+New regions start as Region, Violet, Solid. Changing Kind applies its default border in that same
+undo step: solid for Region, dashed [10, 6] for Kingdom, round-capped short dashes [1, 5] for Province.
+A later border override is independent. The stable swatches are Violet `#602D80`, Berry `#873065`,
+Rose `#B54058`, Copper `#C4613A`, Gold `#D19E35`, Indigo `#375796`, Petrol `#287C83`, Slate `#5B6375`.
+Coloured and Parchment share them; Monochrome converts them to greyscale.
+
+Name and Description use M1's 200/20000-character limits and validation. Enter or blur commits;
+Shift+Enter inserts a description line break without committing; Escape reverts a draft.
+Empty values remove their keys, invalid input keeps the old value, and unchanged edits add no history.
+Names and descriptions never draw automatically: use Labels for text on the map.
+
+Regions fill at 20% opacity with a 2-map-unit border blended from 65% theme ink and 35% swatch.
+Both fill and border follow the same curve and are clipped to the **map rectangle, not Land**.
+They remain visible over Water/Sea and when coastline rendering is capped. Stored points do not
+change when terrain is regenerated. Regions uses a group in the existing items Konva layer;
+point-array geometry is cached independently of pan, zoom, theme, terrain and stacking.
+
+In **Layers**, Regions defaults below Paths and above terrain. Its eye hides drawing and editing
+marks, cancels a draft and clears selection, without deleting contents. Its padlock resolves an
+open edit, clears selection and refuses further edits. Move up/down preserves visibility and lock
+state. Layer-setting changes add no history entry. Compass, margin paper and frame keep their
+existing stacking rules.
+
+**Generate…** has **Keep existing symbols, paths, labels and regions**, off by default. On keeps
+every region and note; off confirms even on a regions-only map, removes them with the other items,
+and one Undo restores everything. Lock Regions blocks keep-off generation at dispatch and apply,
+but allows keep-on. Programmatic generation keeps regions. New clears them.
+
+Save writes a required top-level `regions` array in **version 3**, after labels and before settings.
+Each entry stores kind, colour ID, border style, ordered x/y points and nonempty optional notes.
+Version 1 and 2 files open with no regions; ordinary Save upgrades them. Keep originals for older
+builds, which reject v3. No downgrade writer or backend migration is included. Open and Save retain
+the aggregate 16 MiB limit. PNG/JPEG at every scale, tiles and SVG share the region drawing; SVG
+keeps vector fills/borders. Hidden regions are omitted, visible locked regions are included.
+Failed region preparation or drawing reports **the regions could not be drawn** without a download.
+Region Properties is deferred out of the initial bundle.
+
+### Manual browser check (M2)
+
+At 1280 × 720, generate a 2048 map. Draw a Kingdom over part of a continent and a Province inside
+it, select each and give it a name, description and distinct colour. Move one handle, then Undo
+and Redo. Hide, lock and reorder Regions, confirming drawing and edit restrictions. Save, New and
+Open that exact download; verify both outlines, styles, notes and layer settings. Show Regions
+and compare PNG and SVG with the canvas, without editing marks or automatic names.
+Fetch the genuine CORS-enabled P1 project at http://localhost:4899/p1-project.json and Open it:
+no regions and no alert. Do not relabel a newer file. Check the console and capture the canvas,
+Properties and Layers. Gazetteer/search, automatic region labels and shared-border snapping
+remain out of M2.
+
 ### P2 roadmap
 
 | Ticket | Scope and status |
 | --- | --- |
 | META M1 | Map details and place notes: activated |
-| META M2 | Regions and kingdoms: later |
+| META M2 | Regions and kingdoms: activated |
 | META M3 | Gazetteer/list/search of places and hover-name tooltips: later |
 | DETAIL | Regional detail maps from a larger world: later |
 | DESKTOP | Windows, macOS and Linux distribution: later |

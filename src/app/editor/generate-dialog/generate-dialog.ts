@@ -29,9 +29,9 @@ import { SeedSource } from '../seed-source';
 const FOCUSABLE = 'button, input, select, textarea, [href], [tabindex]';
 
 const CONFIRM_KEEP_TEXT =
-  'Replace the terrain and biomes of this map? Symbols, paths and labels are kept. Undo restores the previous terrain.';
+  'Replace the terrain and biomes of this map? Symbols, paths, labels and regions are kept. Undo restores the previous terrain.';
 const CONFIRM_REMOVE_TEXT =
-  'Replace the terrain and biomes of this map? Symbols, paths and labels are removed too. Undo restores the previous map.';
+  'Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.';
 
 /** A Generate press waiting for 'Replace terrain': its options and the keep choice captured at the press. */
 interface PendingGenerate {

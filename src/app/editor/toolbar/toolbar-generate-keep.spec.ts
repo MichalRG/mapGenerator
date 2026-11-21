@@ -16,9 +16,9 @@ import { SeedSource } from '../seed-source';
  */
 
 const GENERATE = 'Generate…';
-const KEEP_LABEL = 'Keep existing symbols, paths and labels';
+const KEEP_LABEL = 'Keep existing symbols, paths, labels and regions';
 const REMOVE_TEXT =
-  'Replace the terrain and biomes of this map? Symbols, paths and labels are removed too. Undo restores the previous map.';
+  'Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.';
 
 const D1: PlacedSymbol = { kind: 'mountain', x: 20, y: 20, scale: 1 };
 const D2: PlacedSymbol = { kind: 'conifer', x: 40, y: 30, scale: 0.75 };
