@@ -185,6 +185,10 @@ export class MapCanvas {
     afterNextRender(() => this.init());
 
     effect(() => {
+      if (this.store.modalDialogOpen()) this.stopInteraction();
+    });
+
+    effect(() => {
       const view = this.store.view();
       if (!this.ready() || !this.stage) return;
       this.stage.position({ x: view.x, y: view.y });
@@ -963,6 +967,7 @@ export class MapCanvas {
 
   /** A primary double-click under Draw path finishes the draft; Space-held or other-button ones pan. */
   private onDoubleClick(e: MouseEvent): void {
+    if (this.store.modalDialogOpen()) return;
     if (e.button !== 0 || this.spacePan.held) return;
     if (this.store.activeToolId() !== 'draw-path') return;
     this.store.finishPath();
@@ -992,6 +997,10 @@ export class MapCanvas {
   }
 
   private onPointerMove(e: PointerEvent): void {
+    if (this.store.modalDialogOpen()) {
+      this.stopInteraction();
+      return;
+    }
     if (this.isOtherPointer(e)) return;
     const p = this.localPoint(e);
     if (!p) return;

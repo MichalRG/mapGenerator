@@ -6,8 +6,9 @@
     <button type="button" (click)="exportPng()">Export PNG</button>
     <button #exportButton type="button" (click)="store.openExportDialog()">Export…</button>
     <button #generateButton type="button" (click)="store.openGenerateDialog()">Generate…</button>
-    <button type="button" [disabled]="!store.canUndo()" (click)="store.undo()">Undo</button>
-    <button type="button" [disabled]="!store.canRedo()" (click)="store.redo()">Redo</button>
+    <button #detailsButton class="details-action" type="button" (click)="store.openMapDetails()">Map details…</button>
+    <button class="history-action" type="button" [disabled]="!store.canUndo()" (click)="store.undo()">Undo</button>
+    <button class="history-action" type="button" [disabled]="!store.canRedo()" (click)="store.redo()">Redo</button>
   </div>
   <div class="menu-theme">
     <label for="map-theme">Theme</label>
@@ -179,6 +180,11 @@
   @if (labelToolActive()) {
     <app-label-properties />
   }
+  @if (store.selectedItemNotes() !== null) {
+    @defer (on immediate) {
+      <app-item-notes />
+    }
+  }
   @if (paperTheme()) {
     <details class="textures" [open]="texturesOpen()">
       <summary (click)="toggleTextures($event)">Textures</summary>
@@ -199,5 +205,11 @@
 @if (store.exportDialogOpen()) {
   @defer (on immediate) {
     <app-export-dialog (closed)="onExportClosed()" />
+  }
+}
+
+@if (store.mapDetailsOpen()) {
+  @defer (on immediate) {
+    <app-map-details-dialog (closed)="onDetailsClosed()" />
   }
 }

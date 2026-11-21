@@ -1,12 +1,12 @@
 # Fantasy Map Generator: features and where they live
 
 This file records which features are activated, where they are activated, and which source files
-implement them. Every later slice (S2, S3, S4, S5) keeps it up to date.
+implement them. Every later slice keeps it up to date.
 
 Run `npm start` and open http://localhost:4800. The editor uses a dark layout with flat catalog colours:
 
 - **Page heading** (Fantasy Map Generator) as a slim row at the very top.
-- **Menu bar** (dark, across the top): **New**, **Open**, **Save**, **Export PNG**, **Export…** (X1), **Generate…**, **Undo**, **Redo**,
+- **Menu bar** (dark, across the top): **New**, **Open**, **Save**, **Export PNG**, **Export…** (X1), **Generate…**, **Theme**, **Map details…** (M1), **Undo**, **Redo**,
   then at its right end **Zoom out**, **Zoom in**, **Reset view** and the zoom percentage (for example
   `100%`). File errors appear as a message in the menu bar.
 - **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Symbols**, **Paths**,
@@ -24,20 +24,24 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   icons), **Import icons…** and, while the map has imported icons, **Remove icon** while Place symbol is active;
   **Path kind** and **Path width** while any path tool is active; the **label controls** (Label text,
   Size, Font, Bold, Italic, Colour swatches, Halo, Letter spacing, Curve and a status line) while any label tool is
-  active; nothing for Pan, Select symbol and Erase symbol. In **Parchment** and **Monochrome** the panel also
+  active; **Place notes** (M1) when Select symbol or Select label has an item selected;
+  nothing for Pan or Erase symbol. In **Parchment** and **Monochrome** the panel also
   ends, under every tool, with a collapsed **Textures** section (A2) for importing a Land and a Sea and water texture.
 - **Status bar** across the bottom.
 - **Generate map dialog** (S5b): a small modal window over the whole editor, opened with **Generate…**
   in the menu bar and rendered only while it is open.
 - **Export map dialog** (X1): a small modal window over the whole editor, opened with **Export…** in the
-  menu bar and rendered only while it is open (a lazy chunk). Only one of the two dialogs is open at a time.
+  menu bar and rendered only while it is open (a lazy chunk). Only one modal dialog is open at a time.
   X2 adds **Layout** (Single image or Tiles), **Tile size**, an **8x** scale in Tiles and **Cancel** during a
   tiled export. X3 adds **SVG** as a third **Format**.
+- **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
+  loaded lazily, with editor input blocked until it closes.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5, M1)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
+| Map details and place notes (P2 META M1) | **Map details…** before Undo opens Title and Description. Select a symbol or label to edit Name and Description in the right **Place notes** panel. Each committed field is one undo step; Save/Open preserve metadata. Notes are not drawn or exported as image content | `src/app/map/place-notes.ts`, `src/app/map/map-project.ts`, `src/app/map/project-file.ts`, `src/app/map/project-history.ts`, `src/app/editor/editor-store.ts`, `src/app/editor/map-details-dialog/`, `src/app/editor/item-notes/`, `src/app/editor/toolbar/` |
 | Menu-bar layout (C1 fix) | The menu bar stays on one row in a 1280 px wide window: no button or label text wraps (`white-space: nowrap`), the groups do not shrink, and nothing shrinks with an ellipsis: since U1 the error message no longer sits in the row but shows in a wrapping banner under the menu bar, so the row stays one line with or without a message. The **Border frame** and **Compass rose** checkboxes sit directly next to their labels (they no longer get the Properties field width, padding and border). CSS only; every control, label and order is unchanged | `src/app/editor/toolbar/toolbar.scss` |
 | Layout | Always visible: menu bar at the top, Tools strip on the left, Properties panel on the right, map in the centre, status bar at the bottom (all controls are rendered by the Toolbar component) | `src/app/editor/toolbar/toolbar.ts`, `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/map-editor/map-editor.scss`, `src/app/app.scss`, `src/app/editor/tools.ts` |
 | Map canvas | Always visible; a new map is all Sea and fitted to the view. The canvas follows a replaced project (New or Open): it resizes its raster to the new map, redraws it fully, fits it to the view and stops any stroke or pan in progress. Since D3a the stage has 4 Konva layers, created once in init from `canvasLayerPlan` (bottom to top): **terrain** (the raster image and the hidden Land and Water mask images; the only layer without image smoothing and the only one with the D1 clip), **coastline** (the coastline with the paper look), **items** (one Konva group per item draw step: paths with the draft line, symbols, labels, compass rose and margin paper, stacked by `itemDrawSteps`, then the frame-lines group always on top) and **overlay** (on-screen selection outlines, draft point markers and path handles). The fifth layer Konva allows without a warning is left free; no layer is added or removed later, so Konva logs no layer-count warning. See *Canvas layers and redraws (D3a)*. Since D3b the coastline layer of a grid above 262144 cells is rebuilt once at the end of a stroke instead of every frame, and a map above the coastal-cell cap draws the raster only (see *P1 notes for coastlines*) | `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/map-canvas/canvas-layer-plan.ts`, `src/app/editor/coastline-schedule.ts`, `src/app/map/coastline-cap.ts`, `src/app/editor/coastline-cap-notice.ts`, `src/app/editor/map-canvas/map-canvas.html`, `src/app/editor/map-canvas/map-canvas.scss`, `src/app/map/raster-renderer.ts`, `src/app/map/map-project.ts` |
@@ -272,7 +276,10 @@ byte as before A1. A2 adds the optional `textures` slot directly after `assets` 
 the project has no icons) and before `symbols`, written only when the project has a texture; a project
 without textures is saved byte for byte as before A2.
 
-- `format` is `fantasy-map-generator/project` and `version` is `1`.
+- `format` is `fantasy-map-generator/project`; Save now writes `version: 2` (M1).
+  Open accepts versions 1 and 2; the in-memory model version stays 1.
+  The version-1 references below describe the earlier P1 format. Without metadata, version-2
+  files differ from that format only in the written version number.
 - `cellSize` is `4`. `width` and `height` are integers from 1 to 8192.
   `columns` = ceil(width / 4) and `rows` = ceil(height / 4).
 - `terrain` and `biome` are canonical base64 (RFC 4648, `=` padding, no whitespace) of one byte per cell,
@@ -1399,6 +1406,66 @@ project file are unchanged; every cell keeps its biome.
    lines and stays readable, and the canvas box keeps its size. The console shows no errors.
 4. Known limit: while the banner is shown its box behaves like the area outside the map, so a stroke or
    drag that moves onto it ends as at the canvas edge.
+
+## Map details and place notes (P2 META M1)
+
+**Map details…** in the menu bar, visually after Theme and before Undo, opens the modal
+**Map details** form. **Title** edits the existing project name (default **Untitled map**);
+**Description** is plain multi-line text. Each field commits on blur; Title also commits on Enter.
+Escape in a field discards its draft; Escape outside the fields or **Close** closes the dialog.
+Tab and Shift+Tab stay inside it, backdrop clicks do not close it, and canvas input and editor
+shortcuts are blocked, including any drag that was already active.
+
+With **Select symbol** or **Select label**, select an item to reveal **Place notes** in the right
+Properties panel. Every built-in symbol, imported icon and label supports optional **Name** and
+**Description**. Each field commits on blur or Enter; Shift+Enter can insert a description line
+break. Escape discards the draft. Names and titles accept at most 200 characters, without control
+characters or line breaks; descriptions accept at most 20000 characters, preserving line breaks
+and tabs. Empty notes remove the corresponding keys. Unchanged commits add no history.
+
+Undo/Redo restore each committed metadata field, and moves, deletes, label style/curve edits and
+their undo steps preserve notes. Undo/Redo clear selection: reselect the item to read its notes.
+Locked Symbols/Labels block note editing; hiding a layer keeps its notes. New clears metadata.
+Generate with **Keep existing** retains kept items' notes; with it off, Undo restores removed items
+and their notes. Generation does not change the map title or description.
+
+Save writes version 2: optional `settings.description` after name/theme, and optional item `name`
+and `description` after existing symbol/label fields, only when non-empty. Version 1 still opens
+with empty metadata and upgrades through ordinary Save. Metadata keys in a version-1 file are
+rejected as unknown keys. Older builds reject version-2 files; there is no downgrade writer.
+Keep the original P1 file if older-build compatibility is needed. Notes and descriptions never
+change canvas, PNG, JPEG, tiled or SVG drawing. Existing title-based filenames and SVG document
+titles remain unchanged. Hover-name tooltips are deferred to M3.
+
+The dialog and notes component are deferred chunks, not part of the initial bundle.
+
+### Manual browser check (M1)
+
+At 1280 px, confirm the menu stays on one row. Open **Map details…**, enter a title and a two-line
+description, close and reopen to confirm both. Place a castle and city, select each and enter a
+name and description. Add and select a label, then enter its notes. Undo and redo one edit,
+reselecting after each action. Save, New, Open the saved file and confirm all values.
+From the editor page, fetch the owner's CORS-enabled genuine P1 fixture at
+http://localhost:4899/p1-project.json, wrap it in a File named `p1-project.json`, and deliver it to
+the Open input using DataTransfer. Confirm **P1 Old Realm**, empty map description and empty symbol
+notes, with no alert. Save it and open that saved file again. Do not substitute a version-2 file
+whose version number was changed. Check the console for errors and take screenshots of the
+Map details form and Properties panel.
+
+### P2 roadmap
+
+| Ticket | Scope and status |
+| --- | --- |
+| META M1 | Map details and place notes: activated |
+| META M2 | Regions and kingdoms: later |
+| META M3 | Gazetteer/list/search of places and hover-name tooltips: later |
+| DETAIL | Regional detail maps from a larger world: later |
+| DESKTOP | Windows, macOS and Linux distribution: later |
+| CLOUD | Accounts, synchronization and public maps: later |
+| CLEANUP | Remaining P1 test-audit items and follow-ups: final slice |
+
+All features before CLOUD remain local-first, without a backend. Advanced generation remains
+out of scope.
 
 ## Not yet activated
 

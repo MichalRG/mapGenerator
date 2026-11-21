@@ -37,6 +37,25 @@
   gap: 0.25rem;
 }
 
+// Keep the actions' DOM order while placing Theme before Map details visually.
+.menu-actions {
+  display: contents;
+}
+
+.menu-theme { order: 1; }
+.details-action { order: 2; }
+.history-action { order: 3; }
+.menu-decorations { order: 4; }
+.menu-view { order: 5; }
+
+.menu-bar {
+  font-size: 0.8125rem;
+
+  button {
+    padding-inline: 0.375rem;
+  }
+}
+
 .menu-view {
   margin-left: auto;
 }

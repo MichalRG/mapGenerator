@@ -19,6 +19,8 @@ import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
 import { LayerList } from '../layer-list/layer-list';
 import { MessageBanner } from '../message-banner/message-banner';
+import { MapDetailsDialog } from '../map-details-dialog/map-details-dialog';
+import { ItemNotes } from '../item-notes/item-notes';
 import { FileDownload } from '../file-download';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
@@ -51,7 +53,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner],
+  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -143,6 +145,7 @@ export class Toolbar implements TextureMessageSink {
   readonly removeReason = computed(() => (this.removal() === 'removable' ? '' : this.removeTitle()));
   private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
   private readonly exportButton = viewChild.required<ElementRef<HTMLButtonElement>>('exportButton');
+  private readonly detailsButton = viewChild.required<ElementRef<HTMLButtonElement>>('detailsButton');
 
   /** The Open/Save/Export error shown as role="alert" in the banner under the menu bar (U1), or null. */
   readonly message = signal<string | null>(null);
@@ -298,6 +301,9 @@ export class Toolbar implements TextureMessageSink {
     try {
       const project = this.store.project;
       const blob = new Blob([serializeProject(project)], { type: 'application/json' });
+      if (blob.size > MAX_PROJECT_FILE_BYTES) {
+        throw new Error(PROJECT_FILE_TOO_LARGE_REASON);
+      }
       this.downloader.download(blob, projectFileName(project.settings.name, 'json'));
     } catch (e) {
       this.message.set(`Could not save file: ${sentence(reason(e))}`);
@@ -342,6 +348,10 @@ export class Toolbar implements TextureMessageSink {
 
   onExportClosed(): void {
     this.exportButton().nativeElement.focus();
+  }
+
+  onDetailsClosed(): void {
+    this.detailsButton().nativeElement.focus();
   }
 
   onSymbolScale(event: Event): void {

@@ -1,0 +1,35 @@
+@use '../modal-dialog' as modal;
+@use '../properties-fields' as fields;
+
+@include modal.dialog-shell;
+@include modal.dialog-actions;
+@include fields.field-controls;
+
+.dialog {
+  width: min(28rem, calc(100vw - 4rem));
+}
+
+.field + .field {
+  margin-top: 0.75rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+input,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+textarea {
+  padding: 0.25rem;
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  background: #1f1f1f;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}

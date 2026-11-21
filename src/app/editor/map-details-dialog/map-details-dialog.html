@@ -1,0 +1,16 @@
+<div class="backdrop" aria-hidden="true"></div>
+<section #section class="dialog" role="dialog" aria-modal="true" aria-labelledby="map-details-title">
+  <div class="title"><h2 id="map-details-title">Map details</h2></div>
+  <div class="field">
+    <label for="map-title">Title</label>
+    <input id="map-title" type="text" [maxLength]="maxTitleLength" [value]="store.mapTitle()"
+      (blur)="commit($event, 'title')" (keydown.enter)="commit($event, 'title')"
+      (keydown.escape)="revert($event, 'title')" />
+  </div>
+  <div class="field">
+    <label for="map-description">Description</label>
+    <textarea id="map-description" rows="6" [maxLength]="maxDescriptionLength" [value]="store.mapDescription()"
+      (blur)="commit($event, 'description')" (keydown.escape)="revert($event, 'description')"></textarea>
+  </div>
+  <div class="actions"><button type="button" (click)="close()">Close</button></div>
+</section>

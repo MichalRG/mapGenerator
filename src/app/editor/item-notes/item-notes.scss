@@ -1,0 +1,37 @@
+@use '../properties-fields' as fields;
+@include fields.field-controls;
+
+:host {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+h3 {
+  font-size: 0.875rem;
+  margin: 0 0 0.5rem;
+}
+
+.field + .field {
+  margin-top: 0.5rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+input,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+textarea {
+  padding: 0.25rem;
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  background: #1f1f1f;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
