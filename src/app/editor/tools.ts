@@ -20,6 +20,8 @@ export type ToolId =
   | 'draw-path'
   | 'select-path'
   | 'erase-path'
+  | 'draw-region'
+  | 'select-region'
   | 'add-label'
   | 'select-label'
   | 'erase-label';
@@ -27,7 +29,7 @@ export type ToolId =
 export interface ToolDef {
   id: ToolId;
   label: string;
-  group: 'view' | 'terrain' | 'biome' | 'symbol' | 'path' | 'label';
+  group: 'view' | 'terrain' | 'biome' | 'symbol' | 'path' | 'region' | 'label';
   brush: Brush | null;
 }
 
@@ -87,11 +89,16 @@ export const LABEL_TOOLS: readonly ToolDef[] = [
   { id: 'erase-label', label: 'Erase label', group: 'label', brush: null },
 ];
 
+export const REGION_TOOLS: readonly ToolDef[] = [
+  { id: 'draw-region', label: 'Draw region', group: 'region', brush: null },
+  { id: 'select-region', label: 'Select region', group: 'region', brush: null },
+];
+
 /**
- * Every selectable tool: TOOLS, then SYMBOL_TOOLS, PATH_TOOLS and LABEL_TOOLS. The store and the toolbar both use this list,
+ * Every selectable tool: TOOLS, SYMBOL_TOOLS, PATH_TOOLS, REGION_TOOLS and LABEL_TOOLS. The store and the toolbar both use this list,
  * so they cannot drift apart. Look ids up with find, never through an object index.
  */
-export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...LABEL_TOOLS];
+export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS];
 
 /**
  * The map layer a tool works on (P1 LAYERS L1), for the status-line note: symbol, path and label tools
@@ -104,6 +111,8 @@ export function toolLayer(tool: ToolDef): MapLayer | null {
       return 'symbols';
     case 'path':
       return 'paths';
+    case 'region':
+      return 'regions';
     case 'label':
       return 'labels';
     case 'biome':

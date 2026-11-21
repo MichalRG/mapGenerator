@@ -111,11 +111,12 @@ describe('Layer locks in the editor', () => {
         'Lock Labels',
         'Lock Symbols',
         'Lock Paths',
+        'Lock Regions',
         'Lock Land',
         'Lock Water',
       ]);
       const everywhere = all<HTMLButtonElement>('button').filter((b) => /^(Lock|Unlock) /.test(b.getAttribute('aria-label') ?? ''));
-      expect(everywhere.length).toBe(5);
+      expect(everywhere.length).toBe(6);
     });
 
     it('locks and unlocks Symbols through the toggle in the editor and renames it', async () => {

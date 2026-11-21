@@ -21,6 +21,7 @@ import { LayerList } from '../layer-list/layer-list';
 import { MessageBanner } from '../message-banner/message-banner';
 import { MapDetailsDialog } from '../map-details-dialog/map-details-dialog';
 import { ItemNotes } from '../item-notes/item-notes';
+import { RegionProperties } from '../region-properties/region-properties';
 import { FileDownload } from '../file-download';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
@@ -53,7 +54,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes],
+  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -68,6 +69,7 @@ export class Toolbar implements TextureMessageSink {
     group('Biomes', 'biome'),
     group('Symbols', 'symbol'),
     group('Paths', 'path'),
+    group('Regions', 'region'),
     group('Labels', 'label'),
   ];
   /** Path kinds for the Path kind select, in catalog order. */

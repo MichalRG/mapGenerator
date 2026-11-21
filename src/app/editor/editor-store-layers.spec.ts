@@ -163,7 +163,7 @@ describe('EditorStore layer visibility', () => {
         '',
         'Land',
         'overlay',
-        'regions',
+        'unknown-layer',
         0,
         1,
         null,

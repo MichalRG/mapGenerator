@@ -29,14 +29,32 @@ type Id = string;
 const tid = (id: string): ToolId => id as unknown as ToolId;
 const pt = (x: number, y: number): Point => ({ x, y });
 
-const DEFAULT: Id[] = ['labels', 'symbols', 'paths'];
+const DEFAULT: Id[] = ['labels', 'symbols', 'paths', 'regions'];
 const PERMUTATIONS: Id[][] = [
-  ['labels', 'symbols', 'paths'],
-  ['labels', 'paths', 'symbols'],
-  ['symbols', 'labels', 'paths'],
-  ['symbols', 'paths', 'labels'],
-  ['paths', 'labels', 'symbols'],
-  ['paths', 'symbols', 'labels'],
+  ['labels', 'symbols', 'paths', 'regions'],
+  ['labels', 'paths', 'symbols', 'regions'],
+  ['symbols', 'labels', 'paths', 'regions'],
+  ['symbols', 'paths', 'labels', 'regions'],
+  ['paths', 'labels', 'symbols', 'regions'],
+  ['paths', 'symbols', 'labels', 'regions'],
+  ['labels', 'symbols', 'regions', 'paths'],
+  ['labels', 'paths', 'regions', 'symbols'],
+  ['labels', 'regions', 'symbols', 'paths'],
+  ['labels', 'regions', 'paths', 'symbols'],
+  ['symbols', 'labels', 'regions', 'paths'],
+  ['symbols', 'paths', 'regions', 'labels'],
+  ['symbols', 'regions', 'labels', 'paths'],
+  ['symbols', 'regions', 'paths', 'labels'],
+  ['paths', 'labels', 'regions', 'symbols'],
+  ['paths', 'symbols', 'regions', 'labels'],
+  ['paths', 'regions', 'labels', 'symbols'],
+  ['paths', 'regions', 'symbols', 'labels'],
+  ['regions', 'labels', 'symbols', 'paths'],
+  ['regions', 'labels', 'paths', 'symbols'],
+  ['regions', 'symbols', 'labels', 'paths'],
+  ['regions', 'symbols', 'paths', 'labels'],
+  ['regions', 'paths', 'labels', 'symbols'],
+  ['regions', 'paths', 'symbols', 'labels'],
 ];
 
 const setStoredOrder = setProjectLayerOrder as unknown as (project: MapProject, order: readonly string[]) => void;
@@ -94,7 +112,7 @@ describe('EditorStore layer order', () => {
   }
 
   describe('the interface and the setter', () => {
-    it('starts with the default order, Labels, Symbols, Paths, and no layerOrder in the settings', () => {
+    it('starts with the default order, Labels, Symbols, Paths, Regions, and no layerOrder in the settings', () => {
       expect([...ord.layerOrder()]).toEqual(DEFAULT);
       expect(hasStoredOrder(store.project)).toBe(false);
       expect(Object.keys(store.project.settings)).toEqual(['name']);
@@ -115,10 +133,10 @@ describe('EditorStore layer order', () => {
       expect(ord.moveLayer('symbols', 'up')).toBe(true);
       expect(emissions).toBe(1);
       expect(seen.length).toBe(1);
-      expect(seen[0].signal).toEqual(['symbols', 'labels', 'paths']);
-      expect(seen[0].stored).toEqual(['symbols', 'labels', 'paths']);
-      expect([...ord.layerOrder()]).toEqual(['symbols', 'labels', 'paths']);
-      expect(storedOrder(store.project)).toEqual(['symbols', 'labels', 'paths']);
+      expect(seen[0].signal).toEqual(['symbols', 'labels', 'paths', 'regions']);
+      expect(seen[0].stored).toEqual(['symbols', 'labels', 'paths', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['symbols', 'labels', 'paths', 'regions']);
+      expect(storedOrder(store.project)).toEqual(['symbols', 'labels', 'paths', 'regions']);
     });
 
     it('moves back to the default: returns true, emits once and deletes settings.layerOrder', () => {
@@ -131,14 +149,14 @@ describe('EditorStore layer order', () => {
       expect(Object.keys(store.project.settings)).toEqual(['name']);
     });
 
-    it('walks through all six orders by single moves, each step matching its own expectation, and returns to the default', () => {
+    it('walks through the six former orders with Regions at the bottom by single moves, each step matching its own expectation, and returns to the default', () => {
       const steps: Array<[Id, 'up' | 'down', Id[]]> = [
-        ['symbols', 'up', ['symbols', 'labels', 'paths']],
-        ['labels', 'down', ['symbols', 'paths', 'labels']],
-        ['paths', 'up', ['paths', 'symbols', 'labels']],
-        ['symbols', 'down', ['paths', 'labels', 'symbols']],
-        ['labels', 'up', ['labels', 'paths', 'symbols']],
-        ['paths', 'down', ['labels', 'symbols', 'paths']],
+        ['symbols', 'up', ['symbols', 'labels', 'paths', 'regions']],
+        ['labels', 'down', ['symbols', 'paths', 'labels', 'regions']],
+        ['paths', 'up', ['paths', 'symbols', 'labels', 'regions']],
+        ['symbols', 'down', ['paths', 'labels', 'symbols', 'regions']],
+        ['labels', 'up', ['labels', 'paths', 'symbols', 'regions']],
+        ['paths', 'down', ['labels', 'symbols', 'paths', 'regions']],
       ];
       const visited = new Set<string>([DEFAULT.join()]);
       let count = 0;
@@ -151,14 +169,14 @@ describe('EditorStore layer order', () => {
         visited.add(expected.join());
         expect(emissions).toBe(count);
       }
-      expect(visited.size).toBe(PERMUTATIONS.length);
+      expect(visited.size).toBe(6);
     });
 
     it('keeps the signal value separate from the stored array', () => {
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       const signalValue: unknown = ord.layerOrder();
       expect(signalValue).not.toBe(storedOrder(store.project));
-      expect(storedOrder(store.project)).toEqual(['labels', 'paths', 'symbols']);
+      expect(storedOrder(store.project)).toEqual(['labels', 'paths', 'symbols', 'regions']);
     });
   });
 
@@ -201,7 +219,7 @@ describe('EditorStore layer order', () => {
         expect([...ord.layerOrder()], order.join()).toEqual(order);
         const before = emissions;
         expect(ord.moveLayer(order[0], 'up'), `${order.join()} top up`).toBe(false);
-        expect(ord.moveLayer(order[2], 'down'), `${order.join()} bottom down`).toBe(false);
+        expect(ord.moveLayer(order[order.length - 1], 'down'), `${order.join()} bottom down`).toBe(false);
         expect([...ord.layerOrder()], order.join()).toEqual(order);
         expect(emissions, order.join()).toBe(before);
         // Anchor: the opposite directions at the same ends do move.
@@ -215,7 +233,7 @@ describe('EditorStore layer order', () => {
     it('adds no history entry: canUndo and canRedo keep their values', () => {
       expect(store.canUndo()).toBe(false);
       expect(ord.moveLayer('labels', 'down')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['symbols', 'labels', 'paths']);
+      expect([...ord.layerOrder()]).toEqual(['symbols', 'labels', 'paths', 'regions']);
       expect(store.canUndo()).toBe(false);
       expect(store.canRedo()).toBe(false);
 
@@ -230,15 +248,15 @@ describe('EditorStore layer order', () => {
       placeSymbolAt(100, 100);
       expect(store.project.symbols.length).toBe(1);
       expect(ord.moveLayer('paths', 'up')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'symbols']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'symbols', 'regions']);
       store.undo();
       expect(store.project.symbols.length).toBe(0);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'symbols']);
-      expect(storedOrder(store.project)).toEqual(['labels', 'paths', 'symbols']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'symbols', 'regions']);
+      expect(storedOrder(store.project)).toEqual(['labels', 'paths', 'symbols', 'regions']);
       expect(store.canUndo()).toBe(false);
       store.redo();
       expect(store.project.symbols.length).toBe(1);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'symbols']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'symbols', 'regions']);
       expect(emissions).toBe(1);
     });
   });
@@ -252,7 +270,7 @@ describe('EditorStore layer order', () => {
       const tool = store.activeToolId();
       const otherSettings = JSON.stringify({ ...store.project.settings, layerOrder: undefined });
       expect(ord.moveLayer('labels', 'down')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['symbols', 'labels', 'paths']);
+      expect([...ord.layerOrder()]).toEqual(['symbols', 'labels', 'paths', 'regions']);
       expect(store.activeToolId()).toBe(tool);
       expect(store.statusText()).toBe(status);
       expect(JSON.stringify({ ...store.project.settings, layerOrder: undefined })).toBe(otherSettings);
@@ -335,10 +353,10 @@ describe('EditorStore layer order', () => {
 
   describe('hidden and locked states move with their layer', () => {
     it('keeps each item layer hidden and locked while it moves, and every other layer unchanged', () => {
-      for (const layer of ['labels', 'symbols', 'paths']) {
+      for (const layer of ['labels', 'symbols', 'paths', 'regions']) {
         const fresh = createMapProject({ width: 256, height: 256 });
         store.loadProject(fresh);
-        const id = layer as MapLayer;
+        const id = layer as unknown as MapLayer;
         expect(vis.setLayerVisible(id, false)).toBe(true);
         expect(locks.setLayerLocked(id, true)).toBe(true);
         const direction = layer === 'labels' ? 'down' : 'up';
@@ -360,7 +378,7 @@ describe('EditorStore layer order', () => {
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       expect(ord.moveLayer('symbols', 'up')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['paths', 'symbols', 'labels']);
+      expect([...ord.layerOrder()]).toEqual(['paths', 'symbols', 'labels', 'regions']);
       expect([...vis.hiddenLayers()]).toEqual(['labels', 'paths']);
       expect(projectHiddenLayers(store.project)).toEqual(['labels', 'paths']);
       expect([...locks.lockedLayers()]).toEqual(['symbols', 'paths']);
@@ -372,7 +390,7 @@ describe('EditorStore layer order', () => {
     it('gives the default order on New, silently, with projectReplaced emitting once', () => {
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       expect(ord.moveLayer('paths', 'up')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['paths', 'labels', 'symbols']);
+      expect([...ord.layerOrder()]).toEqual(['paths', 'labels', 'symbols', 'regions']);
       const before = emissions;
       const replaced: Id[][] = [];
       subscriptions.push(store.projectReplaced.subscribe(() => replaced.push([...ord.layerOrder()])));
@@ -391,8 +409,8 @@ describe('EditorStore layer order', () => {
       const replaced: Id[][] = [];
       subscriptions.push(store.projectReplaced.subscribe(() => replaced.push([...ord.layerOrder()])));
       store.loadProject(result.project);
-      expect([...ord.layerOrder()]).toEqual(['symbols', 'paths', 'labels']);
-      expect(replaced).toEqual([['symbols', 'paths', 'labels']]);
+      expect([...ord.layerOrder()]).toEqual(['symbols', 'paths', 'labels', 'regions']);
+      expect(replaced).toEqual([['symbols', 'paths', 'labels', 'regions']]);
       expect(emissions).toBe(0);
     });
 
@@ -408,11 +426,11 @@ describe('EditorStore layer order', () => {
       setStoredOrder(next, ['paths', 'symbols', 'labels']);
       store.loadProject(next);
       expect(ord.moveLayer('symbols', 'up')).toBe(true);
-      expect(storedOrder(next)).toEqual(['symbols', 'paths', 'labels']);
+      expect(storedOrder(next)).toEqual(['symbols', 'paths', 'labels', 'regions']);
       expect(hasStoredOrder(old)).toBe(false);
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       expect(ord.moveLayer('paths', 'up')).toBe(false);
-      expect([...ord.layerOrder()]).toEqual(['paths', 'symbols', 'labels']);
+      expect([...ord.layerOrder()]).toEqual(['paths', 'symbols', 'labels', 'regions']);
       expect(hasStoredOrder(old)).toBe(false);
     });
   });
@@ -438,7 +456,7 @@ describe('EditorStore layer order', () => {
       expect(store.project.labels.length).toBe(2);
     }
 
-    it('selects only a symbol with Select symbol, a path with Select path and a label with Select label, in all six orders', () => {
+    it('selects only a symbol with Select symbol, a path with Select path and a label with Select label, in all 24 orders', () => {
       for (const order of PERMUTATIONS) {
         overlapping(order);
         store.selectTool(tid('select-symbol'));
@@ -461,7 +479,7 @@ describe('EditorStore layer order', () => {
       }
     });
 
-    it('erases only a symbol with Erase symbol, a path with Erase path and a label with Erase label, in all six orders', () => {
+    it('erases only a symbol with Erase symbol, a path with Erase path and a label with Erase label, in all 24 orders', () => {
       for (const order of PERMUTATIONS) {
         overlapping(order);
         store.selectTool(tid('erase-symbol'));
@@ -481,7 +499,7 @@ describe('EditorStore layer order', () => {
       }
     });
 
-    it('deletes the selected symbol, path or label of the active Select tool only, in all six orders', () => {
+    it('deletes the selected symbol, path or label of the active Select tool only, in all 24 orders', () => {
       for (const order of PERMUTATIONS) {
         overlapping(order);
         store.selectTool(tid('select-symbol'));

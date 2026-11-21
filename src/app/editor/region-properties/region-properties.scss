@@ -1,0 +1,35 @@
+@use '../properties-fields' as fields;
+
+@include fields.field-layout;
+@include fields.field-controls;
+
+:host {
+  display: block;
+}
+
+.colors {
+  margin: 0 0 1rem;
+  padding: 0.5rem;
+  border: 1px solid #646464;
+
+  input {
+    appearance: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0.2rem;
+    border: 2px solid #b8b8b8;
+    border-radius: 50%;
+    background: var(--swatch);
+    cursor: pointer;
+
+    &:checked {
+      outline: 2px solid #ffd34d;
+      outline-offset: 2px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid white;
+      outline-offset: 2px;
+    }
+  }
+}

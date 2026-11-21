@@ -180,6 +180,14 @@
   @if (labelToolActive()) {
     <app-label-properties />
   }
+  @if (store.activeToolId() === 'select-region' && store.selectedRegion() !== null) {
+    @defer (on immediate) {
+      <app-region-properties />
+    }
+  }
+  @if (store.activeToolId() === 'draw-region' && store.regionMessage()) {
+    <p role="status">{{ store.regionMessage() }}</p>
+  }
   @if (store.selectedItemNotes() !== null) {
     @defer (on immediate) {
       <app-item-notes />

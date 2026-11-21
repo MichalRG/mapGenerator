@@ -4,6 +4,7 @@ import { copyPlacedLabel, type PlacedLabel } from './labels';
 import { setProjectDescription, type CellRect, type MapProject } from './map-project';
 import type { PlaceNotes } from './place-notes';
 import type { PlacedPath } from './paths';
+import { copyPlacedRegion, type PlacedRegion } from './regions';
 import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
 
 /**
@@ -22,8 +23,11 @@ export type HistoryEntry =
   | { type: 'label-add'; index: number; label: PlacedLabel }
   | { type: 'label-delete'; index: number; label: PlacedLabel }
   | { type: 'label-edit'; index: number; before: PlacedLabel; after: PlacedLabel }
+  | { type: 'region-add'; index: number; region: PlacedRegion }
+  | { type: 'region-delete'; index: number; region: PlacedRegion }
+  | { type: 'region-edit'; index: number; before: PlacedRegion; after: PlacedRegion }
   | { type: 'details-edit'; field: 'title' | 'description'; before: string; after: string }
-  | { type: 'note-edit'; target: 'symbol' | 'label'; index: number; field: keyof PlaceNotes; before: string; after: string }
+  | { type: 'note-edit'; target: 'symbol' | 'label' | 'region'; index: number; field: keyof PlaceNotes; before: string; after: string }
   | GenerateHistoryEntry;
 
 /**
@@ -36,6 +40,7 @@ export interface GenerateRemovedItems {
   removedSymbols?: PlacedSymbol[];
   removedPaths?: PlacedPath[];
   removedLabels?: PlacedLabel[];
+  removedRegions?: PlacedRegion[];
 }
 
 /**
@@ -62,6 +67,7 @@ export interface GenerateHistoryEffect {
   symbols: boolean;
   paths?: boolean;
   labels?: boolean;
+  regions?: boolean;
 }
 
 /** Packs each cell as (terrain << 3) | biome into a fresh array. */
@@ -79,6 +85,7 @@ export type HistoryEffect =
   | { type: 'symbols' }
   | { type: 'paths' }
   | { type: 'labels' }
+  | { type: 'regions' }
   | { type: 'details' }
   | { type: 'notes' }
   | GenerateHistoryEffect
@@ -96,6 +103,11 @@ function copyPath(p: PlacedPath): PlacedPath {
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
 function copyEntry(entry: HistoryEntry): HistoryEntry {
   switch (entry.type) {
+    case 'region-add':
+    case 'region-delete':
+      return { ...entry, region: copyPlacedRegion(entry.region) };
+    case 'region-edit':
+      return { ...entry, before: copyPlacedRegion(entry.before), after: copyPlacedRegion(entry.after) };
     case 'details-edit':
     case 'note-edit':
       return { ...entry };
@@ -142,6 +154,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       if (entry.removedSymbols) copy.removedSymbols = entry.removedSymbols.map(copySymbol);
       if (entry.removedPaths) copy.removedPaths = entry.removedPaths.map(copyPath);
       if (entry.removedLabels) copy.removedLabels = entry.removedLabels.map(copyPlacedLabel);
+      if (entry.removedRegions) copy.removedRegions = entry.removedRegions.map(copyPlacedRegion);
       return copy;
     }
   }
@@ -155,11 +168,22 @@ function insertCopies<T>(target: T[], index: number, items: readonly T[], copy: 
 }
 
 function hasRemovalFields(entry: GenerateHistoryEntry): boolean {
-  return entry.removedSymbols !== undefined || entry.removedPaths !== undefined || entry.removedLabels !== undefined;
+  return entry.removedSymbols !== undefined || entry.removedPaths !== undefined || entry.removedLabels !== undefined || entry.removedRegions !== undefined;
 }
 
 function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 'redo'): HistoryEffect {
   switch (entry.type) {
+    case 'region-add':
+      if (direction === 'undo') project.regions.splice(entry.index, 1);
+      else project.regions.splice(entry.index, 0, copyPlacedRegion(entry.region));
+      return { type: 'regions' };
+    case 'region-delete':
+      if (direction === 'undo') project.regions.splice(entry.index, 0, copyPlacedRegion(entry.region));
+      else project.regions.splice(entry.index, 1);
+      return { type: 'regions' };
+    case 'region-edit':
+      if (entry.index < project.regions.length) project.regions[entry.index] = copyPlacedRegion(direction === 'undo' ? entry.before : entry.after);
+      return { type: 'regions' };
     case 'details-edit': {
       const text = direction === 'undo' ? entry.before : entry.after;
       if (entry.field === 'title') project.settings.name = text;
@@ -167,7 +191,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       return { type: 'details' };
     }
     case 'note-edit': {
-      const item = entry.target === 'symbol' ? project.symbols[entry.index] : project.labels[entry.index];
+      const item = entry.target === 'symbol' ? project.symbols[entry.index] : entry.target === 'label' ? project.labels[entry.index] : project.regions[entry.index];
       const text = direction === 'undo' ? entry.before : entry.after;
       if (item) {
         if (text === '') delete item[entry.field];
@@ -229,16 +253,19 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       const removedSymbols = entry.removedSymbols ?? [];
       const removedPaths = entry.removedPaths ?? [];
       const removedLabels = entry.removedLabels ?? [];
+      const removedRegions = entry.removedRegions ?? [];
       if (direction === 'undo') {
         // Remove the decorations first, then put the removed items back in front, as fresh copies.
         if (entry.symbols.length > 0) project.symbols.splice(entry.insertIndex, entry.symbols.length);
         if (removedSymbols.length > 0) insertCopies(project.symbols, 0, removedSymbols, copySymbol);
         if (removedPaths.length > 0) insertCopies(project.paths, 0, removedPaths, copyPath);
         if (removedLabels.length > 0) insertCopies(project.labels, 0, removedLabels, copyPlacedLabel);
+        if (removedRegions.length > 0) insertCopies(project.regions, 0, removedRegions, copyPlacedRegion);
       } else {
         if (removedSymbols.length > 0) project.symbols.splice(0, removedSymbols.length);
         if (removedPaths.length > 0) project.paths.splice(0, removedPaths.length);
         if (removedLabels.length > 0) project.labels.splice(0, removedLabels.length);
+        if (removedRegions.length > 0) project.regions.splice(0, removedRegions.length);
       }
       if (packed.length === project.terrain.length && packed.length === project.biome.length) {
         for (let i = 0; i < packed.length; i++) {
@@ -258,6 +285,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       if (hasRemovalFields(entry)) {
         effect.paths = removedPaths.length > 0;
         effect.labels = removedLabels.length > 0;
+        if (entry.removedRegions) effect.regions = removedRegions.length > 0;
       }
       return effect;
     }
@@ -315,6 +343,10 @@ function labelBytes(l: PlacedLabel): number {
   return LABEL_BYTES + notesBytes(l) + CHAR_BYTES * (typeof l.text === 'string' ? l.text.length : 0);
 }
 
+function regionBytes(region: PlacedRegion): number {
+  return 64 + 16 * region.points.length + notesBytes(region);
+}
+
 function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number): number {
   let total = 0;
   if (items) for (const item of items) total += cost(item);
@@ -331,6 +363,13 @@ function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number)
 export function historyEntryBytes(entry: HistoryEntry): number {
   let total = ENTRY_BYTES;
   switch (entry.type) {
+    case 'region-add':
+    case 'region-delete':
+      total += regionBytes(entry.region);
+      break;
+    case 'region-edit':
+      total += regionBytes(entry.before) + regionBytes(entry.after);
+      break;
     case 'details-edit':
     case 'note-edit':
       total += CHAR_BYTES * (entry.before.length + entry.after.length);
@@ -373,7 +412,8 @@ export function historyEntryBytes(entry: HistoryEntry): number {
         sumBytes(entry.symbols, symbolBytes) +
         sumBytes(entry.removedSymbols, symbolBytes) +
         sumBytes(entry.removedPaths, pathBytes) +
-        sumBytes(entry.removedLabels, labelBytes);
+        sumBytes(entry.removedLabels, labelBytes) +
+        sumBytes(entry.removedRegions, regionBytes);
       break;
   }
   return Number.isFinite(total) && total > 0 ? Math.floor(total) : 0;

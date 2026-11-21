@@ -244,7 +244,6 @@ describe('M1 toolbar and Properties activation', () => {
     details.setMapTitle('Current realm');
     const before = serializeProject(store.project);
     const fileObject = JSON.parse(before) as { version: number; settings: Record<string, unknown> };
-    fileObject.version = 2;
     fileObject.settings['description'] = 12;
     const text = JSON.stringify(fileObject);
     const file = new Blob([text]);

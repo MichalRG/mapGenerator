@@ -24,8 +24,8 @@ interface CatalogShape {
   label: string;
 }
 
-const LABELS: string[] = ['Labels', 'Symbols', 'Paths', 'Land', 'Water'];
-const TOOL_GROUPS = ['View', 'Terrain', 'Biomes', 'Symbols', 'Paths', 'Labels'];
+const LABELS: string[] = ['Labels', 'Symbols', 'Paths', 'Regions', 'Land', 'Water'];
+const TOOL_GROUPS = ['View', 'Terrain', 'Biomes', 'Symbols', 'Paths', 'Regions', 'Labels'];
 
 describe('LayerList lock toggles (mounted alone)', () => {
   let fixture: ComponentFixture<LayerList>;
@@ -92,11 +92,11 @@ describe('LayerList lock toggles (mounted alone)', () => {
   }
 
   describe('the toggles and their rows', () => {
-    it('has five lock toggles, one native button per row in the order Labels, Symbols, Paths, Land, Water', () => {
+    it('has six lock toggles, one native button per row in the order Labels, Symbols, Paths, Regions, Land, Water', () => {
       const toggles = lockToggles();
-      expect(toggles.length).toBe(5);
+      expect(toggles.length).toBe(6);
       const rows = toggles.map((t) => rowOf(t));
-      expect(new Set(rows).size).toBe(5);
+      expect(new Set(rows).size).toBe(6);
       const names = rows.map((row) => {
         const text = row.textContent ?? '';
         const present = LABELS.filter((label) => text.includes(label));
@@ -155,7 +155,7 @@ describe('LayerList lock toggles (mounted alone)', () => {
       expect(lockFor('symbols').getAttribute('title')).toBe('Lock Symbols');
     });
 
-    it('locks each of the five layers independently of the others', async () => {
+    it('locks each of the six layers independently of the others', async () => {
       for (const layer of MAP_LAYERS) {
         lockFor(layer).click();
         await settle(fixture);
@@ -208,7 +208,7 @@ describe('LayerList lock toggles (mounted alone)', () => {
   describe('no interference with the tool and menu guards', () => {
     it('gives the lock toggles no aria-pressed, no radio, checkbox or switch role and no checkbox', () => {
       const toggles = lockToggles();
-      expect(toggles.length).toBe(5);
+      expect(toggles.length).toBe(6);
       for (const t of toggles) {
         expect(t.hasAttribute('aria-pressed'), labelOf(t)).toBe(false);
         expect(['radio', 'checkbox', 'switch']).not.toContain(t.getAttribute('role'));
@@ -229,12 +229,12 @@ describe('LayerList lock toggles (mounted alone)', () => {
       check('unlocked');
       for (const layer of MAP_LAYERS) lockFor(layer).click();
       await settle(fixture);
-      expect([...locks.lockedLayers()].length).toBe(5);
+      expect([...locks.lockedLayers()].length).toBe(6);
       check('locked');
     });
 
     it('uses no group landmark named after a tool group and adds no group at all', () => {
-      expect(lockToggles().length).toBe(5);
+      expect(lockToggles().length).toBe(6);
       for (const group of Array.from(list().querySelectorAll('[role="group"]'))) {
         expect(TOOL_GROUPS).not.toContain(group.getAttribute('aria-label'));
       }

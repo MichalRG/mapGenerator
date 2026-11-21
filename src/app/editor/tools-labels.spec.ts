@@ -1,4 +1,4 @@
-import { ALL_TOOLS, DEFAULT_TOOL_ID, LABEL_TOOLS, PATH_TOOLS, SYMBOL_TOOLS, TOOLS } from './tools';
+import { ALL_TOOLS, DEFAULT_TOOL_ID, LABEL_TOOLS, PATH_TOOLS, REGION_TOOLS, SYMBOL_TOOLS, TOOLS } from './tools';
 
 /** Group values are compared through string casts, so this file never depends on the widened union. */
 const groupOf = (t: { group: unknown }): string => t.group as string;
@@ -12,9 +12,9 @@ describe('LABEL_TOOLS', () => {
     ]);
   });
 
-  it('appends LABEL_TOOLS after TOOLS, SYMBOL_TOOLS and PATH_TOOLS in ALL_TOOLS', () => {
-    expect(ALL_TOOLS).toEqual([...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...LABEL_TOOLS]);
-    expect(ALL_TOOLS.length).toBe(TOOLS.length + SYMBOL_TOOLS.length + PATH_TOOLS.length + 3);
+  it('appends LABEL_TOOLS after TOOLS, SYMBOL_TOOLS, PATH_TOOLS and REGION_TOOLS in ALL_TOOLS', () => {
+    expect(ALL_TOOLS).toEqual([...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS]);
+    expect(ALL_TOOLS.length).toBe(TOOLS.length + SYMBOL_TOOLS.length + PATH_TOOLS.length + REGION_TOOLS.length + 3);
   });
 
   it('keeps ids and labels unique across ALL_TOOLS including the label tools', () => {

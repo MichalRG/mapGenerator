@@ -1,0 +1,27 @@
+@if (store.selectedRegion(); as region) {
+  <div class="field">
+    <label for="region-kind">Kind</label>
+    <select id="region-kind" [value]="region.kind" (change)="onKind($event)">
+      @for (kind of kinds; track kind.id) {
+        <option [value]="kind.id" [selected]="region.kind === kind.id">{{ kind.label }}</option>
+      }
+    </select>
+  </div>
+  <fieldset class="colors">
+    <legend>Colour</legend>
+    @for (color of colors; track color.id) {
+      <input type="radio" name="region-color" [value]="color.id"
+        [attr.aria-label]="color.label" [title]="color.label"
+        [checked]="region.color === color.id" [style.--swatch]="swatch(color.fill)"
+        (change)="onColor($event)" />
+    }
+  </fieldset>
+  <div class="field">
+    <label for="region-border">Border style</label>
+    <select id="region-border" [value]="region.borderStyle" (change)="onBorder($event)">
+      @for (border of borders; track border) {
+        <option [value]="border" [selected]="region.borderStyle === border">{{ border === 'solid' ? 'Solid' : 'Dashed' }}</option>
+      }
+    </select>
+  </div>
+}

@@ -82,10 +82,10 @@ describe('Layers list in the editor', () => {
       // The list precedes the Tools strip in DOM order, so it is above it in the left column and before it in tab order.
       expect(Boolean(list.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
       expect(list.closest('app-toolbar')).toBeTruthy();
-      // The five eye toggles (P1 LAYERS L2 adds lock toggles, which layer-list-locks.spec.ts covers).
+      // The six eye toggles (P1 LAYERS L2 adds lock toggles, which layer-list-locks.spec.ts covers).
       expect(
         all<HTMLButtonElement>('button', list).filter((b) => /^(Hide|Show) /.test(b.getAttribute('aria-label') ?? '')).length,
-      ).toBe(5);
+      ).toBe(6);
     });
 
     it('leaves the Menu bar, Tools and Properties landmarks single', () => {

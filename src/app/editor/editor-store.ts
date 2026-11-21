@@ -93,6 +93,12 @@ import { createMapProject, projectDescription, setProjectDescription, type CellR
 import { itemNotes, normalizeNoteName, normalizeNoteDescription, type PlaceNotes } from '../map/place-notes';
 import { MAX_PROJECT_NAME_LENGTH } from '../map/project-file';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
+import { hitTestRegion } from '../map/region-geometry';
+import {
+  copyPlacedRegion, defaultRegionBorder, DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND,
+  isRegionKind, isRegionColor, isRegionBorderStyle, MAX_REGIONS, MAX_REGION_POINTS, MIN_REGION_POINTS,
+  type PlacedRegion,
+} from '../map/regions';
 import {
   DEFAULT_PATH_KIND,
   DEFAULT_PATH_WIDTH,
@@ -592,13 +598,39 @@ export interface ItemNotes {
   setSelectedItemDescription(input: unknown): void;
 }
 
+export interface RegionEditing {
+  readonly draftRegion: Signal<readonly Point[] | null>;
+  readonly selectedRegionIndex: Signal<number>;
+  readonly selectedRegion: Signal<PlacedRegion | null>;
+  readonly regionDragPreview: Signal<PlacedRegion | null>;
+  readonly regionsChanged: Observable<void>;
+  readonly regionMessage: Signal<string>;
+  addRegionPoint(point: Point): void;
+  finishRegion(): boolean;
+  cancelRegion(): boolean;
+  selectRegionAt(point: Point): void;
+  dragRegionPoint(point: Point): void;
+  endRegionDrag(): void;
+  deleteSelectedRegion(): boolean;
+  setRegionKind(input: unknown): boolean;
+  setRegionColor(input: unknown): boolean;
+  setRegionBorderStyle(input: unknown): boolean;
+}
+
+interface RegionDrag {
+  index: number;
+  pointIndex: number;
+  start: Point;
+  before: PlacedRegion;
+}
+
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
     LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
-    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes
+    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -655,7 +687,12 @@ export class EditorStore
     if (text !== null) this.applyNoteEdit('description', text);
   }
 
-  private selectedNoteTarget(): { target: 'symbol' | 'label'; index: number; item: PlaceNotes } | null {
+  private selectedNoteTarget(): { target: 'symbol' | 'label' | 'region'; index: number; item: PlaceNotes } | null {
+    if (this.activeToolId() === 'select-region' && this.regionEditable()) {
+      const index = this.selectedRegionIndex();
+      const item = this.project.regions[index];
+      if (item) return { target: 'region', index, item };
+    }
     if (this.activeToolId() === 'select-symbol' && !this.isLayerLocked('symbols')) {
       const index = this.selectedSymbolIndex();
       const item = this.project.symbols[index];
@@ -680,12 +717,15 @@ export class EditorStore
   }
 
   private applyNoteEdit(field: keyof PlaceNotes, after: string): void {
-    const selected = this.selectedNoteTarget();
+    let selected = this.selectedNoteTarget();
     if (!selected) return;
     const before = selected.item[field] ?? '';
     if (before === after) return;
     if (selected.target === 'symbol') this.endSymbolDrag();
-    else this.endLabelDrag();
+    else if (selected.target === 'label') this.endLabelDrag();
+    else this.endRegionDrag();
+    selected = this.selectedNoteTarget();
+    if (!selected) return;
     if (after === '') delete selected.item[field];
     else selected.item[field] = after;
     this.pushHistory({ type: 'note-edit', target: selected.target, index: selected.index, field, before, after });
@@ -776,6 +816,10 @@ export class EditorStore
       } else if (layer === 'labels') {
         this.endLabelDrag();
         this.setLabelSelection(-1);
+      } else if (layer === 'regions') {
+        this.cancelRegion();
+        this.endRegionDrag();
+        this.setRegionSelection(-1);
       }
     }
     setProjectLayerHidden(this.project, layer, !visible);
@@ -810,6 +854,10 @@ export class EditorStore
       } else if (layer === 'labels') {
         this.endLabelDrag();
         this.setLabelSelection(-1);
+      } else if (layer === 'regions') {
+        this.finishRegion();
+        this.endRegionDrag();
+        this.setRegionSelection(-1);
       } else {
         this.endStroke();
       }
@@ -1029,6 +1077,7 @@ export class EditorStore
     const tool = this.activeTool();
     const size = this.brushRadius();
     if (tool.group === 'view') return tool.label;
+    if (tool.group === 'region') return tool.label;
     if (tool.group === 'symbol') {
       if (tool.id !== 'place-symbol') return tool.label;
       const iconId = this.activeIconId();
@@ -1057,12 +1106,176 @@ export class EditorStore
     this.endSymbolDrag();
     this.endPathDrag();
     this.endLabelDrag();
+    this.endRegionDrag();
+    if (tool.id !== 'draw-region' && this.draftRegion()) this.finishRegion();
     if (tool.id !== 'draw-path' && this.draftPath()) this.finishPath();
     this.activeToolIdState.set(tool.id);
     this.labelMessageState.set('');
+    this.regionMessageState.set('');
     if (tool.id !== 'select-symbol') this.setSelection(-1);
     if (tool.id !== 'select-path') this.setPathSelection(-1);
     if (tool.id !== 'select-label') this.setLabelSelection(-1);
+    if (tool.id !== 'select-region') this.setRegionSelection(-1);
+  }
+
+  private readonly draftRegionState = signal<readonly Point[] | null>(null);
+  readonly draftRegion = this.draftRegionState.asReadonly();
+  private readonly selectedRegionIndexState = signal(-1);
+  readonly selectedRegionIndex = this.selectedRegionIndexState.asReadonly();
+  private readonly regionsRevision = signal(0);
+  readonly selectedRegion = computed(() => {
+    this.regionsRevision();
+    return this.project.regions[this.selectedRegionIndex()] ?? null;
+  });
+  private readonly regionDragPreviewState = signal<PlacedRegion | null>(null);
+  readonly regionDragPreview = this.regionDragPreviewState.asReadonly();
+  private regionDrag: RegionDrag | null = null;
+  private readonly regionsSubject = new Subject<void>();
+  readonly regionsChanged = this.regionsSubject.asObservable();
+  private readonly regionMessageState = signal('');
+  readonly regionMessage = this.regionMessageState.asReadonly();
+
+  addRegionPoint(point: Point): void {
+    if (this.activeToolId() !== 'draw-region' || !this.regionEditable() ||
+        !isFinitePoint(point) || !isInsideMap(this.project, point)) return;
+    const draft = this.draftRegion();
+    if (!draft) {
+      if (this.project.regions.length >= MAX_REGIONS) {
+        this.regionMessageState.set(`Region not drawn: the map already has ${MAX_REGIONS} regions.`);
+        return;
+      }
+      this.regionMessageState.set('');
+      this.draftRegionState.set([{ ...point }]);
+      this.emitRegions();
+      return;
+    }
+    if (hitTestHandle([draft[0]], point, this.viewScale()) >= 0) {
+      if (draft.length >= MIN_REGION_POINTS) this.finishRegion();
+      return;
+    }
+    if (draft.length >= MAX_REGION_POINTS ||
+        Math.hypot(point.x - draft[draft.length - 1].x, point.y - draft[draft.length - 1].y) <= PATH_MIN_POINT_SPACING_PX / this.viewScale()) return;
+    this.draftRegionState.set([...draft, { ...point }]);
+    this.emitRegions();
+  }
+
+  finishRegion(): boolean {
+    const draft = this.draftRegion();
+    if (!draft) return false;
+    this.draftRegionState.set(null);
+    if (draft.length >= MIN_REGION_POINTS && this.regionEditable() && this.project.regions.length < MAX_REGIONS) {
+      const region: PlacedRegion = {
+        kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR,
+        borderStyle: defaultRegionBorder(DEFAULT_REGION_KIND), points: copyPoints(draft),
+      };
+      this.project.regions.push(region);
+      this.pushHistory({ type: 'region-add', index: this.project.regions.length - 1, region });
+      this.syncHistory();
+    }
+    this.emitRegions();
+    return true;
+  }
+
+  cancelRegion(): boolean {
+    if (!this.draftRegion()) return false;
+    this.draftRegionState.set(null);
+    this.emitRegions();
+    return true;
+  }
+
+  selectRegionAt(point: Point): void {
+    if (this.activeToolId() !== 'select-region' || !this.regionEditable() || !isFinitePoint(point)) return;
+    this.endRegionDrag();
+    const index = this.selectedRegionIndex();
+    const selected = this.project.regions[index];
+    if (selected) {
+      const pointIndex = hitTestHandle(selected.points, point, this.viewScale());
+      if (pointIndex >= 0) {
+        this.regionDrag = { index, pointIndex, start: { ...point }, before: copyPlacedRegion(selected) };
+        return;
+      }
+    }
+    this.setRegionSelection(hitTestRegion(this.project.regions, point, this.viewScale()));
+  }
+
+  dragRegionPoint(point: Point): void {
+    const drag = this.regionDrag;
+    if (!drag || this.activeToolId() !== 'select-region' || !this.regionEditable() || !isFinitePoint(point)) return;
+    const preview = copyPlacedRegion(drag.before);
+    const origin = drag.before.points[drag.pointIndex];
+    preview.points[drag.pointIndex] = clampToMap(this.project, {
+      x: origin.x + point.x - drag.start.x, y: origin.y + point.y - drag.start.y,
+    });
+    this.regionDragPreviewState.set(preview);
+    this.emitRegions();
+  }
+
+  endRegionDrag(): void {
+    const drag = this.regionDrag, preview = this.regionDragPreview();
+    this.regionDrag = null;
+    this.regionDragPreviewState.set(null);
+    if (!drag || !preview) return;
+    if (this.regionEditable() && this.project.regions[drag.index] && !samePoints(preview.points, drag.before.points)) {
+      this.project.regions[drag.index] = preview;
+      this.pushHistory({ type: 'region-edit', index: drag.index, before: drag.before, after: preview });
+      this.syncHistory();
+    }
+    this.emitRegions();
+  }
+
+  deleteSelectedRegion(): boolean {
+    if (this.activeToolId() !== 'select-region' || !this.regionEditable()) return false;
+    this.endRegionDrag();
+    const index = this.selectedRegionIndex();
+    if (!this.project.regions[index]) return false;
+    const [region] = this.project.regions.splice(index, 1);
+    this.pushHistory({ type: 'region-delete', index, region });
+    this.selectedRegionIndexState.set(-1);
+    this.syncHistory();
+    this.emitRegions();
+    return true;
+  }
+
+  setRegionKind(input: unknown): boolean {
+    return isRegionKind(input) && this.editRegionStyle({ kind: input, borderStyle: defaultRegionBorder(input) });
+  }
+
+  setRegionColor(input: unknown): boolean {
+    return isRegionColor(input) && this.editRegionStyle({ color: input });
+  }
+
+  setRegionBorderStyle(input: unknown): boolean {
+    return isRegionBorderStyle(input) && this.editRegionStyle({ borderStyle: input });
+  }
+
+  private editRegionStyle(style: Partial<Pick<PlacedRegion, 'kind' | 'color' | 'borderStyle'>>): boolean {
+    if (this.activeToolId() !== 'select-region' || !this.regionEditable()) return false;
+    this.endRegionDrag();
+    const index = this.selectedRegionIndex(), before = this.project.regions[index];
+    if (!before || (style.kind !== undefined && style.kind === before.kind)) return false;
+    const after = { ...copyPlacedRegion(before), ...style };
+    if (before.kind === after.kind && before.color === after.color && before.borderStyle === after.borderStyle) return false;
+    this.project.regions[index] = after;
+    this.pushHistory({ type: 'region-edit', index, before, after });
+    this.syncHistory();
+    this.emitRegions();
+    return true;
+  }
+
+  private regionEditable(): boolean {
+    return !this.isLayerHidden('regions') && !this.isLayerLocked('regions');
+  }
+
+  private setRegionSelection(index: number): void {
+    if (this.selectedRegionIndex() === index) return;
+    this.selectedRegionIndexState.set(index);
+    this.emitRegions();
+  }
+
+  private emitRegions(): void {
+    this.regionsRevision.update((v) => v + 1);
+    this.metadataRevision.update((v) => v + 1);
+    this.regionsSubject.next();
   }
 
   /** Add label: appends one label with the current text and style, centred at a point inside the map. */
@@ -1704,6 +1917,9 @@ export class EditorStore
 
   /** Finishes a draft and ends every interaction before one undo or redo step. */
   private prepareHistoryStep(): void {
+    this.finishRegion();
+    this.endRegionDrag();
+    this.setRegionSelection(-1);
     if (this.draftPath()) this.finishPath();
     this.endStroke();
     this.endSymbolDrag();
@@ -1934,11 +2150,13 @@ export class EditorStore
     const oldSymbols = project.symbols.slice();
     const oldPaths = project.paths.slice();
     const oldLabels = project.labels.slice();
+    const oldRegions = project.regions.slice();
     const removed: GenerateRemovedItems = {};
     if (removing) {
       removed.removedSymbols = oldSymbols;
       removed.removedPaths = oldPaths;
       removed.removedLabels = oldLabels;
+      removed.removedRegions = oldRegions;
     }
     try {
       project.terrain.set(checked.terrain);
@@ -1947,6 +2165,7 @@ export class EditorStore
         project.symbols.length = 0;
         project.paths.length = 0;
         project.labels.length = 0;
+        project.regions.length = 0;
       }
       const insertIndex = project.symbols.length;
       for (const s of accepted) project.symbols.push({ kind: s.kind, x: s.x, y: s.y, scale: s.scale });
@@ -1965,6 +2184,7 @@ export class EditorStore
       restoreArray(project.symbols, oldSymbols);
       restoreArray(project.paths, oldPaths);
       restoreArray(project.labels, oldLabels);
+      restoreArray(project.regions, oldRegions);
       throw error;
     }
     this.syncHistory();
@@ -1972,6 +2192,7 @@ export class EditorStore
     if (accepted.length > 0 || (removing && oldSymbols.length > 0)) this.symbolsSubject.next();
     if (removing && oldPaths.length > 0) this.pathsSubject.next();
     if (removing && oldLabels.length > 0) this.labelsSubject.next();
+    if (removing && oldRegions.length > 0) this.emitRegions();
     this.generationMessageState.set(message);
     return 'applied';
   }
@@ -1987,6 +2208,11 @@ export class EditorStore
   }
 
   private replaceProject(project: MapProject): void {
+    this.draftRegionState.set(null);
+    this.regionDrag = null;
+    this.regionDragPreviewState.set(null);
+    this.selectedRegionIndexState.set(-1);
+    this.regionMessageState.set('');
     // Drop an in-progress stroke without pushing it: its recorder is bound to the old project.
     this.recorder = null;
     this.strokeBrush = null;
@@ -2081,11 +2307,15 @@ export class EditorStore
       case 'labels':
         this.labelsSubject.next();
         return;
+      case 'regions':
+        this.emitRegions();
+        return;
       case 'generate':
         this.regionSubject.next(effect.rect);
         if (effect.symbols) this.symbolsSubject.next();
         if (effect.paths) this.pathsSubject.next();
         if (effect.labels) this.labelsSubject.next();
+        if (effect.regions) this.emitRegions();
         return;
     }
   }

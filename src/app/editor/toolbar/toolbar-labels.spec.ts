@@ -10,7 +10,7 @@ import {
   MIN_LABEL_SIZE,
 } from '../../map/labels';
 import { EditorStore } from '../editor-store';
-import { LABEL_TOOLS, PATH_TOOLS, SYMBOL_TOOLS, TOOLS, type ToolId } from '../tools';
+import { LABEL_TOOLS, PATH_TOOLS, REGION_TOOLS, SYMBOL_TOOLS, TOOLS, type ToolId } from '../tools';
 import { Toolbar } from './toolbar';
 
 /**
@@ -153,14 +153,14 @@ describe('Toolbar Labels group and label controls (Toolbar mounted alone)', () =
       expect(text(all('.group-label', group)[0])).toBe('Labels');
     });
 
-    it('puts the Labels group directly after Paths in the group sequence View, Terrain, Biomes, Symbols, Paths, Labels', () => {
+    it('puts the Regions group directly after Paths and before Labels in the group sequence View, Terrain, Biomes, Symbols, Paths, Regions, Labels', () => {
       const labels = all('[role="group"]', toolsStrip()).map((g) => g.getAttribute('aria-label'));
-      expect(labels.slice(0, 6)).toEqual(['View', 'Terrain', 'Biomes', 'Symbols', 'Paths', 'Labels']);
+      expect(labels.slice(0, 7)).toEqual(['View', 'Terrain', 'Biomes', 'Symbols', 'Paths', 'Regions', 'Labels']);
     });
 
-    it('lists the aria-pressed buttons as TOOLS, SYMBOL_TOOLS, PATH_TOOLS and then LABEL_TOOLS, all in the Tools strip', () => {
+    it('lists the aria-pressed buttons as TOOLS, SYMBOL_TOOLS, PATH_TOOLS, REGION_TOOLS and then LABEL_TOOLS, all in the Tools strip', () => {
       const pressed = all<HTMLButtonElement>('button[aria-pressed]');
-      const expected = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...LABEL_TOOLS].map((t) => t.label);
+      const expected = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS].map((t) => t.label);
       expect(pressed.map(text).slice(0, expected.length)).toEqual(expected);
       const strip = toolsStrip();
       for (const b of pressed) expect(strip.contains(b), text(b)).toBe(true);

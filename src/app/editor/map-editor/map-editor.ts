@@ -28,17 +28,18 @@ export class MapEditor {
         if (
           this.store.deleteSelectedSymbol() ||
           this.store.deleteSelectedPath() ||
-          this.store.deleteSelectedLabel()
+          this.store.deleteSelectedLabel() ||
+          this.store.deleteSelectedRegion()
         ) {
           e.preventDefault();
         }
         return;
       }
       if (isPathFinishKey(e)) {
-        if (this.store.finishPath()) e.preventDefault();
+        if (this.store.finishPath() || this.store.finishRegion()) e.preventDefault();
         return;
       }
-      if (isPathCancelKey(e) && this.store.cancelPath()) e.preventDefault();
+      if (isPathCancelKey(e) && (this.store.cancelPath() || this.store.cancelRegion())) e.preventDefault();
       return;
     }
     e.preventDefault();

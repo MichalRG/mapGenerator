@@ -5,7 +5,7 @@ import { ALL_TOOLS, toolLockLayers, type ToolId } from './tools';
  * toolLockLayers (P1 LAYERS L2; the spec the L2 plan named and L3 adds): the layers whose lock can
  * block a tool. The expectation table is keyed by tool id, so a new tool must be added here too.
  */
-const EXPECTED: Record<ToolId, MapLayer[]> = {
+const EXPECTED: Record<ToolId | 'draw-region' | 'select-region', MapLayer[]> = {
   pan: [],
   land: ['land', 'water'],
   water: ['land', 'water'],
@@ -23,6 +23,8 @@ const EXPECTED: Record<ToolId, MapLayer[]> = {
   'draw-path': ['paths'],
   'select-path': ['paths'],
   'erase-path': ['paths'],
+  'draw-region': ['regions' as unknown as MapLayer],
+  'select-region': ['regions' as unknown as MapLayer],
   'add-label': ['labels'],
   'select-label': ['labels'],
   'erase-label': ['labels'],

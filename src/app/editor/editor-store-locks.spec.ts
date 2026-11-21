@@ -437,6 +437,7 @@ describe('EditorStore layer locks', () => {
       if (['grass', 'sand', 'rocks', 'forest', 'snow', 'swamp', 'hills'].includes(toolId)) return ['land'];
       if (toolId.endsWith('symbol')) return ['symbols'];
       if (toolId.endsWith('path')) return ['paths'];
+      if (toolId === 'draw-region' || toolId === 'select-region') return ['regions' as unknown as MapLayer];
       return ['labels'];
     };
 
