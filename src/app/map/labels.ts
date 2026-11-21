@@ -1,4 +1,5 @@
 import { parseNumericInput } from './numeric-input';
+import { itemNotes, type PlaceNotes } from './place-notes';
 import { INK } from './symbol-art';
 
 /**
@@ -13,7 +14,7 @@ export const LABEL_COLORS = ['ink', 'sepia', 'red', 'blue', 'green', 'white'] as
 export type LabelColor = (typeof LABEL_COLORS)[number];
 
 /** A label on the map; (x, y) is the centre of the text in map units (origin top-left). */
-export interface PlacedLabel {
+export interface PlacedLabel extends PlaceNotes {
   text: string;
   x: number;
   y: number;
@@ -184,7 +185,7 @@ export function labelCurve(label: Pick<PlacedLabel, 'curve'>): number {
 
 /**
  * A fresh copy with the ten label fields in their fixed order, plus `curve` as the eleventh key only
- * when the source holds a finite non-zero curve (kept as stored).
+ * when the source holds a finite non-zero curve (kept as stored), then non-empty place notes.
  */
 export function copyPlacedLabel(label: PlacedLabel): PlacedLabel {
   const copy: PlacedLabel = {
@@ -201,7 +202,7 @@ export function copyPlacedLabel(label: PlacedLabel): PlacedLabel {
   };
   const curve: unknown = label.curve;
   if (typeof curve === 'number' && Number.isFinite(curve) && curve !== 0) copy.curve = curve;
-  return copy;
+  return { ...copy, ...itemNotes(label) };
 }
 
 /** The CSS font shorthand for a label: `[italic ][bold ]<size>px <family>`. */

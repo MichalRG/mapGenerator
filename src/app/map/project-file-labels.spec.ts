@@ -547,8 +547,8 @@ describe('parseProjectFile ordering with labels', () => {
     expect(rejected(JSON.stringify(obj))).toBe('labels must be an array');
   });
 
-  it('keeps the file version at 1', () => {
+  it('keeps the file version at 2', () => {
     const file = JSON.parse(serializeProject(baseProject())) as { version: number };
-    expect(file.version).toBe(1);
+    expect(file.version).toBe(2);
   });
 });

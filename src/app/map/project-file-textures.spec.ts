@@ -100,7 +100,7 @@ describe('serializeProject with textures', () => {
     // Set in the opposite order, so the written order cannot come from the insertion order.
     const file = JSON.parse(serializeProject(projectWith({ sea, land } as ProjectTextures))) as Record<string, unknown>;
     expect(Object.keys(file)).toEqual(WITH_TEXTURES_ORDER);
-    expect(file['version']).toBe(1);
+    expect(file['version']).toBe(2);
     const slot = file['textures'] as Record<string, Record<string, unknown>>;
     expect(Object.keys(slot)).toEqual(['land', 'sea']);
     expect(Object.keys(slot['land'])).toEqual(['name', 'data']);

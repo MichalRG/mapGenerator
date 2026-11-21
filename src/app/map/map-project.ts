@@ -16,6 +16,7 @@ export const CELL_SIZE = 4;
 
 export interface MapSettings {
   name: string;
+  description?: string;
   /** The map theme. Absent means Coloured; 'coloured' is never stored (see setProjectTheme in themes.ts). */
   theme?: MapTheme;
   /** The border frame (P1 THEME T3). The key exists only while true (see setProjectBorderFrame in map-decorations.ts). */
@@ -65,6 +66,15 @@ export interface CellRect {
   minRow: number;
   maxCol: number;
   maxRow: number;
+}
+
+export function projectDescription(project: MapProject): string {
+  return project.settings.description ?? '';
+}
+
+export function setProjectDescription(project: MapProject, text: string): void {
+  if (text === '') delete project.settings.description;
+  else project.settings.description = text;
 }
 
 function checkDimension(name: 'width' | 'height', value: unknown): number {

@@ -112,10 +112,10 @@ describe('serializeProject with locked layers', () => {
     expect(serializeProject(withLockCycle)).toBe(serializeProject(hiddenOnly));
   });
 
-  it('keeps the format and version 1 with layers locked', () => {
+  it('keeps the format and version 2 with layers locked', () => {
     const file = fileObject(projectLocking(['labels', 'water']));
-    expect(PROJECT_FILE_VERSION).toBe(1);
-    expect(file['version']).toBe(1);
+    expect(PROJECT_FILE_VERSION).toBe(2);
+    expect(file['version']).toBe(2);
     expect(settingsOf(file)['lockedLayers']).toEqual(['labels', 'water']);
   });
 });

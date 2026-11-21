@@ -237,9 +237,9 @@ describe('project file round trip of label curves', () => {
     expect(serializeProject(accepted(text))).toBe(text);
   });
 
-  it('keeps the file version 1', () => {
+  it('keeps the file version 2', () => {
     const file = JSON.parse(serializeProject(projectWithCurve(75))) as { version: number };
-    expect(file.version).toBe(1);
+    expect(file.version).toBe(2);
   });
 
   it('opens files from earlier slices, with ten or nine label keys, as straight labels', () => {

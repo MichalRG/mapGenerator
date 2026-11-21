@@ -406,7 +406,7 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
     });
 
     it('shows one alert and changes nothing for an unsupported version', async () => {
-      const wrong = JSON.stringify({ ...JSON.parse(projectText()), version: 2 });
+      const wrong = JSON.stringify({ ...JSON.parse(projectText()), version: 3 });
       await openRejected(fileWithText(wrong).file);
     });
 

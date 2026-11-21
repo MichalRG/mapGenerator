@@ -30,7 +30,8 @@ import {
 import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type MapLayer } from './layers';
 import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, projectLayerOrder, type ItemLayer } from './layer-order';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
-import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, type MapProject, type MapSettings } from './map-project';
+import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, type MapProject, type MapSettings } from './map-project';
+import { itemNotes, isNoteName, isNoteDescription, MAX_NOTE_NAME_LENGTH, MAX_NOTE_DESCRIPTION_LENGTH, type PlaceNotes } from './place-notes';
 import {
   MAX_PATHS,
   MAX_PATH_POINTS,
@@ -68,7 +69,7 @@ import { MAP_THEMES, isMapTheme, projectTheme, type MapTheme } from './themes';
  */
 
 export const PROJECT_FILE_FORMAT = 'fantasy-map-generator/project';
-export const PROJECT_FILE_VERSION = 1;
+export const PROJECT_FILE_VERSION = 2;
 export const MAX_PROJECT_FILE_BYTES = 16 * 1024 * 1024;
 /** Reason given for a file over MAX_PROJECT_FILE_BYTES; derived from the limit so the two cannot drift. */
 export const PROJECT_FILE_TOO_LARGE_REASON = `the file is larger than ${MAX_PROJECT_FILE_BYTES / (1024 * 1024)} MiB`;
@@ -127,6 +128,9 @@ const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
 /** The allow-listed keys of the settings object. */
 const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
+const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
+const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
+const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -135,6 +139,8 @@ const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFram
 function serializeSettings(project: MapProject): MapSettings {
   const theme = projectTheme(project);
   const settings: MapSettings = theme === 'coloured' ? { name: project.settings.name } : { name: project.settings.name, theme };
+  const description = projectDescription(project);
+  if (description) settings.description = description;
   if (projectBorderFrame(project)) settings.borderFrame = true;
   if (projectCompassRose(project)) settings.compassRose = true;
   // P1 LAYERS L1: only while some layer is hidden, so files with every layer visible stay unchanged.
@@ -151,8 +157,8 @@ function serializeSettings(project: MapProject): MapSettings {
 
 function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
   return isCustomSymbol(s)
-    ? { asset: s.asset, x: s.x, y: s.y, scale: s.scale }
-    : { kind: s.kind, x: s.x, y: s.y, scale: s.scale };
+    ? { asset: s.asset, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) }
+    : { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
 }
 
 export function serializeProject(project: MapProject): string {
@@ -195,6 +201,21 @@ class Rejection {
 
 function reject(message: string): never {
   throw new Rejection(message);
+}
+
+function parseNotes(item: Record<string, unknown>, at: string): PlaceNotes {
+  const notes: PlaceNotes = {};
+  const name = own(item, 'name');
+  if (name !== undefined) {
+    if (!isNoteName(name)) reject(`${at}.name must be a single-line string of at most ${MAX_NOTE_NAME_LENGTH} characters without control characters`);
+    if (name) notes.name = name;
+  }
+  const description = own(item, 'description');
+  if (description !== undefined) {
+    if (!isNoteDescription(description)) reject(`${at}.description must be a string of at most ${MAX_NOTE_DESCRIPTION_LENGTH} characters`);
+    if (description) notes.description = description;
+  }
+  return notes;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -366,6 +387,7 @@ function parseSymbols(
   width: number,
   height: number,
   assetIds: ReadonlySet<string>,
+  version: number,
 ): PlacedSymbol[] {
   const items = own(obj, 'symbols');
   if (!Array.isArray(items)) reject('symbols must be an array');
@@ -376,7 +398,7 @@ function parseSymbols(
     const at = `symbols[${i}]`;
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const key of Object.keys(item)) {
-      if (!SYMBOL_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+      if (!(version === 1 ? SYMBOL_KEY_SET : SYMBOL_METADATA_KEYS).has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
     }
     const hasKind = Object.prototype.hasOwnProperty.call(item, 'kind');
     const hasAsset = Object.prototype.hasOwnProperty.call(item, 'asset');
@@ -401,7 +423,8 @@ function parseSymbols(
     if (!inRange(scale, MIN_SYMBOL_SCALE, MAX_SYMBOL_SCALE)) {
       reject(`${at}.scale must be a number from ${MIN_SYMBOL_SCALE} to ${MAX_SYMBOL_SCALE}`);
     }
-    symbols.push(asset === null ? { kind, x, y, scale } : { kind, asset, x, y, scale });
+    const notes = parseNotes(item, at);
+    symbols.push(asset === null ? { kind, x, y, scale, ...notes } : { kind, asset, x, y, scale, ...notes });
   }
   return symbols;
 }
@@ -450,7 +473,7 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number)
 }
 
 /** Validates the untrusted labels slot and rebuilds every entry from validated primitives. */
-function parseLabels(obj: Record<string, unknown>, width: number, height: number): PlacedLabel[] {
+function parseLabels(obj: Record<string, unknown>, width: number, height: number, version: number): PlacedLabel[] {
   const items = own(obj, 'labels');
   if (!Array.isArray(items)) reject('labels must be an array');
   if (items.length > MAX_LABELS) reject(`labels must have at most ${MAX_LABELS} entries`);
@@ -460,7 +483,7 @@ function parseLabels(obj: Record<string, unknown>, width: number, height: number
     const at = `labels[${i}]`;
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const key of Object.keys(item)) {
-      if (!LABEL_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+      if (!(version === 1 ? LABEL_KEY_SET : LABEL_METADATA_KEYS).has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
     }
     const text = own(item, 'text');
     if (!isLabelText(text)) {
@@ -500,7 +523,7 @@ function parseLabels(obj: Record<string, unknown>, width: number, height: number
     const label: PlacedLabel = { text, x, y, size, font, bold, italic, color, halo, letterSpacing };
     // Absent, 0 and -0 all mean straight, so the key is left out.
     if (curve !== 0) label.curve = curve;
-    labels.push(label);
+    labels.push({ ...label, ...parseNotes(item, at) });
   }
   return labels;
 }
@@ -523,7 +546,7 @@ function parseOrReject(text: string): MapProject {
   // The version is checked before unknown keys, so a file from a newer version that adds keys
   // is reported as an unsupported version. Reading it with own() never touches the prototype.
   const version = own(obj, 'version');
-  if (version !== PROJECT_FILE_VERSION) {
+  if (version !== 1 && version !== PROJECT_FILE_VERSION) {
     reject(
       typeof version === 'number'
         ? `unsupported project version ${version}`
@@ -558,14 +581,14 @@ function parseOrReject(text: string): MapProject {
 
   const assets = parseAssets(obj);
   const textures = parseTextures(obj);
-  const symbols = parseSymbols(obj, width, height, new Set(assets.map((a) => a.id)));
+  const symbols = parseSymbols(obj, width, height, new Set(assets.map((a) => a.id)), version);
   const paths = parsePaths(obj, width, height);
-  const labels = parseLabels(obj, width, height);
+  const labels = parseLabels(obj, width, height, version);
 
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
   for (const key of Object.keys(settings)) {
-    if (!SETTINGS_KEYS.has(key)) {
+    if (!(version === 1 ? SETTINGS_KEYS : SETTINGS_METADATA_KEYS).has(key)) {
       reject(`settings has an unknown key ${quoteKey(key)}`);
     }
   }
@@ -582,6 +605,10 @@ function parseOrReject(text: string): MapProject {
     if (!isMapTheme(rawTheme)) reject(`settings.theme must be one of ${MAP_THEMES.join(', ')}`);
     theme = rawTheme;
   }
+  const description = own(settings, 'description');
+  if (description !== undefined && !isNoteDescription(description)) {
+    reject(`settings.description must be a string of at most ${MAX_NOTE_DESCRIPTION_LENGTH} characters`);
+  }
   // Optional map decorations (P1 THEME T3); an explicit false is accepted and normalised away.
   const rawFrame = own(settings, 'borderFrame');
   if (rawFrame !== undefined && typeof rawFrame !== 'boolean') reject('settings.borderFrame must be a boolean');
@@ -591,6 +618,7 @@ function parseOrReject(text: string): MapProject {
   const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers');
   const layerOrder = parseLayerOrder(own(settings, 'layerOrder'));
   const parsedSettings: MapSettings = theme === 'coloured' ? { name } : { name, theme };
+  if (description) parsedSettings.description = description;
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
   if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;

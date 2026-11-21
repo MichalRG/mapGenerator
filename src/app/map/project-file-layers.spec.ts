@@ -105,12 +105,12 @@ describe('serializeProject with hidden layers', () => {
     }
   });
 
-  it('keeps the top-level keys, their order, the format and version 1 with layers hidden', () => {
+  it('keeps the top-level keys, their order, the format and version 2 with layers hidden', () => {
     const file = fileObject(projectHiding(['labels', 'water']));
     expect(Object.keys(file)).toEqual(KEY_ORDER);
     expect(file['format']).toBe(PROJECT_FILE_FORMAT);
     expect(file['version']).toBe(PROJECT_FILE_VERSION);
-    expect(PROJECT_FILE_VERSION).toBe(1);
+    expect(PROJECT_FILE_VERSION).toBe(2);
     expect(settingsOf(file)['hiddenLayers']).toEqual(['labels', 'water']);
   });
 });

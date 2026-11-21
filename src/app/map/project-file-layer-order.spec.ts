@@ -134,11 +134,11 @@ describe('serializeProject with a non-default layer order', () => {
     expect(settings['layerOrder']).toEqual(['paths', 'symbols', 'labels']);
   });
 
-  it('keeps the format version 1 and the top-level key order', () => {
+  it('keeps the format version 2 and the top-level key order', () => {
     const plain = fileObject(baseProject());
     const ordered = fileObject(projectOrdered(['symbols', 'labels', 'paths']));
-    expect(PROJECT_FILE_VERSION).toBe(1);
-    expect(ordered['version']).toBe(1);
+    expect(PROJECT_FILE_VERSION).toBe(2);
+    expect(ordered['version']).toBe(2);
     expect(Object.keys(ordered)).toEqual(Object.keys(plain));
     expect(settingsOf(ordered)['layerOrder']).toEqual(['symbols', 'labels', 'paths']);
   });

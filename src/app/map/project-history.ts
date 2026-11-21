@@ -1,7 +1,8 @@
 import type { Point } from './coordinates';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
 import { copyPlacedLabel, type PlacedLabel } from './labels';
-import type { CellRect, MapProject } from './map-project';
+import { setProjectDescription, type CellRect, type MapProject } from './map-project';
+import type { PlaceNotes } from './place-notes';
 import type { PlacedPath } from './paths';
 import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
 
@@ -21,6 +22,8 @@ export type HistoryEntry =
   | { type: 'label-add'; index: number; label: PlacedLabel }
   | { type: 'label-delete'; index: number; label: PlacedLabel }
   | { type: 'label-edit'; index: number; before: PlacedLabel; after: PlacedLabel }
+  | { type: 'details-edit'; field: 'title' | 'description'; before: string; after: string }
+  | { type: 'note-edit'; target: 'symbol' | 'label'; index: number; field: keyof PlaceNotes; before: string; after: string }
   | GenerateHistoryEntry;
 
 /**
@@ -70,12 +73,14 @@ export function packCells(terrain: Uint8Array, biome: Uint8Array): Uint8Array {
   return packed;
 }
 
-/** What an undo or redo changed: a raster region, the symbols, the paths, the labels, or nothing (empty stack). */
+/** What an undo or redo changed, or null for an empty stack. Metadata effects do not redraw the map. */
 export type HistoryEffect =
   | { type: 'region'; rect: CellRect }
   | { type: 'symbols' }
   | { type: 'paths' }
   | { type: 'labels' }
+  | { type: 'details' }
+  | { type: 'notes' }
   | GenerateHistoryEffect
   | null;
 
@@ -91,6 +96,9 @@ function copyPath(p: PlacedPath): PlacedPath {
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
 function copyEntry(entry: HistoryEntry): HistoryEntry {
   switch (entry.type) {
+    case 'details-edit':
+    case 'note-edit':
+      return { ...entry };
     case 'stroke':
       return { type: 'stroke', patch: entry.patch };
     case 'symbol-add':
@@ -152,6 +160,21 @@ function hasRemovalFields(entry: GenerateHistoryEntry): boolean {
 
 function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 'redo'): HistoryEffect {
   switch (entry.type) {
+    case 'details-edit': {
+      const text = direction === 'undo' ? entry.before : entry.after;
+      if (entry.field === 'title') project.settings.name = text;
+      else setProjectDescription(project, text);
+      return { type: 'details' };
+    }
+    case 'note-edit': {
+      const item = entry.target === 'symbol' ? project.symbols[entry.index] : project.labels[entry.index];
+      const text = direction === 'undo' ? entry.before : entry.after;
+      if (item) {
+        if (text === '') delete item[entry.field];
+        else item[entry.field] = text;
+      }
+      return { type: 'notes' };
+    }
     case 'stroke': {
       const rect = applyPatch(project, entry.patch, direction);
       return rect ? { type: 'region', rect } : null;
@@ -277,7 +300,11 @@ const LABEL_BYTES = 128;
 const CHAR_BYTES = 2;
 
 function symbolBytes(s: PlacedSymbol): number {
-  return SYMBOL_BYTES + (typeof s.asset === 'string' ? CHAR_BYTES * s.asset.length : 0);
+  return SYMBOL_BYTES + notesBytes(s) + (typeof s.asset === 'string' ? CHAR_BYTES * s.asset.length : 0);
+}
+
+function notesBytes(notes: PlaceNotes): number {
+  return CHAR_BYTES * ((notes.name?.length ?? 0) + (notes.description?.length ?? 0));
 }
 
 function pathBytes(p: PlacedPath): number {
@@ -285,7 +312,7 @@ function pathBytes(p: PlacedPath): number {
 }
 
 function labelBytes(l: PlacedLabel): number {
-  return LABEL_BYTES + CHAR_BYTES * (typeof l.text === 'string' ? l.text.length : 0);
+  return LABEL_BYTES + notesBytes(l) + CHAR_BYTES * (typeof l.text === 'string' ? l.text.length : 0);
 }
 
 function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number): number {
@@ -298,11 +325,16 @@ function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number)
  * The estimated memory of one history entry (D2, A2): the byteLength of every typed array it holds
  * (a stroke's shared patch counted once), 64 B per entry, 64 B per symbol plus 2 B per character of a
  * custom asset id, 64 B plus 16 B per point per path, 128 B plus 2 B per text character per label, and
- * 32 B for a symbol move. Pure; reads only the entry, never the project.
+ * 32 B for a symbol move. Metadata costs 2 B per character, including both scalar-edit values.
+ * Pure; reads only the entry, never the project.
  */
 export function historyEntryBytes(entry: HistoryEntry): number {
   let total = ENTRY_BYTES;
   switch (entry.type) {
+    case 'details-edit':
+    case 'note-edit':
+      total += CHAR_BYTES * (entry.before.length + entry.after.length);
+      break;
     case 'stroke': {
       const p = entry.patch;
       total +=

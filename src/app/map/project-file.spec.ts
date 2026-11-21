@@ -136,7 +136,7 @@ function expectNoPollution(before: string): void {
 describe('project file constants', () => {
   it('exports the pinned format id, version and size limit', () => {
     expect(PROJECT_FILE_FORMAT).toBe('fantasy-map-generator/project');
-    expect(PROJECT_FILE_VERSION).toBe(1);
+    expect(PROJECT_FILE_VERSION).toBe(2);
     expect(MAX_PROJECT_FILE_BYTES).toBe(16 * 1024 * 1024);
   });
 });
@@ -152,7 +152,7 @@ describe('serializeProject', () => {
     project.settings.name = 'Odd size';
     const obj = JSON.parse(serializeProject(project)) as Record<string, unknown>;
     expect(obj['format']).toBe('fantasy-map-generator/project');
-    expect(obj['version']).toBe(1);
+    expect(obj['version']).toBe(2);
     expect(obj['width']).toBe(1001);
     expect(obj['height']).toBe(603);
     expect(obj['cellSize']).toBe(4);
@@ -323,17 +323,17 @@ describe('parseProjectFile rejects unsupported versions', () => {
     expect(rejected(withField('version', undefined))).toContain('unsupported project version');
   });
 
-  it('rejects numbers other than 1 and includes the number', () => {
-    expect(rejected(withField('version', 2))).toContain('unsupported project version');
-    expect(rejected(withField('version', 2))).toContain('2');
+  it('rejects numbers other than supported versions 1 and 2 and includes the number', () => {
+    expect(rejected(withField('version', 3))).toContain('unsupported project version');
+    expect(rejected(withField('version', 3))).toContain('3');
     expect(rejected(withField('version', 0))).toContain('unsupported project version');
     expect(rejected(withField('version', 0))).toContain('0');
     expect(rejected(withField('version', 1.5))).toContain('unsupported project version');
     expect(rejected(withField('version', 1.5))).toContain('1.5');
   });
 
-  it('rejects a version that is not the number 1', () => {
-    for (const version of ['1', null, true, [1], { v: 1 }]) {
+  it('rejects malformed version types for supported versions 1 and 2', () => {
+    for (const version of ['1', '2', null, true, [1], { v: 1 }]) {
       expect(rejected(withField('version', version)), JSON.stringify(version)).toContain(
         'unsupported project version',
       );

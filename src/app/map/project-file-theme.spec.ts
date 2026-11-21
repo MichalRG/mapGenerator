@@ -71,13 +71,13 @@ describe('serializeProject with a theme', () => {
     }
   });
 
-  it('keeps the top-level keys, their order, the format and version 1 in every theme', () => {
+  it('keeps the top-level keys, their order, the format and version 2 in every theme', () => {
     for (const theme of MAP_THEMES) {
       const file = fileObject(theme);
       expect(Object.keys(file), theme).toEqual(KEY_ORDER);
       expect(file['format'], theme).toBe(PROJECT_FILE_FORMAT);
       expect(file['version'], theme).toBe(PROJECT_FILE_VERSION);
-      expect(PROJECT_FILE_VERSION).toBe(1);
+      expect(PROJECT_FILE_VERSION).toBe(2);
     }
   });
 });

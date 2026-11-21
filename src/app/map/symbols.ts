@@ -1,6 +1,7 @@
 import type { Point } from './coordinates';
 import type { MapProject } from './map-project';
 import { parseNumericInput } from './numeric-input';
+import { itemNotes, type PlaceNotes } from './place-notes';
 import { SYMBOL_ART, type SymbolArt } from './symbol-art';
 
 /**
@@ -44,11 +45,12 @@ export const CUSTOM_SYMBOL_KIND = 'custom';
 
 /**
  * A symbol on the map. x and y are its centre in map units (origin top-left).
- * A built-in has exactly {kind, x, y, scale}. A custom symbol (A1) is exactly
+ * A built-in has {kind, x, y, scale}. A custom symbol (A1) has
  * {kind: 'custom', asset, x, y, scale}, where asset is the id of an icon in MapProject.assets.
+ * Both may also carry optional plain-text place notes.
  * Read it through isCustomSymbol, never through the kind alone.
  */
-export interface PlacedSymbol {
+export interface PlacedSymbol extends PlaceNotes {
   kind: SymbolKind | typeof CUSTOM_SYMBOL_KIND;
   asset?: string;
   x: number;
@@ -108,8 +110,8 @@ export function symbolUsesAsset(symbol: PlacedSymbol, id: string): boolean {
 
 /** A fresh copy with exactly the keys of its shape: {kind, x, y, scale}, or {kind, asset, x, y, scale} for a custom symbol. */
 export function copyPlacedSymbol(s: PlacedSymbol): PlacedSymbol {
-  if (isCustomSymbol(s)) return { kind: CUSTOM_SYMBOL_KIND, asset: s.asset, x: s.x, y: s.y, scale: s.scale };
-  return { kind: s.kind, x: s.x, y: s.y, scale: s.scale };
+  if (isCustomSymbol(s)) return { kind: CUSTOM_SYMBOL_KIND, asset: s.asset, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
+  return { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
 }
 
 /**
