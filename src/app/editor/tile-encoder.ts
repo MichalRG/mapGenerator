@@ -79,8 +79,8 @@ export class TileEncoder {
     let scratch: HTMLCanvasElement | null = renderRasterScratch(project, theme, visibility);
     let drawing: MapDrawing;
     try {
-      const { geometry, look } = buildMapLayers(project, theme);
-      drawing = { project, theme, visibility, lookup, loaded, geometry, look };
+      const layers = buildMapLayers(project, theme);
+      drawing = { project, theme, visibility, lookup, loaded, ...layers };
     } catch (error) {
       releaseCanvas(scratch);
       throw error;

@@ -20,6 +20,9 @@ import type { MapProject } from '../map/map-project';
 import { buildPaperLook, type PaperLook } from '../map/paper-look';
 import { drawPaperGrain, type PaperLookContext } from '../map/paper-look-render';
 import { drawPaths, type PathContext } from '../map/path-render';
+import { buildRegionOutline, type RegionOutline } from '../map/region-geometry';
+import { drawRegion, type RegionContext } from '../map/region-render';
+import { copyPlacedRegion } from '../map/regions';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols, type SymbolContext, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
 import { isCustomSymbol } from '../map/symbols';
@@ -112,6 +115,12 @@ export async function loadTextures(project: MapProject, theme: MapTheme, source:
  * validation or normalisation), so the drawing sees exactly the values of the call.
  */
 export function snapshotProject(project: MapProject): MapProject {
+  let regions: MapProject['regions'];
+  try {
+    regions = project.regions.map(copyPlacedRegion);
+  } catch {
+    throw new Error('the regions could not be drawn');
+  }
   const copy: MapProject = {
     ...project,
     terrain: project.terrain.slice(),
@@ -119,6 +128,7 @@ export function snapshotProject(project: MapProject): MapProject {
     symbols: project.symbols.map((s) => ({ ...s })),
     paths: project.paths.map((p) => ({ ...p, points: p.points.map((pt) => ({ ...pt })) })),
     labels: project.labels.map((l) => ({ ...l })),
+    regions,
     settings: { ...project.settings },
   };
   const settings = copy.settings;
@@ -145,6 +155,7 @@ export interface MapDrawing {
   readonly loaded: LoadedTextures | null;
   readonly geometry: CoastlineGeometry;
   readonly look: PaperLook | null;
+  readonly regionOutlines?: readonly RegionOutline[];
   /**
    * X3: an optional fill of the whole map with the paper grain, used for the coastline paper and the
    * margin paper instead of the speckle-by-speckle drawPaperGrain (the SVG export embeds one grain tile
@@ -162,6 +173,7 @@ export type MapLayersContext = CoastlineContext &
   SymbolContext &
   LabelContext &
   PathContext &
+  RegionContext &
   DecorationContext &
   Pick<CanvasRenderingContext2D, 'createPattern'>;
 
@@ -208,11 +220,19 @@ export function releaseCanvas(canvas: HTMLCanvasElement): void {
 }
 
 /** The coastline geometry and the paper look of the project, with the export error texts. */
-export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry: CoastlineGeometry; look: PaperLook | null } {
+export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry: CoastlineGeometry; look: PaperLook | null; regionOutlines?: readonly RegionOutline[] } {
+  let regions: { regionOutlines?: readonly RegionOutline[] } = {};
+  try {
+    if (!projectHiddenLayers(project).includes('regions') && project.regions.length > 0) {
+      regions = { regionOutlines: project.regions.map((r) => buildRegionOutline(r.points)) };
+    }
+  } catch {
+    throw new Error('the regions could not be drawn');
+  }
   let geometry: CoastlineGeometry;
   try {
     // D3b: above the coastal-cell cap every export draws the raster only, like the canvas.
-    if (exceedsCoastlineCap(project)) return { geometry: emptyCoastline(project.width, project.height), look: null };
+    if (exceedsCoastlineCap(project)) return { geometry: emptyCoastline(project.width, project.height), look: null, ...regions };
     geometry = buildCoastline(project, theme);
   } catch {
     throw new Error('the coastline could not be drawn');
@@ -223,7 +243,7 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
   } catch {
     throw new Error(PAPER_FAILED);
   }
-  return { geometry, look };
+  return { geometry, look, ...regions };
 }
 
 /**
@@ -305,6 +325,24 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   // lines follow on top. The compass and the margin never depend on the visibility of an item layer.
   for (const step of itemDrawSteps(projectLayerOrder(project))) {
     switch (step) {
+      case 'regions':
+        if (!hidden.includes('regions') && project.regions.length > 0) {
+          try {
+            const outlines = drawing.regionOutlines ?? project.regions.map((r) => buildRegionOutline(r.points));
+            ctx.save();
+            try {
+              ctx.beginPath();
+              ctx.rect(0, 0, width, height);
+              ctx.clip();
+              project.regions.forEach((r, i) => drawRegion(ctx, r, outlines[i], theme));
+            } finally {
+              ctx.restore();
+            }
+          } catch {
+            throw new Error('the regions could not be drawn');
+          }
+        }
+        break;
       case 'paths':
         if (showPaths && project.paths.length > 0) {
           try {
@@ -472,8 +510,8 @@ export class PngEncoder {
     // createImageData and putImageData. In Parchment and Monochrome the paper look (grain, inner
     // shading, ripples) is drawn inside the coastline drawing, between the fringe fills and the ink
     // outline, through the same pure modules as the canvas; its grain is drawn on every map.
-    const { geometry, look } = buildMapLayers(project, theme);
-    drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, geometry, look });
+    const layers = buildMapLayers(project, theme);
+    drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers });
     return encodeCanvas(canvas, jpeg, quality);
   }
 }

@@ -9,15 +9,33 @@ import {
 } from './canvas-layer-plan';
 
 const VALID_ORDERS: readonly (readonly string[])[] = [
-  ['labels', 'symbols', 'paths'],
-  ['labels', 'paths', 'symbols'],
-  ['symbols', 'labels', 'paths'],
-  ['symbols', 'paths', 'labels'],
-  ['paths', 'labels', 'symbols'],
-  ['paths', 'symbols', 'labels'],
+  ['labels', 'symbols', 'paths', 'regions'],
+  ['labels', 'paths', 'symbols', 'regions'],
+  ['symbols', 'labels', 'paths', 'regions'],
+  ['symbols', 'paths', 'labels', 'regions'],
+  ['paths', 'labels', 'symbols', 'regions'],
+  ['paths', 'symbols', 'labels', 'regions'],
+  ['labels', 'symbols', 'regions', 'paths'],
+  ['labels', 'paths', 'regions', 'symbols'],
+  ['labels', 'regions', 'symbols', 'paths'],
+  ['labels', 'regions', 'paths', 'symbols'],
+  ['symbols', 'labels', 'regions', 'paths'],
+  ['symbols', 'paths', 'regions', 'labels'],
+  ['symbols', 'regions', 'labels', 'paths'],
+  ['symbols', 'regions', 'paths', 'labels'],
+  ['paths', 'labels', 'regions', 'symbols'],
+  ['paths', 'symbols', 'regions', 'labels'],
+  ['paths', 'regions', 'labels', 'symbols'],
+  ['paths', 'regions', 'symbols', 'labels'],
+  ['regions', 'labels', 'symbols', 'paths'],
+  ['regions', 'labels', 'paths', 'symbols'],
+  ['regions', 'symbols', 'labels', 'paths'],
+  ['regions', 'symbols', 'paths', 'labels'],
+  ['regions', 'paths', 'labels', 'symbols'],
+  ['regions', 'paths', 'symbols', 'labels'],
 ];
 const INVALID_ORDERS: readonly unknown[] = [undefined, ['labels', 'labels', 'paths'], ['labels', 'symbols', 'rivers']];
-const DEFAULT_ITEMS = ['paths', 'symbols', 'compass', 'margin', 'labels', 'frame'];
+const DEFAULT_ITEMS = ['regions', 'paths', 'symbols', 'compass', 'margin', 'labels', 'frame'];
 
 const plan = (order: unknown): CanvasLayerPlanEntry[] => canvasLayerPlan(order);
 const layerIds = (order: unknown): string[] => plan(order).map((entry) => entry.id);
@@ -95,7 +113,7 @@ describe('canvas layer plan', () => {
   it('holds every item step and the frame exactly once, only in the items layer', () => {
     for (const order of VALID_ORDERS) {
       const all = plan(order).flatMap((entry) => entry.contents.map((content) => `${entry.id}:${content}`));
-      for (const step of ['paths', 'symbols', 'labels', 'compass', 'margin', 'frame']) {
+      for (const step of ['regions', 'paths', 'symbols', 'labels', 'compass', 'margin', 'frame']) {
         expect(all.filter((c) => c.endsWith(`:${step}`)), step).toEqual([`items:${step}`]);
       }
     }

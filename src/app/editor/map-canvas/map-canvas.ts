@@ -28,6 +28,9 @@ import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } fr
 import type { CellRect } from '../../map/map-project';
 import { samplePath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
+import { buildRegionOutline, type RegionOutline } from '../../map/region-geometry';
+import { drawRegion } from '../../map/region-render';
+import { DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND, type PlacedRegion } from '../../map/regions';
 import { rasterDisplay } from '../../map/raster-display';
 import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
@@ -150,6 +153,8 @@ export class MapCanvas {
   private symbolSubscription: Subscription | null = null;
   private pathSubscription: Subscription | null = null;
   private labelSubscription: Subscription | null = null;
+  private regionsSubscription: Subscription | null = null;
+  private regionOutlines = new WeakMap<readonly Point[], RegionOutline>();
   // D3a: one items layer holds a group per item draw step (paths with the draft line, symbols, labels,
   // compass, margin paper), stacked by itemDrawSteps (L3), and the frame-lines group always on top.
   // The overlay holds the on-screen-only selection outlines, draft point markers and path handles
@@ -160,6 +165,7 @@ export class MapCanvas {
     paths: null,
     symbols: null,
     labels: null,
+    regions: null,
     compass: null,
     margin: null,
     frame: null,
@@ -177,6 +183,7 @@ export class MapCanvas {
   private pathDragging = false;
   // Whether the current press is a Select label drag.
   private labelDragging = false;
+  private regionDragging = false;
   private lastScreen: Point | null = null;
   // Only the pointer that started a pan or stroke drives it; other pointers (multi-touch, pen + mouse) are ignored.
   private activePointerId: number | null = null;
@@ -311,6 +318,7 @@ export class MapCanvas {
     this.itemGroups.paths?.visible(!hidden.includes('paths'));
     this.itemGroups.symbols?.visible(!hidden.includes('symbols'));
     this.itemGroups.labels?.visible(!hidden.includes('labels'));
+    this.itemGroups.regions?.visible(!hidden.includes('regions'));
     for (const area of TERRAIN_AREAS) {
       const hide = hidden.includes(area);
       let mask = this.terrainMasks[area];
@@ -497,6 +505,74 @@ export class MapCanvas {
     this.drawSymbolOutline(ctx);
     this.drawPathMarks(ctx);
     this.drawLabelOutline(ctx);
+    this.drawRegionMarks(ctx);
+  }
+
+  private regionOutline(points: readonly Point[]): RegionOutline {
+    let outline = this.regionOutlines.get(points);
+    if (!outline) {
+      outline = buildRegionOutline(points);
+      this.regionOutlines.set(points, outline);
+    }
+    return outline;
+  }
+
+  private drawRegionLayer(ctx: CanvasRenderingContext2D): void {
+    const store = this.store;
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(0, 0, store.project.width, store.project.height);
+      ctx.clip();
+      for (let i = 0; i < store.project.regions.length; i++) {
+        const region = i === store.selectedRegionIndex() ? store.regionDragPreview() ?? store.project.regions[i] : store.project.regions[i];
+        drawRegion(ctx, region, this.regionOutline(region.points), store.theme());
+      }
+      const draft = store.draftRegion();
+      if (draft && draft.length >= 3) {
+        const region: PlacedRegion = { kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR, borderStyle: 'solid', points: [...draft] };
+        drawRegion(ctx, region, this.regionOutline(draft), store.theme());
+      }
+    } catch {
+      store.reportCanvasProblem('The regions could not be drawn.');
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  private drawRegionMarks(ctx: CanvasRenderingContext2D): void {
+    const store = this.store;
+    if (store.isLayerHidden('regions')) return;
+    const draft = store.draftRegion();
+    const selected = store.regionDragPreview() ?? store.selectedRegion();
+    const points = draft ?? selected?.points;
+    if (!points) return;
+    const scale = store.view().scale || 1;
+    ctx.save();
+    try {
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#ffd34d';
+      ctx.lineWidth = 2 / scale;
+      ctx.beginPath();
+      if (points.length >= 3) {
+        const outline = this.regionOutline(points);
+        ctx.moveTo(outline.segments[0].from.x, outline.segments[0].from.y);
+        for (const s of outline.segments) ctx.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
+        ctx.closePath();
+      } else {
+        points.forEach((q, i) => i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y));
+      }
+      ctx.stroke();
+      ctx.fillStyle = draft ? '#ffd34d' : '#ffffff';
+      for (const q of points) {
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, (draft ? 3 : 6) / scale, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } finally {
+      ctx.restore();
+    }
   }
 
   private drawCoastlineLayer(ctx: CanvasRenderingContext2D): void {
@@ -792,6 +868,7 @@ export class MapCanvas {
       paths: (c) => this.drawPathLayer(c),
       symbols: (c) => this.drawSymbolLayer(c),
       labels: (c) => this.drawLabelLayer(c),
+      regions: (c) => this.drawRegionLayer(c),
       compass: (c) => this.drawCompassLayer(c),
       margin: (c) => this.drawMarginLayer(c),
       frame: (c) => this.drawFrameLayer(c),
@@ -840,6 +917,7 @@ export class MapCanvas {
     this.symbolSubscription = this.store.symbolsChanged.subscribe(() => this.redraw('symbols'));
     this.pathSubscription = this.store.pathsChanged.subscribe(() => this.redraw('paths'));
     this.labelSubscription = this.store.labelsChanged.subscribe(() => this.redraw('labels'));
+    this.regionsSubscription = this.store.regionsChanged.subscribe(() => this.redraw('regions'));
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -950,6 +1028,13 @@ export class MapCanvas {
       case 'erase-path':
         this.store.erasePathAt(mapPoint);
         return;
+      case 'draw-region':
+        this.store.addRegionPoint(mapPoint);
+        return;
+      case 'select-region':
+        this.store.selectRegionAt(mapPoint);
+        this.regionDragging = true;
+        return;
       case 'add-label':
         this.store.placeLabel(mapPoint);
         return;
@@ -1014,9 +1099,14 @@ export class MapCanvas {
     if (this.symbolDragging) this.store.dragSymbol(mapPoint);
     if (this.pathDragging) this.store.dragPath(mapPoint);
     if (this.labelDragging) this.store.dragLabel(mapPoint);
+    if (this.regionDragging) this.store.dragRegionPoint(mapPoint);
   }
 
   private stopInteraction(): void {
+    if (this.regionDragging) {
+      this.regionDragging = false;
+      this.store.endRegionDrag();
+    }
     this.panning = false;
     this.lastScreen = null;
     this.activePointerId = null;
@@ -1053,6 +1143,8 @@ export class MapCanvas {
     this.pathSubscription = null;
     this.labelSubscription?.unsubscribe();
     this.labelSubscription = null;
+    this.regionsSubscription?.unsubscribe();
+    this.regionsSubscription = null;
     this.replacedSubscription?.unsubscribe();
     this.replacedSubscription = null;
     this.themeSubscription?.unsubscribe();

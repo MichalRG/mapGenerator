@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { BiomeCode, TerrainCode } from '../map/catalog';
-import { setProjectLayerOrder } from '../map/layer-order';
+import { ITEM_LAYERS, setProjectLayerOrder } from '../map/layer-order';
 import { drawLabels, type LabelContext } from '../map/label-render';
 import type { PlacedLabel } from '../map/labels';
 import { setProjectLayerHidden } from '../map/layers';
@@ -10,6 +10,9 @@ import { createMapProject, type MapProject } from '../map/map-project';
 import { buildPaperLook } from '../map/paper-look';
 import { drawPaths, type PathContext } from '../map/path-render';
 import type { PlacedPath } from '../map/paths';
+import { buildRegionOutline } from '../map/region-geometry';
+import { drawRegion, type RegionContext } from '../map/region-render';
+import type { PlacedRegion } from '../map/regions';
 import { drawSymbols, type SymbolContext } from '../map/symbol-render';
 import type { PlacedSymbol } from '../map/symbols';
 import { setProjectTheme, type MapTheme } from '../map/themes';
@@ -70,7 +73,7 @@ function opsOf(draw: (context: Record<string, unknown>) => void): LoggedOp[] {
 }
 
 type Id = string;
-type Step = 'paths' | 'symbols' | 'labels' | 'compass' | 'margin';
+type Step = 'paths' | 'symbols' | 'labels' | 'regions' | 'compass' | 'margin';
 
 interface OrderCase {
   name: string;
@@ -81,16 +84,16 @@ interface OrderCase {
 
 const DEFAULT_CASE: OrderCase = {
   name: 'Labels, Symbols, Paths',
-  order: ['labels', 'symbols', 'paths'],
-  steps: ['paths', 'symbols', 'compass', 'margin', 'labels'],
+  order: ['labels', 'symbols', 'paths', 'regions'],
+  steps: ['regions', 'paths', 'symbols', 'compass', 'margin', 'labels'],
 };
 
 const OTHER_CASES: OrderCase[] = [
-  { name: 'Labels, Paths, Symbols', order: ['labels', 'paths', 'symbols'], steps: ['symbols', 'paths', 'compass', 'margin', 'labels'] },
-  { name: 'Symbols, Labels, Paths', order: ['symbols', 'labels', 'paths'], steps: ['paths', 'margin', 'labels', 'compass', 'symbols'] },
-  { name: 'Symbols, Paths, Labels', order: ['symbols', 'paths', 'labels'], steps: ['margin', 'labels', 'paths', 'compass', 'symbols'] },
-  { name: 'Paths, Labels, Symbols', order: ['paths', 'labels', 'symbols'], steps: ['symbols', 'margin', 'labels', 'compass', 'paths'] },
-  { name: 'Paths, Symbols, Labels', order: ['paths', 'symbols', 'labels'], steps: ['margin', 'labels', 'symbols', 'compass', 'paths'] },
+  { name: 'Labels, Paths, Symbols', order: ['labels', 'paths', 'symbols', 'regions'], steps: ['regions', 'symbols', 'paths', 'compass', 'margin', 'labels'] },
+  { name: 'Symbols, Labels, Paths', order: ['symbols', 'labels', 'paths', 'regions'], steps: ['regions', 'paths', 'margin', 'labels', 'compass', 'symbols'] },
+  { name: 'Symbols, Paths, Labels', order: ['symbols', 'paths', 'labels', 'regions'], steps: ['regions', 'margin', 'labels', 'paths', 'compass', 'symbols'] },
+  { name: 'Paths, Labels, Symbols', order: ['paths', 'labels', 'symbols', 'regions'], steps: ['regions', 'symbols', 'margin', 'labels', 'compass', 'paths'] },
+  { name: 'Paths, Symbols, Labels', order: ['paths', 'symbols', 'labels', 'regions'], steps: ['regions', 'margin', 'labels', 'symbols', 'compass', 'paths'] },
 ];
 
 const ALL_CASES: OrderCase[] = [DEFAULT_CASE, ...OTHER_CASES];
@@ -150,6 +153,7 @@ interface PartsByName {
   paths: LoggedOp[];
   symbols: LoggedOp[];
   labels: LoggedOp[];
+  regions: LoggedOp[];
   compass: LoggedOp[];
   margin: LoggedOp[];
   lines: LoggedOp[];
@@ -162,11 +166,15 @@ function expectedParts(project: MapProject, theme: MapTheme, hidden: readonly Id
   const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
   const look = buildPaperLook(project, theme);
   const grain = (look ? { grain: look.grain } : null) as unknown as MarginGrainArg;
+  const regions = (project as unknown as { regions: PlacedRegion[] }).regions;
   return {
     paths: !hidden.includes('paths') && project.paths.length > 0 ? opsOf((c) => drawPaths(c as unknown as PathContext, project.paths, theme)) : [],
     symbols:
       !hidden.includes('symbols') && project.symbols.length > 0 ? opsOf((c) => drawSymbols(c as unknown as SymbolContext, project.symbols, theme)) : [],
     labels: !hidden.includes('labels') && project.labels.length > 0 ? opsOf((c) => drawLabels(c as unknown as LabelContext, project.labels)) : [],
+    regions: !hidden.includes('regions') && regions.length > 0 ? opsOf((c) => {
+      for (const region of regions) drawRegion(c as unknown as RegionContext, region, buildRegionOutline(region.points), theme);
+    }) : [],
     compass: compass ? opsOf((c) => drawCompassRose(c as unknown as DecorationContext, compass, theme)) : [],
     margin: frame ? opsOf((c) => drawFrameMargin(c as unknown as DecorationContext, frame, theme, grain)) : [],
     lines: frame ? opsOf((c) => drawFrameLines(c as unknown as DecorationContext, frame, theme)) : [],
@@ -236,6 +244,20 @@ describe('PngEncoder with an item layer order', () => {
     const parts = expectedParts(project, theme, hidden);
     const tail = tailFor(parts, steps);
     const actual = await drawnFor(project);
+    if (parts.regions.length > 0) {
+      const bare = await drawnFor(build({ width: project.width, height: project.height, theme, content: false }));
+      const oldTail = tailFor(parts, steps.filter((step) => step !== 'regions'));
+      expect(actual.slice(0, bare.length), `${label} prefix`).toEqual(bare);
+      expect(actual.slice(actual.length - oldTail.length), `${label} other item tail`).toEqual(oldTail);
+      const regionPart = actual.slice(bare.length, actual.length - oldTail.length);
+      const visibleOps = (ops: LoggedOp[]): LoggedOp[] => ops.filter((op) => [
+        'moveTo', 'bezierCurveTo', 'closePath', 'fill', 'stroke', 'setLineDash',
+        'set:fillStyle', 'set:strokeStyle', 'set:globalAlpha', 'set:lineWidth',
+        'set:lineCap', 'set:lineJoin',
+      ].includes(op[0]));
+      expect(visibleOps(regionPart), `${label} region geometry and paint`).toEqual(visibleOps(parts.regions));
+      return;
+    }
     expect(actual.length, `${label} length`).toBeGreaterThanOrEqual(tail.length);
     expect(actual.slice(actual.length - tail.length), `${label} tail`).toEqual(tail);
     const bare = await drawnFor(build({ width: project.width, height: project.height, theme, content: false }));
@@ -267,7 +289,7 @@ describe('PngEncoder with an item layer order', () => {
       for (const theme of ['coloured', 'parchment'] as MapTheme[]) {
         const project = build({ theme, frame: true, compass: true, order: c.order });
         const parts = expectedParts(project, theme);
-        for (const step of c.steps) expect(parts[step].length, `${theme} ${step}`).toBeGreaterThan(0);
+        for (const step of c.steps.filter((step) => step !== 'regions')) expect(parts[step].length, `${theme} ${step}`).toBeGreaterThan(0);
         await expectTail(project, theme, c.steps, `${theme} ${c.name}`);
       }
     }
@@ -296,9 +318,16 @@ describe('PngEncoder with an item layer order', () => {
   describe('hidden layers, decorations off and small maps', () => {
     it('skips a hidden item layer at its step under every order while the compass and the margin stay at their rule positions', async () => {
       for (const c of ALL_CASES) {
-        for (const layer of ['labels', 'symbols', 'paths']) {
+        for (const layer of ITEM_LAYERS) {
           const project = build({ theme: 'coloured', frame: true, compass: true, order: c.order });
-          setProjectLayerHidden(project, layer as 'labels' | 'symbols' | 'paths', true);
+          Object.assign(project, { regions: [{
+            kind: 'kingdom', color: 'violet', borderStyle: 'dashed',
+            points: [{ x: 20, y: 20 }, { x: 140, y: 20 }, { x: 80, y: 100 }],
+          } satisfies PlacedRegion] });
+          const visibleParts = expectedParts(project, 'coloured');
+          expect(visibleParts[layer].length, `${c.name} visible ${layer}`).toBeGreaterThan(0);
+          await expectTail(project, 'coloured', c.steps, `${c.name} visible ${layer}`);
+          setProjectLayerHidden(project, layer, true);
           const parts = expectedParts(project, 'coloured', [layer]);
           expect(parts[layer as Step], `${c.name} hidden ${layer}`).toEqual([]);
           expect(parts.compass.length).toBeGreaterThan(0);
@@ -338,6 +367,7 @@ describe('PngEncoder with an item layer order', () => {
       paths: 'the paths could not be drawn',
       symbols: 'the symbols could not be drawn',
       labels: 'the labels could not be drawn',
+      regions: 'the regions could not be drawn',
       compass: 'the compass rose could not be drawn',
       margin: 'the border frame could not be drawn',
       lines: 'the border frame could not be drawn',
@@ -350,6 +380,7 @@ describe('PngEncoder with an item layer order', () => {
         const base = await prefixLength(project, 'coloured');
         let offset = 0;
         for (const step of [...c.steps, 'lines'] as Array<Step | 'lines'>) {
+          if (step === 'regions' && parts.regions.length === 0) continue;
           const message = await failureOf(project, base + offset);
           expect(message, `${c.name} ${step}`).toBe(MESSAGES[step]);
           offset += parts[step].length;

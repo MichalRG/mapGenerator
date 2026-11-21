@@ -42,7 +42,7 @@ export function canvasLayerPlan(order: unknown): CanvasLayerPlanEntry[] {
 }
 
 /** A kind of change that MapCanvas redraws without rebuilding the whole map. */
-export type CanvasChange = 'symbols' | 'paths' | 'labels' | 'icons' | 'region' | 'textures' | 'visibility' | 'order';
+export type CanvasChange = 'symbols' | 'paths' | 'labels' | 'regions' | 'icons' | 'region' | 'textures' | 'visibility' | 'order';
 
 export interface CanvasRedraw {
   /** Layers drawn now (batchDraw). */
@@ -57,6 +57,7 @@ export function canvasRedrawTargets(change: CanvasChange): CanvasRedraw {
     case 'symbols':
     case 'paths':
     case 'labels':
+    case 'regions':
       return { now: ['items', 'overlay'], nextFrame: [] };
     case 'icons':
     case 'order':

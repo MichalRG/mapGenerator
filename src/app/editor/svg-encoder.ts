@@ -116,7 +116,8 @@ export class SvgEncoder {
     try {
       writer = new SvgDocumentWriter(width, height, title);
       const raster = this.encodeRaster(project, theme, visibility);
-      const { geometry, look } = buildMapLayers(project, theme);
+      const layers = buildMapLayers(project, theme);
+      const { look } = layers;
       const recorder = new SvgRecordingContext(writer, (image) => images.get(image) ?? null, textMeasure());
       // The recorder implements the members of MapLayersContext that the shared drawing uses; its
       // createPattern returns its own pattern token instead of a CanvasPattern.
@@ -130,7 +131,7 @@ export class SvgEncoder {
         drawGrain = texturePatternFill(ctx, pattern as unknown as CanvasPattern, width, height);
       }
       recorder.drawEmbeddedImage(raster, 0, 0, width, height, { pixelated: true });
-      drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, geometry, look, drawGrain });
+      drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers, drawGrain });
       return new Blob(writer.finish(), { type: SVG_MIME });
     } catch (error) {
       // The cap error is raised inside the drawing, whose steps rethrow their own messages.

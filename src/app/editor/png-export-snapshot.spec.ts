@@ -111,7 +111,7 @@ function makeProject(settingsDemo = false): MapProject {
   project.labels.push(makeLabel('Northmere', 96));
   if (settingsDemo) {
     setProjectLayerHidden(project, 'labels', true);
-    setProjectLayerOrder(project, ['symbols', 'labels', 'paths']);
+    setProjectLayerOrder(project, ['symbols', 'labels', 'paths', 'regions'] as unknown as Parameters<typeof setProjectLayerOrder>[1]);
     setProjectBorderFrame(project, true);
     setProjectCompassRose(project, true);
   }

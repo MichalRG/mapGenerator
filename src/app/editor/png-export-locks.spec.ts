@@ -12,6 +12,7 @@ import {
 import { setProjectBorderFrame, setProjectCompassRose } from '../map/map-decorations';
 import { createMapProject, type MapProject } from '../map/map-project';
 import type { PlacedPath } from '../map/paths';
+import type { PlacedRegion } from '../map/regions';
 import type { PlacedSymbol } from '../map/symbols';
 import { MAP_THEMES, setProjectTheme, type MapTheme } from '../map/themes';
 import { PngEncoder } from './png-export';
@@ -169,8 +170,17 @@ describe('PngEncoder with locked layers', () => {
   it('still leaves a hidden layer out when it is also locked, exactly as when it is only hidden', async () => {
     for (const id of MAP_LAYERS) {
       const hiddenOnly = build('coloured');
-      setProjectLayerHidden(hiddenOnly, id, true);
+      const visibleProject = build('coloured');
       const both = build('coloured');
+      if (String(id) === 'regions') {
+        for (const project of [hiddenOnly, both, visibleProject]) {
+          Object.assign(project, { regions: [{
+            kind: 'kingdom', color: 'violet', borderStyle: 'dashed',
+            points: [{ x: 20, y: 20 }, { x: 140, y: 20 }, { x: 80, y: 100 }],
+          } satisfies PlacedRegion] });
+        }
+      }
+      setProjectLayerHidden(hiddenOnly, id, true);
       setProjectLayerHidden(both, id, true);
       lockAll(both, [id]);
       const reference = await exportOf(hiddenOnly);
@@ -178,7 +188,7 @@ describe('PngEncoder with locked layers', () => {
       expect(result.calls, id).toEqual(reference.calls);
       expect(sameBytes(result.pixels, reference.pixels), `${id} pixels`).toBe(true);
       // The hidden layer really is left out, so the comparison above is not vacuous.
-      const visible = await exportOf(build('coloured'));
+      const visible = await exportOf(visibleProject);
       const differs = result.calls.length !== visible.calls.length || !sameBytes(result.pixels, visible.pixels);
       expect(differs, `${id} hidden export differs from the visible export`).toBe(true);
     }
