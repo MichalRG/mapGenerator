@@ -18,6 +18,7 @@ const KEY_ORDER = [
   'symbols',
   'paths',
   'labels',
+  'regions',
   'settings',
 ];
 

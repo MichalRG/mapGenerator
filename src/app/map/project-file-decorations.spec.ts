@@ -28,6 +28,7 @@ const KEY_ORDER = [
   'symbols',
   'paths',
   'labels',
+  'regions',
   'settings',
 ];
 
@@ -114,13 +115,13 @@ describe('serializeProject with map decorations', () => {
     }
   });
 
-  it('keeps the top-level keys, their order, the format and version 2 with decorations on', () => {
+  it('keeps the top-level keys, their order, the format and version 3 with decorations on', () => {
     for (const theme of MAP_THEMES) {
       const file = fileObject(theme, true, true);
       expect(Object.keys(file), theme).toEqual(KEY_ORDER);
       expect(file['format'], theme).toBe(PROJECT_FILE_FORMAT);
       expect(file['version'], theme).toBe(PROJECT_FILE_VERSION);
-      expect(PROJECT_FILE_VERSION).toBe(2);
+      expect(PROJECT_FILE_VERSION).toBe(3);
     }
   });
 });

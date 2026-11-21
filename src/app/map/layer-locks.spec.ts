@@ -135,7 +135,7 @@ describe('terrainLocks', () => {
     { name: 'Water and Land in the other order', locked: ['water', 'land'], expected: { land: true, water: true } },
     { name: 'item layers only', locked: ['labels', 'symbols', 'paths'], expected: { land: false, water: false } },
     { name: 'item layers with Water', locked: ['symbols', 'water'], expected: { land: false, water: true } },
-    { name: 'all five layers', locked: [...MAP_LAYERS], expected: { land: true, water: true } },
+    { name: 'all six layers', locked: [...MAP_LAYERS], expected: { land: true, water: true } },
   ];
   for (const c of cases) {
     it(`reads ${c.name}`, () => {
@@ -189,7 +189,7 @@ describe('generationBlockingLayers', () => {
   });
 
   it('returns the layers in the canonical order whatever the order of the locked list', () => {
-    expect(generationBlockingLayers(['water', 'paths', 'labels', 'land', 'symbols'], { decorate: true, clearItems: true })).toEqual(ALL);
+    expect(generationBlockingLayers(['water', 'paths', 'labels', 'land', 'symbols', 'regions'] as unknown as MapLayer[], { decorate: true, clearItems: true })).toEqual(ALL);
   });
 
   it('lists only layers that are locked', () => {
@@ -203,7 +203,7 @@ describe('generationBlockingLayers', () => {
     const b = generationBlockingLayers(ALL, request);
     expect(a).not.toBe(b);
     a.pop();
-    expect(b.length).toBe(5);
+    expect(b).toEqual(ALL);
     const locked: MapLayer[] = ['land'];
     expect(generationBlockingLayers(locked, request)).not.toBe(locked);
   });
@@ -227,8 +227,8 @@ describe('generationLockedMessage', () => {
     expect(generationLockedMessage(['symbols', 'land', 'water'])).toBe('Map not generated: the Symbols, Land and Water layers are locked.');
   });
 
-  it('joins all five layers', () => {
-    expect(generationLockedMessage([...MAP_LAYERS])).toBe('Map not generated: the Labels, Symbols, Paths, Land and Water layers are locked.');
+  it('joins all six layers', () => {
+    expect(generationLockedMessage([...MAP_LAYERS])).toBe('Map not generated: the Labels, Symbols, Paths, Regions, Land and Water layers are locked.');
   });
 
   it('joins four layers', () => {

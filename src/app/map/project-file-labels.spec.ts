@@ -18,6 +18,7 @@ const TOP_LEVEL_KEYS = [
   'symbols',
   'paths',
   'labels',
+  'regions',
   'settings',
 ];
 const LABEL_KEYS = ['text', 'x', 'y', 'size', 'font', 'bold', 'italic', 'color', 'halo', 'letterSpacing'];
@@ -547,8 +548,8 @@ describe('parseProjectFile ordering with labels', () => {
     expect(rejected(JSON.stringify(obj))).toBe('labels must be an array');
   });
 
-  it('keeps the file version at 2', () => {
+  it('keeps the file version at 3', () => {
     const file = JSON.parse(serializeProject(baseProject())) as { version: number };
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
   });
 });

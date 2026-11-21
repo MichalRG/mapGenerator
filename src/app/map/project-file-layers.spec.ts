@@ -25,12 +25,13 @@ const KEY_ORDER = [
   'symbols',
   'paths',
   'labels',
+  'regions',
   'settings',
 ];
 
 const CANONICAL: MapLayer[] = ['labels', 'symbols', 'paths', 'land', 'water'];
 const NOT_ARRAY = 'settings.hiddenLayers must be an array';
-const NOT_ID = 'must be one of labels, symbols, paths, land, water';
+const NOT_ID = 'must be one of labels, symbols, paths, regions, land, water';
 const REPEAT = 'must not repeat a layer';
 
 function baseProject(theme: MapTheme = 'coloured'): MapProject {
@@ -105,12 +106,12 @@ describe('serializeProject with hidden layers', () => {
     }
   });
 
-  it('keeps the top-level keys, their order, the format and version 2 with layers hidden', () => {
+  it('keeps the top-level keys, their order, the format and version 3 with layers hidden', () => {
     const file = fileObject(projectHiding(['labels', 'water']));
     expect(Object.keys(file)).toEqual(KEY_ORDER);
     expect(file['format']).toBe(PROJECT_FILE_FORMAT);
     expect(file['version']).toBe(PROJECT_FILE_VERSION);
-    expect(PROJECT_FILE_VERSION).toBe(2);
+    expect(PROJECT_FILE_VERSION).toBe(3);
     expect(settingsOf(file)['hiddenLayers']).toEqual(['labels', 'water']);
   });
 });

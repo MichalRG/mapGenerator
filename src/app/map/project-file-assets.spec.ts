@@ -25,6 +25,7 @@ const KEY_ORDER = [
   'symbols',
   'paths',
   'labels',
+  'regions',
   'settings',
 ];
 const WITH_ASSETS_ORDER = [...KEY_ORDER.slice(0, 9), 'assets', ...KEY_ORDER.slice(9)];
@@ -120,7 +121,7 @@ describe('serializeProject with icons', () => {
     const b = asset('icon-2', 'Tree', svgUrl());
     const file = JSON.parse(serializeProject(projectWith([a, b]))) as Record<string, unknown>;
     expect(Object.keys(file)).toEqual(WITH_ASSETS_ORDER);
-    expect(file['version']).toBe(2);
+    expect(file['version']).toBe(3);
     const list = file['assets'] as Record<string, unknown>[];
     expect(list.map((e) => Object.keys(e))).toEqual([
       ['id', 'name', 'data'],

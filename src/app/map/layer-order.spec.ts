@@ -15,8 +15,8 @@ import { setProjectBorderFrame, setProjectCompassRose } from './map-decorations'
 import { setProjectTheme } from './themes';
 
 /**
- * The pure item-layer order of P1 LAYERS L3 (AC1 to AC7): the three movable layers Labels, Symbols and
- * Paths listed top first, the project setting settings.layerOrder, the swap helper, the rows of the
+ * The pure item-layer order of P1 LAYERS L3 (AC1 to AC7): the four movable layers Labels, Symbols,
+ * Paths and Regions listed top first, the project setting settings.layerOrder, the swap helper, the rows of the
  * Layers list and the one shared bottom-to-top drawing sequence of the canvas and Export PNG. Values
  * of the new module are read through casts to local types, so only the missing module fails at base.
  */
@@ -31,15 +31,33 @@ const moveIn = moveLayerInOrder as unknown as (order: unknown, layer: unknown, d
 const rows = layerListOrder as unknown as (order: unknown) => Id[];
 const steps = itemDrawSteps as unknown as (order: unknown) => Id[];
 
-const DEFAULT: Order = ['labels', 'symbols', 'paths'];
+const DEFAULT: Order = ['labels', 'symbols', 'paths', 'regions'];
 
 const PERMUTATIONS: Order[] = [
-  ['labels', 'symbols', 'paths'],
-  ['labels', 'paths', 'symbols'],
-  ['symbols', 'labels', 'paths'],
-  ['symbols', 'paths', 'labels'],
-  ['paths', 'labels', 'symbols'],
-  ['paths', 'symbols', 'labels'],
+  ['labels', 'symbols', 'paths', 'regions'],
+  ['labels', 'paths', 'symbols', 'regions'],
+  ['symbols', 'labels', 'paths', 'regions'],
+  ['symbols', 'paths', 'labels', 'regions'],
+  ['paths', 'labels', 'symbols', 'regions'],
+  ['paths', 'symbols', 'labels', 'regions'],
+  ['labels', 'symbols', 'regions', 'paths'],
+  ['labels', 'paths', 'regions', 'symbols'],
+  ['labels', 'regions', 'symbols', 'paths'],
+  ['labels', 'regions', 'paths', 'symbols'],
+  ['symbols', 'labels', 'regions', 'paths'],
+  ['symbols', 'paths', 'regions', 'labels'],
+  ['symbols', 'regions', 'labels', 'paths'],
+  ['symbols', 'regions', 'paths', 'labels'],
+  ['paths', 'labels', 'regions', 'symbols'],
+  ['paths', 'symbols', 'regions', 'labels'],
+  ['paths', 'regions', 'labels', 'symbols'],
+  ['paths', 'regions', 'symbols', 'labels'],
+  ['regions', 'labels', 'symbols', 'paths'],
+  ['regions', 'labels', 'paths', 'symbols'],
+  ['regions', 'symbols', 'labels', 'paths'],
+  ['regions', 'symbols', 'paths', 'labels'],
+  ['regions', 'paths', 'labels', 'symbols'],
+  ['regions', 'paths', 'symbols', 'labels'],
 ];
 
 const NON_DEFAULT: Order[] = PERMUTATIONS.slice(1);
@@ -74,21 +92,22 @@ function projectWith(raw: unknown): MapProject {
 }
 
 describe('the item layers and the default order', () => {
-  it('lists Labels, Symbols and Paths, top first, as the default order equal to the first three canonical layers', () => {
-    expect([...ITEM_LAYERS].sort()).toEqual(['labels', 'paths', 'symbols']);
+  it('lists Labels, Symbols, Paths and Regions, top first, as the default order equal to the first four canonical layers', () => {
+    expect([...ITEM_LAYERS].sort()).toEqual(['labels', 'paths', 'regions', 'symbols']);
     expect([...DEFAULT_LAYER_ORDER]).toEqual(DEFAULT);
-    expect([...DEFAULT_LAYER_ORDER]).toEqual(MAP_LAYERS.slice(0, 3));
+    expect([...DEFAULT_LAYER_ORDER]).toEqual(MAP_LAYERS.slice(0, 4));
   });
 
   it('freezes the default order', () => {
     expect(Object.isFrozen(DEFAULT_LAYER_ORDER)).toBe(true);
-    expect(DEFAULT_LAYER_ORDER.length).toBe(3);
+    expect(DEFAULT_LAYER_ORDER.length).toBe(4);
   });
 });
 
 describe('isLayerOrder', () => {
-  it('accepts each of the six permutations of the three item layers', () => {
+  it('accepts each of the 24 permutations of the four item layers and the six legacy orders', () => {
     for (const order of PERMUTATIONS) expect(isOrder(order), order.join()).toBe(true);
+    for (const order of PERMUTATIONS.slice(0, 6)) expect(isOrder(order.slice(0, 3)), order.join()).toBe(true);
     expect(isOrder([...DEFAULT_LAYER_ORDER])).toBe(true);
   });
 
@@ -139,7 +158,7 @@ describe('projectLayerOrder', () => {
     expect(getOrder(project)).not.toBe(getOrder(project));
     // Anchor: the same getter reads a stored order.
     setOrder(project, ['paths', 'labels', 'symbols']);
-    expect(getOrder(project)).toEqual(['paths', 'labels', 'symbols']);
+    expect(getOrder(project)).toEqual(['paths', 'labels', 'symbols', 'regions']);
   });
 
   it('reads each valid stored order and returns a fresh copy that cannot change the project', () => {
@@ -162,7 +181,7 @@ describe('projectLayerOrder', () => {
     expect(getOrder({ settings: 'paths' })).toEqual(DEFAULT);
     expect(getOrder({ settings: 5 })).toEqual(DEFAULT);
     // Anchor: the same helper does read an order from a well-formed settings object.
-    expect(getOrder({ settings: { layerOrder: ['paths', 'labels', 'symbols'] } })).toEqual(['paths', 'labels', 'symbols']);
+    expect(getOrder({ settings: { layerOrder: ['paths', 'labels', 'symbols'] } })).toEqual(['paths', 'labels', 'symbols', 'regions']);
   });
 
   it('gives the default for a malformed stored order', () => {
@@ -181,7 +200,7 @@ describe('projectLayerOrder', () => {
     ];
     for (const raw of malformed) expect(getOrder(projectWith(raw)), JSON.stringify(raw)).toEqual(DEFAULT);
     // Anchor: a valid order in the same position is read.
-    expect(getOrder(projectWith(['paths', 'labels', 'symbols']))).toEqual(['paths', 'labels', 'symbols']);
+    expect(getOrder(projectWith(['paths', 'labels', 'symbols']))).toEqual(['paths', 'labels', 'symbols', 'regions']);
   });
 
   it('ignores an order that settings only inherits', () => {
@@ -190,7 +209,7 @@ describe('projectLayerOrder', () => {
     expect(getOrder({ settings })).toEqual(DEFAULT);
     const own = Object.create({ layerOrder: ['paths', 'labels', 'symbols'] }) as Record<string, unknown>;
     own['layerOrder'] = ['symbols', 'paths', 'labels'];
-    expect(getOrder({ settings: own })).toEqual(['symbols', 'paths', 'labels']);
+    expect(getOrder({ settings: own })).toEqual(['symbols', 'paths', 'labels', 'regions']);
   });
 });
 
@@ -230,12 +249,12 @@ describe('setProjectLayerOrder', () => {
       const stored = createMapProject({ width: 20, height: 8 });
       setOrder(stored, ['symbols', 'paths', 'labels']);
       setOrder(stored, value);
-      expect(getOrder(stored), JSON.stringify(value)).toEqual(['symbols', 'paths', 'labels']);
+      expect(getOrder(stored), JSON.stringify(value)).toEqual(['symbols', 'paths', 'labels', 'regions']);
     }
     // Anchor: the same call stores a valid order.
     const ok = createMapProject({ width: 20, height: 8 });
     setOrder(ok, ['symbols', 'paths', 'labels']);
-    expect(getOrder(ok)).toEqual(['symbols', 'paths', 'labels']);
+    expect(getOrder(ok)).toEqual(['symbols', 'paths', 'labels', 'regions']);
   });
 
   it('touches no other setting or project field', () => {
@@ -252,7 +271,7 @@ describe('setProjectLayerOrder', () => {
     };
     const before = others();
     setOrder(project, ['paths', 'symbols', 'labels']);
-    expect((project.settings as unknown as Record<string, unknown>)['layerOrder']).toEqual(['paths', 'symbols', 'labels']);
+    expect((project.settings as unknown as Record<string, unknown>)['layerOrder']).toEqual(['paths', 'symbols', 'labels', 'regions']);
     expect(others()).toBe(before);
     setOrder(project, [...DEFAULT]);
     expect(others()).toBe(before);
@@ -260,11 +279,11 @@ describe('setProjectLayerOrder', () => {
 });
 
 describe('moveLayerInOrder', () => {
-  // One plain it() per permutation: every legal single move gives the expected swap.
+  // The six former orders keep Regions last; the full permutation table covers all positions.
   it('swaps every legal move of the order Labels, Symbols, Paths', () => {
     const order = [...PERMUTATIONS[0]];
     const legal = legalMovesOf(order);
-    expect(legal.length).toBe(4);
+    expect(legal.length).toBe(6);
     for (const [layer, direction, expected] of legal) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
@@ -275,7 +294,7 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'paths', 'up')).toEqual(['paths', 'labels', 'symbols']);
+    expect(moveIn(order, 'paths', 'up')).toEqual(['paths', 'labels', 'symbols', 'regions']);
   });
 
   it('swaps every legal move of the order Symbols, Labels, Paths', () => {
@@ -283,7 +302,7 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'labels', 'down')).toEqual(['symbols', 'paths', 'labels']);
+    expect(moveIn(order, 'labels', 'down')).toEqual(['symbols', 'paths', 'labels', 'regions']);
   });
 
   it('swaps every legal move of the order Symbols, Paths, Labels', () => {
@@ -291,7 +310,7 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'symbols', 'down')).toEqual(['paths', 'symbols', 'labels']);
+    expect(moveIn(order, 'symbols', 'down')).toEqual(['paths', 'symbols', 'labels', 'regions']);
   });
 
   it('swaps every legal move of the order Paths, Labels, Symbols', () => {
@@ -299,7 +318,7 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'symbols', 'up')).toEqual(['paths', 'symbols', 'labels']);
+    expect(moveIn(order, 'symbols', 'up')).toEqual(['paths', 'symbols', 'labels', 'regions']);
   });
 
   it('swaps every legal move of the order Paths, Symbols, Labels', () => {
@@ -307,27 +326,30 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'labels', 'up')).toEqual(['paths', 'labels', 'symbols']);
+    expect(moveIn(order, 'labels', 'up')).toEqual(['paths', 'labels', 'symbols', 'regions']);
   });
 
   it('returns a fresh array and never changes the input order', () => {
     const order = ['labels', 'symbols', 'paths'];
     const result = moveIn(order, 'symbols', 'up');
-    expect(result).toEqual(['symbols', 'labels', 'paths']);
+    expect(result).toEqual(['symbols', 'labels', 'paths', 'regions']);
     expect(result).not.toBe(order);
     expect(order).toEqual(['labels', 'symbols', 'paths']);
     const frozen = Object.freeze(['labels', 'symbols', 'paths']);
     expect(() => moveIn(frozen, 'paths', 'up')).not.toThrow();
-    expect(moveIn(frozen, 'paths', 'up')).toEqual(['labels', 'paths', 'symbols']);
+    expect(moveIn(frozen, 'paths', 'up')).toEqual(['labels', 'paths', 'symbols', 'regions']);
   });
 
   it('gives null for up at the top and down at the bottom, in every order', () => {
     for (const order of PERMUTATIONS) {
+      for (const [layer, direction, expected] of legalMovesOf(order)) {
+        expect(moveIn([...order], layer, direction), `${order.join()} ${layer} ${direction}`).toEqual(expected);
+      }
       expect(moveIn([...order], order[0], 'up'), `${order.join()} top up`).toBeNull();
-      expect(moveIn([...order], order[2], 'down'), `${order.join()} bottom down`).toBeNull();
+      expect(moveIn([...order], order[order.length - 1], 'down'), `${order.join()} bottom down`).toBeNull();
       // Anchor: the opposite directions at the same ends are legal.
       expect(moveIn([...order], order[0], 'down'), `${order.join()} top down`).not.toBeNull();
-      expect(moveIn([...order], order[2], 'up'), `${order.join()} bottom up`).not.toBeNull();
+      expect(moveIn([...order], order[order.length - 1], 'up'), `${order.join()} bottom up`).not.toBeNull();
     }
   });
 
@@ -349,55 +371,55 @@ describe('moveLayerInOrder', () => {
 describe('layerListOrder', () => {
   it('gives exactly the canonical layers for the default order', () => {
     // Anchor: another order gives another list.
-    expect(rows(['paths', 'labels', 'symbols'])).toEqual(['paths', 'labels', 'symbols', 'land', 'water']);
+    expect(rows(['paths', 'labels', 'symbols'])).toEqual(['paths', 'labels', 'symbols', 'regions', 'land', 'water']);
     expect(rows([...DEFAULT])).toEqual([...MAP_LAYERS]);
-    expect(rows([...DEFAULT_LAYER_ORDER])).toEqual(['labels', 'symbols', 'paths', 'land', 'water']);
+    expect(rows([...DEFAULT_LAYER_ORDER])).toEqual(['labels', 'symbols', 'paths', 'regions', 'land', 'water']);
   });
 
   it('gives the item order followed by Land and then Water for every other order', () => {
     for (const order of NON_DEFAULT) {
       expect(rows([...order]), order.join()).toEqual([...order, 'land', 'water']);
     }
-    expect(rows(['paths', 'symbols', 'labels'])).toEqual(['paths', 'symbols', 'labels', 'land', 'water']);
+    expect(rows(['paths', 'symbols', 'labels'])).toEqual(['paths', 'symbols', 'labels', 'regions', 'land', 'water']);
   });
 
   it('returns a fresh array', () => {
-    expect(rows(['paths', 'labels', 'symbols'])).toEqual(['paths', 'labels', 'symbols', 'land', 'water']);
+    expect(rows(['paths', 'labels', 'symbols'])).toEqual(['paths', 'labels', 'symbols', 'regions', 'land', 'water']);
     const a = rows([...DEFAULT]);
     a.reverse();
-    expect(rows([...DEFAULT])).toEqual(['labels', 'symbols', 'paths', 'land', 'water']);
+    expect(rows([...DEFAULT])).toEqual(['labels', 'symbols', 'paths', 'regions', 'land', 'water']);
   });
 });
 
 describe('itemDrawSteps', () => {
   it('draws paths, symbols, compass, margin, labels for the order Labels, Symbols, Paths (the T3 default)', () => {
-    expect(steps(['labels', 'symbols', 'paths'])).toEqual(['paths', 'symbols', 'compass', 'margin', 'labels']);
+    expect(steps(['labels', 'symbols', 'paths'])).toEqual(['regions', 'paths', 'symbols', 'compass', 'margin', 'labels']);
     // Anchor: another order gives another sequence.
-    expect(steps(['paths', 'symbols', 'labels'])).not.toEqual(['paths', 'symbols', 'compass', 'margin', 'labels']);
+    expect(steps(['paths', 'symbols', 'labels'])).not.toEqual(['regions', 'paths', 'symbols', 'compass', 'margin', 'labels']);
   });
 
   it('draws symbols, paths, compass, margin, labels for the order Labels, Paths, Symbols', () => {
-    expect(steps(['labels', 'paths', 'symbols'])).toEqual(['symbols', 'paths', 'compass', 'margin', 'labels']);
+    expect(steps(['labels', 'paths', 'symbols'])).toEqual(['regions', 'symbols', 'paths', 'compass', 'margin', 'labels']);
   });
 
   it('draws paths, margin, labels, compass, symbols for the order Symbols, Labels, Paths', () => {
-    expect(steps(['symbols', 'labels', 'paths'])).toEqual(['paths', 'margin', 'labels', 'compass', 'symbols']);
+    expect(steps(['symbols', 'labels', 'paths'])).toEqual(['regions', 'paths', 'margin', 'labels', 'compass', 'symbols']);
   });
 
   it('draws margin, labels, paths, compass, symbols for the order Symbols, Paths, Labels', () => {
-    expect(steps(['symbols', 'paths', 'labels'])).toEqual(['margin', 'labels', 'paths', 'compass', 'symbols']);
+    expect(steps(['symbols', 'paths', 'labels'])).toEqual(['regions', 'margin', 'labels', 'paths', 'compass', 'symbols']);
   });
 
   it('draws symbols, margin, labels, compass, paths for the order Paths, Labels, Symbols', () => {
-    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['symbols', 'margin', 'labels', 'compass', 'paths']);
+    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['regions', 'symbols', 'margin', 'labels', 'compass', 'paths']);
   });
 
   it('draws margin, labels, symbols, compass, paths for the order Paths, Symbols, Labels', () => {
-    expect(steps(['paths', 'symbols', 'labels'])).toEqual(['margin', 'labels', 'symbols', 'compass', 'paths']);
+    expect(steps(['paths', 'symbols', 'labels'])).toEqual(['regions', 'margin', 'labels', 'symbols', 'compass', 'paths']);
   });
 
   it('gives the default sequence for an invalid order', () => {
-    const defaultSteps = ['paths', 'symbols', 'compass', 'margin', 'labels'];
+    const defaultSteps = ['regions', 'paths', 'symbols', 'compass', 'margin', 'labels'];
     // Anchor: the default order itself gives that sequence, a custom order does not.
     expect(steps([...DEFAULT])).toEqual(defaultSteps);
     expect(steps(['paths', 'labels', 'symbols'])).not.toEqual(defaultSteps);
@@ -406,14 +428,21 @@ describe('itemDrawSteps', () => {
     }
   });
 
-  it('returns a fresh array of the five steps, each once, for every order', () => {
-    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['symbols', 'margin', 'labels', 'compass', 'paths']);
+  it('returns a fresh array of the six steps, each once, for every order', () => {
+    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['regions', 'symbols', 'margin', 'labels', 'compass', 'paths']);
     for (const order of PERMUTATIONS) {
       const result = steps([...order]);
-      expect(result.length, order.join()).toBe(5);
-      expect([...result].sort(), order.join()).toEqual(['compass', 'labels', 'margin', 'paths', 'symbols']);
+      expect(result.length, order.join()).toBe(6);
+      expect([...result].sort(), order.join()).toEqual(['compass', 'labels', 'margin', 'paths', 'regions', 'symbols']);
+      const compassLayer = order[0];
+      const expectedSteps = [...order].reverse().flatMap((layer) => [
+        ...(layer === compassLayer ? ['compass'] : []),
+        ...(layer === 'labels' ? ['margin'] : []),
+        layer,
+      ]);
+      expect(result, order.join()).toEqual(expectedSteps);
       result.reverse();
-      expect(steps([...order]).length).toBe(5);
+      expect(steps([...order]).length).toBe(6);
       expect(steps([...order])).not.toBe(result);
     }
   });

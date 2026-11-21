@@ -21,7 +21,7 @@ import { MAP_THEMES, setProjectTheme, type MapTheme } from './themes';
 
 const CANONICAL: MapLayer[] = ['labels', 'symbols', 'paths', 'land', 'water'];
 const NOT_ARRAY = 'settings.lockedLayers must be an array';
-const NOT_ID = 'must be one of labels, symbols, paths, land, water';
+const NOT_ID = 'must be one of labels, symbols, paths, regions, land, water';
 const REPEAT = 'must not repeat a layer';
 
 function baseProject(theme: MapTheme = 'coloured'): MapProject {
@@ -112,10 +112,14 @@ describe('serializeProject with locked layers', () => {
     expect(serializeProject(withLockCycle)).toBe(serializeProject(hiddenOnly));
   });
 
-  it('keeps the format and version 2 with layers locked', () => {
+  it('keeps the format and version 3 with layers locked', () => {
     const file = fileObject(projectLocking(['labels', 'water']));
-    expect(PROJECT_FILE_VERSION).toBe(2);
-    expect(file['version']).toBe(2);
+    expect(PROJECT_FILE_VERSION).toBe(3);
+    expect(file['version']).toBe(3);
+    expect(Object.keys(file)).toEqual([
+      'format', 'version', 'width', 'height', 'cellSize', 'columns', 'rows',
+      'terrain', 'biome', 'symbols', 'paths', 'labels', 'regions', 'settings',
+    ]);
     expect(settingsOf(file)['lockedLayers']).toEqual(['labels', 'water']);
   });
 });

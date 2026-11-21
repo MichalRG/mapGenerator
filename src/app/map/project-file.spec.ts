@@ -22,6 +22,7 @@ const KEY_ORDER = [
   'symbols',
   'paths',
   'labels',
+  'regions',
   'settings',
 ];
 
@@ -136,7 +137,7 @@ function expectNoPollution(before: string): void {
 describe('project file constants', () => {
   it('exports the pinned format id, version and size limit', () => {
     expect(PROJECT_FILE_FORMAT).toBe('fantasy-map-generator/project');
-    expect(PROJECT_FILE_VERSION).toBe(2);
+    expect(PROJECT_FILE_VERSION).toBe(3);
     expect(MAX_PROJECT_FILE_BYTES).toBe(16 * 1024 * 1024);
   });
 });
@@ -152,7 +153,7 @@ describe('serializeProject', () => {
     project.settings.name = 'Odd size';
     const obj = JSON.parse(serializeProject(project)) as Record<string, unknown>;
     expect(obj['format']).toBe('fantasy-map-generator/project');
-    expect(obj['version']).toBe(2);
+    expect(obj['version']).toBe(3);
     expect(obj['width']).toBe(1001);
     expect(obj['height']).toBe(603);
     expect(obj['cellSize']).toBe(4);
@@ -323,17 +324,17 @@ describe('parseProjectFile rejects unsupported versions', () => {
     expect(rejected(withField('version', undefined))).toContain('unsupported project version');
   });
 
-  it('rejects numbers other than supported versions 1 and 2 and includes the number', () => {
-    expect(rejected(withField('version', 3))).toContain('unsupported project version');
-    expect(rejected(withField('version', 3))).toContain('3');
+  it('rejects numbers other than supported versions 1, 2 and 3 and includes the number', () => {
+    expect(rejected(withField('version', 4))).toContain('unsupported project version');
+    expect(rejected(withField('version', 4))).toContain('4');
     expect(rejected(withField('version', 0))).toContain('unsupported project version');
     expect(rejected(withField('version', 0))).toContain('0');
     expect(rejected(withField('version', 1.5))).toContain('unsupported project version');
     expect(rejected(withField('version', 1.5))).toContain('1.5');
   });
 
-  it('rejects malformed version types for supported versions 1 and 2', () => {
-    for (const version of ['1', '2', null, true, [1], { v: 1 }]) {
+  it('rejects malformed version types for supported versions 1, 2 and 3', () => {
+    for (const version of ['1', '2', '3', null, true, [1], { v: 1 }]) {
       expect(rejected(withField('version', version)), JSON.stringify(version)).toContain(
         'unsupported project version',
       );

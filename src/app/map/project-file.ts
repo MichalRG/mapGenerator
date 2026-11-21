@@ -28,7 +28,8 @@ import {
   type PlacedLabel,
 } from './labels';
 import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type MapLayer } from './layers';
-import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, projectLayerOrder, type ItemLayer } from './layer-order';
+import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, isLayerOrder, normalizeLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
+import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, type MapProject, type MapSettings } from './map-project';
 import { itemNotes, isNoteName, isNoteDescription, MAX_NOTE_NAME_LENGTH, MAX_NOTE_DESCRIPTION_LENGTH, type PlaceNotes } from './place-notes';
@@ -69,7 +70,7 @@ import { MAP_THEMES, isMapTheme, projectTheme, type MapTheme } from './themes';
  */
 
 export const PROJECT_FILE_FORMAT = 'fantasy-map-generator/project';
-export const PROJECT_FILE_VERSION = 2;
+export const PROJECT_FILE_VERSION = 3;
 export const MAX_PROJECT_FILE_BYTES = 16 * 1024 * 1024;
 /** Reason given for a file over MAX_PROJECT_FILE_BYTES; derived from the limit so the two cannot drift. */
 export const PROJECT_FILE_TOO_LARGE_REASON = `the file is larger than ${MAX_PROJECT_FILE_BYTES / (1024 * 1024)} MiB`;
@@ -94,6 +95,7 @@ const FILE_KEYS = [
   'symbols',
   'paths',
   'labels',
+  'regions',
   'settings',
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
@@ -102,6 +104,7 @@ const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
+const REGION_KEY_SET = new Set(['kind', 'color', 'borderStyle', 'points', 'name', 'description']);
 // letterSpacing is optional when reading (absent means 0) and always written. curve (C1) is optional
 // when reading (absent or 0 means straight) and written, as the eleventh key, only when not 0.
 const LABEL_KEY_SET: ReadonlySet<string> = new Set([
@@ -190,6 +193,7 @@ export function serializeProject(project: MapProject): string {
     })),
     // The ten fields in their fixed order, then curve only for a curved label.
     labels: project.labels.map((l) => copyPlacedLabel(l)),
+    regions: project.regions.map(copyPlacedRegion),
     settings: serializeSettings(project),
   };
   return JSON.stringify(file);
@@ -228,10 +232,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Optional settings.layerOrder (P1 LAYERS L3): the three item layer ids once each, top first. Absent
+ * Optional settings.layerOrder: distinct item layer ids, top first. Legacy orders append Regions. Absent
  * gives null; an explicit default order is returned too and normalised away by the caller.
  */
-function parseLayerOrder(raw: unknown): ItemLayer[] | null {
+function parseLayerOrder(raw: unknown, version: number): ItemLayer[] | null {
   // JSON never yields an own property whose value is undefined, so undefined means absent.
   if (raw === undefined) return null;
   if (!Array.isArray(raw)) reject('settings.layerOrder must be an array');
@@ -239,28 +243,30 @@ function parseLayerOrder(raw: unknown): ItemLayer[] | null {
   const order: ItemLayer[] = [];
   for (let i = 0; i < raw.length; i++) {
     const id: unknown = raw[i];
-    if (!isItemLayer(id)) reject(`settings.layerOrder[${i}] must be one of ${ITEM_LAYERS.join(', ')}`);
+    const allowed: readonly ItemLayer[] = version < 3 ? ITEM_LAYERS.filter((id) => id !== 'regions') : ITEM_LAYERS;
+    if (!isItemLayer(id) || !allowed.includes(id)) reject(`settings.layerOrder[${i}] must be one of ${allowed.join(', ')}`);
     if (seen.has(id)) reject(`settings.layerOrder[${i}] must not repeat a layer`);
     seen.add(id);
     // Rebuilt from the validated ids, never the parsed array itself.
     order.push(id);
   }
-  if (order.length !== ITEM_LAYERS.length) reject('settings.layerOrder must list labels, symbols and paths once each');
-  return order;
+  if (!isLayerOrder(order)) reject('settings.layerOrder must list labels, symbols, paths and regions once each');
+  return normalizeLayerOrder(order);
 }
 
 /**
  * Optional settings.hiddenLayers (P1 LAYERS L1) and settings.lockedLayers (L2): an array of distinct
  * layer ids in any order, returned in the canonical order; absent or empty means no layer is listed.
  */
-function parseLayerList(raw: unknown, key: 'hiddenLayers' | 'lockedLayers'): MapLayer[] {
+function parseLayerList(raw: unknown, key: 'hiddenLayers' | 'lockedLayers', version: number): MapLayer[] {
   // JSON never yields an own property whose value is undefined, so undefined means absent.
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) reject(`settings.${key} must be an array`);
   const seen = new Set<MapLayer>();
   for (let i = 0; i < raw.length; i++) {
     const id: unknown = raw[i];
-    if (!isMapLayer(id)) reject(`settings.${key}[${i}] must be one of ${MAP_LAYERS.join(', ')}`);
+    const allowed: readonly MapLayer[] = version < 3 ? MAP_LAYERS.filter((id) => id !== 'regions') : MAP_LAYERS;
+    if (!isMapLayer(id) || !allowed.includes(id)) reject(`settings.${key}[${i}] must be one of ${allowed.join(', ')}`);
     if (seen.has(id)) reject(`settings.${key}[${i}] must not repeat a layer`);
     seen.add(id);
   }
@@ -528,6 +534,40 @@ function parseLabels(obj: Record<string, unknown>, width: number, height: number
   return labels;
 }
 
+function parseRegions(obj: Record<string, unknown>, width: number, height: number): PlacedRegion[] {
+  const items = own(obj, 'regions');
+  if (!Array.isArray(items)) reject('regions must be an array');
+  if (items.length > MAX_REGIONS) reject(`regions must have at most ${MAX_REGIONS} entries`);
+  return items.map((item: unknown, i: number) => {
+    const at = `regions[${i}]`;
+    if (!isPlainObject(item)) reject(`${at} must be an object`);
+    for (const key of Object.keys(item)) {
+      if (!REGION_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+    }
+    const kind = own(item, 'kind'), color = own(item, 'color'), borderStyle = own(item, 'borderStyle');
+    if (!isRegionKind(kind)) reject(`${at}.kind must be a known region kind`);
+    if (!isRegionColor(color)) reject(`${at}.color must be a known region color`);
+    if (!isRegionBorderStyle(borderStyle)) reject(`${at}.borderStyle must be a known region border style`);
+    const rawPoints = own(item, 'points');
+    if (!Array.isArray(rawPoints)) reject(`${at}.points must be an array`);
+    if (rawPoints.length < MIN_REGION_POINTS || rawPoints.length > MAX_REGION_POINTS) {
+      reject(`${at}.points must have from ${MIN_REGION_POINTS} to ${MAX_REGION_POINTS} entries`);
+    }
+    const points = rawPoints.map((p: unknown, j: number) => {
+      const pat = `${at}.points[${j}]`;
+      if (!isPlainObject(p)) reject(`${pat} must be an object`);
+      for (const key of Object.keys(p)) {
+        if (!POINT_KEY_SET.has(key)) reject(`${pat} has an unknown key ${quoteKey(key)}`);
+      }
+      const x = own(p, 'x'), y = own(p, 'y');
+      if (!inRange(x, 0, width)) reject(`${pat}.x must be a number from 0 to ${width}`);
+      if (!inRange(y, 0, height)) reject(`${pat}.y must be a number from 0 to ${height}`);
+      return { x, y };
+    });
+    return { kind, color, borderStyle, points, ...parseNotes(item, at) };
+  });
+}
+
 function parseOrReject(text: string): MapProject {
   if (text.length > MAX_PROJECT_FILE_BYTES) reject(PROJECT_FILE_TOO_LARGE_REASON);
 
@@ -546,7 +586,7 @@ function parseOrReject(text: string): MapProject {
   // The version is checked before unknown keys, so a file from a newer version that adds keys
   // is reported as an unsupported version. Reading it with own() never touches the prototype.
   const version = own(obj, 'version');
-  if (version !== 1 && version !== PROJECT_FILE_VERSION) {
+  if (version !== 1 && version !== 2 && version !== PROJECT_FILE_VERSION) {
     reject(
       typeof version === 'number'
         ? `unsupported project version ${version}`
@@ -555,7 +595,7 @@ function parseOrReject(text: string): MapProject {
   }
 
   for (const key of Object.keys(obj)) {
-    if (!FILE_KEY_SET.has(key)) reject(`the file has an unknown key ${quoteKey(key)}`);
+    if (!FILE_KEY_SET.has(key) || (key === 'regions' && version < 3)) reject(`the file has an unknown key ${quoteKey(key)}`);
   }
 
   const width = dimension(obj, 'width');
@@ -584,6 +624,7 @@ function parseOrReject(text: string): MapProject {
   const symbols = parseSymbols(obj, width, height, new Set(assets.map((a) => a.id)), version);
   const paths = parsePaths(obj, width, height);
   const labels = parseLabels(obj, width, height, version);
+  const regions = version === 3 ? parseRegions(obj, width, height) : [];
 
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
@@ -614,9 +655,9 @@ function parseOrReject(text: string): MapProject {
   if (rawFrame !== undefined && typeof rawFrame !== 'boolean') reject('settings.borderFrame must be a boolean');
   const rawCompass = own(settings, 'compassRose');
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
-  const hiddenLayers = parseLayerList(own(settings, 'hiddenLayers'), 'hiddenLayers');
-  const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers');
-  const layerOrder = parseLayerOrder(own(settings, 'layerOrder'));
+  const hiddenLayers = parseLayerList(own(settings, 'hiddenLayers'), 'hiddenLayers', version);
+  const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers', version);
+  const layerOrder = parseLayerOrder(own(settings, 'layerOrder'), version);
   const parsedSettings: MapSettings = theme === 'coloured' ? { name } : { name, theme };
   if (description) parsedSettings.description = description;
   if (rawFrame === true) parsedSettings.borderFrame = true;
@@ -637,6 +678,7 @@ function parseOrReject(text: string): MapProject {
     symbols,
     paths,
     labels,
+    regions,
     settings: parsedSettings,
   };
   // The icon slot exists only with icons, so an explicit [] is normalised away.

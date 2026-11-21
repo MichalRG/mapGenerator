@@ -50,14 +50,14 @@ function rejected(file: MetadataFileFixture): string {
 }
 
 describe('M1 versioned project metadata', () => {
-  it('M1 writes version two and omits empty map and item metadata', () => {
+  it('M1 writes version three and omits empty map and item metadata', () => {
     const project = createMapProject({ width: 4, height: 4 });
     const empty: PlaceNotes = { name: '', description: '' };
     project.symbols.push({ kind: 'castle', x: 2, y: 2, scale: 1, ...empty });
     project.labels.push({ ...visibleLabel(), ...empty });
     Object.assign(project.settings, { description: '' });
     const file = JSON.parse(serializeProject(project)) as MetadataFileFixture;
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
     expect(file.settings['name']).toBe('Untitled map');
     expect(file.symbols[0]['kind']).toBe('castle');
     expect(file.labels[0]['text']).toBe('Visible Harbour');
@@ -84,7 +84,7 @@ describe('M1 versioned project metadata', () => {
     project.labels.push({ ...visibleLabel(), curve: 40, ...notes });
     const text = serializeProject(project);
     const file = JSON.parse(text) as MetadataFileFixture;
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
     expect(file.settings['description']).toBe('First\nSecond\tline');
     for (const item of [...file.symbols, ...file.labels]) {
       expect(item['name']).toBe(notes.name);
@@ -126,7 +126,7 @@ describe('M1 versioned project metadata', () => {
     const label = oldFile();
     label.labels[0]['description'] = '';
     expect(rejected(label)).toBe('labels[0] has an unknown key "description"');
-    for (const version of [3, 0]) {
+    for (const version of [4, 0]) {
       const file = oldFile();
       file.version = version;
       expect(rejected(file)).toBe(`unsupported project version ${version}`);

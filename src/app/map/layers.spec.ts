@@ -18,7 +18,7 @@ import { cellColor } from './raster-renderer';
 import { MAP_THEMES } from './themes';
 
 /**
- * The pure layer model (P1 LAYERS L1): the five layer ids from top to bottom, their display labels,
+ * The pure layer model (P1 LAYERS L1): the six layer ids from top to bottom, their display labels,
  * a prototype-safe guard, the hidden-area colour and the own-property settings helpers. Settings are
  * read and written only through the helpers; hostile settings objects must never throw.
  */
@@ -29,7 +29,7 @@ interface CatalogShape {
   label: string;
 }
 
-const CANONICAL: MapLayer[] = ['labels', 'symbols', 'paths', 'land', 'water'];
+const CANONICAL = ['labels', 'symbols', 'paths', 'regions', 'land', 'water'] as unknown as MapLayer[];
 
 function rgbOf(hex: string): [number, number, number] {
   return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
@@ -40,13 +40,13 @@ function settingsKeys(project: MapProject): string[] {
 }
 
 describe('the layer list', () => {
-  it('holds labels, symbols, paths, land and water from top to bottom', () => {
+  it('holds labels, symbols, paths, regions, land and water from top to bottom', () => {
     expect([...MAP_LAYERS]).toEqual(CANONICAL);
   });
 
   it('gives each layer its display label, in the same order', () => {
     expect(MAP_LAYER_CATALOG.map((e: CatalogShape) => e.id)).toEqual(CANONICAL);
-    expect(MAP_LAYER_CATALOG.map((e: CatalogShape) => e.label)).toEqual(['Labels', 'Symbols', 'Paths', 'Land', 'Water']);
+    expect(MAP_LAYER_CATALOG.map((e: CatalogShape) => e.label)).toEqual(['Labels', 'Symbols', 'Paths', 'Regions', 'Land', 'Water']);
   });
 
   it('looks up an entry for every layer id', () => {
@@ -59,7 +59,7 @@ describe('the layer list', () => {
 });
 
 describe('isMapLayer and mapLayerEntry', () => {
-  it('accept exactly the five ids', () => {
+  it('accept exactly the six ids', () => {
     for (const id of CANONICAL) expect(isMapLayer(id), id).toBe(true);
   });
 

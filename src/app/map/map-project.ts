@@ -4,6 +4,7 @@ import type { PlacedLabel } from './labels';
 import type { ItemLayer } from './layer-order';
 import type { MapLayer } from './layers';
 import type { PlacedPath } from './paths';
+import type { PlacedRegion } from './regions';
 import type { PlacedSymbol } from './symbols';
 import type { ProjectTextures } from './textures';
 import type { MapTheme } from './themes';
@@ -35,7 +36,7 @@ export interface MapSettings {
   lockedLayers?: MapLayer[];
   /**
    * The item-layer order (P1 LAYERS L3), top first. The key exists only while the order differs from
-   * the default Labels, Symbols, Paths (see setProjectLayerOrder in layer-order.ts).
+   * the default Labels, Symbols, Paths, Regions (see setProjectLayerOrder in layer-order.ts).
    */
   layerOrder?: ItemLayer[];
 }
@@ -57,6 +58,7 @@ export interface MapProject {
   symbols: PlacedSymbol[];
   paths: PlacedPath[];
   labels: PlacedLabel[];
+  regions: PlacedRegion[];
   settings: MapSettings;
 }
 
@@ -111,6 +113,7 @@ export function createMapProject(options: { width?: number; height?: number } = 
     symbols: [],
     paths: [],
     labels: [],
+    regions: [],
     settings: { name: 'Untitled map' },
   };
 }
