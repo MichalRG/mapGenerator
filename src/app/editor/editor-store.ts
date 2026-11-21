@@ -89,7 +89,9 @@ import {
   terrainLocks,
 } from '../map/layer-locks';
 import { moveLayerInOrder, projectLayerOrder, setProjectLayerOrder, type ItemLayer } from '../map/layer-order';
-import { createMapProject, type CellRect, type MapProject } from '../map/map-project';
+import { createMapProject, projectDescription, setProjectDescription, type CellRect, type MapProject } from '../map/map-project';
+import { itemNotes, normalizeNoteName, normalizeNoteDescription, type PlaceNotes } from '../map/place-notes';
+import { MAX_PROJECT_NAME_LENGTH } from '../map/project-file';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import {
   DEFAULT_PATH_KIND,
@@ -572,17 +574,124 @@ function isFinitePoint(p: Point | null | undefined): p is Point {
   return !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
+export interface MapDetailsChoice {
+  readonly mapDetailsOpen: Signal<boolean>;
+  readonly mapTitle: Signal<string>;
+  readonly mapDescription: Signal<string>;
+  readonly detailsChanged: Observable<void>;
+  openMapDetails(): void;
+  closeMapDetails(): void;
+  setMapTitle(input: unknown): void;
+  setMapDescription(input: unknown): void;
+}
+
+export interface ItemNotes {
+  readonly selectedItemNotes: Signal<PlaceNotes | null>;
+  readonly notesChanged: Observable<void>;
+  setSelectedItemName(input: unknown): void;
+  setSelectedItemDescription(input: unknown): void;
+}
+
 /** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
     LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
-    CanvasProblemDismissal, StrokeActivity
+    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
+  private readonly metadataRevision = signal(0);
+  private readonly detailsSubject = new Subject<void>();
+  readonly detailsChanged = this.detailsSubject.asObservable();
+  private readonly notesSubject = new Subject<void>();
+  readonly notesChanged = this.notesSubject.asObservable();
+  private readonly mapDetailsOpenState = signal(false);
+  readonly mapDetailsOpen = this.mapDetailsOpenState.asReadonly();
+  readonly mapTitle = computed(() => {
+    this.metadataRevision();
+    return this.project.settings.name;
+  });
+  readonly mapDescription = computed(() => {
+    this.metadataRevision();
+    return projectDescription(this.project);
+  });
+  readonly selectedItemNotes = computed(() => {
+    this.metadataRevision();
+    const target = this.selectedNoteTarget();
+    return target ? itemNotes(target.item) : null;
+  });
+
+  openMapDetails(): void {
+    if (this.modalDialogOpen()) return;
+    this.prepareHistoryStep();
+    this.mapDetailsOpenState.set(true);
+  }
+
+  closeMapDetails(): void {
+    this.mapDetailsOpenState.set(false);
+  }
+
+  setMapTitle(input: unknown): void {
+    if (typeof input !== 'string' || input.length > MAX_PROJECT_NAME_LENGTH) return;
+    const text = normalizeNoteName(input);
+    if (text !== null) this.applyDetailsEdit('title', text);
+  }
+
+  setMapDescription(input: unknown): void {
+    const text = normalizeNoteDescription(input);
+    if (text !== null) this.applyDetailsEdit('description', text);
+  }
+
+  setSelectedItemName(input: unknown): void {
+    const text = normalizeNoteName(input);
+    if (text !== null) this.applyNoteEdit('name', text);
+  }
+
+  setSelectedItemDescription(input: unknown): void {
+    const text = normalizeNoteDescription(input);
+    if (text !== null) this.applyNoteEdit('description', text);
+  }
+
+  private selectedNoteTarget(): { target: 'symbol' | 'label'; index: number; item: PlaceNotes } | null {
+    if (this.activeToolId() === 'select-symbol' && !this.isLayerLocked('symbols')) {
+      const index = this.selectedSymbolIndex();
+      const item = this.project.symbols[index];
+      if (item) return { target: 'symbol', index, item };
+    }
+    if (this.activeToolId() === 'select-label' && !this.isLayerLocked('labels')) {
+      const index = this.selectedLabelIndex();
+      const item = this.project.labels[index];
+      if (item) return { target: 'label', index, item };
+    }
+    return null;
+  }
+
+  private applyDetailsEdit(field: 'title' | 'description', after: string): void {
+    const before = field === 'title' ? this.project.settings.name : projectDescription(this.project);
+    if (before === after) return;
+    if (field === 'title') this.project.settings.name = after;
+    else setProjectDescription(this.project, after);
+    this.pushHistory({ type: 'details-edit', field, before, after });
+    this.applyEffect({ type: 'details' });
+    this.syncHistory();
+  }
+
+  private applyNoteEdit(field: keyof PlaceNotes, after: string): void {
+    const selected = this.selectedNoteTarget();
+    if (!selected) return;
+    const before = selected.item[field] ?? '';
+    if (before === after) return;
+    if (selected.target === 'symbol') this.endSymbolDrag();
+    else this.endLabelDrag();
+    if (after === '') delete selected.item[field];
+    else selected.item[field] = after;
+    this.pushHistory({ type: 'note-edit', target: selected.target, index: selected.index, field, before, after });
+    this.applyEffect({ type: 'notes' });
+    this.syncHistory();
+  }
 
   private readonly canvasMessageState = signal('');
   readonly canvasMessage: Signal<string> = this.canvasMessageState.asReadonly();
@@ -840,7 +949,7 @@ export class EditorStore
   readonly generateDialogOpen = this.generateDialogOpenState.asReadonly();
   private readonly exportDialogOpenState = signal(false);
   readonly exportDialogOpen = this.exportDialogOpenState.asReadonly();
-  readonly modalDialogOpen = computed(() => this.generateDialogOpenState() || this.exportDialogOpenState());
+  readonly modalDialogOpen = computed(() => this.generateDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState());
   private readonly exportFormatState = signal<ExportDialogFormat>(DEFAULT_EXPORT_FORMAT);
   readonly exportFormat = this.exportFormatState.asReadonly();
   private readonly exportQualityState = signal(DEFAULT_EXPORT_QUALITY);
@@ -1611,7 +1720,7 @@ export class EditorStore
 
   openGenerateDialog(): void {
     // Only one modal dialog at a time (X1).
-    if (this.exportDialogOpenState()) return;
+    if (this.exportDialogOpenState() || this.mapDetailsOpenState()) return;
     this.dialogGenerationAppliedState.set(false);
     this.generateDialogOpenState.set(true);
   }
@@ -1621,7 +1730,7 @@ export class EditorStore
   }
 
   openExportDialog(): void {
-    if (this.generateDialogOpenState()) return;
+    if (this.generateDialogOpenState() || this.mapDetailsOpenState()) return;
     this.exportDialogOpenState.set(true);
   }
 
@@ -1952,6 +2061,14 @@ export class EditorStore
   private applyEffect(effect: HistoryEffect): void {
     if (!effect) return;
     switch (effect.type) {
+      case 'details':
+        this.metadataRevision.update((value) => value + 1);
+        this.detailsSubject.next();
+        return;
+      case 'notes':
+        this.metadataRevision.update((value) => value + 1);
+        this.notesSubject.next();
+        return;
       case 'region':
         this.regionSubject.next(effect.rect);
         return;
