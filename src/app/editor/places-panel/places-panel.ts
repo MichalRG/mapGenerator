@@ -1,5 +1,6 @@
 import { Component, ElementRef, afterNextRender, computed, effect, inject, output, signal, viewChild } from '@angular/core';
 import { EditorStore } from '../editor-store';
+import type { Point } from '../../map/coordinates';
 import { GazetteerIndex, filterPlaces, type PlaceKindFilter, type PlaceRow } from './gazetteer';
 
 @Component({
@@ -13,7 +14,16 @@ export class PlacesPanel {
   readonly query = signal('');
   readonly kind = signal<PlaceKindFilter>('all');
   readonly page = signal(0);
-  readonly hint = signal('');
+  private readonly activationHint = signal('');
+  private readonly blockedDraft = signal<{ kind: 'path' | 'region'; first: Point } | null>(null);
+  readonly hint = computed(() => {
+    const blocked = this.blockedDraft();
+    if (blocked) {
+      const draft = blocked.kind === 'path' ? this.store.draftPath() : this.store.draftRegion();
+      return draft?.[0] === blocked.first ? 'Finish or cancel the draft first.' : '';
+    }
+    return this.activationHint();
+  });
   private readonly index = new GazetteerIndex();
   private readonly search = viewChild.required<ElementRef<HTMLInputElement>>('search');
   private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
@@ -55,8 +65,10 @@ export class PlacesPanel {
 
   activate(row: PlaceRow): void {
     const outcome = this.store.goToPlace(row.target);
-    this.hint.set(outcome === 'draft' ? 'Finish or cancel the draft first.'
-      : outcome === 'busy' ? 'Finish the current stroke or drag first.'
+    const path = this.store.draftPath(), region = this.store.draftRegion();
+    this.blockedDraft.set(outcome === 'draft' && path?.[0] ? { kind: 'path', first: path[0] }
+      : outcome === 'draft' && region?.[0] ? { kind: 'region', first: region[0] } : null);
+    this.activationHint.set(outcome === 'busy' ? 'Finish the current stroke or drag first.'
       : outcome === 'modal' ? 'Close the dialog first.'
       : outcome === 'stale' ? 'This place is no longer on the map.' : '');
   }
