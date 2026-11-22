@@ -326,13 +326,15 @@ export class MapCanvas {
   private installDetailRender(): void {
     const project = this.store.project;
     this.coastlineSchedule?.cancel();
+    this.imageData = null;
+    this.dropTerrainMasks();
     this.coastline = null;
     this.paperLook = null;
     this.biomeless = null;
     const steps = [
       () => { this.syncTexturePatterns(); this.rebuildRaster(); },
       () => this.syncLayerVisibility(),
-      () => this.refreshCoastline(),
+      () => { if (this.detailRender) this.refreshCoastline(); },
       () => { this.applyLayerOrder(); this.itemLayer?.batchDraw(); this.overlayLayer?.batchDraw(); },
     ];
     const next = () => {
@@ -981,18 +983,20 @@ export class MapCanvas {
 
     // Reads the current project and ImageData, so it keeps working after a replacement.
     this.subscription = this.store.regionChanged.subscribe((rect: CellRect) => {
+      this.detailRender = undefined;
       const imageData = this.imageData;
-      if (!this.ctx || !imageData) return;
-      renderCells(this.store.project, imageData, rect, this.store.theme());
-      this.ctx.putImageData(
-        imageData,
-        0,
-        0,
-        rect.minCol,
-        rect.minRow,
-        rect.maxCol - rect.minCol + 1,
-        rect.maxRow - rect.minRow + 1,
-      );
+      if (this.ctx && imageData) {
+        renderCells(this.store.project, imageData, rect, this.store.theme());
+        this.ctx.putImageData(
+          imageData,
+          0,
+          0,
+          rect.minCol,
+          rect.minRow,
+          rect.maxCol - rect.minCol + 1,
+          rect.maxRow - rect.minRow + 1,
+        );
+      }
       this.updateTerrainMasks(rect);
       // Strokes, undo, redo and generation all arrive here: the terrain now, the coastline once per frame.
       this.redraw('region');

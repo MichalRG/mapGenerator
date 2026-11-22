@@ -60,7 +60,7 @@ export function clipDetailRegion(region: PlacedRegion, area: DetailArea): { cont
   }
   const nodes = new Map<string, { point: Point; neighbours: Set<string> }>();
   const key = (p: Point) => `${Math.round(p.x * 1e7)},${Math.round(p.y * 1e7)}`;
-  for (const [a, b] of edges) {
+  for (const [a, b] of parityEdges(edges, !!outline.rings)) {
     const ak = key(a), bk = key(b);
     if (ak === bk) continue;
     if (!nodes.has(ak)) nodes.set(ak, { point: a, neighbours: new Set() });
@@ -86,6 +86,44 @@ export function clipDetailRegion(region: PlacedRegion, area: DetailArea): { cont
     void node;
   }
   return { contained: false, rings: result };
+}
+
+function parityEdges(edges: [Point, Point][], splitOverlaps: boolean): [Point, Point][] {
+  const cuts = edges.map(([a, b]) => [a, b]);
+  if (splitOverlaps) {
+    const bounds = edges.map(([a, b], index) => ({
+      index, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x),
+      top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y),
+    })).sort((a, b) => a.left - b.left);
+    for (let i = 0; i < bounds.length; i++) {
+      const first = bounds[i], [a, b] = edges[first.index];
+      const dx = b.x - a.x, dy = b.y - a.y, length = Math.sqrt(dx * dx + dy * dy);
+      for (let j = i + 1; j < bounds.length; j++) {
+        const second = bounds[j];
+        if (second.left > first.right + 1e-7) break;
+        if (second.bottom < first.top - 1e-7 || second.top > first.bottom + 1e-7) continue;
+        const [c, d] = edges[second.index];
+        if (Math.abs(dx * (c.y - a.y) - dy * (c.x - a.x)) > length * 1e-7 ||
+            Math.abs(dx * (d.y - a.y) - dy * (d.x - a.x)) > length * 1e-7) continue;
+        for (const p of [c, d]) if (distanceToSegment(p, a, b) < 1e-7) cuts[first.index].push(p);
+        for (const p of [a, b]) if (distanceToSegment(p, c, d) < 1e-7) cuts[second.index].push(p);
+      }
+    }
+  }
+  const surviving = new Map<string, [Point, Point]>();
+  const key = (p: Point) => `${Math.round(p.x * 1e7)},${Math.round(p.y * 1e7)}`;
+  for (let i = 0; i < edges.length; i++) {
+    const [a, b] = edges[i], dx = b.x - a.x, dy = b.y - a.y;
+    const points = cuts[i].sort((p, q) => (p.x - q.x) * dx + (p.y - q.y) * dy)
+      .filter((p, index, all) => index === 0 || key(p) !== key(all[index - 1]));
+    for (let j = 1; j < points.length; j++) {
+      const p = points[j - 1], q = points[j], pk = key(p), qk = key(q);
+      const span = pk < qk ? `${pk}:${qk}` : `${qk}:${pk}`;
+      if (surviving.has(span)) surviving.delete(span);
+      else surviving.set(span, [p, q]);
+    }
+  }
+  return [...surviving.values()];
 }
 
 function inside(p: Point, a: DetailArea): boolean {

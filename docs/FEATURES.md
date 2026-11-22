@@ -340,7 +340,7 @@ without textures is saved byte for byte as before A2.
   an entry with neither keeps `symbols[i].kind must be a known symbol kind`. In memory such a symbol is
   `{kind: 'custom', asset, x, y, scale}`.
 - Compatibility: `version` stays `1`. Builds before A1 reject files with icons (unknown key `assets`
-  and unknown symbol key `asset`); files without icons are unchanged. Save adds no size check, so on an
+  and unknown symbol key `asset`); files without icons are unchanged. Save now enforces the same size limit as Open: on an
   8192 × 8192 map the rasters (about 10.7 MiB of base64) plus 4 MiB of icons can approach the 16 MiB
   Open limit.
 - `paths` (S4a1) is an array of at most 2000 paths, drawn in array order (later entries on top). Each
@@ -358,7 +358,7 @@ without textures is saved byte for byte as before A2.
   `paths[i].points[j].x must be a number from 0 to <width>` and
   `paths[i].points[j].y must be a number from 0 to <height>`. Save writes each path and point with
   exactly those keys. Note: projects near the limits (2000 paths × 500 points) can exceed the 16 MiB
-  file limit; such a project would save but not reopen.
+  file limit; Save refuses such a project without downloading it.
 - Path editing defaults (S4a2): file points lie within 0..`width` and 0..`height`, and dragged points
   and dragged paths are clamped into the map; finishing a draft never selects the new path; Save and
   Export PNG ignore an unfinished draft.
@@ -1439,6 +1439,15 @@ titles remain unchanged. Hover-name tooltips are deferred to M3.
 
 The dialog and notes component are deferred chunks, not part of the initial bundle.
 
+Save refuses projects above 16 MiB of serialized UTF-8 JSON without changing the map, view or
+history. The menu-bar alert reports the measured size and limit to one decimal, for example
+**Could not save file: the project is 17.3 MiB, above the 16.0 MiB limit.**
+It lists imported textures, imported icons and notes when each contributes at least 2% of
+the file's serialized bytes, largest first (ties: textures, icons, notes). Stored unused icons
+count too; notes include map description and item names/descriptions, not the title or label
+display text. The limit uses unrounded bytes, so a one-byte excess is refused even when both
+displayed sizes round to 16.0 MiB. Files exactly at the limit still save and open.
+
 ### Manual browser check (M1)
 
 At 1280 px, confirm the menu stays on one row. Open **Map details…**, enter a title and a two-line
@@ -1554,7 +1563,9 @@ for viewing: Name and Description are read-only, label/region controls are disab
 locked regions show an outline without editable point handles. Existing lock protections
 still refuse edits, moves and deletion. While a path or region draft is open, activation
 leaves the draft, view, tool, selection and history alone and asks you to finish or cancel
-the draft first. Active strokes and item drags likewise must finish before navigation.
+the draft first. The hint disappears automatically when that draft is finished or cancelled,
+without closing Places or activating another row; a new draft does not revive it.
+Active strokes and item drags likewise must finish before navigation.
 
 With **Select symbol**, **Select label** or **Select region**, hover a visible named item
 of that kind to see its Name near the pointer. Locked items also show names. Only the topmost
@@ -1615,6 +1626,8 @@ Symbols and labels with anchors inside or on the area boundary are copied, scale
 translated. Fully contained paths and regions retain their editable curves; crossing
 paths become separate clipped editable straight fragments. Crossing regions become
 editable straight rings, preserving disconnected pieces and holes with even-odd fill.
+Coincident boundary spans cancel in pairs, including reversed or differently subdivided
+edges, so crop-boundary holes stay empty and odd overlaps remain filled.
 Items retain their notes and styles, and sizes are clamped to the existing limits.
 Hidden and locked items are eligible. Used icons, all textures, description, theme,
 frame, compass and layer settings are copied without changing the world.
@@ -1623,6 +1636,9 @@ frame, compass and layer settings are copied without changing the world.
 **Open the detail map now**, on by default, then replaces the current map and empties
 Undo and Redo. Uncheck it to keep the world, its view and its history. **Save first**
 downloads the world through normal Save; there is no automatic world backup.
+Terrain edits during staged detail opening invalidate the prepared rendering snapshot.
+The raster, hidden-terrain masks and coastline then follow current terrain; large grids
+still defer the coastline rebuild until the active stroke ends.
 Map details shows the immediate parent title and source rectangle read-only.
 Ordinary saves remain version 3; detail files use version 4. Versions 1–4 open in this
 editor, but earlier editors do not support version-4 detail files.
