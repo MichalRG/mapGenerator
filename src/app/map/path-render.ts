@@ -1,4 +1,4 @@
-import { pathSegments, samplePath } from './path-geometry';
+import { pathSegments, samplePlacedPath } from './path-geometry';
 import { RIVER_SOURCE_WIDTH_RATIO, isPathKind, type PlacedPath } from './paths';
 import { mapThemePalette, type MapTheme } from './themes';
 
@@ -36,6 +36,11 @@ function drawCurve(ctx: PathContext, path: PlacedPath): void {
   const first = path.points[0];
   ctx.beginPath();
   ctx.moveTo(first.x, first.y);
+  if (path.geometry === 'linear') {
+    for (const point of path.points.slice(1)) ctx.lineTo(point.x, point.y);
+    ctx.stroke();
+    return;
+  }
   for (const s of pathSegments(path.points)) {
     ctx.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
   }
@@ -44,7 +49,7 @@ function drawCurve(ctx: PathContext, path: PlacedPath): void {
 
 // A river is stroked piece by piece so it can widen from its source (first point) to its mouth.
 function drawRiver(ctx: PathContext, path: PlacedPath): void {
-  const samples = samplePath(path.points);
+  const samples = samplePlacedPath(path);
   const pieces = samples.length - 1;
   for (let k = 0; k < pieces; k++) {
     const f = pieces === 1 ? 1 : k / (pieces - 1);

@@ -1,6 +1,9 @@
 <div class="backdrop" aria-hidden="true"></div>
 <section #section class="dialog" role="dialog" aria-modal="true" aria-labelledby="map-details-title">
   <div class="title"><h2 id="map-details-title">Map details</h2></div>
+  @if (store.project.settings.detailOf; as detail) {
+    <p>Detail of {{ detail.parentTitle }} ({{ detail.x }}, {{ detail.y }}, {{ detail.width }} x {{ detail.height }}, {{ detail.scale }}x)</p>
+  }
   <div class="field">
     <label for="map-title">Title</label>
     <input id="map-title" type="text" [maxLength]="maxTitleLength" [value]="store.mapTitle()"

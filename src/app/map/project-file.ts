@@ -71,6 +71,7 @@ import { MAP_THEMES, isMapTheme, projectTheme, type MapTheme } from './themes';
 
 export const PROJECT_FILE_FORMAT = 'fantasy-map-generator/project';
 export const PROJECT_FILE_VERSION = 3;
+export const DETAIL_PROJECT_FILE_VERSION = 4;
 export const MAX_PROJECT_FILE_BYTES = 16 * 1024 * 1024;
 /** Reason given for a file over MAX_PROJECT_FILE_BYTES; derived from the limit so the two cannot drift. */
 export const PROJECT_FILE_TOO_LARGE_REASON = `the file is larger than ${MAX_PROJECT_FILE_BYTES / (1024 * 1024)} MiB`;
@@ -155,6 +156,8 @@ function serializeSettings(project: MapProject): MapSettings {
   // P1 LAYERS L3: the last settings key, only while the item-layer order differs from the default.
   const order = projectLayerOrder(project);
   if (!isDefaultLayerOrder(order)) settings.layerOrder = order;
+  if (project.settings.detailOf) settings.detailOf = { ...project.settings.detailOf };
+  if (project.settings.detailSeed !== undefined) settings.detailSeed = project.settings.detailSeed;
   return settings;
 }
 
@@ -169,7 +172,7 @@ export function serializeProject(project: MapProject): string {
   // Built in key order; the assets slot (A1) only with icons, so files without icons are unchanged.
   const head: Record<string, unknown> = {
     format: PROJECT_FILE_FORMAT,
-    version: PROJECT_FILE_VERSION,
+    version: project.settings.detailOf ? DETAIL_PROJECT_FILE_VERSION : PROJECT_FILE_VERSION,
     width: project.width,
     height: project.height,
     cellSize: CELL_SIZE,
@@ -190,6 +193,7 @@ export function serializeProject(project: MapProject): string {
       kind: p.kind,
       width: p.width,
       points: p.points.map((q) => ({ x: q.x, y: q.y })),
+      ...(p.geometry ? { geometry: p.geometry } : {}),
     })),
     // The ten fields in their fixed order, then curve only for a curved label.
     labels: project.labels.map((l) => copyPlacedLabel(l)),
@@ -436,7 +440,7 @@ function parseSymbols(
 }
 
 /** Validates the untrusted paths slot and rebuilds every path and point from validated primitives. */
-function parsePaths(obj: Record<string, unknown>, width: number, height: number): PlacedPath[] {
+function parsePaths(obj: Record<string, unknown>, width: number, height: number, version: number): PlacedPath[] {
   const items = own(obj, 'paths');
   if (!Array.isArray(items)) reject('paths must be an array');
   if (items.length > MAX_PATHS) reject(`paths must have at most ${MAX_PATHS} entries`);
@@ -446,7 +450,7 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number)
     const at = `paths[${i}]`;
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const key of Object.keys(item)) {
-      if (!PATH_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+      if (!PATH_KEY_SET.has(key) && !(version === 4 && key === 'geometry')) reject(`${at} has an unknown key ${quoteKey(key)}`);
     }
     const kind = own(item, 'kind');
     if (!isPathKind(kind)) reject(`${at}.kind must be a known path kind`);
@@ -473,7 +477,9 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number)
       if (!inRange(y, 0, height)) reject(`${pat}.y must be a number from 0 to ${height}`);
       points.push({ x, y });
     }
-    paths.push({ kind, width: pathWidth, points });
+    const geometry = own(item, 'geometry');
+    if (geometry !== undefined && geometry !== 'linear') reject(`${at}.geometry must be linear`);
+    paths.push({ kind, width: pathWidth, points, ...(geometry === 'linear' ? { geometry } : {}) });
   }
   return paths;
 }
@@ -534,7 +540,7 @@ function parseLabels(obj: Record<string, unknown>, width: number, height: number
   return labels;
 }
 
-function parseRegions(obj: Record<string, unknown>, width: number, height: number): PlacedRegion[] {
+function parseRegions(obj: Record<string, unknown>, width: number, height: number, version: number): PlacedRegion[] {
   const items = own(obj, 'regions');
   if (!Array.isArray(items)) reject('regions must be an array');
   if (items.length > MAX_REGIONS) reject(`regions must have at most ${MAX_REGIONS} entries`);
@@ -542,7 +548,7 @@ function parseRegions(obj: Record<string, unknown>, width: number, height: numbe
     const at = `regions[${i}]`;
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const key of Object.keys(item)) {
-      if (!REGION_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+      if (!REGION_KEY_SET.has(key) && !(version === 4 && key === 'ringStarts')) reject(`${at} has an unknown key ${quoteKey(key)}`);
     }
     const kind = own(item, 'kind'), color = own(item, 'color'), borderStyle = own(item, 'borderStyle');
     if (!isRegionKind(kind)) reject(`${at}.kind must be a known region kind`);
@@ -564,7 +570,17 @@ function parseRegions(obj: Record<string, unknown>, width: number, height: numbe
       if (!inRange(y, 0, height)) reject(`${pat}.y must be a number from 0 to ${height}`);
       return { x, y };
     });
-    return { kind, color, borderStyle, points, ...parseNotes(item, at) };
+    const starts = own(item, 'ringStarts');
+    if (starts !== undefined) {
+      if (!Array.isArray(starts) || starts.length === 0 || starts[0] !== 0 ||
+          starts.some((s: unknown, j: number) => typeof s !== 'number' || !Number.isInteger(s) ||
+            s < 0 || (j > 0 && s - starts[j - 1] < 3) ||
+            (j === starts.length - 1 && points.length - s < 3))) {
+        reject(`${at}.ringStarts must be increasing ring offsets starting at 0 with at least 3 points per ring`);
+      }
+    }
+    return { kind, color, borderStyle, points, ...parseNotes(item, at),
+      ...(Array.isArray(starts) ? { ringStarts: [...starts] as number[] } : {}) };
   });
 }
 
@@ -586,7 +602,7 @@ function parseOrReject(text: string): MapProject {
   // The version is checked before unknown keys, so a file from a newer version that adds keys
   // is reported as an unsupported version. Reading it with own() never touches the prototype.
   const version = own(obj, 'version');
-  if (version !== 1 && version !== 2 && version !== PROJECT_FILE_VERSION) {
+  if (version !== 1 && version !== 2 && version !== PROJECT_FILE_VERSION && version !== DETAIL_PROJECT_FILE_VERSION) {
     reject(
       typeof version === 'number'
         ? `unsupported project version ${version}`
@@ -622,14 +638,15 @@ function parseOrReject(text: string): MapProject {
   const assets = parseAssets(obj);
   const textures = parseTextures(obj);
   const symbols = parseSymbols(obj, width, height, new Set(assets.map((a) => a.id)), version);
-  const paths = parsePaths(obj, width, height);
+  const paths = parsePaths(obj, width, height, version);
   const labels = parseLabels(obj, width, height, version);
-  const regions = version === 3 ? parseRegions(obj, width, height) : [];
+  const regions = version >= 3 ? parseRegions(obj, width, height, version) : [];
 
   const settings = own(obj, 'settings');
   if (!isPlainObject(settings)) reject('settings must be an object');
   for (const key of Object.keys(settings)) {
-    if (!(version === 1 ? SETTINGS_KEYS : SETTINGS_METADATA_KEYS).has(key)) {
+    if (!(version === 1 ? SETTINGS_KEYS : SETTINGS_METADATA_KEYS).has(key) &&
+        !(version === 4 && (key === 'detailOf' || key === 'detailSeed'))) {
       reject(`settings has an unknown key ${quoteKey(key)}`);
     }
   }
@@ -665,6 +682,38 @@ function parseOrReject(text: string): MapProject {
   if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;
   if (lockedLayers.length > 0) parsedSettings.lockedLayers = lockedLayers;
   if (layerOrder && !isDefaultLayerOrder(layerOrder)) parsedSettings.layerOrder = layerOrder;
+  const detail = own(settings, 'detailOf');
+  const seed = own(settings, 'detailSeed');
+  if (detail !== undefined) {
+    if (!isPlainObject(detail)) reject('settings.detailOf must be an object');
+    const keys = ['parentTitle', 'x', 'y', 'width', 'height', 'scale'];
+    for (const key of Object.keys(detail)) if (!keys.includes(key)) reject(`settings.detailOf has an unknown key ${quoteKey(key)}`);
+    const parentTitle = own(detail, 'parentTitle');
+    if (typeof parentTitle !== 'string' || !parentTitle.trim() || parentTitle.length > MAX_PROJECT_NAME_LENGTH) {
+      reject(`settings.detailOf.parentTitle must be a nonblank string of at most ${MAX_PROJECT_NAME_LENGTH} characters`);
+    }
+    const values: Record<string, number> = {};
+    for (const key of ['x', 'y', 'width', 'height']) {
+      const value = own(detail, key);
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < (key === 'x' || key === 'y' ? 0 : 64) || value > MAX_MAP_DIMENSION) {
+        reject(`settings.detailOf.${key} must be a bounded whole number`);
+      }
+      values[key] = value;
+    }
+    if (values['x'] + values['width'] > MAX_MAP_DIMENSION) reject('settings.detailOf.x must be within the parent bounds');
+    if (values['y'] + values['height'] > MAX_MAP_DIMENSION) reject('settings.detailOf.y must be within the parent bounds');
+    const scale = own(detail, 'scale');
+    if (scale !== 2 && scale !== 4) reject('settings.detailOf.scale must be 2 or 4');
+    if (values['width'] * scale !== width) reject('settings.detailOf.width must be consistent with the map width');
+    if (values['height'] * scale !== height) reject('settings.detailOf.height must be consistent with the map height');
+    parsedSettings.detailOf = { parentTitle, x: values['x'], y: values['y'], width: values['width'], height: values['height'], scale };
+  } else if (seed !== undefined || paths.some((p) => p.geometry) || regions.some((r) => r.ringStarts)) {
+    reject('settings.detailOf must be present for detail seed or bounded geometry');
+  }
+  if (seed !== undefined) {
+    if (typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed > 4294967295) reject('settings.detailSeed must be an unsigned 32-bit integer');
+    parsedSettings.detailSeed = seed;
+  }
 
   const project: MapProject = {
     version: MAP_PROJECT_VERSION,

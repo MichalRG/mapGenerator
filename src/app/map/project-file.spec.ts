@@ -324,9 +324,9 @@ describe('parseProjectFile rejects unsupported versions', () => {
     expect(rejected(withField('version', undefined))).toContain('unsupported project version');
   });
 
-  it('rejects numbers other than supported versions 1, 2 and 3 and includes the number', () => {
-    expect(rejected(withField('version', 4))).toContain('unsupported project version');
-    expect(rejected(withField('version', 4))).toContain('4');
+  it('rejects unsupported numeric versions and includes the number', () => {
+    expect(rejected(withField('version', 5))).toContain('unsupported project version');
+    expect(rejected(withField('version', 5))).toContain('5');
     expect(rejected(withField('version', 0))).toContain('unsupported project version');
     expect(rejected(withField('version', 0))).toContain('0');
     expect(rejected(withField('version', 1.5))).toContain('unsupported project version');

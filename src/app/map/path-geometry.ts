@@ -15,6 +15,10 @@ export interface CubicSegment {
 
 export const PATH_SAMPLES_PER_SEGMENT = 16;
 
+export function samplePlacedPath(path: PlacedPath): Point[] {
+  return path.geometry === 'linear' ? path.points.map((p) => ({ ...p })) : samplePath(path.points);
+}
+
 /** One Bezier segment per pair of consecutive points; the end points are duplicated. */
 export function pathSegments(points: readonly Point[]): CubicSegment[] {
   const n = points.length;
@@ -88,7 +92,12 @@ export function hitTestPath(paths: readonly PlacedPath[], point: Point, viewScal
   const tolerance = PATH_HIT_TOLERANCE_PX / viewScale;
   for (let i = paths.length - 1; i >= 0; i--) {
     const path = paths[i];
-    if (distanceToPath(path.points, point) <= path.width / 2 + tolerance) return i;
+    const samples = samplePlacedPath(path);
+    if (samples.length === 1 &&
+        Math.hypot(point.x - samples[0].x, point.y - samples[0].y) <= path.width / 2 + tolerance) return i;
+    for (let j = 1; j < samples.length; j++) {
+      if (distanceToSegment(point, samples[j - 1], samples[j]) <= path.width / 2 + tolerance) return i;
+    }
   }
   return -1;
 }

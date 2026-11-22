@@ -1,5 +1,5 @@
 import { distanceToSegment, type Point } from '../../map/coordinates';
-import { buildRegionOutline, type RegionOutline } from '../../map/region-geometry';
+import { buildPlacedRegionOutline, type RegionOutline } from '../../map/region-geometry';
 import type { PlacedRegion } from '../../map/regions';
 
 export class PlaceContainment {
@@ -25,7 +25,7 @@ export class PlaceContainment {
   private forRegion(region: PlacedRegion): { outline: RegionOutline; area?: number } {
     let geometry = this.geometry.get(region.points);
     if (!geometry) {
-      geometry = { outline: buildRegionOutline(region.points) };
+      geometry = { outline: buildPlacedRegionOutline(region) };
       this.geometry.set(region.points, geometry);
     }
     return geometry;
@@ -33,7 +33,7 @@ export class PlaceContainment {
 
   private area(region: PlacedRegion): number {
     const geometry = this.forRegion(region);
-    return geometry.area ??= evenOddArea(geometry.outline.samples);
+    return geometry.area ??= evenOddArea(geometry.outline.samples, geometry.outline.rings);
   }
 }
 
@@ -41,8 +41,9 @@ function contains(outline: RegionOutline, point: Point): boolean {
   const b = outline.bounds;
   if (point.x < b.left || point.x > b.right || point.y < b.top || point.y > b.bottom) return false;
   let inside = false;
-  for (let i = 0; i < outline.samples.length - 1; i++) {
-    const a = outline.samples[i], b = outline.samples[i + 1];
+  const rings = outline.rings ?? [outline.samples];
+  for (const ring of rings) for (let i = 0; i < ring.length - (outline.rings ? 0 : 1); i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
     if (distanceToSegment(point, a, b) <= 1e-8) return true;
     if ((a.y > point.y) !== (b.y > point.y) &&
         point.x < a.x + (b.x - a.x) * (point.y - a.y) / (b.y - a.y)) inside = !inside;
@@ -50,9 +51,10 @@ function contains(outline: RegionOutline, point: Point): boolean {
   return inside;
 }
 
-function evenOddArea(points: readonly Point[]): number {
+function evenOddArea(points: readonly Point[], rings?: Point[][]): number {
   const bands = new Set(points.map((point) => point.y));
-  const edges = points.slice(0, -1).map((a, i) => ({ a, b: points[i + 1] }));
+  const edges = rings ? rings.flatMap((ring) => ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length] }))) :
+    points.slice(0, -1).map((a, i) => ({ a, b: points[i + 1] }));
   // Crossing heights split bands where the scanline intersection order changes.
   for (let i = 0; i < edges.length; i++) {
     const { a, b } = edges[i];

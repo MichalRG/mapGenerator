@@ -1,6 +1,6 @@
 import { mapLayerEntry } from '../map/layers';
 import type { MapProject } from '../map/map-project';
-import { renderHiddenTerrainMask } from '../map/raster-renderer';
+import { renderHiddenTerrainMask, type PixelBuffer } from '../map/raster-renderer';
 import { messageReason, messageSentence } from './error-text';
 
 /**
@@ -45,7 +45,7 @@ export class TerrainMaskAllocator {
 
   constructor(private readonly createCanvas: () => HTMLCanvasElement = () => document.createElement('canvas')) {}
 
-  allocate(project: MapProject, area: TerrainMaskArea): TerrainMaskAllocation {
+  allocate(project: MapProject, area: TerrainMaskArea, prepared?: PixelBuffer): TerrainMaskAllocation {
     if (this.failed.has(area)) return { status: 'skipped' };
     let canvas: HTMLCanvasElement | null = null;
     try {
@@ -55,7 +55,11 @@ export class TerrainMaskAllocator {
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('the canvas has no 2D context');
       const imageData = ctx.createImageData(project.columns, project.rows);
-      renderHiddenTerrainMask(project, imageData, undefined, area);
+      if (prepared) {
+        if (prepared.width !== project.columns || prepared.height !== project.rows ||
+            prepared.data.length !== imageData.data.length) throw new Error('the prepared mask has invalid dimensions');
+        imageData.data.set(prepared.data);
+      } else renderHiddenTerrainMask(project, imageData, undefined, area);
       ctx.putImageData(imageData, 0, 0);
       return { status: 'ok', mask: { canvas, ctx, imageData } };
     } catch (error) {

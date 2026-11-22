@@ -28,9 +28,10 @@ import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
 import type { CellRect } from '../../map/map-project';
-import { samplePath } from '../../map/path-geometry';
+import { samplePlacedPath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
-import { buildRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
+import { buildRegionOutline, buildPlacedRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
+import { takeDetailRender, type DetailRenderData } from '../detail-render-data';
 import { drawRegion } from '../../map/region-render';
 import { DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND, type PlacedRegion } from '../../map/regions';
 import { rasterDisplay } from '../../map/raster-display';
@@ -161,6 +162,8 @@ export class MapCanvas {
   private labelSubscription: Subscription | null = null;
   private regionsSubscription: Subscription | null = null;
   private regionOutlines = new WeakMap<readonly Point[], RegionOutline>();
+  private detailRender: DetailRenderData | undefined;
+  private detailInstallFrame: number | null = null;
   // D3a: one items layer holds a group per item draw step (paths with the draft line, symbols, labels,
   // compass, margin paper), stacked by itemDrawSteps (L3), and the frame-lines group always on top.
   // The overlay holds the on-screen-only selection outlines, draft point markers and path handles
@@ -292,6 +295,8 @@ export class MapCanvas {
   }
 
   private onProjectReplaced(): void {
+    this.cancelDetailInstall();
+    this.detailRender = takeDetailRender(this.store.project);
     this.hoverName.set(null);
     this.stopInteraction();
     this.spacePan.reset();
@@ -304,18 +309,59 @@ export class MapCanvas {
     this.images.retain(projectAssets(this.store.project));
     this.textureImages.retain(projectTextures(this.store.project));
     // The store has already fitted the view and dropped selections silently; redraw everything.
-    this.redrawWholeMap();
+    if (this.detailRender && this.stage && this.ctx) {
+      this.installDetailRender();
+    } else {
+      this.redrawWholeMap();
+      this.detailRender = undefined;
+    }
+  }
+
+  private cancelDetailInstall(): void {
+    if (this.detailInstallFrame !== null) cancelAnimationFrame(this.detailInstallFrame);
+    this.detailInstallFrame = null;
+    this.detailRender = undefined;
+  }
+
+  private installDetailRender(): void {
+    const project = this.store.project;
+    this.coastlineSchedule?.cancel();
+    this.coastline = null;
+    this.paperLook = null;
+    this.biomeless = null;
+    const steps = [
+      () => { this.syncTexturePatterns(); this.rebuildRaster(); },
+      () => this.syncLayerVisibility(),
+      () => this.refreshCoastline(),
+      () => { this.applyLayerOrder(); this.itemLayer?.batchDraw(); this.overlayLayer?.batchDraw(); },
+    ];
+    const next = () => {
+      this.detailInstallFrame = requestAnimationFrame(() => {
+        this.detailInstallFrame = null;
+        if (this.destroyed || this.store.project !== project) { this.cancelDetailInstall(); return; }
+        try {
+          steps.shift()!();
+          if (steps.length) next(); else this.detailRender = undefined;
+        } catch (error) {
+          this.cancelDetailInstall();
+          this.store.reportCanvasProblem(`Could not draw the detail map: ${error instanceof Error ? error.message : 'drawing failed'}`);
+        }
+      });
+    };
+    next();
   }
 
   /** Redraws the whole map in the new theme. Every draw site reads store.theme() when it draws. */
   private onThemeChanged(): void {
     if (this.destroyed) return;
+    this.cancelDetailInstall();
     this.redrawWholeMap();
   }
 
   /** Redraws the whole map with the new border frame or compass rose setting. */
   private onDecorationsChanged(): void {
     if (this.destroyed) return;
+    this.cancelDetailInstall();
     this.redrawWholeMap();
   }
 
@@ -355,7 +401,7 @@ export class MapCanvas {
     if (!layer || !this.imageData) return null;
     const project = this.store.project;
     // D2: a failed allocation keeps the layer hidden in the store and the file; it is reported once.
-    const allocation = this.maskAllocator.allocate(project, area);
+    const allocation = this.maskAllocator.allocate(project, area, this.detailRender?.masks?.[area]);
     if (allocation.status === 'failed') {
       this.store.reportCanvasProblem(allocation.message);
       return null;
@@ -548,7 +594,7 @@ export class MapCanvas {
       ctx.clip();
       for (let i = 0; i < store.project.regions.length; i++) {
         const region = i === store.selectedRegionIndex() ? store.regionDragPreview() ?? store.project.regions[i] : store.project.regions[i];
-        drawRegion(ctx, region, this.regionOutline(region.points), store.theme());
+        drawRegion(ctx, region, region.ringStarts ? buildPlacedRegionOutline(region) : this.regionOutline(region.points), store.theme());
       }
       const draft = store.draftRegion();
       if (draft && draft.length >= 3) {
@@ -577,10 +623,17 @@ export class MapCanvas {
       ctx.lineWidth = 2 / scale;
       ctx.beginPath();
       if (points.length >= 3) {
-        const outline = this.regionOutline(points);
-        ctx.moveTo(outline.segments[0].from.x, outline.segments[0].from.y);
-        for (const s of outline.segments) ctx.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
-        ctx.closePath();
+        const outline = !draft && selected?.ringStarts ? buildPlacedRegionOutline(selected) : this.regionOutline(points);
+        if (outline.rings) {
+          for (const ring of outline.rings) {
+            ring.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath();
+          }
+        } else {
+          ctx.moveTo(outline.segments[0].from.x, outline.segments[0].from.y);
+          for (const s of outline.segments) ctx.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
+          ctx.closePath();
+        }
       } else {
         points.forEach((q, i) => i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y));
       }
@@ -632,7 +685,7 @@ export class MapCanvas {
     const theme = this.store.theme();
     // The grain depends only on the theme, so terrain frames reuse the grain and its pattern. Above the
     // coastal-cell cap the geometry is empty and the look null, like every export (D3b).
-    const layers = buildCoastlineLayers(project, theme, this.paperLook?.grain);
+    const layers = this.detailRender?.coastline ?? buildCoastlineLayers(project, theme, this.paperLook?.grain);
     this.coastline = layers.geometry;
     this.biomeless = null;
     this.paperLook = layers.look;
@@ -706,10 +759,18 @@ export class MapCanvas {
   /** Draws the paths and the draft path line. */
   private drawPathLayer(ctx: CanvasRenderingContext2D): void {
     const store = this.store;
-    drawPaths(ctx, store.project.paths, store.theme());
-    const draft = store.draftPath();
-    if (draft && draft.length >= 2) {
-      drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }], store.theme());
+    const clipped = !!store.project.settings.detailOf;
+    if (clipped) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, store.project.width, store.project.height); ctx.clip();
+    }
+    try {
+      drawPaths(ctx, store.project.paths, store.theme());
+      const draft = store.draftPath();
+      if (draft && draft.length >= 2) {
+        drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }], store.theme());
+      }
+    } finally {
+      if (clipped) ctx.restore();
     }
   }
 
@@ -735,7 +796,7 @@ export class MapCanvas {
     ctx.strokeStyle = '#ffd34d';
     ctx.lineWidth = 2 / s;
     ctx.setLineDash([]);
-    const line = samplePath(selected.points);
+    const line = samplePlacedPath(selected);
     ctx.beginPath();
     line.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
     ctx.stroke();
@@ -798,7 +859,8 @@ export class MapCanvas {
     offscreen.width = project.columns;
     offscreen.height = project.rows;
     const imageData = ctx.createImageData(project.columns, project.rows);
-    renderCells(project, imageData, undefined, this.store.theme());
+    if (this.detailRender) imageData.data.set(this.detailRender.raster.data);
+    else renderCells(project, imageData, undefined, this.store.theme());
     ctx.putImageData(imageData, 0, 0);
     this.imageData = imageData;
     // D1: one offscreen pixel is exactly one CELL_SIZE x CELL_SIZE cell, and the layer clip (in map units,
@@ -1213,6 +1275,7 @@ export class MapCanvas {
 
   private teardown(): void {
     this.destroyed = true;
+    this.cancelDetailInstall();
     for (const remove of this.removers) remove();
     this.removers.length = 0;
     this.resizeObserver?.disconnect();

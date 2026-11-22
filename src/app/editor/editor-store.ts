@@ -570,7 +570,8 @@ function copyPoints(points: readonly Point[]): Point[] {
 }
 
 function copyPath(p: PlacedPath): PlacedPath {
-  return { kind: p.kind, width: p.width, points: copyPoints(p.points) };
+  return { kind: p.kind, width: p.width, points: copyPoints(p.points),
+    ...(p.geometry === 'linear' ? { geometry: 'linear' as const } : {}) };
 }
 
 function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
@@ -590,6 +591,13 @@ export interface MapDetailsChoice {
   closeMapDetails(): void;
   setMapTitle(input: unknown): void;
   setMapDescription(input: unknown): void;
+}
+
+export interface DetailDialogState {
+  readonly detailDialogOpen: Signal<boolean>;
+  openDetailDialog(): void;
+  closeDetailDialog(): void;
+  detailViewport(): { width: number; height: number };
 }
 
 export interface ItemNotes {
@@ -637,7 +645,7 @@ export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
     LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
-    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation
+    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -1033,8 +1041,25 @@ export class EditorStore
   private readonly generateDialogOpenState = signal(false);
   readonly generateDialogOpen = this.generateDialogOpenState.asReadonly();
   private readonly exportDialogOpenState = signal(false);
+  private readonly detailDialogOpenState = signal(false);
+  readonly detailDialogOpen = this.detailDialogOpenState.asReadonly();
+
+  openDetailDialog(): void {
+    if (this.modalDialogOpen() || this.generating() || this.strokeActive() ||
+        this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return;
+    this.detailDialogOpenState.set(true);
+  }
+
+  closeDetailDialog(): void {
+    this.detailDialogOpenState.set(false);
+  }
+
+  detailViewport(): { width: number; height: number } {
+    return { width: this.viewportWidth, height: this.viewportHeight };
+  }
+
   readonly exportDialogOpen = this.exportDialogOpenState.asReadonly();
-  readonly modalDialogOpen = computed(() => this.generateDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState());
+  readonly modalDialogOpen = computed(() => this.generateDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState());
   private readonly exportFormatState = signal<ExportDialogFormat>(DEFAULT_EXPORT_FORMAT);
   readonly exportFormat = this.exportFormatState.asReadonly();
   private readonly exportQualityState = signal(DEFAULT_EXPORT_QUALITY);
@@ -1977,7 +2002,7 @@ export class EditorStore
 
   openGenerateDialog(): void {
     // Only one modal dialog at a time (X1).
-    if (this.exportDialogOpenState() || this.mapDetailsOpenState()) return;
+    if (this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
     this.dialogGenerationAppliedState.set(false);
     this.generateDialogOpenState.set(true);
   }
@@ -1987,7 +2012,7 @@ export class EditorStore
   }
 
   openExportDialog(): void {
-    if (this.generateDialogOpenState() || this.mapDetailsOpenState()) return;
+    if (this.generateDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
     this.exportDialogOpenState.set(true);
   }
 

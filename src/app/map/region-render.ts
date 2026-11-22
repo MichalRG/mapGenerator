@@ -18,9 +18,20 @@ export function drawRegion(ctx: RegionContext, region: PlacedRegion, outline: Re
   ctx.save();
   try {
     ctx.beginPath();
-    ctx.moveTo(outline.segments[0].from.x, outline.segments[0].from.y);
-    for (const s of outline.segments) ctx.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
-    ctx.closePath();
+    if (outline.rings) {
+      for (const ring of outline.rings) {
+        ctx.moveTo(ring[0].x, ring[0].y);
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i], b = ring[(i + 1) % ring.length];
+          ctx.bezierCurveTo(a.x, a.y, b.x, b.y, b.x, b.y);
+        }
+        ctx.closePath();
+      }
+    } else {
+      ctx.moveTo(outline.segments[0].from.x, outline.segments[0].from.y);
+      for (const s of outline.segments) ctx.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
+      ctx.closePath();
+    }
     ctx.fillStyle = fill;
     ctx.globalAlpha = 0.2;
     ctx.fill('evenodd');

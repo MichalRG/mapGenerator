@@ -6,6 +6,22 @@ export interface RegionOutline {
   segments: CubicSegment[];
   samples: Point[];
   bounds: { left: number; top: number; right: number; bottom: number };
+  rings?: Point[][];
+}
+
+export function buildPlacedRegionOutline(region: PlacedRegion): RegionOutline {
+  if (!region.ringStarts) return buildRegionOutline(region.points);
+  const rings = region.ringStarts.map((start, i) =>
+    region.points.slice(start, region.ringStarts![i + 1] ?? region.points.length).map((p) => ({ ...p })));
+  const segments: CubicSegment[] = [];
+  for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+    const from = ring[i], to = ring[(i + 1) % ring.length];
+    segments.push({ from, to, c1: from, c2: to });
+  }
+  return { segments, samples: rings.flat(), rings, bounds: {
+    left: Math.min(...region.points.map((p) => p.x)), top: Math.min(...region.points.map((p) => p.y)),
+    right: Math.max(...region.points.map((p) => p.x)), bottom: Math.max(...region.points.map((p) => p.y)),
+  } };
 }
 
 export function buildRegionOutline(points: readonly Point[]): RegionOutline {
@@ -51,6 +67,18 @@ export function hitTestRegion(
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(viewScale) || viewScale <= 0) return -1;
   const tolerance = 6 / viewScale + 1;
   for (let i = regions.length - 1; i >= 0; i--) {
+    if (regions[i].ringStarts) {
+      const outline = buildPlacedRegionOutline(regions[i]);
+      let inside = false;
+      for (const ring of outline.rings!) for (let j = 0; j < ring.length; j++) {
+        const a = ring[j], b = ring[(j + 1) % ring.length];
+        if (distanceToSegment(point, a, b) <= tolerance) return i;
+        if ((a.y > point.y) !== (b.y > point.y) &&
+            point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+      }
+      if (inside) return i;
+      continue;
+    }
     const cachedBounds = boundsFor?.(regions[i].points);
     if (cachedBounds && (point.x < cachedBounds.left - tolerance || point.x > cachedBounds.right + tolerance ||
         point.y < cachedBounds.top - tolerance || point.y > cachedBounds.bottom + tolerance)) continue;

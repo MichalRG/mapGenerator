@@ -20,7 +20,7 @@ import type { MapProject } from '../map/map-project';
 import { buildPaperLook, type PaperLook } from '../map/paper-look';
 import { drawPaperGrain, type PaperLookContext } from '../map/paper-look-render';
 import { drawPaths, type PathContext } from '../map/path-render';
-import { buildRegionOutline, type RegionOutline } from '../map/region-geometry';
+import { buildPlacedRegionOutline, type RegionOutline } from '../map/region-geometry';
 import { drawRegion, type RegionContext } from '../map/region-render';
 import { copyPlacedRegion } from '../map/regions';
 import { renderMapImage } from '../map/raster-renderer';
@@ -224,7 +224,7 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
   let regions: { regionOutlines?: readonly RegionOutline[] } = {};
   try {
     if (!projectHiddenLayers(project).includes('regions') && project.regions.length > 0) {
-      regions = { regionOutlines: project.regions.map((r) => buildRegionOutline(r.points)) };
+      regions = { regionOutlines: project.regions.map((r) => buildPlacedRegionOutline(r)) };
     }
   } catch {
     throw new Error('the regions could not be drawn');
@@ -328,7 +328,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
       case 'regions':
         if (!hidden.includes('regions') && project.regions.length > 0) {
           try {
-            const outlines = drawing.regionOutlines ?? project.regions.map((r) => buildRegionOutline(r.points));
+            const outlines = drawing.regionOutlines ?? project.regions.map((r) => buildPlacedRegionOutline(r));
             ctx.save();
             try {
               ctx.beginPath();

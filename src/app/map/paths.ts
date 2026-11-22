@@ -17,6 +17,14 @@ export interface PlacedPath {
   kind: PathKind;
   width: number;
   points: Point[];
+  geometry?: 'linear';
+}
+
+export function copyPlacedPath(path: PlacedPath): PlacedPath {
+  return {
+    kind: path.kind, width: path.width, points: path.points.map(({ x, y }) => ({ x, y })),
+    ...(path.geometry === 'linear' ? { geometry: 'linear' as const } : {}),
+  };
 }
 
 export const MIN_PATH_WIDTH = 1;

@@ -16,6 +16,8 @@ export const MAX_MAP_DIMENSION = 8192;
 export const CELL_SIZE = 4;
 
 export interface MapSettings {
+  detailOf?: import('./detail-provenance').DetailOf;
+  detailSeed?: number;
   name: string;
   description?: string;
   /** The map theme. Absent means Coloured; 'coloured' is never stored (see setProjectTheme in themes.ts). */

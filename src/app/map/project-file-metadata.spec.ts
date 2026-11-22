@@ -126,7 +126,7 @@ describe('M1 versioned project metadata', () => {
     const label = oldFile();
     label.labels[0]['description'] = '';
     expect(rejected(label)).toBe('labels[0] has an unknown key "description"');
-    for (const version of [4, 0]) {
+    for (const version of [5, 0]) {
       const file = oldFile();
       file.version = version;
       expect(rejected(file)).toBe(`unsupported project version ${version}`);

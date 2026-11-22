@@ -97,7 +97,8 @@ function copySymbol(s: PlacedSymbol): PlacedSymbol {
 }
 
 function copyPath(p: PlacedPath): PlacedPath {
-  return { kind: p.kind, width: p.width, points: p.points.map((q) => ({ x: q.x, y: q.y })) };
+  return { kind: p.kind, width: p.width, points: p.points.map((q) => ({ x: q.x, y: q.y })),
+    ...(p.geometry === 'linear' ? { geometry: 'linear' as const } : {}) };
 }
 
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.

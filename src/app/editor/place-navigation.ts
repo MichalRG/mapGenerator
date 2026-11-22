@@ -1,7 +1,7 @@
 import { clampZoom, type ViewTransform } from '../map/coordinates';
 import { labelBounds } from '../map/label-geometry';
 import type { PlacedLabel } from '../map/labels';
-import { buildRegionOutline } from '../map/region-geometry';
+import { buildPlacedRegionOutline } from '../map/region-geometry';
 import type { PlacedRegion } from '../map/regions';
 import { SYMBOL_DESIGN_SIZE, type PlacedSymbol } from '../map/symbols';
 
@@ -19,7 +19,7 @@ export function viewForPlace(
 ): ViewTransform {
   let x: number, y: number, spanX: number, spanY: number;
   if (target.kind === 'region') {
-    const b = buildRegionOutline(target.item.points).bounds;
+    const b = buildPlacedRegionOutline(target.item).bounds;
     x = (b.left + b.right) / 2;
     y = (b.top + b.bottom) / 2;
     spanX = b.right - b.left;

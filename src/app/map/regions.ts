@@ -6,6 +6,7 @@ export interface PlacedRegion extends PlaceNotes {
   color: RegionColor;
   borderStyle: RegionBorderStyle;
   points: Point[];
+  ringStarts?: number[];
 }
 
 export const REGION_KINDS = ['kingdom', 'province', 'region'] as const;
@@ -51,5 +52,6 @@ export function copyPlacedRegion(region: PlacedRegion): PlacedRegion {
   return {
     kind: region.kind, color: region.color, borderStyle: region.borderStyle,
     points: region.points.map(({ x, y }) => ({ x, y })), ...itemNotes(region),
+    ...(region.ringStarts ? { ringStarts: [...region.ringStarts] } : {}),
   };
 }
