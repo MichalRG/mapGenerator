@@ -37,10 +37,11 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5, M1, M2)
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5, M1, M2, M3)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
+| Places gazetteer and hover names (P2 META M3) | **Places…** after **Map details…** opens a non-modal dock between the canvas and Properties. Search Name/Description, filter by kind and page through all named places. Click or Enter centres and selects the exact item; hover names appear with its Select tool | `src/app/editor/place-navigation.ts`, `editor-store.ts`, `places-panel/`, `toolbar/`, `map-editor/map-editor.scss`, `map-canvas/`, `src/app/map/region-geometry.ts` |
 | Regions and kingdoms (P2 META M2) | **Regions** after Paths in Tools: **Draw region** clicks control points; Enter or the first point closes. **Select region** picks the curved interior/border and exposes point handles, styling and **Place notes**. The **Regions** item layer supports show/hide, lock and reorder; Save/Open v3 and all exports preserve committed boundaries | `src/app/map/regions.ts`, `region-geometry.ts`, `region-render.ts`, `project-file.ts`, `project-history.ts`, `src/app/editor/editor-store.ts`, `region-properties/`, `map-canvas/`, `png-export.ts`, `tile-encoder.ts`, `svg-encoder.ts` |
 | Map details and place notes (P2 META M1) | **Map details…** before Undo opens Title and Description. Select a symbol or label to edit Name and Description in the right **Place notes** panel. Each committed field is one undo step; Save/Open preserve metadata. Notes are not drawn or exported as image content | `src/app/map/place-notes.ts`, `src/app/map/map-project.ts`, `src/app/map/project-file.ts`, `src/app/map/project-history.ts`, `src/app/editor/editor-store.ts`, `src/app/editor/map-details-dialog/`, `src/app/editor/item-notes/`, `src/app/editor/toolbar/` |
 | Menu-bar layout (C1 fix) | The menu bar stays on one row in a 1280 px wide window: no button or label text wraps (`white-space: nowrap`), the groups do not shrink, and nothing shrinks with an ellipsis: since U1 the error message no longer sits in the row but shows in a wrapping banner under the menu bar, so the row stays one line with or without a message. The **Border frame** and **Compass rose** checkboxes sit directly next to their labels (they no longer get the Properties field width, padding and border). CSS only; every control, label and order is unchanged | `src/app/editor/toolbar/toolbar.scss` |
@@ -1518,13 +1519,79 @@ no regions and no alert. Do not relabel a newer file. Check the console and capt
 Properties and Layers. Gazetteer/search, automatic region labels and shared-border snapping
 remain out of M2.
 
+## Places gazetteer and hover names (P2 META M3)
+
+Open **Places…** after **Map details…** in the menu bar. The non-modal, lazily loaded dock
+sits between the canvas and Properties; Layers and Tools remain available on the left.
+The last five menu-bar buttons stay Undo, Redo, Zoom out, Zoom in and Reset view.
+Close the dock with **Close** or the same menu button; closing returns focus to the launcher.
+
+Each symbol, label and region with a saved, non-empty **Name** has its own row, including
+duplicate names. Drawn label text, an unnamed symbol's catalog name and Description alone
+do not create rows. Names sort in locale-aware, case-insensitive order. Kinds are the built-in
+symbol catalog name, the imported icon's asset name, Label, Kingdom, Province or Region.
+**Search places** matches a case-insensitive substring of Name or Description as you type.
+**Kind** offers All, Symbols, Labels and Regions. These filters combine; a miss shows
+**No places match**. The complete list is filtered before pagination: at most 50 rows appear
+on each scrollable page, with **Previous** and **Next** to reach the rest.
+
+Symbol and label rows also show the smallest region containing their saved anchor, independent
+of zoom and hidden layers. Membership includes the sampled smooth boundary, without pointer
+hit tolerance. Area is the full even-odd filled area, including self-crossing lobes; equal-area
+ties choose the later region in project order. An unnamed winning region shows its kind,
+not a larger named region. Membership updates after committed moves and boundary edits.
+
+Click a row, or focus it and press Enter, to centre the usable canvas on its exact item and
+activate the matching **Select symbol**, **Select label** or **Select region** tool.
+Properties shows that item's notes. Symbols and labels centre on their saved anchor; regions
+centre on the midpoint of their outline bounds. Zoom never increases automatically: it stays
+unchanged if the footprint fits, otherwise decreases only enough to fit, down to 5%.
+An item too large at 5% stays centred. An off-screen position alone does not change zoom.
+
+Hidden rows remain searchable and say **Hidden**. Activating one centres without unhiding
+its layer or changing the current tool or selection. Visible locked items can be selected
+for viewing: Name and Description are read-only, label/region controls are disabled, and
+locked regions show an outline without editable point handles. Existing lock protections
+still refuse edits, moves and deletion. While a path or region draft is open, activation
+leaves the draft, view, tool, selection and history alone and asks you to finish or cancel
+the draft first. Active strokes and item drags likewise must finish before navigation.
+
+With **Select symbol**, **Select label** or **Select region**, hover a visible named item
+of that kind to see its Name near the pointer. Locked items also show names. Only the topmost
+hit counts: an unnamed item never reveals the name underneath. The plain-text tooltip clears
+on a miss, canvas exit, press/drag, tool or view change, hiding the layer or opening a modal.
+It never changes selection and is not included in exports.
+
+Places follows committed edits, Undo/Redo, New, successful Open and Generate's keep/clear
+choice. Opening, searching, paging, navigating and hovering do not add history, clear redo
+or alter saved project data. Save remains version 3; Open accepts versions 1, 2 and 3.
+META is complete. Gazetteer export, automatic name drawing and editing notes in the list
+are not part of M3.
+
+### Manual M3 browser checks
+
+At 1280 x 720, open the genuine P1 file from `http://localhost:4899/p1-project.json`
+(report unavailable rather than substituting a relabelled file). Generate a 2048 map,
+name two castles, a city and a label, then draw and name a Kingdom around the castles.
+Open Places, verify names/kinds/membership, combine a partial search and kind filter,
+activate a row and verify centring and Properties, then hover a named castle with Select
+symbol. Undo the last naming and confirm the list updates. Capture panel and tooltip
+screenshots and check the browser console.
+
+For performance, save a fresh v3 map and derive a fixture with a 25 x 20 grid of named
+four-point regions, four individually named castles and one named label per region.
+Open it and verify responsive display, scrolling and paging; search for Castle 2000
+and switch kinds to confirm that matches beyond the first page remain reachable.
+During a path or region draft, focus a row and press Enter: the draft stays open with
+the finish-or-cancel hint. Cancel it and retry; verify hover clears on drag and Map details.
+
 ### P2 roadmap
 
 | Ticket | Scope and status |
 | --- | --- |
 | META M1 | Map details and place notes: activated |
 | META M2 | Regions and kingdoms: activated |
-| META M3 | Gazetteer/list/search of places and hover-name tooltips: later |
+| META M3 | Places gazetteer, search, navigation and hover-name tooltips: activated; META complete |
 | DETAIL | Regional detail maps from a larger world: later |
 | DESKTOP | Windows, macOS and Linux distribution: later |
 | CLOUD | Accounts, synchronization and public maps: later |

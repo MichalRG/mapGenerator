@@ -3,9 +3,11 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  afterRenderEffect,
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
@@ -19,7 +21,7 @@ import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render'
 import type { PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
-import { labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
+import { hitTestLabel, labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
 import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
 import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
@@ -28,13 +30,13 @@ import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } fr
 import type { CellRect } from '../../map/map-project';
 import { samplePath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
-import { buildRegionOutline, type RegionOutline } from '../../map/region-geometry';
+import { buildRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
 import { drawRegion } from '../../map/region-render';
 import { DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND, type PlacedRegion } from '../../map/regions';
 import { rasterDisplay } from '../../map/raster-display';
 import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
-import { SYMBOL_DESIGN_SIZE } from '../../map/symbols';
+import { hitTestSymbol, SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { projectAssets } from '../../map/assets';
 import { drawSymbol, drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
@@ -95,9 +97,13 @@ export class MapCanvas {
   private readonly textureImages = inject(TextureImages);
   private readonly texturePatterns = inject(TexturePatterns);
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
+  private readonly tooltip = viewChild<ElementRef<HTMLElement>>('tooltip');
 
   readonly unsupported = signal(false);
   private readonly ready = signal(false);
+  readonly hoverName = signal<{ name: string; x: number; y: number; context: string } | null>(null);
+  private readonly regionHoverBounds = new WeakMap<readonly Point[], RegionOutline['bounds']>();
+  private locksSubscription: Subscription | null = null;
 
   private stage: Stage | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -190,9 +196,23 @@ export class MapCanvas {
 
   constructor() {
     afterNextRender(() => this.init());
+    afterRenderEffect(() => {
+      const hover = this.hoverName(), tooltip = this.tooltip()?.nativeElement;
+      if (!hover || !tooltip) return;
+      const host = this.container().nativeElement;
+      const x = Math.max(0, Math.min(hover.x, host.clientWidth - tooltip.offsetWidth));
+      const y = Math.max(0, Math.min(hover.y, host.clientHeight - tooltip.offsetHeight));
+      if (x !== hover.x || y !== hover.y) this.hoverName.set({ ...hover, x, y });
+    });
 
     effect(() => {
       if (this.store.modalDialogOpen()) this.stopInteraction();
+    });
+    effect(() => {
+      const context = this.hoverContext();
+      untracked(() => {
+        if (this.hoverName()?.context !== context) this.hoverName.set(null);
+      });
     });
 
     effect(() => {
@@ -225,6 +245,7 @@ export class MapCanvas {
     });
     // Also here, so a layer toggle is a safe no-op under jsdom, where no layers exist (L1).
     this.layersSubscription = this.store.layersChanged.subscribe(() => this.onLayersChanged());
+    this.locksSubscription = this.store.locksChanged.subscribe(() => this.overlayLayer?.batchDraw());
     // Also here, so a layer move is a safe no-op under jsdom (L3). It only restacks the layers.
     this.layerOrderSubscription = this.store.layerOrderChanged.subscribe(() => this.onLayerOrderChanged());
 
@@ -271,6 +292,7 @@ export class MapCanvas {
   }
 
   private onProjectReplaced(): void {
+    this.hoverName.set(null);
     this.stopInteraction();
     this.spacePan.reset();
     // A mask that failed for the old project is tried again for the new one (D2); only here, so theme
@@ -563,6 +585,7 @@ export class MapCanvas {
         points.forEach((q, i) => i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y));
       }
       ctx.stroke();
+      if (!draft && store.isLayerLocked('regions')) return;
       ctx.fillStyle = draft ? '#ffd34d' : '#ffffff';
       for (const q of points) {
         ctx.beginPath();
@@ -937,6 +960,7 @@ export class MapCanvas {
     this.listen(host, 'pointercancel', (e) => this.onPointerEnd(e as PointerEvent));
     this.listen(host, 'dblclick', (e) => this.onDoubleClick(e as MouseEvent));
     this.listen(host, 'pointerleave', (e) => {
+      this.hoverName.set(null);
       this.onPointerEnd(e as PointerEvent);
       this.store.setPointer(null);
     });
@@ -987,6 +1011,7 @@ export class MapCanvas {
   }
 
   private onPointerDown(e: PointerEvent): void {
+    this.hoverName.set(null);
     // Defence in depth: nothing is painted or placed while the Generate or Export dialog is open.
     if (this.store.modalDialogOpen()) return;
     if (e.button === 1) e.preventDefault();
@@ -1088,7 +1113,10 @@ export class MapCanvas {
     }
     if (this.isOtherPointer(e)) return;
     const p = this.localPoint(e);
-    if (!p) return;
+    if (!p) {
+      this.hoverName.set(null);
+      return;
+    }
     if (this.panning && this.lastScreen) {
       this.store.panBy(p.x - this.lastScreen.x, p.y - this.lastScreen.y);
       this.lastScreen = p;
@@ -1100,9 +1128,63 @@ export class MapCanvas {
     if (this.pathDragging) this.store.dragPath(mapPoint);
     if (this.labelDragging) this.store.dragLabel(mapPoint);
     if (this.regionDragging) this.store.dragRegionPoint(mapPoint);
+    this.updateHover(p, mapPoint);
+  }
+
+  private updateHover(screen: Point, point: Point): void {
+    const host = this.container().nativeElement;
+    const width = host.clientWidth, height = host.clientHeight;
+    if (screen.x < 0 || screen.y < 0 || screen.x >= width || screen.y >= height ||
+        this.panning || this.stroking || this.symbolDragging || this.labelDragging || this.pathDragging ||
+        this.regionDragging || this.activePointerId !== null) {
+      this.hoverName.set(null);
+      return;
+    }
+    const project = this.store.project;
+    let name: string | undefined;
+    switch (this.store.activeToolId()) {
+      case 'select-symbol':
+        if (!this.store.isLayerHidden('symbols')) name = project.symbols[hitTestSymbol(project.symbols, point)]?.name;
+        break;
+      case 'select-label':
+        if (!this.store.isLayerHidden('labels')) name = project.labels[hitTestLabel(project.labels, point, this.store.view().scale)]?.name;
+        break;
+      case 'select-region':
+        if (!this.store.isLayerHidden('regions')) {
+          const index = hitTestRegion(project.regions, point, this.store.view().scale, (points) => this.hoverBounds(points));
+          name = project.regions[index]?.name;
+        }
+        break;
+    }
+    this.hoverName.set(name ? { name, x: screen.x + 12,
+      y: screen.y + 12, context: this.hoverContext() } : null);
+  }
+
+  private hoverContext(): string {
+    const view = this.store.view();
+    return `${this.store.activeToolId()}|${this.store.modalDialogOpen()}|${view.x}|${view.y}|${view.scale}|${this.store.hiddenLayers().join(',')}|${this.store.placesRevision()}`;
+  }
+
+  private hoverBounds(points: readonly Point[]): RegionOutline['bounds'] {
+    let bounds = this.regionHoverBounds.get(points);
+    if (!bounds) {
+      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const p0 = points[(i + points.length - 1) % points.length], p1 = points[i];
+        const p2 = points[(i + 1) % points.length], p3 = points[(i + 2) % points.length];
+        const xs = [p1.x, p1.x + (p2.x - p0.x) / 6, p2.x - (p3.x - p1.x) / 6, p2.x];
+        const ys = [p1.y, p1.y + (p2.y - p0.y) / 6, p2.y - (p3.y - p1.y) / 6, p2.y];
+        left = Math.min(left, ...xs); right = Math.max(right, ...xs);
+        top = Math.min(top, ...ys); bottom = Math.max(bottom, ...ys);
+      }
+      bounds = { left, right, top, bottom };
+      this.regionHoverBounds.set(points, bounds);
+    }
+    return bounds;
   }
 
   private stopInteraction(): void {
+    this.hoverName.set(null);
     if (this.regionDragging) {
       this.regionDragging = false;
       this.store.endRegionDrag();
@@ -1159,6 +1241,8 @@ export class MapCanvas {
     this.textureImageSubscription = null;
     this.layersSubscription?.unsubscribe();
     this.layersSubscription = null;
+    this.locksSubscription?.unsubscribe();
+    this.locksSubscription = null;
     this.layerOrderSubscription?.unsubscribe();
     this.layerOrderSubscription = null;
     this.terrainMasks.land = null;

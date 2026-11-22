@@ -42,10 +42,18 @@ function buildOutline(points: readonly Point[], precision: number): RegionOutlin
   return { segments, samples, bounds: { left, top, right, bottom }, sampleError };
 }
 
-export function hitTestRegion(regions: readonly PlacedRegion[], point: Point, viewScale: number): number {
+export function hitTestRegion(
+  regions: readonly PlacedRegion[],
+  point: Point,
+  viewScale: number,
+  boundsFor?: (points: readonly Point[]) => RegionOutline['bounds'],
+): number {
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(viewScale) || viewScale <= 0) return -1;
   const tolerance = 6 / viewScale + 1;
   for (let i = regions.length - 1; i >= 0; i--) {
+    const cachedBounds = boundsFor?.(regions[i].points);
+    if (cachedBounds && (point.x < cachedBounds.left - tolerance || point.x > cachedBounds.right + tolerance ||
+        point.y < cachedBounds.top - tolerance || point.y > cachedBounds.bottom + tolerance)) continue;
     const outline = buildOutline(regions[i].points, 0.2 / Math.max(1, viewScale));
     const b = outline.bounds;
     if (point.x < b.left - tolerance || point.x > b.right + tolerance ||

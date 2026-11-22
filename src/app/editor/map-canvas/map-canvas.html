@@ -1,4 +1,7 @@
 <div #container class="stage"></div>
+@if (hoverName(); as hover) {
+  <div #tooltip role="tooltip" class="hover-name" [style.left.px]="hover.x" [style.top.px]="hover.y">{{ hover.name }}</div>
+}
 @if (unsupported()) {
   <p class="fallback">Canvas rendering is not available in this browser.</p>
 }
