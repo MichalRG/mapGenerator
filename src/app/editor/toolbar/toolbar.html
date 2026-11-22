@@ -7,6 +7,10 @@
     <button #exportButton type="button" (click)="store.openExportDialog()">Export…</button>
     <button #generateButton type="button" (click)="store.openGenerateDialog()">Generate…</button>
     <button #detailsButton class="details-action" type="button" (click)="store.openMapDetails()">Map details…</button>
+    <button #placesButton class="places-action" type="button" (keydown.enter)="$event.stopPropagation()" (click)="placesOpen() ? closePlaces() : placesOpen.set(true)">Places…</button>
+    @if (message(); as text) {
+      <app-message-banner [text]="text" (dismissed)="dismissMessage()" />
+    }
     <button class="history-action" type="button" [disabled]="!store.canUndo()" (click)="store.undo()">Undo</button>
     <button class="history-action" type="button" [disabled]="!store.canRedo()" (click)="store.redo()">Redo</button>
   </div>
@@ -25,9 +29,6 @@
     <label for="map-compass">Compass rose</label>
   </div>
   <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileChosen($event)" />
-  @if (message(); as text) {
-    <app-message-banner [text]="text" (dismissed)="dismissMessage()" />
-  }
   <div class="menu-view">
     <button type="button" (click)="store.zoomOut()">Zoom out</button>
     <button type="button" (click)="store.zoomIn()">Zoom in</button>
@@ -38,6 +39,12 @@
 
 <!-- P1 LAYERS L1: before the Tools strip in DOM and tab order, outside it, so the tool guards never see it. -->
 <app-layer-list />
+
+@if (placesOpen()) {
+  @defer (on immediate) {
+    <app-places-panel (closed)="closePlaces()" />
+  }
+}
 
 <aside class="tools" aria-label="Tools">
   @for (group of groups; track group.label) {

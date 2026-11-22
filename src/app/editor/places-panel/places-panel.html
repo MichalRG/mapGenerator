@@ -1,0 +1,31 @@
+<aside aria-label="Places" (keydown)="onKeydown($event)">
+  <header><h2>Places</h2><button type="button" aria-label="Close Places" (click)="closed.emit()">Close</button></header>
+  <label for="places-search">Search places</label>
+  <input #search id="places-search" type="search" [value]="query()" (input)="onSearch($event)" />
+  <label for="places-kind">Kind</label>
+  <select id="places-kind" [value]="kind()" (change)="onKind($event)">
+    <option value="all">All</option>
+    <option value="symbol">Symbols</option>
+    <option value="label">Labels</option>
+    <option value="region">Regions</option>
+  </select>
+  <p role="status">{{ hint() }}</p>
+  <div #list class="places-list">
+    @for (row of visibleRows(); track row.target.item) {
+      <button class="place-row" type="button" (click)="activate(row)">
+        <strong>{{ row.name }}</strong>
+        <span>{{ row.kindLabel }}@if (row.containingRegionLabel) { · {{ row.containingRegionLabel }} }</span>
+        @if (hidden(row)) { <span>Hidden</span> }
+      </button>
+    } @empty {
+      <p>No places match</p>
+    }
+  </div>
+  @if (lastPage() > 0) {
+    <footer>
+      <button type="button" [disabled]="currentPage() === 0" (click)="changePage(-1)">Previous</button>
+      <span>{{ currentPage() + 1 }} / {{ lastPage() + 1 }}</span>
+      <button type="button" [disabled]="currentPage() === lastPage()" (click)="changePage(1)">Next</button>
+    </footer>
+  }
+</aside>
