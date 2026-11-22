@@ -20,6 +20,7 @@ import { LabelProperties } from '../label-properties/label-properties';
 import { LayerList } from '../layer-list/layer-list';
 import { MessageBanner } from '../message-banner/message-banner';
 import { MapDetailsDialog } from '../map-details-dialog/map-details-dialog';
+import { DetailMapDialog } from '../detail-map/detail-map-dialog';
 import { ItemNotes } from '../item-notes/item-notes';
 import { RegionProperties } from '../region-properties/region-properties';
 import { PlacesPanel } from '../places-panel/places-panel';
@@ -55,7 +56,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel],
+  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -156,6 +157,16 @@ export class Toolbar implements TextureMessageSink {
   private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
   private readonly exportButton = viewChild.required<ElementRef<HTMLButtonElement>>('exportButton');
   private readonly detailsButton = viewChild.required<ElementRef<HTMLButtonElement>>('detailsButton');
+  private readonly detailButton = viewChild.required<ElementRef<HTMLButtonElement>>('detailButton');
+
+  onDetailClosed(): void {
+    this.detailButton().nativeElement.focus();
+  }
+
+  onDetailInstalled(): void {
+    this.readToken++;
+    this.message.set(null);
+  }
 
   /** The Open/Save/Export error shown as role="alert" in the banner under the menu bar (U1), or null. */
   readonly message = signal<string | null>(null);

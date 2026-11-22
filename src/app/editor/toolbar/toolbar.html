@@ -8,6 +8,7 @@
     <button #generateButton type="button" (click)="store.openGenerateDialog()">Generate…</button>
     <button #detailsButton class="details-action" type="button" (click)="store.openMapDetails()">Map details…</button>
     <button #placesButton class="places-action" type="button" (keydown.enter)="$event.stopPropagation()" (click)="placesOpen() ? closePlaces() : placesOpen.set(true)">Places…</button>
+    <button #detailButton class="details-action" type="button" (click)="store.openDetailDialog()">Detail map…</button>
     @if (message(); as text) {
       <app-message-banner [text]="text" (dismissed)="dismissMessage()" />
     }
@@ -226,5 +227,11 @@
 @if (store.mapDetailsOpen()) {
   @defer (on immediate) {
     <app-map-details-dialog (closed)="onDetailsClosed()" />
+  }
+}
+
+@if (store.detailDialogOpen()) {
+  @defer (on immediate) {
+    <app-detail-map-dialog (closed)="onDetailClosed()" (installed)="onDetailInstalled()" (saveFirst)="save()" />
   }
 }

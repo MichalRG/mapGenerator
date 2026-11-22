@@ -17,7 +17,7 @@
   grid-area: menu;
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.125rem;
   padding: 0.25rem 0.5rem;
   border-bottom: 1px solid #1a1a1a;
   // Anchors the message banner (U1), which floats out of flow under the bar.
@@ -49,9 +49,10 @@
 .menu-view { order: 5; }
 
 .menu-bar {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 
   button {
+    font: inherit;
     padding-inline: 0.25rem;
   }
 }

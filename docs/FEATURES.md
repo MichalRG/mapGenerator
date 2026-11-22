@@ -1592,13 +1592,66 @@ the finish-or-cancel hint. Cancel it and retry; verify hover clears on drag and 
 | META M1 | Map details and place notes: activated |
 | META M2 | Regions and kingdoms: activated |
 | META M3 | Places gazetteer, search, navigation and hover-name tooltips: activated; META complete |
-| DETAIL | Regional detail maps from a larger world: later |
+| DETAIL DT1 | Regional detail maps from a larger world: activated |
 | DESKTOP | Windows, macOS and Linux distribution: later |
 | CLOUD | Accounts, synchronization and public maps: later |
 | CLEANUP | Remaining P1 test-audit items and follow-ups: final slice |
 
 All features before CLOUD remain local-first, without a backend. Advanced generation remains
 out of scope.
+
+### DETAIL DT1: regional detail maps
+
+Use **Detail map…** in the menu bar, after Places and before Undo. Each opening proposes
+the currently visible canvas area, intersected with the world and rounded outward to
+whole map units. Enter X, Y, Width and Height, or choose **Fit to region** to use a region's
+rendered bounds. Both source sides must be at least 64 units. Choose **2x** or **4x**;
+neither result side may exceed 8192 units. Cells remain 4 units wide.
+
+The new terrain samples the world's smooth land and biome outlines, including lakes.
+**Add coastline detail**, on by default, adds deterministic seeded roughness within one
+detail cell of the real coast, never along an artificial crop edge. The seed is saved.
+Symbols and labels with anchors inside or on the area boundary are copied, scaled and
+translated. Fully contained paths and regions retain their editable curves; crossing
+paths become separate clipped editable straight fragments. Crossing regions become
+editable straight rings, preserving disconnected pieces and holes with even-odd fill.
+Items retain their notes and styles, and sizes are clamped to the existing limits.
+Hidden and locked items are eligible. Used icons, all textures, description, theme,
+frame, compass and layer settings are copied without changing the world.
+
+**Create** downloads one separately editable JSON project named after the Name field.
+**Open the detail map now**, on by default, then replaces the current map and empties
+Undo and Redo. Uncheck it to keep the world, its view and its history. **Save first**
+downloads the world through normal Save; there is no automatic world backup.
+Map details shows the immediate parent title and source rectangle read-only.
+Ordinary saves remain version 3; detail files use version 4. Versions 1–4 open in this
+editor, but earlier editors do not support version-4 detail files.
+
+Creation uses a lazy Web Worker and shows a busy state; duplicate creation and dismissal
+are disabled while running. Geometry above rendering caps, ambiguous crop topology,
+too many clipped points, worker errors and files over 16 MiB are reported instead of
+discarding geometry or replacing the world. A result for a replaced world is ignored.
+There are no world detail frames, back navigation, synchronization or regeneration.
+Implementation: `map/detail-{options,terrain,item-clipping,project,provenance}.ts`,
+`editor/detail-map/` and the one-use `editor/detail-render-data.ts` canvas handoff.
+
+Manual visual check: generate a 2048 x 2048 Continents map with seed 12345, land amount
+0.4, Decorations on and Keep existing items off. Name it Northreach, draw and annotate
+Amber Kingdom around a coast, and place two named castles at scale 1 inside it.
+Fit a 2x detail to the Kingdom, name it Amber Coast and create with Open now on.
+Inspect the download, doubled castle scales and translated coordinates, retained notes,
+empty history and the source line in Map details. Inspect the coast at 350–450% zoom;
+save and reopen the detail. Open the genuine legacy version-1 project at
+`http://localhost:4899/p1-project.json`. Check the console and capture the dialog,
+world area, detail and zoomed coast.
+
+Manual maximum-size check: generate the same 2048 x 2048 Continents fixture (seed 12345,
+land amount 0.4, Decorations on, Keep existing items off, Coloured theme), choose the
+full world at X=0, Y=0, Width=2048, Height=2048 and 4x. Keep roughness and Open now on.
+Record main-thread tasks before Create through the single download and usable
+8192 x 8192 canvas. Check the busy state and no duplicate download, then pan or zoom.
+The responsiveness target is about 300 ms per task (450 ms tolerance on a loaded
+verification machine); report actual measurements, not only worker duration.
 
 ## Not yet activated
 

@@ -1,0 +1,37 @@
+<div class="backdrop" aria-hidden="true"></div>
+<section #section class="dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title" [attr.aria-busy]="busy()">
+  <div class="title"><h2 id="detail-title">Detail map</h2></div>
+  @if (store.project.regions.length) {
+    <div class="field"><label for="detail-region">Fit to region</label>
+      <select id="detail-region" [disabled]="busy()" (change)="fit($event)">
+        <option value="">Choose a region</option>
+        @for (region of store.project.regions; track $index) {
+          <option [value]="$index">{{ region.name || region.kind }}</option>
+        }
+      </select>
+    </div>
+  }
+  @for (key of fields; track key) {
+    <div class="field"><label [for]="'detail-' + key">{{ key === 'x' ? 'X' : key === 'y' ? 'Y' : key === 'width' ? 'Width' : 'Height' }}</label>
+      <input [id]="'detail-' + key" type="number" step="1" [value]="area()[key]" [disabled]="busy()" (input)="field($event, key)" />
+    </div>
+  }
+  <div class="field"><label for="detail-scale">Scale</label>
+    <select #scaleBox id="detail-scale" [value]="scale()" [disabled]="busy()" (change)="scale.set(scaleBox.value)">
+      <option value="2">2x</option><option value="4">4x</option>
+    </select>
+  </div>
+  <p>Result: {{ size() }} map units</p>
+  <div class="field"><label for="detail-name">Name</label>
+    <input #nameBox id="detail-name" type="text" [value]="name()" [disabled]="busy()" (input)="name.set(nameBox.value)" />
+  </div>
+  <label class="check"><input #roughBox type="checkbox" [checked]="roughness()" [disabled]="busy()" (change)="roughness.set(roughBox.checked)" /> Add coastline detail</label>
+  <label class="check"><input #openBox type="checkbox" [checked]="openNow()" [disabled]="busy()" (change)="openNow.set(openBox.checked)" /> Open the detail map now</label>
+  @if (openNow()) { <p class="hint">Create replaces the current map. Save the world first to keep an editable copy.</p> }
+  <p class="status" role="status">{{ message() }}</p>
+  <div class="actions">
+    <button type="button" [disabled]="busy()" (click)="saveFirst.emit()">Save first</button>
+    <button type="button" [disabled]="busy()" (click)="create()">{{ busy() ? 'Creating…' : 'Create' }}</button>
+    <button type="button" [disabled]="busy()" (click)="close()">Close</button>
+  </div>
+</section>
