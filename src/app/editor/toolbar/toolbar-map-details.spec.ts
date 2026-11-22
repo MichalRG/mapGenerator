@@ -7,7 +7,6 @@ import { Toolbar } from './toolbar';
 import { itemNotes, MAX_NOTE_DESCRIPTION_LENGTH } from '../../map/place-notes';
 import {
   MAX_PROJECT_FILE_BYTES,
-  PROJECT_FILE_TOO_LARGE_REASON,
   parseProjectFile,
   serializeProject,
 } from '../../map/project-file';
@@ -118,7 +117,10 @@ describe('M1 toolbar and Properties activation', () => {
     const menu = root.querySelector<HTMLElement>('nav[aria-label="Menu bar"]');
     if (!menu) throw new Error('Menu bar missing');
     expect(button(menu, 'Save').textContent).toContain('Save');
-    expect(menu.querySelector('[role="alert"]')?.textContent).toContain(PROJECT_FILE_TOO_LARGE_REASON);
+    const alert = menu.querySelector('[role="alert"]')?.textContent;
+    expect(alert).toContain('Could not save file:');
+    expect(alert).toContain(`the project is ${(new Blob([before]).size / (1024 * 1024)).toFixed(1)} MiB`);
+    expect(alert).toContain(`above the ${(MAX_PROJECT_FILE_BYTES / (1024 * 1024)).toFixed(1)} MiB limit`);
     expect(download).not.toHaveBeenCalled();
     expect(store.project).toBe(project);
     expect(serializeProject(store.project)).toBe(before);

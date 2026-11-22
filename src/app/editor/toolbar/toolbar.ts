@@ -4,6 +4,7 @@ import type { Brush } from '../../map/brush';
 import {
   MAX_PROJECT_FILE_BYTES,
   PROJECT_FILE_TOO_LARGE_REASON,
+  oversizedProjectSaveReason,
   parseProjectFile,
   projectFileName,
   serializeProject,
@@ -323,7 +324,7 @@ export class Toolbar implements TextureMessageSink {
       const project = this.store.project;
       const blob = new Blob([serializeProject(project)], { type: 'application/json' });
       if (blob.size > MAX_PROJECT_FILE_BYTES) {
-        throw new Error(PROJECT_FILE_TOO_LARGE_REASON);
+        throw new Error(oversizedProjectSaveReason(project, blob.size));
       }
       this.downloader.download(blob, projectFileName(project.settings.name, 'json'));
     } catch (e) {

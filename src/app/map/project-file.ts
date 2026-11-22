@@ -167,6 +167,33 @@ function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
     : { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
 }
 
+function serializeAssets(assets: readonly MapAsset[]): Record<string, unknown>[] {
+  return assets.map((a) => ({ id: a.id, name: a.name, data: a.data }));
+}
+
+export function oversizedProjectSaveReason(project: MapProject, sizeBytes: number): string {
+  const encoder = new TextEncoder();
+  const propertyBytes = (fields: object): number => {
+    const json = JSON.stringify(fields);
+    // Each optional field removes its preceding comma along with its key and value.
+    return json === '{}' ? 0 : encoder.encode(json).length - 1;
+  };
+  const assets = projectAssets(project), textures = projectTextures(project);
+  let notesBytes = propertyBytes(projectDescription(project) ? { description: projectDescription(project) } : {});
+  for (const items of [project.symbols, project.labels, project.regions]) {
+    for (const item of items) notesBytes += propertyBytes(itemNotes(item));
+  }
+  const categories = [
+    { name: 'imported textures', bytes: propertyBytes(textures.land || textures.sea ? { textures } : {}) },
+    { name: 'imported icons', bytes: propertyBytes(assets.length ? { assets: serializeAssets(assets) } : {}) },
+    { name: 'notes', bytes: notesBytes },
+  ].filter((category) => category.bytes * 50 >= sizeBytes && category.bytes > 0)
+    .sort((a, b) => b.bytes - a.bytes);
+  const mib = 1024 * 1024;
+  const reason = `the project is ${(sizeBytes / mib).toFixed(1)} MiB, above the ${(MAX_PROJECT_FILE_BYTES / mib).toFixed(1)} MiB limit`;
+  return categories.length ? `${reason}; largest contributors: ${categories.map((category) => category.name).join(', ')}` : reason;
+}
+
 export function serializeProject(project: MapProject): string {
   const assets = projectAssets(project);
   // Built in key order; the assets slot (A1) only with icons, so files without icons are unchanged.
@@ -181,7 +208,7 @@ export function serializeProject(project: MapProject): string {
     terrain: encodeBase64(project.terrain),
     biome: encodeBase64(project.biome),
   };
-  if (assets.length > 0) head['assets'] = assets.map((a) => ({ id: a.id, name: a.name, data: a.data }));
+  if (assets.length > 0) head['assets'] = serializeAssets(assets);
   // The textures slot (A2) only with textures, land then sea, each entry as name then data.
   const textures = projectTextures(project);
   if (textures.land || textures.sea) head['textures'] = textures;
