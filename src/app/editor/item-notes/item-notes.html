@@ -3,13 +3,13 @@
     <h3>Place notes</h3>
     <div class="field">
       <label for="place-name">Name</label>
-      <input id="place-name" type="text" [maxLength]="maxNameLength" [value]="notes.name ?? ''"
+      <input id="place-name" type="text" [readOnly]="store.selectedItemNotesReadOnly()" [maxLength]="maxNameLength" [value]="notes.name ?? ''"
         (blur)="commit($event, 'name')" (keydown.enter)="commit($event, 'name')"
         (keydown.escape)="revert($event, 'name')" />
     </div>
     <div class="field">
       <label for="place-description">Description</label>
-      <textarea id="place-description" rows="6" [maxLength]="maxDescriptionLength" [value]="notes.description ?? ''"
+      <textarea id="place-description" rows="6" [readOnly]="store.selectedItemNotesReadOnly()" [maxLength]="maxDescriptionLength" [value]="notes.description ?? ''"
         (blur)="commit($event, 'description')" (keydown.enter)="commit($event, 'description')"
         (keydown.escape)="revert($event, 'description')"></textarea>
     </div>

@@ -146,6 +146,7 @@ import {
   type SymbolKind,
 } from '../map/symbols';
 import type { GenerationClient } from './generation-client';
+import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './place-navigation';
 import { checkGenerationResult, type CheckedGenerationResult } from './generation-result';
 import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
@@ -598,6 +599,12 @@ export interface ItemNotes {
   setSelectedItemDescription(input: unknown): void;
 }
 
+export interface PlaceNavigation {
+  readonly selectedItemNotesReadOnly: Signal<boolean>;
+  readonly placesRevision: Signal<number>;
+  goToPlace(target: PlaceTarget): PlaceNavigationOutcome;
+}
+
 export interface RegionEditing {
   readonly draftRegion: Signal<readonly Point[] | null>;
   readonly selectedRegionIndex: Signal<number>;
@@ -630,12 +637,14 @@ export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
     LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
-    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing
+    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private history = new ProjectHistory();
   private readonly metadataRevision = signal(0);
+  private readonly placesRevisionState = signal(0);
+  readonly placesRevision = this.placesRevisionState.asReadonly();
   private readonly detailsSubject = new Subject<void>();
   readonly detailsChanged = this.detailsSubject.asObservable();
   private readonly notesSubject = new Subject<void>();
@@ -655,6 +664,34 @@ export class EditorStore
     const target = this.selectedNoteTarget();
     return target ? itemNotes(target.item) : null;
   });
+  readonly selectedItemNotesReadOnly = computed(() => {
+    const selected = this.selectedNoteTarget();
+    return selected !== null && this.isLayerLocked(
+      selected.target === 'symbol' ? 'symbols' : selected.target === 'label' ? 'labels' : 'regions',
+    );
+  });
+
+  goToPlace(target: PlaceTarget): PlaceNavigationOutcome {
+    if (this.modalDialogOpen()) return 'modal';
+    if (this.draftPath() || this.draftRegion()) return 'draft';
+    if (this.strokeActive() || this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return 'busy';
+    const index = target.kind === 'symbol' ? this.project.symbols.indexOf(target.item)
+      : target.kind === 'label' ? this.project.labels.indexOf(target.item)
+      : this.project.regions.indexOf(target.item);
+    if (index < 0) return 'stale';
+    this.viewState.set(viewForPlace(this.view(), {
+      width: this.viewportWidth, height: this.viewportHeight,
+    }, target));
+    const layer = target.kind === 'symbol' ? 'symbols' : target.kind === 'label' ? 'labels' : 'regions';
+    if (this.isLayerHidden(layer)) return 'hidden';
+    this.selectTool(target.kind === 'symbol' ? 'select-symbol' : target.kind === 'label' ? 'select-label' : 'select-region');
+    if (target.kind === 'symbol') this.setSelection(index);
+    else if (target.kind === 'label') {
+      this.setLabelSelection(index);
+      this.loadLabelControls(target.item);
+    } else this.setRegionSelection(index);
+    return 'selected';
+  }
 
   openMapDetails(): void {
     if (this.modalDialogOpen()) return;
@@ -688,17 +725,17 @@ export class EditorStore
   }
 
   private selectedNoteTarget(): { target: 'symbol' | 'label' | 'region'; index: number; item: PlaceNotes } | null {
-    if (this.activeToolId() === 'select-region' && this.regionEditable()) {
+    if (this.activeToolId() === 'select-region' && !this.isLayerHidden('regions')) {
       const index = this.selectedRegionIndex();
       const item = this.project.regions[index];
       if (item) return { target: 'region', index, item };
     }
-    if (this.activeToolId() === 'select-symbol' && !this.isLayerLocked('symbols')) {
+    if (this.activeToolId() === 'select-symbol' && !this.isLayerHidden('symbols')) {
       const index = this.selectedSymbolIndex();
       const item = this.project.symbols[index];
       if (item) return { target: 'symbol', index, item };
     }
-    if (this.activeToolId() === 'select-label' && !this.isLayerLocked('labels')) {
+    if (this.activeToolId() === 'select-label' && !this.isLayerHidden('labels')) {
       const index = this.selectedLabelIndex();
       const item = this.project.labels[index];
       if (item) return { target: 'label', index, item };
@@ -718,14 +755,14 @@ export class EditorStore
 
   private applyNoteEdit(field: keyof PlaceNotes, after: string): void {
     let selected = this.selectedNoteTarget();
-    if (!selected) return;
+    if (!selected || this.selectedItemNotesReadOnly()) return;
     const before = selected.item[field] ?? '';
     if (before === after) return;
     if (selected.target === 'symbol') this.endSymbolDrag();
     else if (selected.target === 'label') this.endLabelDrag();
     else this.endRegionDrag();
     selected = this.selectedNoteTarget();
-    if (!selected) return;
+    if (!selected || this.selectedItemNotesReadOnly()) return;
     if (after === '') delete selected.item[field];
     else selected.item[field] = after;
     this.pushHistory({ type: 'note-edit', target: selected.target, index: selected.index, field, before, after });
@@ -1314,6 +1351,11 @@ export class EditorStore
     this.setLabelSelection(index);
     if (index < 0) return;
     const label = this.project.labels[index];
+    this.loadLabelControls(label);
+    this.labelDrag = { index, start: { x: p.x, y: p.y }, origin: { x: label.x, y: label.y } };
+  }
+
+  private loadLabelControls(label: PlacedLabel): void {
     // Selecting loads the label's text and style into the controls (no history entry).
     this.labelTextState.set(label.text);
     this.labelSizeState.set(normalizeLabelSize(label.size, this.labelSize()));
@@ -1324,7 +1366,6 @@ export class EditorStore
     this.labelHaloState.set(label.halo === true);
     this.labelLetterSpacingState.set(normalizeLabelLetterSpacing(label.letterSpacing, this.labelLetterSpacing()));
     this.labelCurveState.set(normalizeLabelCurve(labelCurve(label), 0));
-    this.labelDrag = { index, start: { x: p.x, y: p.y }, origin: { x: label.x, y: label.y } };
   }
 
   /** Moves the dragged label to its press-time anchor plus the pointer delta, clamped to the map. */
@@ -2286,6 +2327,10 @@ export class EditorStore
 
   private applyEffect(effect: HistoryEffect): void {
     if (!effect) return;
+    if (effect.type === 'notes' || effect.type === 'symbols' || effect.type === 'labels' ||
+        effect.type === 'regions' || (effect.type === 'generate' && (effect.symbols || effect.labels || effect.regions))) {
+      this.placesRevisionState.update((value) => value + 1);
+    }
     switch (effect.type) {
       case 'details':
         this.metadataRevision.update((value) => value + 1);
@@ -2371,6 +2416,11 @@ export class EditorStore
   /** The only way an entry joins the history: every push except a dialog generation clears the marker. */
   private pushHistory(entry: HistoryEntry): void {
     this.history.push(entry);
+    if (entry.type === 'note-edit' || entry.type.startsWith('symbol-') || entry.type.startsWith('label-') ||
+        entry.type.startsWith('region-') || (entry.type === 'generate' &&
+          (entry.symbols.length > 0 || entry.removedSymbols || entry.removedLabels || entry.removedRegions))) {
+      this.placesRevisionState.update((value) => value + 1);
+    }
     this.dialogGenerationOnTopState.set(false);
     this.dialogGenerationClearedOnTopState.set(false);
   }

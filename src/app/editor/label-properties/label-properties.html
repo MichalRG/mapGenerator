@@ -2,6 +2,7 @@
   <label for="label-text">Label text</label>
   <input
     id="label-text"
+    [disabled]="store.selectedItemNotesReadOnly()"
     type="text"
     [attr.maxlength]="maxTextLength"
     [value]="store.labelText()"
@@ -14,6 +15,7 @@
   <label for="label-size">Size</label>
   <input
     id="label-size"
+    [disabled]="store.selectedItemNotesReadOnly()"
     type="number"
     [attr.min]="minSize"
     [attr.max]="maxSize"
@@ -24,7 +26,7 @@
 </div>
 <div class="field">
   <label for="label-font">Font</label>
-  <select id="label-font" (change)="onFont($event)">
+  <select id="label-font" [disabled]="store.selectedItemNotesReadOnly()" (change)="onFont($event)">
     @for (f of fonts; track f.id) {
       <option [value]="f.id" [selected]="store.labelFont() === f.id">{{ f.label }}</option>
     }
@@ -32,11 +34,11 @@
 </div>
 <div class="field">
   <label for="label-bold">Bold</label>
-  <input id="label-bold" type="checkbox" [checked]="store.labelBold()" (change)="onBold($event)" />
+  <input id="label-bold" type="checkbox" [disabled]="store.selectedItemNotesReadOnly()" [checked]="store.labelBold()" (change)="onBold($event)" />
 </div>
 <div class="field">
   <label for="label-italic">Italic</label>
-  <input id="label-italic" type="checkbox" [checked]="store.labelItalic()" (change)="onItalic($event)" />
+  <input id="label-italic" type="checkbox" [disabled]="store.selectedItemNotesReadOnly()" [checked]="store.labelItalic()" (change)="onItalic($event)" />
 </div>
 <fieldset id="label-color" class="field colour-field">
   <legend>Colour</legend>
@@ -45,6 +47,7 @@
       <input
         type="radio"
         name="label-color"
+        [disabled]="store.selectedItemNotesReadOnly()"
         [value]="c.id"
         [attr.aria-label]="c.label"
         [attr.title]="c.label"
@@ -58,12 +61,13 @@
 </fieldset>
 <div class="field">
   <label for="label-halo">Halo</label>
-  <input id="label-halo" type="checkbox" [checked]="store.labelHalo()" (change)="onHalo($event)" />
+  <input id="label-halo" type="checkbox" [disabled]="store.selectedItemNotesReadOnly()" [checked]="store.labelHalo()" (change)="onHalo($event)" />
 </div>
 <div class="field">
   <label for="label-letter-spacing">Letter spacing</label>
   <input
     id="label-letter-spacing"
+    [disabled]="store.selectedItemNotesReadOnly()"
     type="number"
     [attr.min]="minSpacing"
     [attr.max]="maxSpacing"
@@ -76,6 +80,7 @@
   <label for="label-curve">Curve</label>
   <input
     id="label-curve"
+    [disabled]="store.selectedItemNotesReadOnly()"
     type="number"
     [attr.min]="minCurve"
     [attr.max]="maxCurve"
