@@ -3,6 +3,8 @@
 This file records which features are activated, where they are activated, and which source files
 implement them. Every later slice keeps it up to date.
 
+For a shorter, user-facing description of every feature, see [USER-GUIDE.md](USER-GUIDE.md).
+
 Run `npm start` and open http://localhost:4800. The editor uses a dark layout with flat catalog colours:
 
 - **Page heading** (Fantasy Map Generator) as a slim row at the very top.
