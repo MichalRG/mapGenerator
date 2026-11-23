@@ -40,6 +40,25 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   await fixture.whenStable();
 }
 
+async function completeNew(fixture: ComponentFixture<unknown>, dirty: boolean): Promise<void> {
+  await settle(fixture);
+  const root = fixture.nativeElement as HTMLElement;
+  const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+  expect(dialog, 'New size picker').not.toBeNull();
+  const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+    .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+  expect(create).toBeDefined();
+  create!.click();
+  await settle(fixture);
+  if (dirty) {
+    const discard = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((b) => /^(?:Discard|Replace)\b/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+    expect(discard, 'dirty New discard confirmation').toBeDefined();
+    discard!.click();
+    await settle(fixture);
+  }
+}
+
 const flush = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 interface Deferred<T> {
@@ -504,6 +523,7 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
       const a = deferredFile();
       const first = toolbar.openFile(a.file);
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       await settle(fixture);
       expect(replaced.length).toBe(1);
       a.pending.resolve(projectText(1000, 600, 'A'));
@@ -520,6 +540,7 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
       const a = deferredFile();
       const first = toolbar.openFile(a.file);
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       a.pending.resolve('definitely not json');
       await first;
       await settle(fixture);
@@ -530,6 +551,7 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
       const a = deferredFile();
       const first = toolbar.openFile(a.file);
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       a.pending.reject(new Error('disk gone'));
       await expect(first).resolves.toBeUndefined();
       await settle(fixture);
@@ -566,6 +588,7 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
       prepare(store);
       const old = store.project;
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       await settle(fixture);
       expect(store.project).not.toBe(old);
       expect(store.project).toEqual(createMapProject());
@@ -580,33 +603,36 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
     it('replaces a loaded project of another size with the 2048x2048 default', async () => {
       await toolbar.openFile(fileWithText(projectText(1000, 600)).file);
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       await settle(fixture);
       expect(store.project.width).toBe(2048);
       expect(store.project.height).toBe(2048);
     });
 
-    it('asks no confirmation', async () => {
+    it('Z1 clean New proceeds without a discard prompt', async () => {
       const confirm = vi.fn(() => false);
       vi.stubGlobal('confirm', confirm);
-      prepare(store);
       button('New').click();
+      await completeNew(fixture, false);
       await settle(fixture);
       expect(confirm).not.toHaveBeenCalled();
       expect(store.project).toEqual(createMapProject());
     }, FULL_MAP_COMPARE_TIMEOUT_MS);
 
-    it('calls store.newProject once', () => {
+    it('calls store.newProject once', async () => {
       const spy = vi.spyOn(store, 'newProject');
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       expect(spy).toHaveBeenCalledTimes(1);
       expect(replaced.length).toBe(1);
     });
 
-    it('removes an earlier error message', async () => {
+    it('Z1 successful New removes an earlier error message', async () => {
       await toolbar.openFile(fileWithText('not json').file);
       await settle(fixture);
       expect(alerts().length).toBe(1);
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       await settle(fixture);
       expect(alerts()).toEqual([]);
     });
@@ -818,6 +844,7 @@ describe('Toolbar file actions inside the App (2D context forced to null)', () =
     await settle(fixture);
     expect(buttonsByText('Undo')[0].disabled).toBe(false);
     buttonsByText('New')[0].click();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(store.project).toEqual(createMapProject());
     expect(buttonsByText('Undo')[0].disabled).toBe(true);

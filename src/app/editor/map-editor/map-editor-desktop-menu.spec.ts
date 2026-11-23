@@ -128,6 +128,16 @@ describe('DK1 native menus title and close coordination', () => {
     expect(api.ready).toHaveBeenCalledTimes(1);
     const before = state.documentRevision();
     menu('new');
+    const root = fixture.nativeElement as HTMLElement;
+    for (let i = 0; i < 80 && !root.querySelector('[role="dialog"]'); i++) await flush();
+    expect(state.documentRevision()).toBe(before);
+    const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog, 'native New opens the size picker').not.toBeNull();
+    expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(b.textContent?.trim() ?? ''));
+    expect(create).toBeDefined();
+    create!.click();
     await until(() => state.documentRevision() > before);
     const project = createMapProject({ width: 128, height: 128 });
     project.settings.name = 'Native North';
@@ -146,7 +156,6 @@ describe('DK1 native menus title and close coordination', () => {
     await flush();
     menu('export');
     await until(() => store.exportDialogOpen());
-    const root = fixture.nativeElement as HTMLElement;
     const bar = root.querySelector('[aria-label="Menu bar"]');
     expect(bar).not.toBeNull();
     const names = Array.from(bar!.querySelectorAll('button')).map((button) => button.textContent?.trim());

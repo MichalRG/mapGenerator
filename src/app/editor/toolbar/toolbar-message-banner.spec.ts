@@ -18,6 +18,18 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   fixture.detectChanges();
 }
 
+async function completeNew(fixture: ComponentFixture<unknown>): Promise<void> {
+  await settle(fixture);
+  const root = fixture.nativeElement as HTMLElement;
+  const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+  expect(dialog, 'New size picker').not.toBeNull();
+  const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+    .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+  expect(create).toBeDefined();
+  create!.click();
+  await settle(fixture);
+}
+
 const flush = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 interface BannerSnapshot {
@@ -117,20 +129,23 @@ describe('Toolbar message banner (Toolbar mounted alone)', () => {
     exportOpen: store.exportDialogOpen(),
   });
 
+  it('shows a New message in one alert with a separate Dismiss message button', async () => {
+    vi.spyOn(store, 'newProject').mockImplementation(() => {
+      throw new Error('boom');
+    });
+    menuButton('New').click();
+    await completeNew(fixture);
+    expectBanner();
+    expect(text(alerts()[0])).toContain('Could not start a new map');
+  });
+
   it.each([
-    ['New', 'Could not start a new map'],
     ['Open', 'Could not open file'],
     ['Save', 'Could not save file'],
     ['Export PNG', 'Could not export PNG'],
     ['texture', 'Could not import texture "wide.png": too wide.'],
   ])('shows a %s message in one alert with a separate Dismiss message button', async (source, message) => {
     switch (source) {
-      case 'New':
-        vi.spyOn(store, 'newProject').mockImplementation(() => {
-          throw new Error('boom');
-        });
-        menuButton('New').click();
-        break;
       case 'Open': {
         const file = new Blob(['not json']);
         Object.defineProperty(file, 'text', { value: async () => 'not json' });
@@ -166,6 +181,7 @@ describe('Toolbar message banner (Toolbar mounted alone)', () => {
     await failSave();
     expectBanner();
     menuButton('New').click();
+    await completeNew(fixture);
     await settle(fixture);
     expect(alerts()).toEqual([]);
     expect(closeButtons()).toEqual([]);
@@ -302,6 +318,7 @@ describe('Toolbar message banner (Toolbar mounted alone)', () => {
     report.reportCanvasProblem(T);
     await settle(fixture);
     menuButton('New').click();
+    await completeNew(fixture);
     await settle(fixture);
     expect(alerts()).toEqual([]);
     report.reportCanvasProblem(T);

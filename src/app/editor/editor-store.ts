@@ -1,5 +1,6 @@
 import { Injectable, computed, signal, type Signal } from '@angular/core';
 import type { DesktopDocumentState } from './desktop-bridge';
+import { isMapDimension, type MapSize } from '../map/map-size';
 import { Observable, Subject } from 'rxjs';
 import { DEFAULT_BRUSH_RADIUS, normalizeBrushRadius, rasterizeSegment, type Brush } from '../map/brush';
 import {
@@ -331,8 +332,8 @@ export interface GenerateDialogState {
   readonly dialogGenerationOnTop: Signal<boolean>;
   /** True after a dialog request resolved 'applied'; cleared when a request starts, on open and on New/Open. */
   readonly dialogGenerationApplied: Signal<boolean>;
-  /** generateMap for the dialog: the same outcomes, but an applied entry sets dialogGenerationOnTop. */
-  generateMapFromDialog(options: unknown): Promise<GenerationOutcome>;
+  /** Same-size results are edits; different dimensions install a fresh document only on success. */
+  generateMapFromDialog(options: unknown, keepExisting?: boolean, size?: MapSize): Promise<GenerationOutcome>;
 }
 
 /** The Generate dialog's 'Keep existing symbols, paths and labels' choice (S5d). */
@@ -346,7 +347,7 @@ export interface GenerateKeepChoice {
    * false removes every symbol, path and label in the same undo step; omitted or any other value
    * keeps them. The generationKeepExisting signal is not read here: the dialog passes its value.
    */
-  generateMapFromDialog(options: unknown, keepExisting?: boolean): Promise<GenerationOutcome>;
+  generateMapFromDialog(options: unknown, keepExisting?: boolean, size?: MapSize): Promise<GenerationOutcome>;
   /** True exactly when the top undo step is a dialog generation applied with keepExisting === false. */
   readonly dialogGenerationClearedOnTop: Signal<boolean>;
 }
@@ -1064,6 +1065,18 @@ export class EditorStore
   private pendingGeneration: object | null = null;
 
   private readonly generateDialogOpenState = signal(false);
+  private readonly newDialogOpenState = signal(false);
+  readonly newDialogOpen = this.newDialogOpenState.asReadonly();
+
+  openNewDialog(): void {
+    if (this.modalDialogOpen()) return;
+    this.newDialogOpenState.set(true);
+  }
+
+  closeNewDialog(): void {
+    this.newDialogOpenState.set(false);
+  }
+
   readonly generateDialogOpen = this.generateDialogOpenState.asReadonly();
   private readonly exportDialogOpenState = signal(false);
   private readonly detailDialogOpenState = signal(false);
@@ -1084,7 +1097,7 @@ export class EditorStore
   }
 
   readonly exportDialogOpen = this.exportDialogOpenState.asReadonly();
-  readonly modalDialogOpen = computed(() => this.generateDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState());
+  readonly modalDialogOpen = computed(() => this.newDialogOpenState() || this.generateDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState());
   private readonly exportFormatState = signal<ExportDialogFormat>(DEFAULT_EXPORT_FORMAT);
   readonly exportFormat = this.exportFormatState.asReadonly();
   private readonly exportQualityState = signal(DEFAULT_EXPORT_QUALITY);
@@ -2047,7 +2060,7 @@ export class EditorStore
 
   openGenerateDialog(): void {
     // Only one modal dialog at a time (X1).
-    if (this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    if (this.newDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
     this.dialogGenerationAppliedState.set(false);
     this.generateDialogOpenState.set(true);
   }
@@ -2057,7 +2070,7 @@ export class EditorStore
   }
 
   openExportDialog(): void {
-    if (this.generateDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    if (this.newDialogOpenState() || this.generateDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
     this.exportDialogOpenState.set(true);
   }
 
@@ -2140,27 +2153,34 @@ export class EditorStore
     return this.runGeneration(options, false, false);
   }
 
-  generateMapFromDialog(options: unknown, keepExisting?: boolean): Promise<GenerationOutcome> {
+  generateMapFromDialog(options: unknown, keepExisting?: boolean, size?: MapSize): Promise<GenerationOutcome> {
     // Captured here, once per request: only exactly false removes the items (owner S5d Q1).
-    return this.runGeneration(options, true, keepExisting === false);
+    return this.runGeneration(options, true, keepExisting === false, size);
   }
 
-  private runGeneration(options: unknown, fromDialog: boolean, clearItems: boolean): Promise<GenerationOutcome> {
+  private runGeneration(options: unknown, fromDialog: boolean, clearItems: boolean, size?: MapSize): Promise<GenerationOutcome> {
     if (this.pendingGeneration) return Promise.resolve('busy');
     const validated = validateGenerationOptions(options);
     if (!validated.ok) {
       this.generationMessageState.set('Map not generated: ' + validated.reason);
       return Promise.resolve('invalid');
     }
+    if (size !== undefined && (!isMapDimension(size?.width) || !isMapDimension(size?.height))) {
+      this.generationMessageState.set('Map not generated: width and height must be integers from 1 to 8192.');
+      return Promise.resolve('invalid');
+    }
+    const project = this.project;
+    const targetSize = { width: size?.width ?? project.width, height: size?.height ?? project.height };
+    const replacing = targetSize.width !== project.width || targetSize.height !== project.height;
     const decorate = validated.options.decorate;
-    const blocking = generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems });
+    const blocking = replacing ? [] : generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems });
     if (blocking.length > 0) {
       // Nothing is requested; the project, the history and the dialog markers stay as they are.
       this.generationMessageState.set(generationLockedMessage(blocking));
       return Promise.resolve('locked');
     }
     const token = {};
-    const project = this.project;
+    const revision = this.documentRevision();
     this.pendingGeneration = token;
     this.generatingState.set(true);
     this.generationMessageState.set('');
@@ -2171,27 +2191,56 @@ export class EditorStore
       const client =
         this.customGenerationClient ?? (this.defaultGenerationClient ??= createDefaultGenerationClient());
       request = Promise.resolve(
-        client.generate({ options: validated.options, width: project.width, height: project.height }),
+        client.generate({ options: validated.options, ...targetSize }),
       );
     } catch (error) {
       request = Promise.reject(error);
     }
     return request
       .then(
-        (result) => this.finishGeneration(token, project, result, fromDialog, clearItems, decorate),
-        () => this.failGeneration(token, project),
+        (result) => replacing
+          ? this.finishSizedGeneration(token, project, revision, targetSize, result)
+          : this.finishGeneration(token, project, result, fromDialog, clearItems, decorate),
+        () => this.failGeneration(token, project, replacing ? revision : undefined),
       )
-      .catch(() => this.failGeneration(token, project));
+      .catch(() => this.failGeneration(token, project, replacing ? revision : undefined));
+  }
+
+  private finishSizedGeneration(
+    token: object, source: MapProject, revision: number, size: MapSize, result: unknown,
+  ): GenerationOutcome {
+    if (!this.isCurrentGeneration(token, source)) return 'stale';
+    if (revision !== this.documentRevision()) {
+      this.pendingGeneration = null;
+      this.generatingState.set(false);
+      return 'stale';
+    }
+    const target = createMapProject(size);
+    const checked = checkGenerationResult(result, target);
+    if (!checked) {
+      this.pendingGeneration = null;
+      this.generatingState.set(false);
+      this.generationMessageState.set(GENERATION_INVALID_RESULT_MESSAGE);
+      return 'failed';
+    }
+    target.terrain = checked.terrain.slice();
+    target.biome = checked.biome.slice();
+    target.symbols = checked.symbols.slice(0, MAX_SYMBOLS);
+    this.replaceProject(target, true);
+    this.generationMessageState.set(checked.symbols.length > MAX_SYMBOLS ? GENERATION_LIMIT_MESSAGE : '');
+    this.dialogGenerationAppliedState.set(true);
+    return 'applied';
   }
 
   private isCurrentGeneration(token: object, project: MapProject): boolean {
     return this.pendingGeneration === token && this.project === project;
   }
 
-  private failGeneration(token: object, project: MapProject): GenerationOutcome {
+  private failGeneration(token: object, project: MapProject, revision?: number): GenerationOutcome {
     if (!this.isCurrentGeneration(token, project)) return 'stale';
     this.pendingGeneration = null;
     this.generatingState.set(false);
+    if (revision !== undefined && revision !== this.documentRevision()) return 'stale';
     this.generationMessageState.set(GENERATION_FAILED_MESSAGE);
     return 'failed';
   }
@@ -2308,9 +2357,9 @@ export class EditorStore
     return 'applied';
   }
 
-  /** Replaces the map with a fresh default all-Sea map and a fresh undo history. */
-  newProject(): void {
-    this.replaceProject(createMapProject());
+  /** Replaces the map with a fresh all-Sea map and a fresh undo history. */
+  newProject(size?: MapSize): void {
+    this.replaceProject(createMapProject(size));
   }
 
   /** Installs an already validated project as-is, with a fresh undo history. */
@@ -2318,9 +2367,9 @@ export class EditorStore
     this.replaceProject(project);
   }
 
-  private replaceProject(project: MapProject): void {
+  private replaceProject(project: MapProject, dirty = false): void {
     this.documentRevisionState.update((value) => value + 1);
-    this.documentDirtyState.set(false);
+    this.documentDirtyState.set(dirty);
     this.draftRegionState.set(null);
     this.regionDrag = null;
     this.regionDragPreviewState.set(null);

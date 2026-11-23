@@ -1,0 +1,18 @@
+@use '../properties-fields' as fields;
+@include fields.field-layout;
+@include fields.field-controls;
+
+:host { display: block; }
+.presets { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.5rem; }
+button {
+  padding: 0.25rem;
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  background: #3a3a3a;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+.hint, .error { font-size: 0.75rem; margin: 0.25rem 0; }
+.hint { color: #b8b8b8; }
+.error { color: #ffb4ab; }

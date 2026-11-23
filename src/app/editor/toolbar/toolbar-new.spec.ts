@@ -21,6 +21,25 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   await fixture.whenStable();
 }
 
+async function completeNew(fixture: ComponentFixture<unknown>, dirty: boolean): Promise<void> {
+  await settle(fixture);
+  const root = fixture.nativeElement as HTMLElement;
+  const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+  expect(dialog, 'New size picker').not.toBeNull();
+  const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+    .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+  expect(create).toBeDefined();
+  expect(() => create!.click()).not.toThrow();
+  await settle(fixture);
+  if (dirty) {
+    const discard = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((b) => /^(?:Discard|Replace)\b/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+    expect(discard, 'dirty New discard confirmation').toBeDefined();
+    expect(() => discard!.click()).not.toThrow();
+    await settle(fixture);
+  }
+}
+
 const flush = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('Toolbar New when starting a new map fails', () => {
@@ -71,6 +90,7 @@ describe('Toolbar New when starting a new map fails', () => {
   it('shows a Could not start a new map alert when starting a new map throws', async () => {
     failNew();
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alertText()).toBe('Could not start a new map: boom.');
   });
@@ -78,6 +98,7 @@ describe('Toolbar New when starting a new map fails', () => {
   it('does not let a failing New escape the New button click handler', async () => {
     failNew();
     expect(() => newButton().click()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alertText()).toBe('Could not start a new map: boom.');
   });
@@ -91,6 +112,7 @@ describe('Toolbar New when starting a new map fails', () => {
     const terrain = new Uint8Array(project.terrain);
     failNew();
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(store.project).toBe(project);
     expect(project.symbols.length).toBe(1);
@@ -101,6 +123,7 @@ describe('Toolbar New when starting a new map fails', () => {
   it('does not add a full stop after a reason that already ends in punctuation', async () => {
     failNew(new Error('boom!'));
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alertText()).toBe('Could not start a new map: boom!');
   });
@@ -108,6 +131,7 @@ describe('Toolbar New when starting a new map fails', () => {
   it('describes a thrown value that is not an Error by its text', async () => {
     failNew('plain text');
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alertText()).toBe('Could not start a new map: plain text.');
   });
@@ -115,6 +139,7 @@ describe('Toolbar New when starting a new map fails', () => {
   it('says unknown error when the failure has no message', async () => {
     failNew(new Error('   '));
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alertText()).toBe('Could not start a new map: unknown error.');
   });
@@ -122,7 +147,9 @@ describe('Toolbar New when starting a new map fails', () => {
   it('shows one alert, not a second one, when New fails twice in a row', async () => {
     failNew();
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alertText()).toBe('Could not start a new map: boom.');
   });
@@ -130,12 +157,14 @@ describe('Toolbar New when starting a new map fails', () => {
   it('clears the New error message after a later successful New', async () => {
     const spy = failNew();
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alerts().length).toBe(1);
 
     spy.mockRestore();
     const before = store.project;
     toolbar.newMap();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alerts()).toEqual([]);
     expect(store.project).not.toBe(before);
@@ -152,6 +181,7 @@ describe('Toolbar New when starting a new map fails', () => {
 
     failNew();
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
     await settle(fixture);
     expect(alertText()).toBe('Could not start a new map: boom.');
   });
@@ -170,6 +200,7 @@ describe('Toolbar New when starting a new map fails', () => {
     const reading = toolbar.openFile(file);
     failNew();
     expect(() => toolbar.newMap()).not.toThrow();
+    await completeNew(fixture, store.documentDirty());
 
     finishRead(serializeProject(createMapProject({ width: 800, height: 400 })));
     await reading;

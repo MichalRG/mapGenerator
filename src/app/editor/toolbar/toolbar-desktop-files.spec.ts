@@ -24,6 +24,31 @@ interface Dk1ToolbarSaving {
   saveDesktop(saveAs?: boolean): Promise<'saved' | 'cancelled' | 'failed' | 'stale'>;
 }
 
+async function completeNew(fixture: ComponentFixture<unknown>, dirty: boolean): Promise<void> {
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  const root = fixture.nativeElement as HTMLElement;
+  const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+  expect(dialog, 'New size picker').not.toBeNull();
+  const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+    .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+  expect(create).toBeDefined();
+  create!.click();
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  if (dirty) {
+    const discard = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((b) => /^(?:Discard|Replace)\b/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+    expect(discard).toBeDefined();
+    discard!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+}
+
 describe('DK1 native toolbar project files', () => {
   let fixture: ComponentFixture<Toolbar>;
   let toolbar: Toolbar;
@@ -206,6 +231,7 @@ describe('DK1 native toolbar project files', () => {
     await saving.saveDesktop();
     expect(api.writeProject.mock.calls.at(-1)?.[2]).toBe(first);
     toolbar.newMap();
+    await completeNew(fixture, state.documentDirty());
     expect(state.documentDirty()).toBe(false);
     await saving.saveDesktop();
     expect(api.writeProject.mock.calls.at(-1)?.[2]).toBeUndefined();
@@ -243,6 +269,7 @@ describe('DK1 native toolbar project files', () => {
     const saveAs = saving.saveDesktop(true);
     await until(() => api.writeProject.mock.calls.length === 2);
     toolbar.newMap();
+    await completeNew(fixture, state.documentDirty());
     const replacement = store.project;
     obsolete.resolve({ status: 'saved', file: second });
     expect(await saveAs).toBe('stale');

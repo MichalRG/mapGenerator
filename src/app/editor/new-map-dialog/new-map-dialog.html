@@ -1,0 +1,21 @@
+<div class="backdrop"></div>
+<section #section class="dialog" role="dialog" aria-modal="true" aria-labelledby="new-map-title">
+  <header class="title">
+    <h2 id="new-map-title">New map</h2>
+    <button type="button" class="dismiss" tabindex="-1" aria-label="Close dialog" (click)="close()">×</button>
+  </header>
+  <app-map-size-picker [initialSize]="initialSize" [disabled]="pending() !== null" />
+  @if (pending()) {
+    <div class="confirm">
+      <p>Discard unsaved changes and create a new map?</p>
+      <div class="actions">
+        <button type="button" (click)="discard()">Discard changes</button>
+        <button #backButton type="button" (click)="back()">Back</button>
+      </div>
+    </div>
+  }
+  <div class="actions">
+    <button #createButton type="button" [disabled]="pending() !== null" (click)="create()">Create map</button>
+    <button type="button" (click)="close()">Cancel</button>
+  </div>
+</section>

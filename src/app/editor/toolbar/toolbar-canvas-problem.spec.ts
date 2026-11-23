@@ -79,6 +79,13 @@ describe('Toolbar alert for a canvas problem (Toolbar mounted alone)', () => {
     expect(newButton).toBeDefined();
     newButton?.click();
     await settle(fixture);
+    const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog, 'New size picker').not.toBeNull();
+    const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(text(b)));
+    expect(create).toBeDefined();
+    create!.click();
+    await settle(fixture);
     expect(alerts()).toEqual([]);
     expect(report.canvasMessage()).toBe('');
   });

@@ -1,0 +1,6 @@
+@use '../modal-dialog' as modal;
+@include modal.dialog-shell;
+@include modal.dialog-actions;
+.dialog { max-height: calc(100vh - 4rem); overflow-y: auto; }
+.confirm { border: 1px solid #8a6d3b; padding: 0.5rem; margin-top: 0.75rem; }
+.confirm p { margin: 0; }

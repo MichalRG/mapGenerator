@@ -1,6 +1,6 @@
 <nav class="menu-bar" aria-label="Menu bar">
   <div class="menu-actions">
-    <button type="button" (click)="newMap()">New</button>
+    <button #newButton type="button" (click)="newMap()">New</button>
     <button type="button" (click)="openPicker()">Open</button>
     <button type="button" (click)="save()">Save</button>
     <button type="button" (click)="exportPng()">Export PNG</button>
@@ -215,6 +215,10 @@
 
 @if (store.generateDialogOpen()) {
   <app-generate-dialog (closed)="onGenerateClosed()" />
+}
+
+@if (store.newDialogOpen()) {
+  <app-new-map-dialog (createRequested)="createNewMap($event)" (closed)="onNewClosed()" />
 }
 
 <!-- X1: the Export dialog and its export runner are a lazy chunk; nothing is rendered while it is closed. -->

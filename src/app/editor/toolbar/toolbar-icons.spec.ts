@@ -20,6 +20,24 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   fixture.detectChanges();
   await fixture.whenStable();
 }
+async function completeNew(fixture: ComponentFixture<unknown>, dirty: boolean): Promise<void> {
+  await settle(fixture);
+  const root = fixture.nativeElement as HTMLElement;
+  const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+  expect(dialog, 'New size picker').not.toBeNull();
+  const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+    .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+  expect(create).toBeDefined();
+  create!.click();
+  await settle(fixture);
+  if (dirty) {
+    const discard = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((b) => /^(?:Discard|Replace)\b/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+    expect(discard).toBeDefined();
+    discard!.click();
+    await settle(fixture);
+  }
+}
 const flush = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -339,6 +357,7 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       await withIcons('Dragon', 'Tree');
       expect(customRadios().length).toBe(2);
       Array.from(menuBar().querySelectorAll('button')).find((b) => text(b) === 'New')?.click();
+      await completeNew(fixture, store.documentDirty());
       await settle(fixture);
       expect(radios().length).toBe(SYMBOL_CATALOG.length);
       expect(text(properties())).not.toContain('Custom');

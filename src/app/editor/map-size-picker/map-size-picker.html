@@ -1,0 +1,20 @@
+<div class="presets" aria-label="Map size presets">
+  @for (size of presets; track $index) {
+    <button type="button" [disabled]="disabled()" (click)="selectSize(size)">{{ size.width }} × {{ size.height }}</button>
+  }
+</div>
+<div class="field">
+  <label for="map-width">Width</label>
+  <input #widthInput id="map-width" type="text" inputmode="numeric" [value]="width()" [disabled]="disabled()"
+    [attr.aria-invalid]="errors().width ? 'true' : null" [attr.aria-describedby]="errors().width ? 'map-width-error' : 'map-size-hint'"
+    (input)="onInput('width', $event)" />
+</div>
+@if (errors().width; as error) { <p id="map-width-error" class="error">{{ error }}</p> }
+<div class="field">
+  <label for="map-height">Height</label>
+  <input #heightInput id="map-height" type="text" inputmode="numeric" [value]="height()" [disabled]="disabled()"
+    [attr.aria-invalid]="errors().height ? 'true' : null" [attr.aria-describedby]="errors().height ? 'map-height-error' : 'map-size-hint'"
+    (input)="onInput('height', $event)" />
+</div>
+@if (errors().height; as error) { <p id="map-height-error" class="error">{{ error }}</p> }
+<p id="map-size-hint" class="hint">Map units; each dimension must be an integer from 1 to 8192.</p>

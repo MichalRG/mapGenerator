@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, computed, effect, forwardRef, inject
 import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import type { MapProject } from '../../map/map-project';
+import type { MapSize } from '../../map/map-size';
 import {
   MAX_PROJECT_FILE_BYTES,
   PROJECT_FILE_TOO_LARGE_REASON,
@@ -18,6 +19,7 @@ import { MAP_THEME_CATALOG } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { ExportDialog } from '../export-dialog/export-dialog';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
+import { NewMapDialog } from '../new-map-dialog/new-map-dialog';
 import { LabelProperties } from '../label-properties/label-properties';
 import { LayerList } from '../layer-list/layer-list';
 import { MessageBanner } from '../message-banner/message-banner';
@@ -60,7 +62,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -165,6 +167,7 @@ export class Toolbar implements TextureMessageSink {
   /** The visible reason next to a disabled Remove icon; '' while it is enabled. */
   readonly removeReason = computed(() => (this.removal() === 'removable' ? '' : this.removeTitle()));
   private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
+  private readonly newButton = viewChild.required<ElementRef<HTMLButtonElement>>('newButton');
   private readonly exportButton = viewChild.required<ElementRef<HTMLButtonElement>>('exportButton');
   private readonly detailsButton = viewChild.required<ElementRef<HTMLButtonElement>>('detailsButton');
   private readonly detailButton = viewChild.required<ElementRef<HTMLButtonElement>>('detailButton');
@@ -200,6 +203,10 @@ export class Toolbar implements TextureMessageSink {
         return null;
       });
       const offMenu = this.desktop.onMenuCommand((command) => {
+        if (command === 'new') {
+          if (this.alive) this.newMap();
+          return;
+        }
         void controls.then((control) => { if (this.alive) control?.menu(command); });
       });
       const offClose = this.desktop.onCloseRequest((id) => {
@@ -254,13 +261,25 @@ export class Toolbar implements TextureMessageSink {
   }
 
   newMap(): void {
+    if (this.store.modalDialogOpen()) return;
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.store.openNewDialog();
+  }
+
+  onNewClosed(): void {
+    this.newButton().nativeElement.focus();
+  }
+
+  createNewMap(size: MapSize): void {
     this.readToken++;
     this.message.set(null);
     try {
-      this.store.newProject();
+      this.store.newProject(size);
     } catch (e) {
       this.message.set(NEW_PREFIX + sentence(reason(e)));
     }
+    this.store.closeNewDialog();
+    this.onNewClosed();
   }
 
   openPicker(): void {

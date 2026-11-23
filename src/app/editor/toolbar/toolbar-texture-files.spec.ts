@@ -21,6 +21,24 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   fixture.detectChanges();
   await fixture.whenStable();
 }
+async function completeNew(fixture: ComponentFixture<unknown>, dirty: boolean): Promise<void> {
+  await settle(fixture);
+  const root = fixture.nativeElement as HTMLElement;
+  const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+  expect(dialog, 'New size picker').not.toBeNull();
+  const create = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+    .find((b) => /^(?:Create|New)(?: (?:new )?map)?$/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+  expect(create).toBeDefined();
+  create!.click();
+  await settle(fixture);
+  if (dirty) {
+    const discard = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((b) => /^(?:Discard|Replace)\b/i.test(b.textContent?.trim() ?? '') && !b.disabled);
+    expect(discard).toBeDefined();
+    discard!.click();
+    await settle(fixture);
+  }
+}
 const flush = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const pngData = (n: number): string =>
@@ -205,6 +223,7 @@ describe('Toolbar Open and Export PNG with textures (Toolbar mounted alone)', ()
       await flush();
       expect(decodeLog.length).toBe(1);
       button('New').click();
+      await completeNew(fixture, store.documentDirty());
       await settle(fixture);
       const fresh = store.project;
       openGate();

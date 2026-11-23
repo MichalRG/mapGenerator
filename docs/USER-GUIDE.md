@@ -22,11 +22,30 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 ### Start or generate
 
-- **New** starts an empty 2048 × 2048 all-Sea map (there is no confirmation; save first).
+- **New** opens a size picker, initially **2048 × 2048** on every opening. Choose a preset
+  (1024 × 1024, 2048 × 2048, 4096 × 4096 or 4096 × 2048), or enter **Width** and **Height**
+  independently in map units. Each must be an integer from **1 to 8192**, inclusive. **Create map**
+  starts an empty all-Sea/None map with default settings and empty history, fitted to the viewport.
+  Unsaved changes require **Discard changes** confirmation, including focused fields committed on blur.
+  **Back** declines; **Cancel** or Escape closes without replacing the map. Focus returns to New.
 - **Generate…** creates land automatically: choose a **Style** (Continents, Islands, Archipelago or
   Pangaea), the **Land amount** and a **Seed**. **Decorations** (on by default) also places mountain and
-  tree symbols. **Keep existing symbols, paths, labels and regions** keeps your items; without it they are
-  removed in the same undo step. Generation runs in the background.
+  tree symbols. Its size picker has the same presets, units and bounds as New, but starts at the active
+  map's exact dimensions every time.
+- At **the same size**, Generate edits the current document: layer locks and replacement confirmations
+  apply; **Keep existing symbols, paths, labels and regions** keeps your items, otherwise they are removed.
+  A changed result is one undo step and retains settings and the current desktop file.
+- Changing **either dimension** generates a **fresh document**. No source items, settings, locks, history
+  or save destination carry over; Keep existing does not apply. Unsaved source changes require explicit
+  discard confirmation before dispatch. The source remains active until generation succeeds; a failure
+  preserves it. Closing after dispatch does not cancel. A late result cannot replace another document
+  or discard persisted edits made after dispatch. The new generated map is unsaved and fitted to view;
+  its first desktop Save asks for a destination.
+- One map unit is one pixel in a 1× PNG; terrain cells cover 4 × 4 map units and partial edge cells
+  are clipped to the exact size. Grids with fewer than three rows or columns generate Sea/None and
+  no decorations. Larger valid maps still have the existing project-file, image-export, SVG and
+  coastline limits; not every export scale or format fits. Browser Save downloads do not clear
+  the unsaved-changes checkpoint.
 
 ### Paint terrain and biomes
 
@@ -109,7 +128,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   4096 px tiles in a ZIP, up to 8x, for very large prints) and **SVG** (vector paths, labels and symbols over
   the raster).
 - Very large maps (up to 8192 × 8192 map units) are supported; on the largest maps some smooth rendering is
-  replaced by the plain raster to keep editing fast.
+  replaced by the plain raster to keep editing fast. Single-image exports allow at most 16384 pixels
+  per side and 100 million pixels; use Tiles for scales that do not fit. Coastline detail is capped
+  separately (see the limits in FEATURES.md). Project-file and SVG complexity limits still apply.
 
 ## Detail maps
 
@@ -128,6 +149,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - In the desktop app, **Open** and **Save** use native file dialogs, **Save** writes back to the same file,
   and **File > Save As…** (Shift+Cmd+S) saves a copy. Exports and detail maps use a native save dialog.
 - The native **File** menu has New (Cmd+N), Open (Cmd+O), Save (Cmd+S), Save As and Export.
+  New opens the same default size picker and discard confirmation as the toolbar. A changed-size
+  generated document has no source file association; first Save asks for a new destination.
 - The window title shows a bullet when the map has unsaved changes; closing asks Save, Don't Save or Cancel.
 
 ## Not included
