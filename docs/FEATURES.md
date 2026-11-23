@@ -1604,12 +1604,100 @@ the finish-or-cancel hint. Cancel it and retry; verify hover clears on drag and 
 | META M2 | Regions and kingdoms: activated |
 | META M3 | Places gazetteer, search, navigation and hover-name tooltips: activated; META complete |
 | DETAIL DT1 | Regional detail maps from a larger world: activated |
-| DESKTOP | Windows, macOS and Linux distribution: later |
-| CLOUD | Accounts, synchronization and public maps: later |
-| CLEANUP | Remaining P1 test-audit items and follow-ups: final slice |
+| DESKTOP DK1 | Unsigned Apple silicon macOS app with Electron: activated; Windows, Linux and Intel Mac builds remain later work |
+| CLEANUP CL1 / CL2 | Behaviour fixes and test-only cleanup: complete; the coverage limitations below remain documented |
 
-All features before CLOUD remain local-first, without a backend. Advanced generation remains
-out of scope.
+All features remain local-first, without a backend. CLOUD was dropped from P2.
+Advanced generation remains out of scope.
+
+### DESKTOP DK1: macOS application
+
+After `npm ci`, use `npm run desktop` to build the production editor and launch
+Electron. No development server, account or backend is needed. The window starts at
+1440 x 900 with a 1024 x 700 minimum. `npm start` still runs the unchanged browser editor
+on port 4800.
+
+Use `npm run desktop:dist` to build the unsigned Apple silicon application at
+`release/mac-arm64/Fantasy Map Generator.app` and
+`release/Fantasy Map Generator-0.0.0-arm64-mac.zip`. There is no signing identity or
+notarization. On older macOS versions that support the exception, right-click the app
+and choose Open for first launch. On macOS Sequoia, use **System Settings > Privacy &
+Security** and the available Open Anyway approval after attempting to launch. Follow
+your device policy; do not disable Gatekeeper. Windows, Linux and Intel Mac packages,
+auto-update, recent files, file associations and double-click project opening are not
+part of DK1.
+
+The existing menu-bar **Open**, **Save**, **Export PNG** and **Export...** actions use
+native dialogs in the desktop app. The native **File** menu also offers New (Cmd+N),
+Open (Cmd+O), Save (Cmd+S), **Save As...** (Shift+Cmd+S) and Export. Save As is available
+only in that native menu. Save reuses the current project file; without one it asks
+for a destination. Save As always asks. Open adopts a file only after validation and
+image decoding succeed. New starts clean without a file; Generate edits in place
+and keeps its file. There is still no confirmation for New or Open.
+
+The title follows the map title and has a bullet when persisted content changed.
+Successful Save or Open sets a clean checkpoint; Undo back to saved contents stays
+marked changed until the next successful Save. View changes, tools, selections,
+drafts and uncommitted region previews do not mark changes. Save and close commit
+focused text fields through their ordinary blur handlers, but do not finish drawing
+drafts. Closing or quitting a changed map asks **Save**, **Don't Save** or **Cancel**.
+A cancelled or failed Save, or a newer edit during Save, leaves the window open.
+Native Edit Undo/Redo acts on map history when the map has focus and on text when
+a text control has focus; map history remains blocked under an editor modal.
+
+PNG/JPEG, tiled ZIP and SVG exports keep their suggested names and use native save
+dialogs. The desktop encoded-image/ZIP limit is **128 MiB**, checked before reading
+the Blob for IPC or opening a dialog; existing format limits still apply. Project
+Open, Save, Save As and detail JSON have the existing **16 MiB** actual-byte limit.
+Cancellation is not export success. None of these limits changes browser downloads.
+Detail creation saves before optional installation: with Open now off, the world,
+view, history, file and dirty state stay unchanged. With it on, only a successful,
+still-current delivery installs a clean detail associated with that saved file.
+Save first remains a separate Save of the world.
+
+Browser file inputs, synchronous download errors and JSON versions are unchanged
+when the desktop API is absent. Desktop paths, file references and checkpoints are
+never serialized. There is no autosave or disk persistence without an explicit Save.
+The renderer has no Node or filesystem API. The isolated, sandboxed preload exposes
+named operations only; main authorizes files through native dialogs and opaque
+references, refuses navigation, popups and permissions, and opens no external links.
+Production resources, lazy dialogs and both workers use the local `app://fmg/` origin.
+
+Implementation: `desktop/main.cjs`, `preload.cjs`, `app-protocol.cjs`,
+`file-access.cjs`, `window-actions.cjs`; `editor/desktop-bridge.ts`,
+lazy `desktop-session.ts`, document revisions in `EditorStore`, and the existing
+Toolbar / FileDownload / export / detail delivery seams.
+
+#### Owner desktop smoke check (after merge)
+
+1. Run `npm run desktop:dist`; inspect the arm64 app and ZIP. Launch the packaged app
+   with no dev server. Check the starting/minimum window size, map title, standard
+   App/Edit/View/Window menus and the last five in-editor menu buttons.
+2. Generate a map, name it, Save, edit, Save again without a dialog, and reopen it.
+   Try Save As and cancelled Open/Save As. Confirm the title bullet and retained file
+   association. Test native shortcuts with map focus and with a focused title field,
+   including Undo/Redo once per action and a pending title committed by Cmd+S.
+3. Export PNG, then try JPEG, SVG and tiles from the lazy Export dialog. Cancel a
+   native save panel and force a failed write (for example a read-only destination);
+   check that cancellation is not success and write errors appear in the existing UI.
+4. Open the lazy Detail map dialog and build a 2x coastal detail using its worker.
+   Test Open now off, then on; Save the installed detail again without a picker.
+   This and Generate check both module workers and their production chunks.
+5. Test clean close, dirty close and quit with Save, Don't Save and Cancel. Cancel
+   Save and verify the window stays open. Repeat with a focused uncommitted title,
+   a live stroke and a path/region draft; no draft should become an item merely to close.
+
+The CommonJS boundary needs separate checks; fake-preload Vitest tests do not prove
+packaged Electron behavior. In a disposable directory, exercise `serveApp` against a
+fixture root: index, JavaScript MIME, lazy chunks, a safe unknown route, another host,
+encoded traversal and an out-of-root symlink. With stub dialogs, exercise `ProjectFiles`
+at the inclusive 16/128 MiB limits and one byte over, invalid names/bytes/references,
+cancelled panels, regular-file reads, failed writes preserving the old destination,
+reference release and teardown. Check `trustedSender` with another window, a child
+frame and an external origin. Check duplicate/stale close replies through
+`WindowActions`. In the packaged app, confirm CSP/resource loading and refusal of
+navigation, new windows, external links and permission requests. These are native
+smoke checks, not a Nest browser-check scenario.
 
 ### DETAIL DT1: regional detail maps
 

@@ -43,6 +43,7 @@ import { drawSymbol, drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
 import { IconImages } from '../icon-images';
 import { TEXTURE_AREAS, projectTexture, projectTextures, type TextureArea } from '../../map/textures';
+import { DesktopBridge } from '../desktop-bridge';
 import type { TextureFill, TextureFills } from '../../map/texture-render';
 import { TextureImages } from '../texture-images';
 import { TexturePatterns, texturePatternFill } from '../texture-patterns';
@@ -92,6 +93,7 @@ const TERRAIN_AREAS: readonly TerrainArea[] = ['land', 'water'];
 })
 export class MapCanvas {
   private readonly store = inject(EditorStore);
+  private readonly desktop = inject(DesktopBridge);
   // Decoded imported icons (A1), keyed by data URL; the symbol layer redraws when one becomes ready.
   private readonly images = inject(IconImages);
   // Decoded imported textures (A2) and the builder of their repeating patterns.
@@ -895,6 +897,10 @@ export class MapCanvas {
 
   onBlur(): void {
     this.spacePan.reset();
+    if (this.desktop.available && this.regionDragging) {
+      this.regionDragging = false;
+      this.store.cancelRegionDrag();
+    }
     this.stopInteraction();
   }
 
