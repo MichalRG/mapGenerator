@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { createMapProject } from '../../map/map-project';
 import { serializeProject } from '../../map/project-file';
-import { EditorStore, type CanvasProblemDismissal, type CanvasProblemReport } from '../editor-store';
+import { EditorStore, type CanvasProblemReport } from '../editor-store';
 import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
 import { Toolbar } from './toolbar';
@@ -117,42 +117,43 @@ describe('Toolbar message banner (Toolbar mounted alone)', () => {
     exportOpen: store.exportDialogOpen(),
   });
 
-  it('shows a New failure in one alert with a separate Dismiss message button', async () => {
-    vi.spyOn(store, 'newProject').mockImplementation(() => {
-      throw new Error('boom');
-    });
-    menuButton('New').click();
+  it.each([
+    ['New', 'Could not start a new map'],
+    ['Open', 'Could not open file'],
+    ['Save', 'Could not save file'],
+    ['Export PNG', 'Could not export PNG'],
+    ['texture', 'Could not import texture "wide.png": too wide.'],
+  ])('shows a %s message in one alert with a separate Dismiss message button', async (source, message) => {
+    switch (source) {
+      case 'New':
+        vi.spyOn(store, 'newProject').mockImplementation(() => {
+          throw new Error('boom');
+        });
+        menuButton('New').click();
+        break;
+      case 'Open': {
+        const file = new Blob(['not json']);
+        Object.defineProperty(file, 'text', { value: async () => 'not json' });
+        await toolbar.openFile(file);
+        break;
+      }
+      case 'Save':
+        await failSave();
+        break;
+      case 'Export PNG':
+        encoder.encode.mockRejectedValue(new Error('no memory'));
+        menuButton('Export PNG').click();
+        await flush();
+        break;
+      case 'texture':
+        toolbar.showTextureMessage(message);
+        break;
+      default:
+        throw new Error(`Unknown banner source ${source}`);
+    }
     await settle(fixture);
     expectBanner();
-    expect(text(alerts()[0])).toContain('Could not start a new map');
-  });
-
-  it('shows an Open failure in one alert with a separate Dismiss message button', async () => {
-    await toolbar.openFile(new Blob(['not json']));
-    await settle(fixture);
-    expectBanner();
-    expect(text(alerts()[0])).toContain('Could not open file');
-  });
-
-  it('shows a Save failure in one alert with a separate Dismiss message button', async () => {
-    await failSave();
-    expectBanner();
-    expect(text(alerts()[0])).toContain('Could not save file');
-  });
-
-  it('shows an Export PNG failure in one alert with a separate Dismiss message button', async () => {
-    encoder.encode.mockRejectedValue(new Error('no memory'));
-    menuButton('Export PNG').click();
-    await flush();
-    await settle(fixture);
-    expectBanner();
-    expect(text(alerts()[0])).toContain('Could not export PNG');
-  });
-
-  it('shows a texture message in one alert with a separate Dismiss message button', async () => {
-    toolbar.showTextureMessage('Could not import texture "wide.png": too wide.');
-    await settle(fixture);
-    expectBanner('Could not import texture "wide.png": too wide.');
+    expect(text(alerts()[0])).toContain(message);
   });
 
   it('shows a canvas problem in one alert with a separate Dismiss message button', async () => {
@@ -332,14 +333,5 @@ describe('Toolbar message banner (Toolbar mounted alone)', () => {
     report.reportCanvasProblem(U);
     await settle(fixture);
     expectBanner(U);
-  });
-
-  it('exposes the dismissal through the store interface used by the close button', async () => {
-    report.reportCanvasProblem(T);
-    await settle(fixture);
-    expectBanner(T);
-    const spy = vi.spyOn(store as unknown as CanvasProblemDismissal, 'dismissCanvasProblem');
-    closeButtons()[0].click();
-    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

@@ -1669,6 +1669,24 @@ Record main-thread tasks before Create through the single download and usable
 The responsiveness target is about 300 ms per task (450 ms tolerance on a loaded
 verification machine); report actual measurements, not only worker duration.
 
+## Test coverage
+
+P1 test audit `20261119-173343-1235710` gaps 3 (biome parity across PNG, tiles
+and SVG) and 5 (combined layer visibility, locking, order, texture and theme state
+in exports) are covered by `src/app/editor/export-draw-parity.spec.ts` through
+recorded drawing operations, not pixels. The M2 high-zoom region picking regression
+is covered by `src/app/map/region-geometry-high-zoom.spec.ts`.
+
+Gaps 1 (MapCanvas Konva wiring), 2 (D3b/D5 deferral glue in MapCanvas) and 4
+(banner layout) remain open. The configured jsdom setup cannot initialize Konva
+or verify CSS layout; these checks need a canvas-capable or real-browser setup.
+
+The heavy shading cases in `src/app/map/paper-look-shading.spec.ts` use lighter
+sampling, and the low-land-share Continents case in `src/app/map/landmass-shape.spec.ts`
+uses fewer seeds and a smaller map. Their existing reach, smoothness and land-share
+bounds remain unchanged. The 8192 x 8192 round trip in `src/app/map/project-file.spec.ts`
+retains its full-size fixture with a 600000 ms per-test timeout.
+
 ## Not yet activated
 
 | Slice | Feature | Status |

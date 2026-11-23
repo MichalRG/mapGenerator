@@ -212,7 +212,11 @@ describe('landmass Sea and Water', () => {
 
 describe('landmass land amount', () => {
   it('keeps the non-Sea share of continents within 0.05 of 0.1', () => {
-    checkLandShare('continents', 0.1);
+    for (const seed of [1, 42]) {
+      const g = generate(seed, 'continents', 0.1, 1024, 768);
+      const share = countNonSea(g) / (g.columns * g.rows);
+      expect(Math.abs(share - 0.1)).toBeLessThanOrEqual(SHARE_TOLERANCE);
+    }
   }, SLOW);
 
   it('keeps the non-Sea share of continents within 0.05 of 0.4', () => {

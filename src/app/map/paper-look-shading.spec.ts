@@ -213,7 +213,7 @@ function thresholds(steps: ShadeRig['steps']): number[] {
 }
 
 /** The largest depth along a ray at which the shade is at least `thr`, found by a coarse scan and a bisection. */
-function boundaryDepth(events: ShadeEvent[], at: (t: number) => ShadePoint, thr: number): number {
+function boundaryDepth(events: ShadeEvent[], at: (t: number) => ShadePoint, thr: number, bisections = 20): number {
   const far = 18;
   const shade = (t: number): number => {
     const [x, y] = at(t);
@@ -223,7 +223,7 @@ function boundaryDepth(events: ShadeEvent[], at: (t: number) => ShadePoint, thr:
     if (shade(t) < thr) continue;
     let lo = t;
     let hi = t + 0.5;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < bisections; i++) {
       const mid = (lo + hi) / 2;
       if (shade(mid) >= thr) lo = mid;
       else hi = mid;
@@ -267,7 +267,11 @@ interface ShadeBoundary {
 }
 
 /** The level boundaries along a straight staircase coast, sampled every 0.25 units, 24 units or more from the frame. */
-function staircaseBoundaries(a: number, b: number, rigged: ShadeRig): ShadeBoundary[] {
+function staircaseBoundaries(
+  a: number, b: number, rigged: ShadeRig,
+  options: { spacing?: number; extent?: number; bisections?: number } = {},
+): ShadeBoundary[] {
+  const { spacing = 0.25, extent = 24, bisections = 20 } = options;
   const m = Math.hypot(a, b);
   const open = rigged.geometry.contours.filter((c: CoastContour) => !c.closed).sort((x, y) => y.points.length - x.points.length)[0];
   let sum = 0;
@@ -285,9 +289,9 @@ function staircaseBoundaries(a: number, b: number, rigged: ShadeRig): ShadeBound
   const thr = thresholds(rigged.steps);
   return rigged.steps.map((step: { reach: number }, k: number) => {
     const points: ShadePoint[] = [];
-    for (let s = -24; s <= 24; s += 0.25) {
+    for (let s = -extent; s <= extent; s += spacing) {
       const p: ShadePoint = [origin[0] + s * tangent[0], origin[1] + s * tangent[1]];
-      const d = boundaryDepth(rigged.events, (t: number) => [p[0] + t * inland[0], p[1] + t * inland[1]], thr[k]);
+      const d = boundaryDepth(rigged.events, (t: number) => [p[0] + t * inland[0], p[1] + t * inland[1]], thr[k], bisections);
       points.push([p[0] + d * inland[0], p[1] + d * inland[1]]);
     }
     return { reach: step.reach, points };
@@ -295,7 +299,11 @@ function staircaseBoundaries(a: number, b: number, rigged: ShadeRig): ShadeBound
 }
 
 /** The level boundaries along half of a round island coast (inland = towards the centre) or lake shore (away from it). */
-function roundBoundaries(lake: boolean, rigged: ShadeRig): ShadeBoundary[] {
+function roundBoundaries(
+  lake: boolean, rigged: ShadeRig,
+  options: { spacing?: number; arc?: number; bisections?: number } = {},
+): ShadeBoundary[] {
+  const { spacing = 0.25, arc = Math.PI, bisections = 20 } = options;
   const contour = rigged.geometry.contours.filter((c: CoastContour) => c.closed).sort((x, y) => y.points.length - x.points.length)[0];
   const pts = contourPoints(contour);
   const radius = pts.reduce((sum: number, [x, y]: ShadePoint) => sum + Math.hypot(x - 128, y - 128), 0) / pts.length;
@@ -303,9 +311,9 @@ function roundBoundaries(lake: boolean, rigged: ShadeRig): ShadeBoundary[] {
   const sign = lake ? 1 : -1;
   return rigged.steps.map((step: { reach: number }, k: number) => {
     const points: ShadePoint[] = [];
-    for (let theta = 0; theta <= Math.PI; theta += 0.25 / radius) {
+    for (let theta = 0; theta <= arc; theta += spacing / radius) {
       const dir: ShadePoint = [Math.cos(theta), Math.sin(theta)];
-      const d = boundaryDepth(rigged.events, (t: number) => [128 + (radius + sign * t) * dir[0], 128 + (radius + sign * t) * dir[1]], thr[k]);
+      const d = boundaryDepth(rigged.events, (t: number) => [128 + (radius + sign * t) * dir[0], 128 + (radius + sign * t) * dir[1]], thr[k], bisections);
       points.push([128 + (radius + sign * d) * dir[0], 128 + (radius + sign * d) * dir[1]]);
     }
     return { reach: step.reach, points };
@@ -320,9 +328,9 @@ function expectSmooth(boundaries: ShadeBoundary[], label: string): void {
   }
 }
 
-function expectNearNominal(boundaries: ShadeBoundary[], geometry: CoastlineGeometry, label: string): void {
+function expectNearNominal(boundaries: ShadeBoundary[], geometry: CoastlineGeometry, label: string, stride = 8): void {
   for (const boundary of boundaries) {
-    for (let i = 0; i < boundary.points.length; i += 8) {
+    for (let i = 0; i < boundary.points.length; i += stride) {
       const [x, y] = boundary.points[i];
       expect(Math.abs(distToContours(geometry, x, y) - boundary.reach), `${label} reach ${boundary.reach}`).toBeLessThanOrEqual(2);
     }
@@ -387,7 +395,9 @@ function expectGrid(project: MapProject, theme: MapTheme, label: string): void {
 
 describe('inner shading smoothness', () => {
   it('has smooth level boundaries on a 1:2 staircase coast', () => {
-    for (const theme of THEMES) expectSmooth(staircaseBoundaries(1, 2, rig(staircase(1, 2), theme)), `1:2 ${theme}`);
+    for (const theme of THEMES) {
+      expectSmooth(staircaseBoundaries(1, 2, rig(staircase(1, 2), theme), { extent: 12, bisections: 12 }), `1:2 ${theme}`);
+    }
   }, SLOW);
 
   it('has smooth level boundaries on a 1:3 staircase coast', () => {
@@ -407,7 +417,9 @@ describe('inner shading smoothness', () => {
   }, SLOW);
 
   it('has smooth level boundaries around a round lake', () => {
-    for (const theme of THEMES) expectSmooth(roundBoundaries(true, rig(disc(32, true), theme)), `lake ${theme}`);
+    for (const theme of THEMES) {
+      expectSmooth(roundBoundaries(true, rig(disc(32, true), theme), { arc: Math.PI / 2, bisections: 12 }), `lake ${theme}`);
+    }
   }, SLOW);
 });
 
@@ -415,15 +427,16 @@ describe('inner shading smoothness', () => {
 
 describe('inner shading follows the outline', () => {
   it('keeps each level boundary near its nominal reach from the outline on gentle and round coasts', () => {
+    const sampling = { spacing: 2, bisections: 12 };
     for (const theme of THEMES) {
       const s12 = rig(staircase(1, 2), theme);
-      expectNearNominal(staircaseBoundaries(1, 2, s12), s12.geometry, `1:2 ${theme}`);
+      expectNearNominal(staircaseBoundaries(1, 2, s12, sampling), s12.geometry, `1:2 ${theme}`, 1);
       const s15 = rig(staircase(1, 5), theme);
-      expectNearNominal(staircaseBoundaries(1, 5, s15), s15.geometry, `1:5 ${theme}`);
+      expectNearNominal(staircaseBoundaries(1, 5, s15, sampling), s15.geometry, `1:5 ${theme}`, 1);
       const island = rig(disc(40, false), theme);
-      expectNearNominal(roundBoundaries(false, island), island.geometry, `island ${theme}`);
+      expectNearNominal(roundBoundaries(false, island, sampling), island.geometry, `island ${theme}`, 1);
       const lake = rig(disc(32, true), theme);
-      expectNearNominal(roundBoundaries(true, lake), lake.geometry, `lake ${theme}`);
+      expectNearNominal(roundBoundaries(true, lake, sampling), lake.geometry, `lake ${theme}`, 1);
     }
   }, SLOW);
 

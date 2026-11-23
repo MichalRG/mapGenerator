@@ -377,8 +377,20 @@ describe('the drawing order of the biome fills', () => {
     const replay = drawPlain(p, 'coloured');
     const rings = ringFills(replay);
     expect(rings.length).toBeGreaterThanOrEqual(2);
-    for (const i of rings) {
-      expect((replay.events[i] as { fill: ReplayFill }).fill.clips.length).toBe(1);
+    const fills = rings.map((i) => (replay.events[i] as { fill: ReplayFill }).fill);
+    const painted = (x: number, y: number, style?: string): boolean =>
+      fills.some((fill) => (style === undefined || fill.style === style) &&
+        covers(fill, x, y) && fill.clips.every((clip) => covers(clip, x, y)));
+    for (const biome of [F, G]) {
+      expect(landCentres(p).some((c) => c.biome === biome && painted(c.x, c.y, landStyle(biome, 'coloured')))).toBe(true);
+    }
+    for (let x = CELL_SIZE / 2; x < p.width; x += CELL_SIZE) {
+      expect(painted(x, -1)).toBe(false);
+      expect(painted(x, p.height + 1)).toBe(false);
+    }
+    for (let y = CELL_SIZE / 2; y < p.height; y += CELL_SIZE) {
+      expect(painted(-1, y)).toBe(false);
+      expect(painted(p.width + 1, y)).toBe(false);
     }
   });
 
