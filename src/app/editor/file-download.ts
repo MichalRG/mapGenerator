@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { DesktopBridge, type DesktopWriteResult } from './desktop-bridge';
 
 /**
  * Delay before an object URL is revoked. click() resolves the blob URL while it runs, so revoking on
@@ -9,7 +10,14 @@ const REVOKE_DELAY_MS = 0;
 /** Saves a Blob through a temporary download link. Throws an Error when the browser cannot. */
 @Injectable({ providedIn: 'root' })
 export class FileDownload {
-  download(blob: Blob, fileName: string): void {
+  private readonly desktop = inject(DesktopBridge);
+
+  download(blob: Blob, fileName: string): void | Promise<DesktopWriteResult> {
+    if (this.desktop.available) {
+      return fileName.endsWith('.json')
+        ? this.desktop.writeProject(blob, fileName)
+        : this.desktop.writeExport(blob, fileName);
+    }
     if (typeof URL.createObjectURL !== 'function') {
       throw new Error('this browser cannot download files');
     }

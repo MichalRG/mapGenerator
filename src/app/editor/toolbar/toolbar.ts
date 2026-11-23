@@ -1,6 +1,7 @@
-import { Component, ElementRef, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
+import type { MapProject } from '../../map/map-project';
 import {
   MAX_PROJECT_FILE_BYTES,
   PROJECT_FILE_TOO_LARGE_REASON,
@@ -26,6 +27,8 @@ import { ItemNotes } from '../item-notes/item-notes';
 import { RegionProperties } from '../region-properties/region-properties';
 import { PlacesPanel } from '../places-panel/places-panel';
 import { FileDownload } from '../file-download';
+import { DesktopBridge, loadDesktopSession, type DesktopFileRef } from '../desktop-bridge';
+import type { DesktopFiles, DesktopSaveOutcome } from '../desktop-session';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
@@ -134,6 +137,12 @@ export class Toolbar implements TextureMessageSink {
   }
 
   private readonly downloader = inject(FileDownload);
+  private readonly desktop = inject(DesktopBridge);
+  private readonly destroyRef = inject(DestroyRef);
+  private desktopFiles?: Promise<DesktopFiles>;
+  private documentEpoch = 0;
+  private saving?: Promise<DesktopSaveOutcome>;
+  private alive = true;
   private readonly encoder = inject(PngEncoder);
   private readonly images = inject(IconImages);
   private readonly textureImages = inject(TextureImages);
@@ -180,6 +189,59 @@ export class Toolbar implements TextureMessageSink {
       const problem = this.store.canvasMessage();
       if (problem !== '') untracked(() => this.message.set(problem));
     });
+    if (this.desktop.available) {
+      effect(() => this.desktop.setDocumentState({
+        title: this.store.mapTitle(), dirty: this.store.documentDirty(),
+      }));
+      const controls = loadDesktopSession().then(({ createDesktopControls }) => {
+        return createDesktopControls(this, this.desktop);
+      }).catch((error: unknown) => {
+        if (this.alive) this.message.set(`Desktop: ${sentence(reason(error))}`);
+        return null;
+      });
+      const offMenu = this.desktop.onMenuCommand((command) => {
+        void controls.then((control) => { if (this.alive) control?.menu(command); });
+      });
+      const offClose = this.desktop.onCloseRequest((id) => {
+        void controls.then((control) => {
+          if (control && this.alive) void control.close(id);
+          else this.desktop.completeClose(id, false);
+        });
+      });
+      this.desktop.ready();
+      const replaced = this.store.projectReplaced.subscribe(() => {
+        this.documentEpoch++;
+        this.readToken++;
+      });
+      this.destroyRef.onDestroy(() => {
+        this.alive = false;
+        this.readToken++;
+        replaced.unsubscribe();
+        offMenu();
+        offClose();
+        void controls.then((control) => control?.destroy());
+      });
+    }
+  }
+
+  private files(): Promise<DesktopFiles> {
+    return this.desktopFiles ??= loadDesktopSession().then(({ DesktopFiles }) => {
+      const files = new DesktopFiles(this.store, this.desktop);
+      if (this.alive) this.destroyRef.onDestroy(() => files.destroy());
+      else files.destroy();
+      return files;
+    });
+  }
+
+  adoptDesktopFile(file: DesktopFileRef): void {
+    const epoch = this.documentEpoch;
+    void this.files().then((files) => {
+      if (this.alive && this.documentEpoch === epoch) files.adopt(file);
+      else this.desktop.releaseFile(file);
+    }).catch((error: unknown) => {
+      this.desktop.releaseFile(file);
+      this.message.set(`Desktop: ${sentence(reason(error))}`);
+    });
   }
 
   /**
@@ -202,7 +264,18 @@ export class Toolbar implements TextureMessageSink {
   }
 
   openPicker(): void {
+    if (this.desktop.available) { void this.openDesktop(); return; }
     this.fileInput().nativeElement.click();
+  }
+
+  private async openDesktop(): Promise<void> {
+    const token = ++this.readToken;
+    try {
+      await (await this.files()).open(() => token === this.readToken && this.alive,
+        (blob) => this.installFile(blob, token));
+    } catch (error) {
+      if (token === this.readToken) this.message.set(OPEN_PREFIX + sentence(reason(error)));
+    }
   }
 
   onFileChosen(event: Event): void {
@@ -238,24 +311,27 @@ export class Toolbar implements TextureMessageSink {
 
   /** Reads, validates and loads a project file. Never rejects; failures become the message. */
   async openFile(file: Blob): Promise<void> {
-    const token = ++this.readToken;
+    await this.installFile(file, ++this.readToken);
+  }
+
+  private async installFile(file: Blob, token: number): Promise<MapProject | null> {
     // D2: the images this Open decoded; unless it loads its project, they leave the caches at once.
     const loadedIcons: MapAsset[] = [];
     const loadedTextures: MapTexture[] = [];
-    let opened = false;
+    let opened: MapProject | null = null;
     try {
       if (file.size > MAX_PROJECT_FILE_BYTES) {
         this.message.set(OVERSIZED_MESSAGE);
-        return;
+        return null;
       }
       let text: string;
       try {
         text = await file.text();
       } catch {
         if (token === this.readToken) this.message.set(`${OPEN_PREFIX}the file could not be read.`);
-        return;
+        return null;
       }
-      if (token !== this.readToken) return;
+      if (token !== this.readToken) return null;
       const result = parseProjectFile(text);
       if (result.ok) {
         // Every icon is decoded before the project replaces the current one (A1); a file without
@@ -267,9 +343,9 @@ export class Toolbar implements TextureMessageSink {
             await this.images.load(assets[i]);
           } catch {
             if (token === this.readToken) this.message.set(`${OPEN_PREFIX}assets[${i}] could not be decoded as an image.`);
-            return;
+            return null;
           }
-          if (token !== this.readToken) return;
+          if (token !== this.readToken) return null;
         }
         // Likewise every texture (A2), land then sea, with its decoded size checked.
         for (const area of TEXTURE_AREAS) {
@@ -281,12 +357,12 @@ export class Toolbar implements TextureMessageSink {
             size = await this.textureImages.decode(texture);
           } catch {
             if (token === this.readToken) this.message.set(`${OPEN_PREFIX}textures.${area} could not be decoded as an image.`);
-            return;
+            return null;
           }
-          if (token !== this.readToken) return;
+          if (token !== this.readToken) return null;
           if (!textureSizeOk(size.width, size.height)) {
             this.message.set(`${OPEN_PREFIX}textures.${area} must be 1 to 1024 pixels wide and high.`);
-            return;
+            return null;
           }
         }
         this.readToken++;
@@ -294,7 +370,7 @@ export class Toolbar implements TextureMessageSink {
         try {
           this.store.loadProject(result.project);
           // D2b: only a load that returns keeps the images; a throwing load evicts them in finally.
-          opened = true;
+          opened = result.project;
         } catch (e) {
           // The token is already bumped, so report a synchronous loadProject failure here.
           // RxJS 7 reports projectReplaced subscriber errors asynchronously, so those never reach this catch.
@@ -308,6 +384,7 @@ export class Toolbar implements TextureMessageSink {
     } finally {
       if (!opened) this.evictOpenImages(loadedIcons, loadedTextures);
     }
+    return opened;
   }
 
   /** Drops the images of an aborted Open, except those the current project uses (D2). */
@@ -320,6 +397,7 @@ export class Toolbar implements TextureMessageSink {
   }
 
   save(): void {
+    if (this.desktop.available) { void this.saveDesktop(); return; }
     try {
       const project = this.store.project;
       const blob = new Blob([serializeProject(project)], { type: 'application/json' });
@@ -332,12 +410,37 @@ export class Toolbar implements TextureMessageSink {
     }
   }
 
+  saveDesktop(saveAs = false): Promise<DesktopSaveOutcome> {
+    if (this.saving) {
+      this.message.set('Could not save file: a save is pending.');
+      return Promise.resolve('failed');
+    }
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const failed = (error: unknown): 'failed' => {
+      if (this.alive) this.message.set(`Could not save file: ${sentence(reason(error))}`);
+      return 'failed';
+    };
+    try {
+      const project = this.store.project, revision = this.store.documentRevision(), epoch = this.documentEpoch;
+      const blob = new Blob([serializeProject(project)], { type: 'application/json' });
+      if (blob.size > MAX_PROJECT_FILE_BYTES) throw new Error(oversizedProjectSaveReason(project, blob.size));
+      const snapshot = { blob, name: projectFileName(project.settings.name, 'json'), revision,
+        current: () => this.alive && this.store.project === project && this.documentEpoch === epoch };
+      this.saving = this.files().then((files) => files.save(snapshot, saveAs))
+        .catch(failed).finally(() => { this.saving = undefined; });
+      return this.saving;
+    } catch (error) {
+      return Promise.resolve(failed(error));
+    }
+  }
+
   /** Never rejects; an encoding or download failure becomes the message. */
   async exportPng(): Promise<void> {
     try {
       const project = this.store.project;
       const blob = await this.encoder.encode(project, this.images, this.textureImages);
-      this.downloader.download(blob, projectFileName(project.settings.name, 'png'));
+      const delivery = this.downloader.download(blob, projectFileName(project.settings.name, 'png'));
+      if (delivery) await delivery;
     } catch (e) {
       this.message.set(`Could not export PNG: ${sentence(reason(e))}`);
     }

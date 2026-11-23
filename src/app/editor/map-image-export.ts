@@ -77,7 +77,11 @@ export class MapImageExporter {
       const scale = chosen;
       const blob = await this.encoder.encode(project, this.icons, this.textures, { format, scale, quality });
       const name = exportFileName(project.settings.name, format, scale);
-      this.downloader.download(blob, name);
+      const delivery = this.downloader.download(blob, name);
+      if (delivery && (await delivery).status === 'cancelled') {
+        store.finishExport('Export cancelled.');
+        return;
+      }
       store.finishExport(`Exported ${name} (${formatExportSize(project.width * scale, project.height * scale)}).`);
     } catch (e) {
       store.finishExport(`${FAILED_PREFIX}${sentence(reason(e))}`);
@@ -95,7 +99,11 @@ export class MapImageExporter {
       await nextTask();
       const blob = await this.svg.encode(project, this.icons, this.textures);
       const name = svgExportFileName(project.settings.name);
-      this.downloader.download(blob, name);
+      const delivery = this.downloader.download(blob, name);
+      if (delivery && (await delivery).status === 'cancelled') {
+        store.finishExport('Export cancelled.');
+        return;
+      }
       store.finishExport(`Exported ${name} (${formatExportSize(project.width, project.height)}).`);
     } catch (e) {
       store.finishExport(`${FAILED_PREFIX}${sentence(reason(e))}`);
@@ -148,7 +156,8 @@ export class MapImageExporter {
       parts.push(writer.finish());
       job.release();
       const archive = tileArchiveName(name, scale);
-      this.downloader.download(new Blob(parts, { type: 'application/zip' }), archive);
+      const delivery = this.downloader.download(new Blob(parts, { type: 'application/zip' }), archive);
+      if (delivery && (await delivery).status === 'cancelled') throw new Cancelled();
       store.finishExport(
         `Exported ${archive} (${formatTileCount(grid.columns, grid.rows)}, ${formatExportSize(grid.width, grid.height)}).`,
       );

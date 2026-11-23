@@ -3,6 +3,7 @@ import { EditorStore } from '../editor-store';
 import { MapCanvas } from '../map-canvas/map-canvas';
 import { isPathCancelKey, isPathFinishKey, isSymbolDeleteKey, shortcutAction } from '../shortcuts';
 import { Toolbar } from '../toolbar/toolbar';
+import { DesktopBridge } from '../desktop-bridge';
 
 @Component({
   selector: 'app-map-editor',
@@ -16,8 +17,10 @@ import { Toolbar } from '../toolbar/toolbar';
 })
 export class MapEditor {
   readonly store = inject(EditorStore);
+  private readonly desktop = inject(DesktopBridge);
 
   onKeydown(e: KeyboardEvent): void {
+    if (this.desktop.available && e.metaKey && e.key.toLowerCase() === 'z') return;
     // No editor shortcut acts while the Generate or Export dialog is open, wherever the focus is (owner S5b Q4, X1).
     // This listener is registered before the dialog's, so it still sees a dialog open on Escape.
     if (this.store.modalDialogOpen()) return;

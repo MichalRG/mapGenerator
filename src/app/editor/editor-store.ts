@@ -1,4 +1,5 @@
 import { Injectable, computed, signal, type Signal } from '@angular/core';
+import type { DesktopDocumentState } from './desktop-bridge';
 import { Observable, Subject } from 'rxjs';
 import { DEFAULT_BRUSH_RADIUS, normalizeBrushRadius, rasterizeSegment, type Brush } from '../map/brush';
 import {
@@ -117,6 +118,7 @@ import {
   isMapTexture,
   isTextureArea,
   projectTextures,
+  projectTexture,
   removeProjectTexture,
   setProjectTexture,
   type ProjectTextures,
@@ -645,10 +647,27 @@ export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
     MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
     LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
-    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState
+    CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState,
+    DesktopDocumentState
 {
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
+  private readonly documentRevisionState = signal(0);
+  readonly documentRevision = this.documentRevisionState.asReadonly();
+  private readonly documentDirtyState = signal(false);
+  readonly documentDirty = this.documentDirtyState.asReadonly();
+
+  markDocumentSaved(revision: number): boolean {
+    if (revision !== this.documentRevision()) return false;
+    this.documentDirtyState.set(false);
+    return true;
+  }
+
+  private documentChanged(): void {
+    this.documentRevisionState.update((value) => value + 1);
+    this.documentDirtyState.set(true);
+  }
+
   private history = new ProjectHistory();
   private readonly metadataRevision = signal(0);
   private readonly placesRevisionState = signal(0);
@@ -806,6 +825,7 @@ export class EditorStore
     if (!isMapTheme(input) || input === this.themeState()) return false;
     // Not an undo step: history, selections, drafts, the view and the dialog markers are untouched.
     setProjectTheme(this.project, input);
+    this.documentChanged();
     this.themeState.set(input);
     this.themeSubject.next(input);
     return true;
@@ -823,6 +843,7 @@ export class EditorStore
     if (typeof input !== 'boolean' || input === this.borderFrameState()) return false;
     // Not an undo step: history, selections, drafts, the view and the dialog markers are untouched.
     setProjectBorderFrame(this.project, input);
+    this.documentChanged();
     this.borderFrameState.set(input);
     this.decorationsSubject.next();
     return true;
@@ -831,6 +852,7 @@ export class EditorStore
   setCompassRose(input: unknown): boolean {
     if (typeof input !== 'boolean' || input === this.compassRoseState()) return false;
     setProjectCompassRose(this.project, input);
+    this.documentChanged();
     this.compassRoseState.set(input);
     this.decorationsSubject.next();
     return true;
@@ -868,6 +890,7 @@ export class EditorStore
       }
     }
     setProjectLayerHidden(this.project, layer, !visible);
+    this.documentChanged();
     this.hiddenLayersState.set(projectHiddenLayers(this.project));
     this.layersSubject.next();
     return true;
@@ -908,6 +931,7 @@ export class EditorStore
       }
     }
     setProjectLayerLocked(this.project, layer, locked);
+    this.documentChanged();
     this.lockedLayersState.set(projectLockedLayers(this.project));
     this.locksSubject.next();
     return true;
@@ -925,6 +949,7 @@ export class EditorStore
     if (!next) return false;
     // Not an undo step, and nothing else ends or changes: only the drawing order moves (A3).
     setProjectLayerOrder(this.project, next);
+    this.documentChanged();
     this.layerOrderState.set(projectLayerOrder(this.project));
     this.layerOrderSubject.next();
     return true;
@@ -1285,6 +1310,12 @@ export class EditorStore
     this.emitRegions();
   }
 
+  cancelRegionDrag(): void {
+    this.regionDrag = null;
+    this.regionDragPreviewState.set(null);
+    this.emitRegions();
+  }
+
   deleteSelectedRegion(): boolean {
     if (this.activeToolId() !== 'select-region' || !this.regionEditable()) return false;
     this.endRegionDrag();
@@ -1403,6 +1434,7 @@ export class EditorStore
       x: drag.origin.x + (p.x - drag.start.x),
       y: drag.origin.y + (p.y - drag.start.y),
     });
+    if (label.x !== next.x || label.y !== next.y) this.documentChanged();
     label.x = next.x;
     label.y = next.y;
     this.labelsSubject.next();
@@ -1416,7 +1448,7 @@ export class EditorStore
     const label = this.project.labels[drag.index];
     if (!label || (label.x === drag.origin.x && label.y === drag.origin.y)) return;
     const before = { ...copyPlacedLabel(label), x: drag.origin.x, y: drag.origin.y };
-    this.pushHistory({ type: 'label-edit', index: drag.index, before, after: label });
+    this.pushHistory({ type: 'label-edit', index: drag.index, before, after: label }, true);
     this.syncHistory();
   }
 
@@ -1636,6 +1668,7 @@ export class EditorStore
     if (!drag || !isFinitePoint(p) || this.isLayerLocked('paths')) return;
     const path = this.project.paths[drag.index];
     if (!path) return;
+    const previous = copyPoints(path.points);
     const dx = p.x - drag.start.x;
     const dy = p.y - drag.start.y;
     const before = drag.before.points;
@@ -1650,6 +1683,7 @@ export class EditorStore
       const cy = Math.min(Math.max(dy, -Math.min(...ys)), this.project.height - Math.max(...ys));
       path.points = before.map((q) => ({ x: q.x + cx, y: q.y + cy }));
     }
+    if (!samePoints(previous, path.points)) this.documentChanged();
     this.pathsSubject.next();
   }
 
@@ -1660,7 +1694,7 @@ export class EditorStore
     this.pathDrag = null;
     const path = this.project.paths[drag.index];
     if (!path || samePoints(path.points, drag.before.points)) return;
-    this.pushHistory({ type: 'path-edit', index: drag.index, before: drag.before, after: copyPath(path) });
+    this.pushHistory({ type: 'path-edit', index: drag.index, before: drag.before, after: copyPath(path) }, true);
     this.syncHistory();
   }
 
@@ -1754,6 +1788,7 @@ export class EditorStore
       added.push(asset);
     }
     project.assets = list;
+    this.documentChanged();
     this.iconsState.set([...list]);
     this.activeIconIdState.set(added[0].id);
     this.syncIconRemoval();
@@ -1770,6 +1805,7 @@ export class EditorStore
     const asset = findProjectAsset(this.project, id);
     if (!asset || this.isIconInUse(asset.id)) return false;
     if (!removeProjectAsset(this.project, asset.id)) return false;
+    this.documentChanged();
     this.iconsState.set([...projectAssets(this.project)]);
     if (this.activeIconId() === asset.id) this.activeIconIdState.set(null);
     this.syncIconRemoval();
@@ -1778,7 +1814,10 @@ export class EditorStore
 
   setTexture(project: MapProject, area: unknown, texture: unknown): boolean {
     if (project !== this.project || !isTextureArea(area) || !isMapTexture(texture)) return false;
+    const previous = projectTexture(project, area);
+    if (previous?.name === texture.name && previous.data === texture.data) return true;
     setProjectTexture(this.project, area, { name: texture.name, data: texture.data });
+    this.documentChanged();
     this.texturesState.set(projectTextures(this.project));
     this.texturesSubject.next(area);
     return true;
@@ -1786,6 +1825,7 @@ export class EditorStore
 
   removeTexture(area: unknown): boolean {
     if (!isTextureArea(area) || !removeProjectTexture(this.project, area)) return false;
+    this.documentChanged();
     this.texturesState.set(projectTextures(this.project));
     this.texturesSubject.next(area);
     return true;
@@ -1844,6 +1884,7 @@ export class EditorStore
       x: drag.origin.x + (p.x - drag.start.x),
       y: drag.origin.y + (p.y - drag.start.y),
     });
+    if (symbol.x !== next.x || symbol.y !== next.y) this.documentChanged();
     symbol.x = next.x;
     symbol.y = next.y;
     this.symbolsSubject.next();
@@ -1861,7 +1902,7 @@ export class EditorStore
       index: drag.index,
       from: drag.origin,
       to: { x: symbol.x, y: symbol.y },
-    });
+    }, true);
     this.syncHistory();
   }
 
@@ -1955,7 +1996,7 @@ export class EditorStore
     const recorder = this.recorder;
     if (!recorder) return;
     const patch = recorder.finish();
-    if (patch) this.pushHistory({ type: 'stroke', patch });
+    if (patch) this.pushHistory({ type: 'stroke', patch }, true);
     this.recorder = null;
     this.strokeBrush = null;
     this.lastPoint = null;
@@ -1968,7 +2009,9 @@ export class EditorStore
     this.prepareHistoryStep();
     this.dialogGenerationOnTopState.set(false);
     this.dialogGenerationClearedOnTopState.set(false);
-    this.applyEffect(this.history.undo(this.project));
+    const effect = this.history.undo(this.project);
+    if (effect) this.documentChanged();
+    this.applyEffect(effect);
     this.syncHistory();
   }
 
@@ -1977,7 +2020,9 @@ export class EditorStore
     // Even when the redone step is a dialog generation, the next dialog Generate asks again (owner S5b Q5).
     this.dialogGenerationOnTopState.set(false);
     this.dialogGenerationClearedOnTopState.set(false);
-    this.applyEffect(this.history.redo(this.project));
+    const effect = this.history.redo(this.project);
+    if (effect) this.documentChanged();
+    this.applyEffect(effect);
     this.syncHistory();
   }
 
@@ -2274,6 +2319,8 @@ export class EditorStore
   }
 
   private replaceProject(project: MapProject): void {
+    this.documentRevisionState.update((value) => value + 1);
+    this.documentDirtyState.set(false);
     this.draftRegionState.set(null);
     this.regionDrag = null;
     this.regionDragPreviewState.set(null);
@@ -2347,7 +2394,10 @@ export class EditorStore
   }
 
   private emit(rect: CellRect | null): void {
-    if (rect) this.regionSubject.next(rect);
+    if (rect) {
+      this.documentChanged();
+      this.regionSubject.next(rect);
+    }
   }
 
   private applyEffect(effect: HistoryEffect): void {
@@ -2439,8 +2489,9 @@ export class EditorStore
   }
 
   /** The only way an entry joins the history: every push except a dialog generation clears the marker. */
-  private pushHistory(entry: HistoryEntry): void {
+  private pushHistory(entry: HistoryEntry, alreadyTracked = false): void {
     this.history.push(entry);
+    if (!alreadyTracked) this.documentChanged();
     if (entry.type === 'note-edit' || entry.type.startsWith('symbol-') || entry.type.startsWith('label-') ||
         entry.type.startsWith('region-') || (entry.type === 'generate' &&
           (entry.symbols.length > 0 || entry.removedSymbols || entry.removedLabels || entry.removedRegions))) {

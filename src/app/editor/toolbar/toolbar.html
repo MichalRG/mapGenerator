@@ -232,6 +232,6 @@
 
 @if (store.detailDialogOpen()) {
   @defer (on immediate) {
-    <app-detail-map-dialog (closed)="onDetailClosed()" (installed)="onDetailInstalled()" (saveFirst)="save()" />
+    <app-detail-map-dialog (closed)="onDetailClosed()" (installed)="onDetailInstalled()" (desktopInstalled)="adoptDesktopFile($event)" (saveFirst)="save()" />
   }
 }

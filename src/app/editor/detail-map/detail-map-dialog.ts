@@ -5,6 +5,7 @@ import type { MapProject } from '../../map/map-project';
 import { MAX_PROJECT_FILE_BYTES, projectFileName } from '../../map/project-file';
 import { EditorStore } from '../editor-store';
 import { FileDownload } from '../file-download';
+import { DesktopBridge, type DesktopFileRef } from '../desktop-bridge';
 import { SeedSource } from '../seed-source';
 import { IconImages } from '../icon-images';
 import { TextureImages } from '../texture-images';
@@ -25,6 +26,7 @@ import { createDetailBuildClient } from './detail-build-worker-factory';
 export class DetailMapDialog implements OnDestroy {
   readonly closed = output<void>();
   readonly installed = output<void>();
+  readonly desktopInstalled = output<DesktopFileRef>();
   readonly saveFirst = output<void>();
   readonly store = inject(EditorStore);
   readonly fields = ['x', 'y', 'width', 'height'] as const;
@@ -37,6 +39,7 @@ export class DetailMapDialog implements OnDestroy {
   readonly message = signal('');
   readonly size = computed(() => `${Number(this.area().width) * Number(this.scale())} × ${Number(this.area().height) * Number(this.scale())}`);
   private readonly downloader = inject(FileDownload);
+  private readonly desktop = inject(DesktopBridge);
   private readonly seedSource = inject(SeedSource);
   private readonly images = inject(IconImages);
   private readonly textureImages = inject(TextureImages);
@@ -73,6 +76,8 @@ export class DetailMapDialog implements OnDestroy {
       addCoastlineDetail: this.roughness(), ...(this.roughness() ? { seed: this.seedSource.next() } : {}) }, this.store.project);
     if (!result.ok) { this.message.set(result.reason); return; }
     const source = this.store.project, openNow = this.openNow();
+    const revision = this.store.documentRevision();
+    let savedFile: DesktopFileRef | undefined;
     let preparedProject: MapProject | undefined;
     this.busy.set(true);
     this.message.set('Creating detail map…');
@@ -91,17 +96,34 @@ export class DetailMapDialog implements OnDestroy {
         for (const texture of [textures.land, textures.sea]) if (texture) await this.textureImages.load(texture, projectTheme(detail.project!));
       }
       if (this.destroyed || this.store.project !== source) return;
-      this.downloader.download(detail.blob, projectFileName(result.options.name, 'json'));
+      const delivery = this.downloader.download(detail.blob, projectFileName(result.options.name, 'json'));
+      if (delivery) {
+        const written = await delivery;
+        if (written.status === 'cancelled') {
+          this.message.set('Detail creation cancelled.');
+          return;
+        }
+        savedFile = written.file;
+        if (this.destroyed || this.store.project !== source || this.store.documentRevision() !== revision) {
+          if (!this.destroyed) this.message.set('Detail not opened: the world changed.');
+          return;
+        }
+      }
       if (openNow) {
         if (detail.render) prepareDetailRender(detail.project!, detail.render);
         this.installed.emit();
         this.store.loadProject(detail.project!);
+        if (savedFile) {
+          this.desktopInstalled.emit(savedFile);
+          savedFile = undefined;
+        }
       }
       this.store.closeDetailDialog();
       this.closed.emit();
     } catch (error) {
       if (!this.destroyed) this.message.set(`Could not create detail map: ${messageReason(error)}`);
     } finally {
+      if (savedFile) this.desktop.releaseFile(savedFile);
       if (preparedProject && this.store.project !== preparedProject) {
         for (const asset of projectAssets(preparedProject)) this.images.evict(asset.data, projectAssets(this.store.project));
         const textures = projectTextures(preparedProject);
