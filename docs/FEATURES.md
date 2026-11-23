@@ -1662,6 +1662,8 @@ The renderer has no Node or filesystem API. The isolated, sandboxed preload expo
 named operations only; main authorizes files through native dialogs and opaque
 references, refuses navigation, popups and permissions, and opens no external links.
 Production resources, lazy dialogs and both workers use the local `app://fmg/` origin.
+Global styles are served without Angular's inline loader so they apply under the
+unchanged script CSP.
 
 Implementation: `desktop/main.cjs`, `preload.cjs`, `app-protocol.cjs`,
 `file-access.cjs`, `window-actions.cjs`; `editor/desktop-bridge.ts`,

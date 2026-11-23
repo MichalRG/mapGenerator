@@ -47,7 +47,12 @@ async function serveApp(request, browserRoot) {
     }
     file = await fs.realpath(file);
     if (!contained(root, file)) return refuse(403);
-    const body = request.method === 'HEAD' ? null : await fs.readFile(file);
+    let body = request.method === 'HEAD' ? null : await fs.readFile(file);
+    if (body && file === path.join(root, 'index.html')) {
+      const html = body.toString('utf8');
+      const styled = withoutStylesheetLoader(html);
+      if (styled !== html) body = Buffer.from(styled, 'utf8');
+    }
     return new Response(body, {
       headers: {
         'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
@@ -59,6 +64,14 @@ async function serveApp(request, browserRoot) {
   } catch {
     return refuse(500);
   }
+}
+
+function withoutStylesheetLoader(html) {
+  // Skip comments and inert/raw-text content; do not reserialize the document.
+  const markup = /<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|noscript|xmp|iframe|noembed|noframes)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?(?:<\/\1\s*>|$)|<plaintext\b[\s\S]*$|<(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  const loader = /^<link rel="stylesheet" href="(styles-[A-Za-z0-9]+\.css)" media="print" onload="this\.media='all'">$/;
+  return html.replace(markup, (tag) =>
+    tag.replace(loader, '<link rel="stylesheet" href="$1">'));
 }
 
 module.exports = { APP_URL, isAppUrl, contained, serveApp };
