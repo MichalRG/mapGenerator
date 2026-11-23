@@ -14,6 +14,11 @@
     </select>
   </div>
 
+  <app-map-size-picker [initialSize]="initialSize()" [disabled]="locked()" />
+  @if (changedSize()) {
+    <p class="hint">Generate a fresh map: no existing items or settings carry over. Keep existing does not apply.</p>
+  }
+
   <div class="field">
     <label for="generate-land-amount">Land amount</label>
     <span class="pair">
@@ -81,7 +86,7 @@
       id="generate-keep"
       type="checkbox"
       [checked]="store.generationKeepExisting()"
-      [disabled]="locked()"
+      [disabled]="locked() || changedSize()"
       (change)="onKeepExisting($event)"
     />
   </div>
@@ -90,7 +95,7 @@
     <div class="confirm">
       <p>{{ confirmText() }}</p>
       <div class="actions">
-        <button type="button" (click)="confirmReplace()">Replace terrain</button>
+        <button type="button" (click)="confirmReplace()">{{ pendingConfirm()?.size ? 'Discard changes' : 'Replace terrain' }}</button>
         <button type="button" #backButton (click)="back()">Back</button>
       </div>
     </div>

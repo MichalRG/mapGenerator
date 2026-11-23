@@ -23,7 +23,10 @@ import {
   type GenerationOptions,
 } from '../../map/generation-options';
 import { hasPaintedTerrain, hasPlacedItems } from '../../map/map-content';
+import type { MapProject } from '../../map/map-project';
+import type { MapSize } from '../../map/map-size';
 import { EditorStore } from '../editor-store';
+import { MapSizePicker } from '../map-size-picker/map-size-picker';
 import { SeedSource } from '../seed-source';
 
 const FOCUSABLE = 'button, input, select, textarea, [href], [tabindex]';
@@ -37,6 +40,9 @@ const CONFIRM_REMOVE_TEXT =
 interface PendingGenerate {
   options: GenerationOptions;
   keepExisting: boolean;
+  size?: MapSize;
+  project: MapProject;
+  revision: number;
 }
 
 /**
@@ -47,6 +53,7 @@ interface PendingGenerate {
  */
 @Component({
   selector: 'app-generate-dialog',
+  imports: [MapSizePicker],
   templateUrl: './generate-dialog.html',
   styleUrl: './generate-dialog.scss',
   host: {
@@ -70,12 +77,20 @@ export class GenerateDialog {
 
   /** The seed shown in the Seed field: a fresh one from the seed source for every opening. */
   readonly seed = signal(normalizeSeed(this.seedSource.next(), MIN_SEED));
+  readonly initialSize = signal<MapSize>({ width: this.store.project.width, height: this.store.project.height });
+  readonly changedSize = computed(() => {
+    const draft = this.sizePicker()?.draftSize();
+    const active = this.initialSize();
+    return draft?.ok === true && (draft.size.width !== active.width || draft.size.height !== active.height);
+  });
   /** The options and keep choice captured at a Generate press that is waiting for 'Replace terrain', or null. */
   readonly pendingConfirm = signal<PendingGenerate | null>(null);
   readonly confirming = computed(() => this.pendingConfirm() !== null);
   /** The confirmation text follows the keep choice captured at the press, not the live checkbox. */
   readonly confirmText = computed(() =>
-    this.pendingConfirm()?.keepExisting ? CONFIRM_KEEP_TEXT : CONFIRM_REMOVE_TEXT,
+    this.pendingConfirm()?.size
+      ? 'Discard unsaved changes and generate a fresh map? No items or settings carry over.'
+      : this.pendingConfirm()?.keepExisting ? CONFIRM_KEEP_TEXT : CONFIRM_REMOVE_TEXT,
   );
   /** The option controls and Generate are disabled while a request runs or the confirmation is shown. */
   readonly locked = computed(() => this.store.generating() || this.confirming());
@@ -85,6 +100,7 @@ export class GenerateDialog {
   );
 
   private readonly section = viewChild.required<ElementRef<HTMLElement>>('section');
+  private readonly sizePicker = viewChild(MapSizePicker);
   private readonly styleSelect = viewChild.required<ElementRef<HTMLSelectElement>>('styleSelect');
   private readonly landSlider = viewChild.required<ElementRef<HTMLInputElement>>('landSlider');
   private readonly landBox = viewChild.required<ElementRef<HTMLInputElement>>('landBox');
@@ -109,7 +125,10 @@ export class GenerateDialog {
     });
 
     // A confirmation asked for a replaced project no longer applies.
-    const subscription = this.store.projectReplaced.subscribe(() => this.pendingConfirm.set(null));
+    const subscription = this.store.projectReplaced.subscribe((project) => {
+      this.pendingConfirm.set(null);
+      this.initialSize.set({ width: project.width, height: project.height });
+    });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
   }
 
@@ -147,6 +166,9 @@ export class GenerateDialog {
 
   generate(): void {
     if (this.locked()) return;
+    const result = this.sizePicker()?.readSize();
+    if (!result?.ok) return;
+    (document.activeElement as HTMLElement | null)?.blur();
     // Values typed into the number boxes without a change event are committed at the press.
     this.commitSeed(this.seedInput().nativeElement.value);
     this.commitLandAmount(this.landBox().nativeElement.value);
@@ -157,20 +179,30 @@ export class GenerateDialog {
       decorate: this.store.generationDecorate(),
     };
     const keepExisting = this.store.generationKeepExisting();
+    const project = this.store.project;
+    const revision = this.store.documentRevision();
+    if (result.size.width !== project.width || result.size.height !== project.height) {
+      if (this.store.documentDirty()) {
+        this.pendingConfirm.set({ options, keepExisting, size: result.size, project, revision });
+        this.afterRender(() => this.backButton()?.nativeElement.focus());
+      } else {
+        void this.store.generateMapFromDialog(options, keepExisting, result.size);
+      }
+      return;
+    }
     // A locked layer that this request would change blocks it before any confirmation (L2): the store
     // answers 'locked' at once and its message shows in the status line.
     if (this.store.generationLockedLayers(options, keepExisting).length > 0) {
       void this.store.generateMapFromDialog(options, keepExisting);
       return;
     }
-    const project = this.store.project;
     // Trying several seeds in a row asks only once: the markers say the top step is our own generation.
     // Keep off also asks when items would disappear, and skips only after a keep-off dialog generation.
     const ask = keepExisting
       ? !this.store.dialogGenerationOnTop() && hasPaintedTerrain(project)
       : !this.store.dialogGenerationClearedOnTop() && (hasPaintedTerrain(project) || hasPlacedItems(project));
     if (ask) {
-      this.pendingConfirm.set({ options, keepExisting });
+      this.pendingConfirm.set({ options, keepExisting, project, revision });
       this.afterRender(() => this.backButton()?.nativeElement.focus());
       return;
     }
@@ -181,7 +213,10 @@ export class GenerateDialog {
     const pending = this.pendingConfirm();
     if (!pending) return;
     this.pendingConfirm.set(null);
-    void this.store.generateMapFromDialog(pending.options, pending.keepExisting);
+    if (pending.project !== this.store.project ||
+        (pending.size && pending.revision !== this.store.documentRevision())) return;
+    if (pending.size) void this.store.generateMapFromDialog(pending.options, pending.keepExisting, pending.size);
+    else void this.store.generateMapFromDialog(pending.options, pending.keepExisting);
   }
 
   back(): void {

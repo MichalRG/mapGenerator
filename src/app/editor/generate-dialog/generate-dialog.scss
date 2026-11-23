@@ -28,3 +28,8 @@ input[type='checkbox'] {
 }
 
 @include modal.dialog-actions;
+
+.dialog {
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+}
