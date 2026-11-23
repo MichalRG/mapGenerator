@@ -6,9 +6,12 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "desktop": "ng build && electron .",
+    "desktop:dist": "ng build && electron-builder --mac --arm64"
   },
   "private": true,
+  "main": "desktop/main.cjs",
   "packageManager": "npm@10.8.2",
   "dependencies": {
     "@angular/common": "^21.2.0",
@@ -25,9 +28,31 @@
     "@angular/build": "^21.2.30",
     "@angular/cli": "^21.2.30",
     "@angular/compiler-cli": "^21.2.0",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"
+  },
+  "build": {
+    "appId": "com.michalrg.fantasymapgenerator",
+    "productName": "Fantasy Map Generator",
+    "files": [
+      "desktop/**/*",
+      "dist/map-generator/browser/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        "dir",
+        "zip"
+      ],
+      "identity": null,
+      "category": "public.app-category.graphics-design"
+    }
   }
 }
