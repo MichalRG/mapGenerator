@@ -320,6 +320,11 @@ describe('M3 Places panel in the editor', () => {
     Object.defineProperty(blob, 'text', { value: async () => original });
     await toolbar.openFile(blob);
     await waitFor(() => !!panel().textContent?.includes('Amber Keep'));
+    const kingdomRow = Array.from(panel().querySelectorAll<HTMLButtonElement>('button'))
+      .find((element) => element.querySelector('strong')?.textContent?.trim() === 'West Kingdom');
+    expect(kingdomRow).toBeDefined();
+    expect(kingdomRow?.querySelector('strong')?.textContent?.trim()).toBe('West Kingdom');
+    expect(kingdomRow?.querySelector('span')?.textContent?.trim()).toBe('Kingdom');
     expect(JSON.parse(serializeProject(store.project)).version).toBe(3);
     const client: GenerationClient = {
       generate: async () => {
