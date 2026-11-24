@@ -1,7 +1,8 @@
 import { buildBiomeBorders, type BiomeBorders } from './biome-borders';
 import { TerrainCode } from './catalog';
 import { MARCHING_SEGMENTS, chaikinPass, clipSegment, insideFrame, isPositiveInteger, squareEdgeId } from './contour-geometry';
-import { CELL_SIZE, type MapProject } from './map-project';
+import { CELL_SIZE, projectSoftCoast, type MapProject } from './map-project';
+import { hash2 } from './prng';
 import { cellColor } from './raster-renderer';
 import type { MapTheme } from './themes';
 
@@ -56,6 +57,7 @@ export interface CoastlineGeometry {
   /** Closed rings inside the map whose even-odd union is the smoothed Land region. */
   readonly fillRings: readonly Float64Array[];
   readonly fringe: readonly CoastFringeCell[];
+  readonly softCoast?: true;
   /**
    * The smooth biome regions (P1 DEBT D5), present only when a Land cell borders Land of another
    * colour class and the map is under the biome-border cap; drawn over the inside fringe fills.
@@ -65,7 +67,7 @@ export interface CoastlineGeometry {
 
 export const COASTLINE_SMOOTHING_PASSES = 2;
 
-type CoastlineSource = Pick<MapProject, 'width' | 'height' | 'columns' | 'rows' | 'terrain' | 'biome'>;
+type CoastlineSource = Pick<MapProject, 'width' | 'height' | 'columns' | 'rows' | 'terrain' | 'biome'> & Partial<Pick<MapProject, 'settings'>>;
 
 // Neighbour order of the fringe colour rule.
 const NEIGHBOURS: readonly (readonly [number, number])[] = [
@@ -102,9 +104,11 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
   }
 
   const loops = traceLoops(columns, rows, terrain);
+  const softCoast = projectSoftCoast(project);
   const contours: CoastContour[] = [];
   const fillRings: Float64Array[] = [];
   for (const raw of loops) {
+    if (softCoast) roughenStraightRuns(raw, width, height);
     let loop = raw;
     for (let pass = 0; pass < COASTLINE_SMOOTHING_PASSES; pass++) loop = chaikinPass(loop, true);
     const inside = insideFrame(loop, width, height);
@@ -117,8 +121,27 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
     const ring = clipRing(loop, width, height);
     if (ring) fillRings.push(ring);
   }
-  const geometry: CoastlineGeometry = { width, height, contours, fillRings, fringe };
+  const geometry: CoastlineGeometry = { width, height, contours, fillRings, fringe, ...(softCoast && contours.length ? { softCoast: true as const } : {}) };
   return biomes ? { ...geometry, biomes } : geometry;
+}
+
+function roughenStraightRuns(loop: Float64Array, width: number, height: number): void {
+  const original = loop.slice();
+  const n = loop.length / 2;
+  for (let i = 0; i < n; i++) {
+    const x = original[2 * i], y = original[2 * i + 1];
+    if (x <= CELL_SIZE || y <= CELL_SIZE || x >= width - CELL_SIZE || y >= height - CELL_SIZE) continue;
+    let vertical = true, horizontal = true;
+    // Pin turns and saddle neighborhoods, including narrow bridges. Move only along the crossing's grid edge.
+    for (let offset = -2; offset <= 2; offset++) {
+      const j = (i + offset + n) % n;
+      vertical &&= original[2 * j] === x;
+      horizontal &&= original[2 * j + 1] === y;
+    }
+    const shift = (hash2(0x534f4654, x, y) / 4294967296 - 0.5) * CELL_SIZE * 0.5;
+    if (vertical) loop[2 * i] += shift;
+    else if (horizontal) loop[2 * i + 1] += shift;
+  }
 }
 
 // ---- fringe ------------------------------------------------------------------------------------

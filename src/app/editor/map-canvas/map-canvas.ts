@@ -124,6 +124,7 @@ export class MapCanvas {
   private subscription: Subscription | null = null;
   private replacedSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
+  private softCoastSubscription: Subscription | null = null;
   private decorationSubscription: Subscription | null = null;
   private iconSubscription: Subscription | null = null;
   private texturesSubscription: Subscription | null = null;
@@ -246,6 +247,7 @@ export class MapCanvas {
     this.replacedSubscription = this.store.projectReplaced.subscribe(() => this.onProjectReplaced());
     // Also here, so a theme switch is a safe no-op under jsdom, where no layers exist.
     this.themeSubscription = this.store.themeChanged.subscribe(() => this.onThemeChanged());
+    this.softCoastSubscription = this.store.softCoastChanged.subscribe(() => this.onSoftCoastChanged());
     // Also here, so a decoration toggle is a safe no-op under jsdom.
     this.decorationSubscription = this.store.decorationsChanged.subscribe(() => this.onDecorationsChanged());
     // Also here, so a finished icon decode is a safe no-op under jsdom.
@@ -383,6 +385,14 @@ export class MapCanvas {
     if (this.destroyed) return;
     this.cancelDetailInstall();
     this.redrawWholeMap();
+  }
+
+  private onSoftCoastChanged(): void {
+    if (this.destroyed) return;
+    const installing = !!this.detailRender;
+    this.cancelDetailInstall();
+    if (installing) this.redrawWholeMap();
+    else this.refreshCoastline();
   }
 
   /**
@@ -1331,6 +1341,8 @@ export class MapCanvas {
     this.replacedSubscription = null;
     this.themeSubscription?.unsubscribe();
     this.themeSubscription = null;
+    this.softCoastSubscription?.unsubscribe();
+    this.softCoastSubscription = null;
     this.decorationSubscription?.unsubscribe();
     this.decorationSubscription = null;
     this.iconSubscription?.unsubscribe();

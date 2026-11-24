@@ -82,8 +82,8 @@ export function exceedsBiomeBorderCap(project: BiomeBorderSource, limit: number 
 
 /** The geometry with the same contours, fill rings and fringe (by reference) and no biome borders. */
 export function withoutBiomeBorders(geometry: CoastlineGeometry): CoastlineGeometry {
-  const { width, height, contours, fillRings, fringe } = geometry;
-  return { width, height, contours, fillRings, fringe };
+  const { biomes, ...coastline } = geometry;
+  return coastline;
 }
 
 /**

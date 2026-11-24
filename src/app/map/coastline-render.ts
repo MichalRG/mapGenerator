@@ -1,4 +1,5 @@
 import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
+import { TerrainCode } from './catalog';
 import type { BiomeBorders } from './biome-borders';
 import { addLandAreaPath, addLandRings } from './land-area-path';
 import { HIDDEN_LAYER_COLOR, type TerrainVisibility } from './layers';
@@ -166,15 +167,49 @@ function strokeOutline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme
   ctx.lineWidth = COASTLINE_WIDTH;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  contourPath(ctx, geometry);
+  ctx.stroke();
+}
+
+function contourPath(ctx: CoastlineContext, geometry: CoastlineGeometry): void {
   ctx.beginPath();
-  for (const contour of contours) {
+  for (const contour of geometry.contours) {
     const p = contour.points;
     if (p.length < 4) continue;
     ctx.moveTo(p[0], p[1]);
     for (let i = 2; i + 1 < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
     if (contour.closed) ctx.closePath();
   }
-  ctx.stroke();
+}
+
+function drawSoftCoast(
+  ctx: CoastlineContext, geometry: CoastlineGeometry, theme: MapTheme | undefined, land = true, water = true,
+): void {
+  if (!geometry.softCoast || geometry.contours.length === 0) return;
+  const palette = mapThemePalette(theme);
+  for (const outside of [false, true]) {
+    if (outside ? !water : !land) continue;
+    const color = outside ? palette.terrainColors[TerrainCode.Water] : palette.ink;
+    const rgb = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+    if (outside) for (let i = 0; i < rgb.length; i++) rgb[i] = Math.round((rgb[i] + 255) / 2);
+    ctx.save();
+    try {
+      ctx.beginPath();
+      addLandAreaPath(ctx, geometry, outside);
+      ctx.clip('evenodd');
+      ctx.setLineDash([]);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'butt';
+      contourPath(ctx, geometry);
+      for (const [width, opacity] of [[24, 0.04], [18, 0.06], [12, 0.09], [6, 0.14]]) {
+        ctx.strokeStyle = `rgba(${rgb.join(',')},${opacity})`;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
 }
 
 /**
@@ -220,6 +255,7 @@ export function drawCoastline(
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
     fillInsideAndBiomes(ctx, geometry, inside);
+    drawSoftCoast(ctx, geometry, theme);
     strokeOutline(ctx, geometry, theme);
   } finally {
     ctx.restore();
@@ -245,8 +281,9 @@ function drawWithPaperLook(
     if (hasTextureFills(textures)) drawPaperSurface(ctx, geometry, look, drawGrain, textures);
     else if (drawGrain) drawGrain();
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
-    drawInnerShading(ctx, geometry, look);
+    if (!geometry.softCoast) drawInnerShading(ctx, geometry, look);
     drawRipples(ctx, look);
+    drawSoftCoast(ctx, geometry, theme);
     strokeOutline(ctx, geometry, theme);
   } finally {
     ctx.restore();
@@ -304,9 +341,10 @@ export function drawVisibleCoastline(
     if (look) {
       const area = land ? 'land' : 'sea';
       drawPaperArea(ctx, geometry, area, look, drawGrain, textures?.[area]);
-      if (land) drawInnerShading(ctx, geometry, look);
-      else drawRipples(ctx, look);
+      if (land && !geometry.softCoast) drawInnerShading(ctx, geometry, look);
+      if (water) drawRipples(ctx, look);
     }
+    drawSoftCoast(ctx, geometry, theme, land, water);
     if (land) strokeOutline(ctx, geometry, theme);
   } finally {
     ctx.restore();
