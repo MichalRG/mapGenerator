@@ -1,12 +1,17 @@
 import { BiomeCode, DEFAULT_LAND_BIOME, TerrainCode } from './catalog';
 import type { Point } from './coordinates';
 import type { MapProject } from './map-project';
+import { createNoise2D } from './noise';
+import { hash2 } from './prng';
 
 export type Brush = { kind: 'terrain'; terrain: TerrainCode } | { kind: 'biome'; biome: BiomeCode };
+export type BrushShape = 'hard' | 'soft' | 'rough';
 
 export const MIN_BRUSH_RADIUS = 4;
 export const MAX_BRUSH_RADIUS = 256;
 export const DEFAULT_BRUSH_RADIUS = 32;
+
+const roughNoise = createNoise2D(0x726f7567);
 
 export function normalizeBrushRadius(
   input: number | string | null | undefined,
@@ -46,6 +51,7 @@ export function rasterizeSegment(
   from: Point,
   to: Point,
   radius: number,
+  shape: BrushShape = 'hard',
 ): number[] {
   if (
     !Number.isFinite(from.x) ||
@@ -70,6 +76,9 @@ export function rasterizeSegment(
   const dy = to.y - from.y;
   const len2 = dx * dx + dy * dy;
   const r2 = radius * radius;
+  const core = Math.min(radius, Math.max(cs * 0.75, radius * 0.45));
+  const core2 = core * core;
+  const noiseScale = 1 / Math.max(cs, radius * 0.3);
   for (let row = minRow; row <= maxRow; row++) {
     const cy = (row + 0.5) * cs;
     for (let col = minCol; col <= maxCol; col++) {
@@ -78,9 +87,18 @@ export function rasterizeSegment(
       t = Math.min(1, Math.max(0, t));
       const ex = cx - (from.x + t * dx);
       const ey = cy - (from.y + t * dy);
-      if (ex * ex + ey * ey <= r2) {
-        out.push(row * grid.columns + col);
+      const distance2 = ex * ex + ey * ey;
+      if (distance2 > r2) continue;
+      if (shape !== 'hard' && distance2 > core2) {
+        // A fixed reach per map cell makes collinear subdivision and repeated dabs idempotent.
+        const sample =
+          shape === 'soft'
+            ? hash2(0x736f6674, col, row) / 4294967296
+            : roughNoise(cx * noiseScale, cy * noiseScale);
+        const reach = core + (radius - core) * sample;
+        if (distance2 > reach * reach) continue;
       }
+      out.push(row * grid.columns + col);
     }
   }
   return out;

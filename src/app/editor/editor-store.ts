@@ -2,7 +2,7 @@ import { Injectable, computed, signal, type Signal } from '@angular/core';
 import type { DesktopDocumentState } from './desktop-bridge';
 import { isMapDimension, type MapSize } from '../map/map-size';
 import { Observable, Subject } from 'rxjs';
-import { DEFAULT_BRUSH_RADIUS, normalizeBrushRadius, rasterizeSegment, type Brush } from '../map/brush';
+import { DEFAULT_BRUSH_RADIUS, normalizeBrushRadius, rasterizeSegment, type Brush, type BrushShape } from '../map/brush';
 import {
   ZOOM_STEP,
   fitView,
@@ -973,6 +973,7 @@ export class EditorStore
   // Captured at beginStroke so a tool or size change mid-stroke cannot switch brushes or widths.
   private strokeBrush: Brush | null = null;
   private strokeRadius = DEFAULT_BRUSH_RADIUS;
+  private strokeShape: BrushShape = 'hard';
   private lastPoint: Point | null = null;
 
   private readonly regionSubject = new Subject<CellRect>();
@@ -1135,6 +1136,13 @@ export class EditorStore
 
   private readonly brushRadiusState = signal(DEFAULT_BRUSH_RADIUS);
   readonly brushRadius = this.brushRadiusState.asReadonly();
+  private readonly brushShapeState = signal<BrushShape>('hard');
+  readonly brushShape: Signal<BrushShape> = this.brushShapeState.asReadonly();
+  readonly effectiveBrushFootprint: Signal<Readonly<{ radius: number; shape: BrushShape }>> = computed(
+    () => this.strokeActive()
+      ? { radius: this.strokeRadius, shape: this.strokeShape }
+      : { radius: this.brushRadius(), shape: this.brushShape() },
+  );
 
   private readonly viewState = signal<ViewTransform>({ x: 0, y: 0, scale: 1 });
   readonly view = this.viewState.asReadonly();
@@ -1949,6 +1957,10 @@ export class EditorStore
     this.brushRadiusState.set(normalizeBrushRadius(input, this.brushRadius()));
   }
 
+  setBrushShape(input: unknown): void {
+    if (input === 'hard' || input === 'soft' || input === 'rough') this.brushShapeState.set(input);
+  }
+
   setViewportSize(width: number, height: number): void {
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 0 || height < 0) return;
     this.viewportWidth = width;
@@ -1993,6 +2005,7 @@ export class EditorStore
     this.recorder = new StrokeRecorder(this.project);
     this.strokeBrush = brush;
     this.strokeRadius = this.brushRadius();
+    this.strokeShape = this.brushShape();
     this.lastPoint = { x: p.x, y: p.y };
     this.strokeActiveState.set(true);
     this.paintSegment(this.lastPoint, this.lastPoint);
@@ -2426,7 +2439,7 @@ export class EditorStore
 
   private paintSegment(from: Point, to: Point): void {
     if (!this.recorder || !this.strokeBrush) return;
-    const indices = rasterizeSegment(this.project, from, to, this.strokeRadius);
+    const indices = rasterizeSegment(this.project, from, to, this.strokeRadius, this.strokeShape);
     const locks = terrainLocks(this.lockedLayersState());
     if (!locks.land && !locks.water) {
       this.emit(this.recorder.paint(this.strokeBrush, indices));
