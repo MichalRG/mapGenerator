@@ -529,8 +529,9 @@ Properties panel, the symbol layer on the map canvas, the Delete/Backspace key a
 in the shared history. Symbols have no rotation or flip, and placed symbols are not rescaled.
 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
-**Mountains** (mountain, mountain-range), **Trees** (conifer, deciduous), **Settlements** (city, village,
-camp, port), **Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge),
+**Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill), **Trees** (conifer, deciduous,
+conifer-group, deciduous-group, dead-tree), **Settlements** (city, village, camp, port, hamlet, town),
+**Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge),
 **Sea** (ship). Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
@@ -561,9 +562,24 @@ not category palette order):
 | `cave` | Cave entrance |
 | `ship` | Ship |
 | `bridge` | Bridge |
+| `mountain-trio` | Mountain trio |
+| `snowy-peak` | Snowy peak |
+| `hill` | Hill |
+| `conifer-group` | Conifer group |
+| `deciduous-group` | Deciduous group |
+| `dead-tree` | Dead tree |
+| `hamlet` | Hamlet |
+| `town` | Town |
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
+
+S2 adds the eight variants from Mountain trio through Town without changing existing artwork.
+These are ordinary built-ins: they use the same placement, theme colours, automatic depth and
+canvas/PNG/tile/SVG rendering as the earlier kinds. Ordinary projects still save as v3 and detail
+projects as v4; Open still supports v1 through v4. **Pre-S2 editors reject files containing any S2
+kind as an unknown symbol kind**, even though the file version is unchanged. Files without S2 kinds
+have no new compatibility restriction and acquire no new fields from S2.
 
 ### Imported icons (A1)
 

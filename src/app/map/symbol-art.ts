@@ -245,6 +245,80 @@ const bridge: SymbolArt = [
   shape([M(20, 56), Q(26, 54, 32, 56), Q(38, 58, 44, 56)], null, INK, 1),
 ];
 
+const mountainTrio: SymbolArt = [
+  shape([M(14, 43), L(27, 8), L(40, 43), Z], STONE_LIGHT, INK, 2),
+  shape([M(27, 8), L(40, 43), L(29, 43), L(30, 30), Z], ROCK_SHADOW, null),
+  shape([M(27, 51), L(43, 21), L(59, 51), Z], STONE, INK, 2),
+  shape([M(43, 21), L(59, 51), L(46, 51), L(47, 40), Z], ROCK_SHADOW, null),
+  shape([M(5, 58), L(19, 30), L(35, 58), Z], STONE, INK, 2),
+  shape([M(19, 30), L(35, 58), L(23, 58), L(24, 48), Z], ROCK_SHADOW, null),
+  shape([M(14, 43), L(27, 8), L(40, 33), M(27, 51), L(43, 21), L(59, 51), M(5, 58), L(19, 30), L(35, 58)], null, INK, 1.8),
+  shape([M(10, 58), L(38, 58), M(39, 51), L(60, 51), M(48, 41), L(51, 45), M(25, 50), L(28, 54)], null, INK, 1.2),
+];
+
+const snowyPeak: SymbolArt = [
+  shape([M(8, 58), L(21, 33), L(26, 19), L(37, 5), L(44, 30), L(57, 58), Z], STONE_LIGHT, INK, 2),
+  shape([M(37, 5), L(44, 30), L(57, 58), L(34, 58), L(39, 36), Z], ROCK_SHADOW, null),
+  shape([M(18, 39), L(26, 19), L(37, 5), L(44, 30), L(49, 41), L(39, 32), L(35, 39), L(30, 29), L(24, 39), L(23, 33), Z], SNOW, INK, 1.5),
+  shape([M(8, 58), L(21, 33), L(26, 19), L(37, 5), L(44, 30), L(57, 58)], null, INK, 2),
+  shape([M(18, 50), L(23, 44), M(43, 45), L(47, 51), M(41, 52), L(44, 56), M(5, 58), L(60, 58)], null, INK, 1.2),
+];
+
+const hill: SymbolArt = [
+  shape([M(5, 56), Q(12, 46, 17, 35), Q(29, 15, 42, 33), Q(48, 43, 59, 56), Z], STONE, INK, 2),
+  shape([M(34, 27), Q(45, 28, 49, 43), L(59, 56), L(39, 56), Q(43, 43, 34, 27), Z], ROCK_SHADOW, null),
+  shape([M(5, 56), Q(12, 46, 17, 35), Q(29, 15, 42, 33), Q(48, 43, 59, 56), M(3, 57), Q(30, 59, 61, 57)], null, INK, 1.6),
+  shape([M(17, 45), Q(20, 39, 24, 37), M(43, 46), L(47, 50)], null, INK, 1.2),
+];
+
+const coniferGroup: SymbolArt = [
+  shape([M(17, 36), L(17, 48), L(21, 48), L(21, 36), Z, M(44, 34), L(44, 46), L(48, 46), L(48, 34), Z], TRUNK, INK, 1.4),
+  shape([M(6, 39), L(13, 27), L(9, 28), L(16, 16), L(13, 17), L(19, 6), L(25, 17), L(22, 16), L(29, 28), L(25, 27), L(32, 39), Q(19, 43, 6, 39), Z], CONIFER, INK, 1.8),
+  shape([M(33, 37), L(40, 25), L(36, 26), L(43, 14), L(40, 15), L(46, 4), L(52, 15), L(49, 14), L(56, 26), L(52, 25), L(59, 37), Q(46, 41, 33, 37), Z], CONIFER_TOP, INK, 1.8),
+  shape([M(29, 47), L(28, 59), L(34, 59), L(34, 47), Z], TRUNK, INK, 1.5),
+  shape([M(14, 50), L(23, 35), L(18, 36), L(27, 22), L(23, 23), L(31, 10), L(39, 23), L(35, 22), L(44, 36), L(39, 35), L(48, 50), Q(31, 55, 14, 50), Z], CONIFER, INK, 2),
+  shape([M(25, 43), L(28, 40), M(35, 31), L(38, 33), M(17, 29), L(20, 26), M(44, 21), L(47, 18), M(24, 59), L(39, 59)], null, INK, 1.1),
+];
+
+const deciduousGroup: SymbolArt = [
+  shape([M(15, 32), L(14, 47), L(20, 47), L(19, 32), Z, M(43, 31), L(43, 45), L(49, 45), L(48, 31), Z], TRUNK, INK, 1.4),
+  shape([M(5, 25), Q(1, 16, 9, 13), Q(9, 4, 19, 7), Q(28, 5, 29, 15), Q(36, 22, 28, 30), Q(24, 37, 17, 33), Q(6, 37, 5, 25), Z], FOLIAGE, INK, 1.8),
+  shape([M(34, 23), Q(29, 14, 38, 11), Q(40, 3, 49, 6), Q(58, 5, 58, 15), Q(63, 24, 57, 30), Q(50, 36, 44, 32), Q(33, 34, 34, 23), Z], CONIFER_TOP, INK, 1.8),
+  shape([M(27, 44), L(26, 59), L(35, 59), L(34, 44), Z], TRUNK, INK, 1.5),
+  shape([M(15, 39), Q(9, 29, 19, 24), Q(20, 14, 31, 18), Q(41, 14, 45, 25), Q(55, 31, 48, 41), Q(46, 51, 35, 48), Q(27, 54, 22, 47), Q(13, 48, 15, 39), Z], FOLIAGE, INK, 2),
+  shape([M(21, 39), Q(27, 44, 32, 39), M(35, 30), Q(40, 28, 43, 33), M(11, 22), Q(16, 18, 21, 22), M(43, 17), Q(48, 14, 52, 18), M(21, 59), L(40, 59)], null, INK, 1.2),
+];
+
+const deadTree: SymbolArt = [
+  shape([M(22, 58), L(28, 48), L(28, 35), L(17, 27), L(10, 15), L(20, 23), L(27, 26), L(26, 13), L(31, 5), L(30, 21), L(34, 30), L(43, 22), L(47, 10), L(48, 23), L(55, 18), L(49, 28), L(36, 38), L(36, 49), L(43, 58), L(33, 54), L(29, 59), L(29, 54), Z], TRUNK, INK, 1.8),
+  shape([M(19, 24), L(19, 13), M(27, 17), L(21, 9), M(43, 23), L(39, 14), M(49, 28), L(56, 29), M(28, 39), L(20, 36), L(14, 30)], null, INK, 1.6),
+  shape([M(32, 39), Q(30, 49, 32, 52), M(16, 59), L(46, 59)], null, INK, 1.2),
+];
+
+const hamlet: SymbolArt = [
+  shape([M(25, 31), L(25, 22), L(39, 22), L(39, 31), Z], WALL_SHADE, INK, 1.5),
+  shape([M(22, 23), L(32, 15), L(42, 23), Z], THATCH, INK, 1.6),
+  shape([M(6, 48), L(6, 36), L(24, 36), L(24, 48), Z], WALL, INK, 1.7),
+  shape([M(3, 37), L(15, 28), L(27, 37), Z], THATCH, INK, 1.8),
+  shape([M(36, 58), L(36, 45), L(55, 45), L(55, 58), Z], WALL, INK, 1.7),
+  shape([M(33, 46), L(45, 36), L(59, 46), Z], THATCH, INK, 1.8),
+  shape([M(30, 31), L(30, 26), L(34, 26), L(34, 31), Z, M(12, 48), L(12, 41), L(17, 41), L(17, 48), Z, M(42, 58), L(42, 50), L(47, 50), L(47, 58), Z], DARK, INK, 1),
+  shape([M(4, 49), L(26, 49), M(34, 59), L(58, 59), M(27, 36), Q(34, 40, 29, 47), Q(25, 52, 30, 57)], null, INK, 1.1),
+];
+
+const town: SymbolArt = [
+  shape([M(8, 35), L(8, 23), L(21, 23), L(21, 35), Z, M(26, 31), L(26, 18), L(39, 18), L(39, 31), Z, M(43, 37), L(43, 25), L(56, 25), L(56, 37), Z], WALL_SHADE, INK, 1.5),
+  shape([M(5, 24), L(14, 15), L(24, 24), Z, M(23, 19), L(32, 10), L(42, 19), Z, M(40, 26), L(49, 17), L(59, 26), Z], ROOF, INK, 1.6),
+  shape([M(5, 55), L(5, 40), L(22, 40), L(22, 55), Z], WALL, INK, 1.8),
+  shape([M(2, 41), L(13, 30), L(25, 41), Z], THATCH, INK, 1.8),
+  shape([M(25, 58), L(25, 38), L(41, 38), L(41, 58), Z], WALL, INK, 1.8),
+  shape([M(22, 39), L(33, 27), L(44, 39), Z], ROOF, INK, 1.8),
+  shape([M(44, 56), L(44, 43), L(58, 43), L(58, 56), Z], WALL, INK, 1.6),
+  shape([M(41, 44), L(51, 34), L(61, 44), Z], ROOF, INK, 1.7),
+  shape([M(10, 55), L(10, 47), L(15, 47), L(15, 55), Z, M(30, 58), L(30, 49), L(35, 49), L(35, 58), Z, M(49, 56), L(49, 49), L(53, 49), L(53, 56), Z], DARK, INK, 1),
+  shape([M(14, 28), L(14, 31), M(32, 22), L(32, 25), M(49, 30), L(49, 33), M(30, 43), L(35, 43), M(4, 59), L(60, 59)], null, INK, 1.2),
+];
+
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   mountain,
@@ -263,4 +337,12 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   cave,
   ship,
   bridge,
+  'mountain-trio': mountainTrio,
+  'snowy-peak': snowyPeak,
+  hill,
+  'conifer-group': coniferGroup,
+  'deciduous-group': deciduousGroup,
+  'dead-tree': deadTree,
+  hamlet,
+  town,
 };

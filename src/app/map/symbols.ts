@@ -34,6 +34,14 @@ const SYMBOL_KINDS = [
   'cave',
   'ship',
   'bridge',
+  'mountain-trio',
+  'snowy-peak',
+  'hill',
+  'conifer-group',
+  'deciduous-group',
+  'dead-tree',
+  'hamlet',
+  'town',
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -81,6 +89,14 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   cave: 'Cave entrance',
   ship: 'Ship',
   bridge: 'Bridge',
+  'mountain-trio': 'Mountain trio',
+  'snowy-peak': 'Snowy peak',
+  hill: 'Hill',
+  'conifer-group': 'Conifer group',
+  'deciduous-group': 'Deciduous group',
+  'dead-tree': 'Dead tree',
+  hamlet: 'Hamlet',
+  town: 'Town',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(

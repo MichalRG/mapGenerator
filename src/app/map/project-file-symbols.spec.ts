@@ -1,6 +1,6 @@
 import { createMapProject, type MapProject } from './map-project';
 import { parseProjectFile, serializeProject } from './project-file';
-import { MAX_SYMBOLS, SYMBOL_CATALOG, type PlacedSymbol } from './symbols';
+import { MAX_SYMBOLS, MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, SYMBOL_CATALOG, type PlacedSymbol } from './symbols';
 
 const WIDTH = 1000;
 const HEIGHT = 600;
@@ -164,7 +164,7 @@ describe('save then open round trips', () => {
       kind: entry.kind,
       x: 10 + i * 37.25,
       y: 500 - i * 11.5,
-      scale: 0.25 + i * 0.25,
+      scale: MIN_SYMBOL_SCALE + (i % (MAX_SYMBOL_SCALE / MIN_SYMBOL_SCALE)) * MIN_SYMBOL_SCALE,
     }));
     expect(all.length).toBeGreaterThanOrEqual(16);
     const back = roundTrip(all);

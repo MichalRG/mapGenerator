@@ -35,6 +35,14 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['cave', 'Cave entrance'],
   ['ship', 'Ship'],
   ['bridge', 'Bridge'],
+  ['mountain-trio', 'Mountain trio'],
+  ['snowy-peak', 'Snowy peak'],
+  ['hill', 'Hill'],
+  ['conifer-group', 'Conifer group'],
+  ['deciduous-group', 'Deciduous group'],
+  ['dead-tree', 'Dead tree'],
+  ['hamlet', 'Hamlet'],
+  ['town', 'Town'],
 ];
 const KINDS = EXPECTED_CATALOG.map(([kind]) => kind);
 
@@ -65,7 +73,7 @@ describe('symbol constants', () => {
 });
 
 describe('symbol catalog', () => {
-  it('lists exactly the 16 shipped kinds and labels in the documented order', () => {
+  it('lists the shipped kinds and labels in the documented order including S2', () => {
     expect(SYMBOL_CATALOG.map((e) => [e.kind, e.label])).toEqual(EXPECTED_CATALOG);
   });
 
@@ -108,7 +116,7 @@ describe('symbol lookups', () => {
     }
   });
 
-  it('isSymbolKind is true exactly for the 16 shipped kinds', () => {
+  it('isSymbolKind is true exactly for the shipped kinds including S2', () => {
     for (const kind of KINDS) expect(isSymbolKind(kind), kind).toBe(true);
     for (const value of ['dragon', 'sea-monster', '', '__proto__', 'constructor', 'toString', 1, null, undefined, {}, []]) {
       expect(isSymbolKind(value), String(value)).toBe(false);

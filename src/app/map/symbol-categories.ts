@@ -10,13 +10,13 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',
     label: 'Mountains',
-    kinds: ['mountain', 'mountain-range'],
+    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'],
   },
-  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous'] },
+  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'] },
   {
     id: 'settlements',
     label: 'Settlements',
-    kinds: ['city', 'village', 'camp', 'port'],
+    kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town'],
   },
   {
     id: 'fortifications',

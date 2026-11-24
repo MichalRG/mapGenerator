@@ -58,9 +58,9 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     properties().querySelector<HTMLElement>('[role="group"][aria-label="Symbol palette"]');
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
   const categories = [
-    { label: 'Mountains', kinds: ['mountain', 'mountain-range'] },
-    { label: 'Trees', kinds: ['conifer', 'deciduous'] },
-    { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port'] },
+    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'] },
+    { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'] },
+    { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town'] },
     { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower'] },
     { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge'] },
     { label: 'Sea', kinds: ['ship'] },

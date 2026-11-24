@@ -1,0 +1,224 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { createMapProject } from '../../map/map-project';
+import { serializeProject } from '../../map/project-file';
+import { symbolEntry } from '../../map/symbols';
+import { symbolThumbnail } from '../../map/symbol-render';
+import { EditorStore } from '../editor-store';
+import { Toolbar } from './toolbar';
+
+const categories = [
+  {
+    label: 'Mountains',
+    legacy: ['Mountain', 'Mountain range'],
+    variants: [
+      ['mountain-trio', 'Mountain trio'],
+      ['snowy-peak', 'Snowy peak'],
+      ['hill', 'Hill'],
+    ],
+  },
+  {
+    label: 'Trees',
+    legacy: ['Conifer tree', 'Deciduous tree'],
+    variants: [
+      ['conifer-group', 'Conifer group'],
+      ['deciduous-group', 'Deciduous group'],
+      ['dead-tree', 'Dead tree'],
+    ],
+  },
+  {
+    label: 'Settlements',
+    legacy: ['City', 'Village', 'Camp', 'Port'],
+    variants: [
+      ['hamlet', 'Hamlet'],
+      ['town', 'Town'],
+    ],
+  },
+];
+
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  await fixture.whenStable();
+  fixture.detectChanges();
+  await fixture.whenStable();
+}
+
+describe('S2 expanded symbol palette public behavior', () => {
+  let fixture: ComponentFixture<Toolbar>;
+  let store: EditorStore;
+  let root: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [Toolbar],
+      providers: [EditorStore],
+    }).compileComponents();
+    fixture = TestBed.createComponent(Toolbar);
+    root = fixture.nativeElement;
+    document.body.appendChild(root);
+    store = TestBed.inject(EditorStore);
+    store.loadProject(createMapProject({ width: 256, height: 256 }));
+    store.selectTool('place-symbol');
+    await settle(fixture);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    root.remove();
+    vi.restoreAllMocks();
+  });
+
+  function button(label: string): HTMLButtonElement {
+    const found = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('button'),
+    ).filter(
+      (entry) =>
+        (entry.getAttribute('aria-label') ?? entry.textContent?.trim()) ===
+        label,
+    );
+    expect(found.length, `named control ${label}`).toBe(1);
+    return found[0];
+  }
+  const radios = (): HTMLButtonElement[] =>
+    Array.from(root.querySelectorAll('[role="radio"]'));
+  async function click(label: string): Promise<void> {
+    button(label).click();
+    await settle(fixture);
+  }
+  async function previewCategory(index: number): Promise<void> {
+    const category = categories[index];
+    await click(category.label);
+    expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual([
+      ...category.legacy,
+      ...category.variants.map(([, label]) => label),
+    ]);
+    for (const [id, label] of category.variants) {
+      const radio = button(label);
+      const entry = symbolEntry(id);
+      expect(entry, `registered art for ${id}`).toBeDefined();
+      if (!entry) throw new Error(`Missing ${id}`);
+      const preview = radio.querySelector('svg');
+      expect(preview?.getAttribute('viewBox')).toBe('0 0 64 64');
+      expect(
+        Array.from(preview!.querySelectorAll('path')).map((path) => ({
+          d: path.getAttribute('d'),
+          fill: path.getAttribute('fill'),
+          stroke: path.getAttribute('stroke'),
+          width: Number(path.getAttribute('stroke-width')),
+        })),
+      ).toEqual(symbolThumbnail(entry));
+      await click(label);
+      expect(store.activeSymbolKind()).toBe(id);
+      expect(radio.getAttribute('aria-checked')).toBe('true');
+    }
+    expect(store.project.symbols).toEqual([]);
+    expect(store.canUndo()).toBe(false);
+  }
+
+  it('S2 Mountains exposes selectable labeled previews for all three new variants', async () => {
+    await previewCategory(0);
+  });
+  it('S2 Trees exposes selectable labeled previews for all three new variants', async () => {
+    await previewCategory(1);
+  });
+  it('S2 Settlements exposes selectable labeled previews for both new variants', async () => {
+    await previewCategory(2);
+  });
+
+  it('S2 browsing preserves placement state and expanded arrow navigation wraps with category focus restoration', async () => {
+    store.setSymbolScale(1.75);
+    const before = serializeProject(store.project);
+    for (const category of categories) {
+      await click(category.label);
+      expect(store.activeSymbolKind()).toBe('mountain');
+      expect(store.symbolScale()).toBe(1.75);
+      await click('Back to categories');
+      expect(document.activeElement).toBe(button(category.label));
+    }
+    expect(serializeProject(store.project)).toBe(before);
+    await click('Trees');
+    const expected = [
+      ...categories[1].legacy,
+      ...categories[1].variants.map(([, label]) => label),
+    ];
+    expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual(
+      expected,
+    );
+    radios()[0].focus();
+    for (const [key, label] of [
+      ['ArrowLeft', 'Dead tree'],
+      ['ArrowRight', 'Conifer tree'],
+      ['ArrowUp', 'Dead tree'],
+      ['ArrowDown', 'Conifer tree'],
+    ]) {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      await settle(fixture);
+      expect(document.activeElement).toBe(button(label));
+      expect(button(label).getAttribute('aria-checked')).toBe('true');
+    }
+    expect(serializeProject(store.project)).toBe(before);
+    expect(store.canUndo()).toBe(false);
+  });
+
+  it('S2 pointer and arrow selections feed one placement per map point at the current scale', async () => {
+    store.setSymbolScale(1.75);
+    let placed = 0;
+    for (const category of categories) {
+      await click(category.label);
+      for (const [id, label] of category.variants) {
+        if (placed % 2 === 0) {
+          await click(label);
+        } else {
+          const target = button(label);
+          const list = radios();
+          const index = list.indexOf(target);
+          list[index - 1].focus();
+          list[index - 1].dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'ArrowRight',
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+          await settle(fixture);
+          expect(document.activeElement).toBe(target);
+        }
+        expect(store.activeSymbolKind()).toBe(id);
+        expect(store.project.symbols.length).toBe(placed);
+        const point = { x: 40 + placed * 20, y: 200 - placed * 15 };
+        store.placeSymbol(point);
+        placed++;
+        expect(store.project.symbols.length).toBe(placed);
+        expect(store.project.symbols.at(-1)).toEqual({
+          kind: id,
+          ...point,
+          scale: 1.75,
+        });
+      }
+      await click('Back to categories');
+    }
+    store.undo();
+    expect(store.project.symbols.length).toBe(placed - 1);
+    store.redo();
+    expect(store.project.symbols.length).toBe(placed);
+  });
+
+  it('S2 malformed recognized-symbol Open shows the indexed field error and retains the loaded map', async () => {
+    const current = store.project;
+    const before = serializeProject(current);
+    const file = JSON.parse(before);
+    file.symbols = [{ kind: 'town', x: -1, y: 20, scale: 1 }];
+    const blob = new Blob(['fixture']);
+    Object.defineProperty(blob, 'text', {
+      value: async () => JSON.stringify(file),
+    });
+    await fixture.componentInstance.openFile(blob);
+    await settle(fixture);
+    const alert = root.querySelector('[role="alert"]');
+    expect(alert, 'Open error alert exists').not.toBeNull();
+    expect(alert!.textContent).toContain('Could not open file');
+    expect(alert!.textContent).toContain('symbols[0].x');
+    expect(store.project).toBe(current);
+    expect(serializeProject(store.project)).toBe(before);
+  });
+});

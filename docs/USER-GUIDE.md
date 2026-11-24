@@ -83,8 +83,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ### Symbols
 
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
-  the map. Categories appear in order: **Mountains** (mountain, mountain range), **Trees** (conifer,
-  deciduous), **Settlements** (city, village, camp, port), **Fortifications** (castle, bastion, tower),
+  the map. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
+  Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree),
+  **Settlements** (City, Village, Camp, Port, Hamlet, Town), **Fortifications** (castle, bastion, tower),
   **Landmarks** (ruins, temple, cave, bridge), **Sea** (ship). **Symbol scale** goes from 0.25 to 4.
 - **Browse and keyboard**: **Back to categories** returns to the list. Tab reaches categories and
   previews; Enter or Space activates buttons. Arrow keys move and select previews, wrapping at either
@@ -99,6 +100,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   drag to move, Delete or Backspace to remove. Empty space clears selection.
 - **Erase symbol**: click to remove only that depth-front matching symbol. Undo restores its original
   saved position in the symbol array and its automatic depth.
+- **S2 file compatibility**: pre-S2 editors reject files containing Mountain trio, Snowy peak, Hill,
+  Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
+  is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
+  Files without S2 kinds acquire no new fields and have no new compatibility restriction.
 - **Your own icons**: **Custom** appears last only when this project has imported icons, in import
   order. **Import icons…** is available in every category and on the category list. Accepted PNG or SVG
   files are saved inside the project; a successful import opens Custom and selects the first added icon
