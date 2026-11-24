@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import type { MapProject } from '../../map/map-project';
@@ -12,7 +12,8 @@ import {
   serializeProject,
 } from '../../map/project-file';
 import { PATH_CATALOG } from '../../map/paths';
-import { SYMBOL_CATALOG } from '../../map/symbols';
+import { symbolEntry } from '../../map/symbols';
+import { SYMBOL_CATEGORIES, type SymbolCategoryId } from '../../map/symbol-categories';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { TEXTURE_AREAS, projectTexture, projectTextures, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG } from '../../map/themes';
@@ -84,8 +85,27 @@ export class Toolbar implements TextureMessageSink {
   readonly pathKinds = PATH_CATALOG;
   /** Path kind and Path width show for all three path tools. */
   readonly pathToolActive = computed(() => this.store.activeTool().group === 'path');
-  /** Symbol palette items with their inline SVG thumbnail paths, in catalog order. */
-  readonly palette = SYMBOL_CATALOG.map((e) => ({ kind: e.kind, label: e.label, paths: symbolThumbnail(e) }));
+  readonly symbolCategories = SYMBOL_CATEGORIES.map((category) => ({
+    ...category,
+    variants: category.kinds.map((kind) => {
+      const entry = symbolEntry(kind)!;
+      return { kind, label: entry.label, paths: symbolThumbnail(entry) };
+    }),
+  }));
+  readonly openSymbolCategory = signal<SymbolCategoryId | 'custom' | null>(null);
+  readonly symbolCategory = computed(() =>
+    this.symbolCategories.find((category) => category.id === this.openSymbolCategory()));
+  readonly symbolTabStop = computed(() => {
+    if (this.openSymbolCategory() === 'custom') {
+      const icons = this.store.icons();
+      return icons.find((icon) => icon.id === this.store.activeIconId())?.id ?? icons[0]?.id;
+    }
+    const variants = this.symbolCategory()?.variants ?? [];
+    return variants.find((item) =>
+      this.store.activeIconId() === null && item.kind === this.store.activeSymbolKind())?.kind ?? variants[0]?.kind;
+  });
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
   /** Brush size shows only for terrain and biome brushes. */
   readonly brushToolActive = computed(() => {
     const group = this.store.activeTool().group;
@@ -197,6 +217,17 @@ export class Toolbar implements TextureMessageSink {
   private readToken = 0;
 
   constructor() {
+    effect(() => {
+      this.store.activeToolId();
+      untracked(() => this.openSymbolCategory.set(null));
+    });
+    effect(() => {
+      if (this.store.icons().length === 0 && untracked(this.openSymbolCategory) === 'custom') {
+        this.openSymbolCategory.set(null);
+      }
+    });
+    const paletteReplacement = this.store.projectReplaced.subscribe(() => this.openSymbolCategory.set(null));
+    this.destroyRef.onDestroy(() => paletteReplacement.unsubscribe());
     // A problem the canvas reports through the store (D2) replaces the menu-bar alert text.
     effect(() => {
       const problem = this.store.canvasMessage();
@@ -319,6 +350,43 @@ export class Toolbar implements TextureMessageSink {
     this.iconInput()?.nativeElement.click();
   }
 
+  openCategory(id: SymbolCategoryId | 'custom'): void {
+    this.openSymbolCategory.set(id);
+    this.focusPaletteControl('.palette-back');
+  }
+
+  backToCategories(): void {
+    const id = this.openSymbolCategory();
+    this.openSymbolCategory.set(null);
+    this.focusPaletteControl(`[data-symbol-category="${id}"]`);
+  }
+
+  onSymbolArrow(event: KeyboardEvent): void {
+    const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (direction === undefined) return;
+    const current = event.target;
+    if (!(current instanceof HTMLButtonElement) || current.getAttribute('role') !== 'radio') return;
+    const group = current.closest('[role="radiogroup"]');
+    const radios = Array.from(group?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []);
+    const next = radios[(radios.indexOf(current) + direction + radios.length) % radios.length];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+    next.click();
+  }
+
+  private focusPaletteControl(selector: string): void {
+    const project = this.store.project;
+    const category = this.openSymbolCategory();
+    const previous = document.activeElement;
+    afterNextRender(() => {
+      if (!this.placeToolActive() || this.store.project !== project ||
+        this.openSymbolCategory() !== category || this.store.modalDialogOpen()) return;
+      if (document.activeElement !== previous && document.activeElement !== document.body) return;
+      this.host.nativeElement.querySelector<HTMLButtonElement>(selector)?.focus();
+    }, { injector: this.injector });
+  }
+
   /** Imports the chosen icon files; the menu-bar message shows rejected files. Never rejects. */
   async onIconsChosen(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -326,16 +394,33 @@ export class Toolbar implements TextureMessageSink {
     // Cleared so that choosing the same files again fires another change event.
     input.value = '';
     if (files.length === 0) return;
+    const project = this.store.project;
     const report = await this.importer.importFiles(files);
+    if (this.destroyRef.destroyed || this.store.project !== project) return;
     if (report.message !== null) this.message.set(report.message);
     else if (report.added.length > 0) this.message.set(null);
+    if (report.added.length > 0 && this.placeToolActive()) {
+      const focused = document.activeElement;
+      const replacingFocusedVariant = this.openSymbolCategory() !== 'custom' && focused instanceof Element &&
+        this.host.nativeElement.querySelector('[aria-label="Symbol palette"]')?.contains(focused);
+      this.openSymbolCategory.set('custom');
+      if (replacingFocusedVariant) this.focusPaletteControl('.palette-back');
+    }
   }
 
   /** Removes the active imported icon when it is not in use; not an undo step (A1 T14). */
   removeActiveIcon(): void {
+    const focused = document.activeElement;
+    const recoverFocus = focused instanceof Element &&
+      (focused.matches('.remove-icon') ||
+        (focused.getAttribute('role') === 'radio' && focused.getAttribute('aria-checked') === 'true'));
     if (!this.store.removeIcon(this.store.activeIconId())) return;
     this.message.set(null);
     this.images.retain(projectAssets(this.store.project));
+    if (this.openSymbolCategory() === 'custom' && this.store.icons().length === 0) {
+      this.openSymbolCategory.set(null);
+    }
+    if (recoverFocus) this.focusPaletteControl(this.openSymbolCategory() ? '.palette-back' : '.import-icons');
   }
 
   /** Reads, validates and loads a project file. Never rejects; failures become the message. */

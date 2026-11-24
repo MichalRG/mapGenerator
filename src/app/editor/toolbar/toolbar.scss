@@ -217,9 +217,20 @@ button:disabled {
   object-fit: contain;
 }
 
-.palette-heading {
-  grid-column: 1 / -1;
-  margin-top: 0.25rem;
+.symbol-categories {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.palette-back {
+  margin-bottom: 0.25rem;
+}
+
+[aria-label='Symbol palette'] button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  position: relative;
+  z-index: 1;
 }
 
 .import-icons,

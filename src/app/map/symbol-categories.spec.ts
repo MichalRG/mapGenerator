@@ -1,0 +1,70 @@
+/// <reference types="node" />
+
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import type * as TypeScript from 'typescript';
+import { SYMBOL_CATALOG, type SymbolKind } from './symbols';
+
+interface CategoryContract {
+  readonly id: string;
+  readonly label: string;
+  readonly kinds: readonly SymbolKind[];
+}
+
+describe('S1 pure symbol category catalogue', () => {
+  it('S1 catalogue classifies every built-in kind once with stable ordered IDs labels and members', () => {
+    const path = resolve(process.cwd(), 'src/app/map/symbol-categories.ts');
+    expect(existsSync(path), 'the public pure category catalogue exists').toBe(
+      true,
+    );
+    // Load in a DOM-free context. A missing new module must not prevent unrelated RED tests running.
+    const ts = createRequire(resolve(process.cwd(), 'package.json'))(
+      'typescript',
+    ) as typeof TypeScript;
+    const output = ts.transpileModule(readFileSync(path, 'utf8'), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText;
+    const exports: { SYMBOL_CATEGORIES?: readonly CategoryContract[] } = {};
+    runInNewContext(output, { exports }, { timeout: 1000 });
+    const categories = exports.SYMBOL_CATEGORIES;
+    expect(categories).toEqual([
+      {
+        id: 'mountains',
+        label: 'Mountains',
+        kinds: ['mountain', 'mountain-range'],
+      },
+      { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous'] },
+      {
+        id: 'settlements',
+        label: 'Settlements',
+        kinds: ['city', 'village', 'camp', 'port'],
+      },
+      {
+        id: 'fortifications',
+        label: 'Fortifications',
+        kinds: ['castle', 'bastion', 'tower'],
+      },
+      {
+        id: 'landmarks',
+        label: 'Landmarks',
+        kinds: ['ruins', 'temple', 'cave', 'bridge'],
+      },
+      { id: 'sea', label: 'Sea', kinds: ['ship'] },
+    ]);
+    const members = categories!.flatMap((category) =>
+      Array.from(category.kinds),
+    );
+    expect(new Set(categories!.map((category) => category.id)).size).toBe(
+      categories!.length,
+    );
+    expect(new Set(members).size).toBe(members.length);
+    expect(members.slice().sort()).toEqual(
+      SYMBOL_CATALOG.map((entry) => entry.kind).sort(),
+    );
+  });
+});

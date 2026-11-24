@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { MapAsset } from '../../map/assets';
-import { SYMBOL_CATALOG } from '../../map/symbols';
 import { EditorStore, type IconChoice } from '../editor-store';
 import { IconDecoder } from '../icon-decoder';
 import type { IconFile } from '../icon-import';
@@ -113,12 +112,24 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
     return found[0];
   };
   const palette = (): HTMLElement => {
-    const found = all('[role="radiogroup"][aria-label="Symbol palette"]');
+    const found = all('[role="group"][aria-label="Symbol palette"]');
     expect(found.length, 'exactly one Symbol palette').toBe(1);
     return found[0];
   };
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette());
-  const customRadios = (): HTMLButtonElement[] => radios().slice(SYMBOL_CATALOG.length);
+  const customRadios = (): HTMLButtonElement[] => radios().filter((radio) => radio.querySelector('img') !== null);
+  async function openCategory(label: string | RegExp): Promise<void> {
+    const button = all<HTMLButtonElement>('button', palette()).find((b) => {
+      const name = b.getAttribute('aria-label') ?? text(b);
+      return typeof label === 'string' ? name === label : label.test(name);
+    });
+    expect(button, String(label)).toBeDefined();
+    button!.click();
+    await settle(fixture);
+  }
+  const categoryNames = (): string[] =>
+    all<HTMLButtonElement>('button', palette()).map((b) => b.getAttribute('aria-label') ?? text(b));
+  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Fortifications', 'Landmarks', 'Sea'];
   const importButtons = (): HTMLButtonElement[] =>
     all<HTMLButtonElement>('button', properties()).filter((b) => text(b) === 'Import icons…');
   const importButton = (): HTMLButtonElement => {
@@ -164,6 +175,7 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       names.map((name, i) => ({ name, data: pngData(i + 1) })),
     );
     await settle(fixture);
+    await openCategory('Custom');
   }
 
   describe('the Import icons… control', () => {
@@ -179,8 +191,8 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       expect(input.accept).toMatch(/png/i);
       expect(input.accept).toMatch(/svg/i);
       expect(palette().contains(input)).toBe(false);
-      expect(radios().length).toBe(SYMBOL_CATALOG.length);
-      expect(all('button', palette()).length).toBe(SYMBOL_CATALOG.length);
+      expect(radios()).toEqual([]);
+      expect(categoryNames()).toEqual(builtInCategories);
     });
 
     it('opens the picker by clicking the hidden input', async () => {
@@ -257,7 +269,8 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       expect(alerts().length).toBe(1);
       expect(choice.icons()).toEqual([]);
       expect('assets' in store.project).toBe(false);
-      expect(radios().length).toBe(SYMBOL_CATALOG.length);
+      expect(radios()).toEqual([]);
+      expect(categoryNames()).toEqual(builtInCategories);
     });
 
     it('clears an earlier message when a later import succeeds', async () => {
@@ -272,18 +285,18 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
   });
 
   describe('the Custom section', () => {
-    it('is absent without icons: the palette holds exactly the built-in radios', async () => {
+    it('S1 Custom is absent without icons while all built-in categories remain available', async () => {
       await useTool('place-symbol');
       importButton();
-      expect(radios().length).toBe(SYMBOL_CATALOG.length);
-      expect(all('button', palette()).length).toBe(SYMBOL_CATALOG.length);
+      expect(radios()).toEqual([]);
+      expect(categoryNames()).toEqual(builtInCategories);
       expect(text(properties())).not.toContain('Custom');
     });
 
-    it('lists one radio button per icon after the built-ins, in project order, with name and thumbnail', async () => {
+    it('S1 Custom lists project icons in order with their names and thumbnails', async () => {
       await withIcons('Dragon', 'Tree');
       const group = palette();
-      expect(radios().length).toBe(SYMBOL_CATALOG.length + 2);
+      expect(radios().length).toBe(choice.icons().length);
       const [dragon, tree] = customRadios();
       for (const [radio, name, n] of [[dragon, 'Dragon', 1], [tree, 'Tree', 2]] as const) {
         expect(radio.type).toBe('button');
@@ -301,26 +314,29 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       }
     });
 
-    it('is headed "Custom", between the built-ins and the imported icons', async () => {
+    it('S1 Custom is the last category and opens only imported icon swatches', async () => {
       await withIcons('Dragon');
-      const headings = Array.from(properties().querySelectorAll('*')).filter(
-        (el) => el.children.length === 0 && text(el) === 'Custom',
-      );
-      expect(headings.length).toBe(1);
-      const lastBuiltIn = radios()[SYMBOL_CATALOG.length - 1];
-      expect(lastBuiltIn.compareDocumentPosition(headings[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(headings[0].compareDocumentPosition(customRadios()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(radios().map((radio) => radio.getAttribute('aria-label'))).toEqual(['Dragon']);
+      await openCategory(/back|categories/i);
+      expect(categoryNames()).toEqual([...builtInCategories, 'Custom']);
+      await openCategory('Custom');
+      expect(radios()).toEqual(customRadios());
     });
 
     it('keeps every button inside the palette a radio', async () => {
       await withIcons('Dragon', 'Tree');
-      expect(all('button', palette()).length).toBe(radios().length);
+      const group = palette().querySelector('[role="radiogroup"]');
+      expect(group).not.toBeNull();
+      expect(all('button', group!).length).toBe(radios().length);
     });
 
     it('makes the first imported icon the active choice, with no built-in checked', async () => {
       await withIcons('Dragon', 'Tree');
       expect(customRadios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
-      expect(radios().slice(0, SYMBOL_CATALOG.length).some((r) => r.getAttribute('aria-checked') === 'true')).toBe(false);
+      await openCategory(/back|categories/i);
+      await openCategory('Mountains');
+      expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['Mountain', 'Mountain range']);
+      expect(radios().some((r) => r.getAttribute('aria-checked') === 'true')).toBe(false);
     });
 
     it('checks only the clicked Custom radio and shows its name in the status text', async () => {
@@ -336,12 +352,16 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
 
     it('returns to a built-in kind when its radio is clicked, with no Custom radio checked', async () => {
       await withIcons('Dragon');
-      radios()[4].click();
+      await openCategory(/back|categories/i);
+      await openCategory('Fortifications');
+      radios()[0].click();
       await settle(fixture);
-      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true')).toEqual([radios()[4]]);
-      expect(customRadios()[0].getAttribute('aria-checked')).toBe('false');
+      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true')).toEqual([radios()[0]]);
       expect(choice.activeIconId()).toBeNull();
-      expect(store.activeSymbolKind()).toBe(SYMBOL_CATALOG[4].kind);
+      expect(store.activeSymbolKind()).toBe('castle');
+      await openCategory(/back|categories/i);
+      await openCategory('Custom');
+      expect(customRadios()[0].getAttribute('aria-checked')).toBe('false');
     });
 
     it('shows an icon name as plain text, never as markup', async () => {
@@ -353,13 +373,14 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       expect(root.querySelector('img[src="x"]')).toBeNull();
     });
 
-    it('disappears after New, leaving only the built-in radios', async () => {
+    it('S1 Custom disappears after New leaving the built-in category list', async () => {
       await withIcons('Dragon', 'Tree');
       expect(customRadios().length).toBe(2);
       Array.from(menuBar().querySelectorAll('button')).find((b) => text(b) === 'New')?.click();
       await completeNew(fixture, store.documentDirty());
       await settle(fixture);
-      expect(radios().length).toBe(SYMBOL_CATALOG.length);
+      expect(radios()).toEqual([]);
+      expect(categoryNames()).toEqual(builtInCategories);
       expect(text(properties())).not.toContain('Custom');
     });
   });

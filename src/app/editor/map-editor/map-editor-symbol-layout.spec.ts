@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SYMBOL_CATALOG } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
 import { SYMBOL_TOOLS, TOOLS } from '../tools';
 import { MapEditor } from './map-editor';
@@ -39,7 +38,15 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
   const tools = (): HTMLElement => one('[aria-label="Tools"]');
   const properties = (): HTMLElement => one('[aria-label="Properties"]');
   const pressed = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]');
-  const palettes = (): HTMLElement[] => all('[role="radiogroup"][aria-label="Symbol palette"]');
+  const palettes = (): HTMLElement[] => all('[role="group"][aria-label="Symbol palette"]');
+  async function openFortifications(): Promise<void> {
+    const category = all<HTMLButtonElement>('button', palettes()[0]).find(
+      (b) => (b.getAttribute('aria-label') ?? text(b)) === 'Fortifications',
+    );
+    expect(category).toBeDefined();
+    category!.click();
+    await settle(fixture);
+  }
 
   async function useTool(id: Parameters<EditorStore['selectTool']>[0]): Promise<void> {
     store.selectTool(id);
@@ -127,7 +134,10 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
 
     it('does not count the palette radios as aria-pressed buttons', async () => {
       await useTool('place-symbol');
-      expect(all('[role="radio"]').length).toBe(SYMBOL_CATALOG.length);
+      expect(palettes().length).toBe(1);
+      expect(all('[role="radio"]')).toEqual([]);
+      await openFortifications();
+      expect(all('[role="radio"]').map((radio) => radio.getAttribute('aria-label'))).toEqual(['Castle', 'Bastion', 'Tower']);
       expect(pressed().length).toBeGreaterThanOrEqual(TOOLS.length + SYMBOL_TOOLS.length);
       for (const radio of all('[role="radio"]')) {
         expect(radio.hasAttribute('aria-pressed')).toBe(false);
@@ -146,7 +156,9 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
 
     it('updates the status bar when a palette button and the scale box change', async () => {
       await useTool('place-symbol');
+      await openFortifications();
       const radio = all<HTMLButtonElement>('[role="radio"]').find((b) => b.getAttribute('aria-label') === 'Tower');
+      expect(radio).toBeDefined();
       radio?.click();
       await settle(fixture);
       const box = one<HTMLInputElement>('input[aria-label="Symbol scale value"]');

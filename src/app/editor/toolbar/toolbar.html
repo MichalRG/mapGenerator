@@ -149,42 +149,62 @@
         (change)="onSymbolScale($event)"
       />
     </div>
-    <div role="radiogroup" aria-label="Symbol palette" class="palette">
-      @for (item of palette; track item.kind) {
-        <button
-          type="button"
-          role="radio"
-          [attr.aria-label]="item.label"
-          [attr.aria-checked]="store.activeIconId() === null && store.activeSymbolKind() === item.kind"
-          [attr.title]="item.label"
-          (click)="store.selectSymbolKind(item.kind)"
+    <div role="group" aria-label="Symbol palette">
+      @if (openSymbolCategory() === null) {
+        <div class="symbol-categories">
+          @for (category of symbolCategories; track category.id) {
+            <button type="button" [attr.data-symbol-category]="category.id" (click)="openCategory(category.id)">{{ category.label }}</button>
+          }
+          @if (store.icons().length > 0) {
+            <button type="button" data-symbol-category="custom" (click)="openCategory('custom')">Custom</button>
+          }
+        </div>
+      } @else {
+        <button type="button" class="palette-back" (click)="backToCategories()">Back to categories</button>
+        <div
+          role="radiogroup"
+          [attr.aria-label]="openSymbolCategory() === 'custom' ? 'Custom' : symbolCategory()?.label"
+          class="palette"
+          (keydown)="onSymbolArrow($event)"
         >
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            @for (path of item.paths; track $index) {
-              <path
-                [attr.d]="path.d"
-                [attr.fill]="path.fill"
-                [attr.stroke]="path.stroke"
-                [attr.stroke-width]="path.width"
-              />
+          @for (item of symbolCategory()?.variants ?? []; track item.kind) {
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-label]="item.label"
+              [attr.aria-checked]="store.activeIconId() === null && store.activeSymbolKind() === item.kind"
+              [attr.title]="item.label"
+              [tabIndex]="symbolTabStop() === item.kind ? 0 : -1"
+              (click)="store.selectSymbolKind(item.kind)"
+            >
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                @for (path of item.paths; track $index) {
+                  <path
+                    [attr.d]="path.d"
+                    [attr.fill]="path.fill"
+                    [attr.stroke]="path.stroke"
+                    [attr.stroke-width]="path.width"
+                  />
+                }
+              </svg>
+            </button>
+          }
+          @if (openSymbolCategory() === 'custom') {
+            @for (icon of store.icons(); track icon.id) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-label]="icon.name"
+                [attr.aria-checked]="store.activeIconId() === icon.id"
+                [attr.title]="icon.name"
+                [tabIndex]="symbolTabStop() === icon.id ? 0 : -1"
+                (click)="store.selectIcon(icon.id)"
+              >
+                <img [src]="icon.data" alt="" aria-hidden="true" />
+              </button>
             }
-          </svg>
-        </button>
-      }
-      @if (store.icons().length > 0) {
-        <span class="palette-heading">Custom</span>
-        @for (icon of store.icons(); track icon.id) {
-          <button
-            type="button"
-            role="radio"
-            [attr.aria-label]="icon.name"
-            [attr.aria-checked]="store.activeIconId() === icon.id"
-            [attr.title]="icon.name"
-            (click)="store.selectIcon(icon.id)"
-          >
-            <img [src]="icon.data" alt="" aria-hidden="true" />
-          </button>
-        }
+          }
+        </div>
       }
     </div>
     <button type="button" class="import-icons" (click)="openIconPicker()">Import icons…</button>

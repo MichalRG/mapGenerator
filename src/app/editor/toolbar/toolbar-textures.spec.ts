@@ -167,7 +167,7 @@ describe('Toolbar Textures section (Toolbar mounted alone)', () => {
       store.selectTool('place-symbol');
       await settle(fixture);
       await open();
-      const palette = all('[role="radiogroup"][aria-label="Symbol palette"]');
+      const palette = all('[role="group"][aria-label="Symbol palette"]');
       expect(palette.length).toBe(1);
       for (const area of AREAS) {
         const group = groupOf(area);

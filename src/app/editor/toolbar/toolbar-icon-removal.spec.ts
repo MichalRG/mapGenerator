@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { MapAsset } from '../../map/assets';
-import { SYMBOL_CATALOG } from '../../map/symbols';
 import { EditorStore, type IconChoice, type IconRemoval } from '../editor-store';
 import { FileDownload } from '../file-download';
 import { IconDecoder } from '../icon-decoder';
@@ -75,12 +74,24 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
   };
   const menuBar = (): HTMLElement => all('nav.menu-bar')[0];
   const palette = (): HTMLElement => {
-    const found = all('[role="radiogroup"][aria-label="Symbol palette"]');
+    const found = all('[role="group"][aria-label="Symbol palette"]');
     expect(found.length, 'exactly one Symbol palette').toBe(1);
     return found[0];
   };
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette());
-  const customRadios = (): HTMLButtonElement[] => radios().slice(SYMBOL_CATALOG.length);
+  const customRadios = (): HTMLButtonElement[] => radios().filter((radio) => radio.querySelector('img') !== null);
+  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Fortifications', 'Landmarks', 'Sea'];
+  const categoryNames = (): string[] =>
+    all<HTMLButtonElement>('button', palette()).map((b) => b.getAttribute('aria-label') ?? text(b));
+  async function openCategory(label: string | RegExp): Promise<void> {
+    const button = all<HTMLButtonElement>('button', palette()).find((b) => {
+      const name = b.getAttribute('aria-label') ?? text(b);
+      return typeof label === 'string' ? name === label : label.test(name);
+    });
+    expect(button, String(label)).toBeDefined();
+    button!.click();
+    await settle(fixture);
+  }
   const panelButtons = (label: string): HTMLButtonElement[] =>
     all<HTMLButtonElement>('button', properties()).filter((b) => text(b) === label);
   const removeButton = (): HTMLButtonElement => {
@@ -102,6 +113,7 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
       names.map((name, i) => ({ name, data: pngData(i + 1) })),
     );
     await settle(fixture);
+    await openCategory('Custom');
   }
 
   /** The visible reason that aria-describedby of the button names, or null. */
@@ -122,7 +134,9 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
       const importButton = panelButtons('Import icons…')[0];
       expect(importButton).toBeDefined();
       expect(importButton.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(all('button', palette()).length).toBe(radios().length);
+      const group = palette().querySelector('[role="radiogroup"]');
+      expect(group).not.toBeNull();
+      expect(all('button', group!).length).toBe(radios().length);
       expect(text(button)).toBe('Remove icon');
     });
 
@@ -132,7 +146,8 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
       removal.removeIcon('icon-1');
       await settle(fixture);
       expect(panelButtons('Import icons…').length).toBe(1);
-      expect(radios().length).toBe(SYMBOL_CATALOG.length);
+      expect(radios()).toEqual([]);
+      expect(categoryNames()).toEqual(builtInCategories);
       expect(panelButtons('Remove icon').length).toBe(0);
     });
 
@@ -214,6 +229,8 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
       customRadios()[0].click();
       await settle(fixture);
       expect(removeButton().disabled).toBe(true);
+      await openCategory(/back|categories/i);
+      await openCategory('Mountains');
       radios()[0].click();
       await settle(fixture);
       expect(removeButton().disabled).toBe(true);
@@ -243,23 +260,34 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
       await settle(fixture);
       expect(customRadios().map((r) => r.getAttribute('aria-label'))).toEqual(['Dragon', 'Spare']);
       expect(choice.icons().map((a: MapAsset) => a.id)).toEqual(['icon-1', 'icon-3']);
-      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true')).toEqual([radios()[SYMBOL_CATALOG.findIndex((e) => e.kind === 'castle')]]);
+      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true')).toEqual([]);
+      expect(store.activeSymbolKind()).toBe('castle');
+      expect(choice.activeIconId()).toBeNull();
       expect(store.statusText()).toBe('Place symbol: Castle · Scale 1');
       expect(store.canUndo()).toBe(false);
       expect(removeButton().disabled).toBe(true);
+      await openCategory(/back|categories/i);
+      await openCategory('Fortifications');
+      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true').map(
+        (r) => r.getAttribute('aria-label'),
+      )).toEqual(['Castle']);
     });
 
     it('removes the Custom heading, the button and every Custom radio with the last icon', async () => {
       await withIcons('Dragon');
       removeButton().click();
       await settle(fixture);
-      expect(radios().length).toBe(SYMBOL_CATALOG.length);
-      expect(all('button', palette()).length).toBe(SYMBOL_CATALOG.length);
+      expect(radios()).toEqual([]);
+      expect(categoryNames()).toEqual(builtInCategories);
       expect(panelButtons('Remove icon').length).toBe(0);
       expect(text(properties())).not.toContain('Custom');
       expect(panelButtons('Import icons…').length).toBe(1);
       expect('assets' in store.project).toBe(false);
-      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true').length).toBe(1);
+      expect(choice.activeIconId()).toBeNull();
+      await openCategory('Mountains');
+      expect(radios().filter((r) => r.getAttribute('aria-checked') === 'true').map(
+        (r) => r.getAttribute('aria-label'),
+      )).toEqual(['Mountain']);
     });
 
     it('clears an earlier menu-bar message when the removal succeeds', async () => {

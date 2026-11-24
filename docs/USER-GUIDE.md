@@ -82,9 +82,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 ### Symbols
 
-- **Place symbol**: choose a kind in the **Symbol palette** and click the map. Built-in, original hand-drawn
-  style artwork: mountain, mountain range, conifer and deciduous trees, castle, bastion, tower, city, village,
-  camp, ruins, port, temple, cave, ship and bridge. **Symbol scale** goes from 0.25 to 4.
+- **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
+  the map. Categories appear in order: **Mountains** (mountain, mountain range), **Trees** (conifer,
+  deciduous), **Settlements** (city, village, camp, port), **Fortifications** (castle, bastion, tower),
+  **Landmarks** (ruins, temple, cave, bridge), **Sea** (ship). **Symbol scale** goes from 0.25 to 4.
+- **Browse and keyboard**: **Back to categories** returns to the list. Tab reaches categories and
+  previews; Enter or Space activates buttons. Arrow keys move and select previews, wrapping at either
+  end; Tab leaves the previews. Opening a category focuses Back without selecting artwork; Back restores
+  focus to that category. Browsing does not edit the map or change the placement choice or scale.
+  Re-entering Place symbol, New and successful Open return to categories; kind and scale are retained.
 - **Automatic depth**: built-in symbols and custom icons lower on the map cover higher ones, using
   their stored centres, regardless of scale or icon size. At equal height, the rightmost symbol is in
   front; only identical centres use placement order (later placements in front). Canvas, PNG, tile
@@ -93,8 +99,13 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   drag to move, Delete or Backspace to remove. Empty space clears selection.
 - **Erase symbol**: click to remove only that depth-front matching symbol. Undo restores its original
   saved position in the symbol array and its automatic depth.
-- **Your own icons**: **Import icons…** adds PNG or SVG files to the palette's **Custom** section; they are
-  saved inside the project file. **Remove icon** removes one.
+- **Your own icons**: **Custom** appears last only when this project has imported icons, in import
+  order. **Import icons…** is available in every category and on the category list. Accepted PNG or SVG
+  files are saved inside the project; a successful import opens Custom and selects the first added icon
+  if Place symbol is still active. Cancelling or rejecting every file leaves your view and choice unchanged.
+  **Remove icon** removes the active unused icon, unless the map or Undo/Redo still refers to it.
+  Removal restores the remembered built-in choice, leaving remaining Custom previews unselected; removing
+  the last icon returns to categories. New/Open clear the custom choice and show only the new project's icons.
 
 ### Rivers, roads and sea routes
 

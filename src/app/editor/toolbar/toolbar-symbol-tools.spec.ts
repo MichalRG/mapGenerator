@@ -55,8 +55,36 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
   const scaleBox = (): HTMLInputElement | null =>
     properties().querySelector<HTMLInputElement>('input[aria-label="Symbol scale value"]');
   const palette = (): HTMLElement | null =>
-    properties().querySelector<HTMLElement>('[role="radiogroup"][aria-label="Symbol palette"]');
+    properties().querySelector<HTMLElement>('[role="group"][aria-label="Symbol palette"]');
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
+  const categories = [
+    { label: 'Mountains', kinds: ['mountain', 'mountain-range'] },
+    { label: 'Trees', kinds: ['conifer', 'deciduous'] },
+    { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port'] },
+    { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower'] },
+    { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge'] },
+    { label: 'Sea', kinds: ['ship'] },
+  ];
+  async function openCategory(label: string): Promise<void> {
+    const group = palette();
+    expect(group, 'named category-first Symbol palette').not.toBeNull();
+    const button = all<HTMLButtonElement>('button', group!).find(
+      (b) => (b.getAttribute('aria-label') ?? text(b)) === label,
+    );
+    expect(button, label).toBeDefined();
+    button!.click();
+    await settle(fixture);
+  }
+  async function back(): Promise<void> {
+    const group = palette();
+    expect(group, 'named category-first Symbol palette').not.toBeNull();
+    const button = all<HTMLButtonElement>('button', group!).find(
+      (b) => /back|categories/i.test(b.getAttribute('aria-label') ?? text(b)),
+    );
+    expect(button, 'Back to categories').toBeDefined();
+    button!.click();
+    await settle(fixture);
+  }
 
   async function useTool(id: Parameters<EditorStore['selectTool']>[0]): Promise<void> {
     store.selectTool(id);
@@ -228,22 +256,30 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       await useTool('place-symbol');
     });
 
-    it('is a radiogroup with one type=button role=radio button per catalog entry, in catalog order', () => {
+    it('S1 replaces the flat palette with ordered category buttons and named variant radiogroups', async () => {
       const group = palette();
       expect(group).not.toBeNull();
-      const items = radios();
-      expect(items.length).toBe(SYMBOL_CATALOG.length);
-      expect(items.length).toBe(16);
-      items.forEach((b, i) => {
-        expect(b.tagName).toBe('BUTTON');
-        expect(b.getAttribute('type')).toBe('button');
-        expect(b.getAttribute('role')).toBe('radio');
-        expect(b.getAttribute('aria-label')).toBe(SYMBOL_CATALOG[i].label);
-      });
-      expect(all('button', group!).length).toBe(items.length);
+      expect(all<HTMLButtonElement>('button', group!).map((b) => b.getAttribute('aria-label') ?? text(b)))
+        .toEqual(categories.map((category) => category.label));
+      expect(radios()).toEqual([]);
+      for (const category of categories) {
+        await openCategory(category.label);
+        const radioGroup = all('[role="radiogroup"]', palette()!);
+        expect(radioGroup.length).toBe(1);
+        expect(radioGroup[0].getAttribute('aria-label') || radioGroup[0].getAttribute('aria-labelledby')).toBeTruthy();
+        const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
+        expect(radios().map((b) => b.getAttribute('aria-label'))).toEqual(entries.map((entry) => entry.label));
+        radios().forEach((b) => {
+          expect(b.tagName).toBe('BUTTON');
+          expect(b.getAttribute('type')).toBe('button');
+          expect(b.getAttribute('role')).toBe('radio');
+        });
+        await back();
+      }
     });
 
-    it('checks only the active kind and carries no aria-pressed', () => {
+    it('checks only the active kind and carries no aria-pressed', async () => {
+      await openCategory('Mountains');
       const items = radios();
       items.forEach((b, i) => {
         expect(b.getAttribute('aria-checked'), SYMBOL_CATALOG[i].kind).toBe(String(i === 0));
@@ -254,38 +290,52 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     it('checks the button of a kind chosen through the store', async () => {
       store.selectSymbolKind('port');
       await settle(fixture);
+      await openCategory('Settlements');
+      const entries = categories[2].kinds;
       radios().forEach((b, i) => {
-        expect(b.getAttribute('aria-checked'), SYMBOL_CATALOG[i].kind).toBe(String(SYMBOL_CATALOG[i].kind === 'port'));
+        expect(b.getAttribute('aria-checked'), entries[i]).toBe(String(entries[i] === 'port'));
       });
     });
 
-    it('holds an aria-hidden inline svg with viewBox 0 0 64 64 in every button', () => {
-      for (const b of radios()) {
-        const svgs = all<SVGSVGElement>('svg', b);
-        expect(svgs.length, b.getAttribute('aria-label') ?? '').toBe(1);
-        expect(svgs[0].getAttribute('viewBox')).toBe('0 0 64 64');
-        expect(svgs[0].getAttribute('aria-hidden')).toBe('true');
+    it('holds an aria-hidden inline svg with viewBox 0 0 64 64 in every button', async () => {
+      for (const category of categories) {
+        await openCategory(category.label);
+        expect(radios().length).toBe(category.kinds.length);
+        for (const b of radios()) {
+          const svgs = all<SVGSVGElement>('svg', b);
+          expect(svgs.length, b.getAttribute('aria-label') ?? '').toBe(1);
+          expect(svgs[0].getAttribute('viewBox')).toBe('0 0 64 64');
+          expect(svgs[0].getAttribute('aria-hidden')).toBe('true');
+        }
+        await back();
       }
     });
 
-    it('renders the thumbnail paths of symbolThumbnail for every entry', () => {
-      radios().forEach((b, i) => {
-        const expected = symbolThumbnail(SYMBOL_CATALOG[i]);
-        const paths = all<SVGPathElement>('svg path', b);
-        expect(paths.length, SYMBOL_CATALOG[i].kind).toBe(expected.length);
-        paths.forEach((p, j) => {
-          expect(p.getAttribute('d'), `${SYMBOL_CATALOG[i].kind} #${j} d`).toBe(expected[j].d);
-          expect(p.getAttribute('fill'), `${SYMBOL_CATALOG[i].kind} #${j} fill`).toBe(expected[j].fill);
-          expect(p.getAttribute('stroke'), `${SYMBOL_CATALOG[i].kind} #${j} stroke`).toBe(expected[j].stroke);
-          expect(p.getAttribute('stroke-width'), `${SYMBOL_CATALOG[i].kind} #${j} stroke-width`).toBe(
-            String(expected[j].width),
-          );
+    it('renders the thumbnail paths of symbolThumbnail for every entry', async () => {
+      for (const category of categories) {
+        await openCategory(category.label);
+        const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
+        expect(radios().length).toBe(entries.length);
+        radios().forEach((b, i) => {
+          const expected = symbolThumbnail(entries[i]);
+          const paths = all<SVGPathElement>('svg path', b);
+          expect(paths.length, entries[i].kind).toBe(expected.length);
+          paths.forEach((p, j) => {
+            expect(p.getAttribute('d'), `${entries[i].kind} #${j} d`).toBe(expected[j].d);
+            expect(p.getAttribute('fill'), `${entries[i].kind} #${j} fill`).toBe(expected[j].fill);
+            expect(p.getAttribute('stroke'), `${entries[i].kind} #${j} stroke`).toBe(expected[j].stroke);
+            expect(p.getAttribute('stroke-width'), `${entries[i].kind} #${j} stroke-width`).toBe(
+              String(expected[j].width),
+            );
+          });
         });
-      });
+        await back();
+      }
     });
 
     it('selects the kind when a palette button is clicked and shows its label in the status text', async () => {
-      const target = SYMBOL_CATALOG.findIndex((e) => e.kind === 'castle');
+      await openCategory('Fortifications');
+      const target = categories[3].kinds.indexOf('castle');
       radios()[target].click();
       await settle(fixture);
       expect(store.activeSymbolKind()).toBe('castle');
@@ -296,17 +346,23 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     });
 
     it('selects every catalog kind in turn by clicking', async () => {
-      for (let i = 0; i < SYMBOL_CATALOG.length; i++) {
-        radios()[i].click();
-        await settle(fixture);
-        expect(store.activeSymbolKind()).toBe(SYMBOL_CATALOG[i].kind);
-        expect(radios()[i].getAttribute('aria-checked')).toBe('true');
-        expect(store.statusText()).toBe(`Place symbol: ${SYMBOL_CATALOG[i].label} · Scale 1`);
+      for (const category of categories) {
+        await openCategory(category.label);
+        const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
+        for (let i = 0; i < entries.length; i++) {
+          radios()[i].click();
+          await settle(fixture);
+          expect(store.activeSymbolKind()).toBe(entries[i].kind);
+          expect(radios()[i].getAttribute('aria-checked')).toBe('true');
+          expect(store.statusText()).toBe(`Place symbol: ${entries[i].label} · Scale 1`);
+        }
+        await back();
       }
     });
 
     it('changes nothing in the history or the symbols when a button is clicked', async () => {
-      radios()[3].click();
+      await openCategory('Trees');
+      radios()[1].click();
       await settle(fixture);
       expect(store.canUndo()).toBe(false);
       expect(store.project.symbols).toEqual([]);
@@ -383,13 +439,16 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
 
     it('keeps the chosen scale and kind when Place symbol is selected again later', async () => {
       await changeBox('2.5');
-      radios()[2].click();
+      await openCategory('Trees');
+      radios()[0].click();
       await settle(fixture);
       await useTool('pan');
       await useTool('place-symbol');
       expect(scaleBox()!.value).toBe('2.5');
       expect(scaleRange()!.value).toBe('2.5');
-      expect(radios()[2].getAttribute('aria-checked')).toBe('true');
+      expect(radios()).toEqual([]);
+      await openCategory('Trees');
+      expect(radios()[0].getAttribute('aria-checked')).toBe('true');
     });
   });
 });

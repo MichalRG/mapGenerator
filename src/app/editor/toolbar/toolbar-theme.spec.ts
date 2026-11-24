@@ -160,6 +160,11 @@ describe('Toolbar Theme control', () => {
     it('leaves the Symbol palette thumbnails in their Coloured art in every theme', async () => {
       store.selectTool('place-symbol' as unknown as ToolId);
       await settle(fixture);
+      const category = Array.from(root.querySelectorAll<HTMLButtonElement>('aside.properties button'))
+        .find((button) => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === 'Mountains');
+      expect(category, 'Mountains category').toBeDefined();
+      category!.click();
+      await settle(fixture);
       const thumbnails = (): string[] =>
         Array.from(root.querySelectorAll('aside.properties svg path')).map(
           (p) => `${p.getAttribute('d')}|${p.getAttribute('fill')}|${p.getAttribute('stroke')}`,
