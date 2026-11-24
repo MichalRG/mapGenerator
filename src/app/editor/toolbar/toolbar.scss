@@ -93,6 +93,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+@media (max-width: 1360px) {
+  .menu-bar button {
+    padding-inline: 0.125rem;
+  }
+
+  .menu-theme,
+  .menu-decorations {
+    margin-left: 0.25rem;
+  }
+
+  .menu-decorations,
+  .menu-view {
+    gap: 0.125rem;
+  }
+
+  .zoom {
+    min-width: 3rem;
+  }
+}
+
 .tools {
   grid-area: tools;
   display: flex;

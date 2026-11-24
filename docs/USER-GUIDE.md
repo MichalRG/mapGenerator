@@ -8,7 +8,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 ## The editor at a glance
 
-- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose,
+- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast,
   Map details…, Places…, Detail map…, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
 - **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
   the four item layers can also be moved up and down.
@@ -62,7 +62,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   A stroke keeps the size and shape it started with and remains one Undo step.
   Saved projects and PNG/SVG exports contain the painted result, not the preference or cursor.
   Shapes do not change coastline rendering or the existing large-grid coastline limits (D3b).
-- Coastlines and biome borders are drawn smooth with an ink outline at every zoom, on screen and in exports.
+- By default, coastlines and biome borders are drawn smooth with an ink outline at every zoom, on screen and in exports.
 
 ### Symbols
 
@@ -118,6 +118,21 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   PNG textures for Land and for Sea and water.
 - **Border frame** adds a decorative double frame with a paper margin; **Compass rose** adds a compass in
   the bottom-right corner.
+- **Soft coast**, beside these map settings, adds a slightly ragged ink edge, a short fading inland
+  shadow and a lighter shallow-water glow in every theme. It styles all Land shores, including lakes
+  and painted Water, but not Sea–Water or biome boundaries. In Parchment and Monochrome it replaces
+  the usual inland shadow, while keeping ripples, grain and imported textures.
+  Hide Land to hide the outline and shadow; hide Water to hide the glow.
+  The canvas, PNG, joined tiles and SVG use the same effect, with no tile seam or re-randomization
+  when panning, zooming or reopening.
+  It is **off by default**, saved per map and inherited by detail maps. New and resized Generate
+  start off; same-size Generate and theme changes keep it. Open uses the file's value.
+  Toggling marks the map unsaved but does not add an Undo step or clear Redo.
+  Old files need no migration and look unchanged. Disabled saves omit the setting; enabled saves
+  may be rejected by an older editor. Open rejects non-boolean values without replacing your map.
+  Strictly above **262,144 coastal cells**, the existing D3b raster-only fallback suppresses Soft coast
+  and paper coastline effects in every output, but keeps the saved checkbox state. Maps at the cap
+  and larger grids with sparse shores remain eligible.
 - **Layers**: hide or show any layer (eye button), lock a layer against edits (padlock), and reorder Labels,
   Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
 

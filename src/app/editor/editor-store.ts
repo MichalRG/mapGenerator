@@ -91,7 +91,7 @@ import {
   terrainLocks,
 } from '../map/layer-locks';
 import { moveLayerInOrder, projectLayerOrder, setProjectLayerOrder, type ItemLayer } from '../map/layer-order';
-import { createMapProject, projectDescription, setProjectDescription, type CellRect, type MapProject } from '../map/map-project';
+import { createMapProject, projectDescription, setProjectDescription, projectSoftCoast, setProjectSoftCoast, type CellRect, type MapProject } from '../map/map-project';
 import { itemNotes, normalizeNoteName, normalizeNoteDescription, type PlaceNotes } from '../map/place-notes';
 import { MAX_PROJECT_NAME_LENGTH } from '../map/project-file';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
@@ -821,6 +821,20 @@ export class EditorStore
   readonly theme: Signal<MapTheme> = this.themeState.asReadonly();
   private readonly themeSubject = new Subject<MapTheme>();
   readonly themeChanged: Observable<MapTheme> = this.themeSubject.asObservable();
+
+  private readonly softCoastState = signal(projectSoftCoast(this.projectState()));
+  readonly softCoast: Signal<boolean> = this.softCoastState.asReadonly();
+  private readonly softCoastSubject = new Subject<boolean>();
+  readonly softCoastChanged: Observable<boolean> = this.softCoastSubject.asObservable();
+
+  setSoftCoast(input: unknown): boolean {
+    if (typeof input !== 'boolean' || input === this.softCoastState()) return false;
+    setProjectSoftCoast(this.project, input);
+    this.documentChanged();
+    this.softCoastState.set(input);
+    this.softCoastSubject.next(input);
+    return true;
+  }
 
   setTheme(input: unknown): boolean {
     if (!isMapTheme(input) || input === this.themeState()) return false;
@@ -2422,6 +2436,7 @@ export class EditorStore
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
+    this.softCoastState.set(projectSoftCoast(project));
     // The layer visibility follows the new project silently (L1); projectReplaced tells the canvas.
     this.hiddenLayersState.set(projectHiddenLayers(project));
     // The locks follow the new project silently too (L2).

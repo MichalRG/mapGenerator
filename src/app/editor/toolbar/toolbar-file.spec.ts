@@ -803,9 +803,9 @@ describe('Toolbar file actions inside the App (2D context forced to null)', () =
     for (const forbidden of ['Menu', 'Import', 'Theme', 'Assets', 'Help']) {
       expect(labels, forbidden).not.toContain(forbidden);
     }
-    // Only the two map-setting checkboxes of the menu bar are allowed (P1 THEME T3).
+    // Only the named map-setting checkboxes of the menu bar are allowed.
     for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
-      expect(['map-frame', 'map-compass'], `unexpected checkbox #${box.id}`).toContain(box.id);
+      expect(['map-frame', 'map-compass', 'map-soft-coast'], `unexpected checkbox #${box.id}`).toContain(box.id);
       expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
     }
     expect(all('[role="menu"], [role="menuitem"]')).toEqual([]);

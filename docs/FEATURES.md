@@ -40,7 +40,41 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5, M1, M2, M3, Z1)
+## Soft coast (P3 B2)
+
+The native **Soft coast** checkbox (`#map-soft-coast`) sits beside Theme, Border frame and Compass rose.
+It works with the keyboard in Coloured, Parchment and Monochrome. It is off by default; changing it
+redraws immediately and marks the document unsaved without adding an undo step or clearing redo.
+Theme changes keep its state. New and resized Generate reset it; same-size Generate preserves it.
+Open replaces its state, and detail maps inherit it, including their first worker-prebuilt view.
+
+When enabled, the existing Land/non-Land coastline gains small deterministic variations, a thin
+theme-ink outline, a short inland shadow and a lighter, fading shallow-water glow. This includes
+islands, lake holes and painted-Water shores, but not Sea–Water or biome boundaries. The outline,
+fills and texture clips follow the same edge; frame intersections stay open, with no frame outline.
+Parchment and Monochrome use this one inland shadow instead of the legacy paper shadow; their
+ripples, grain and imported textures remain. Hiding Land hides the outline and inland shadow;
+hiding Water hides the glow. Canvas, PNG, joined tiles and SVG share map-space geometry and drawing,
+so tiles have no effect seam and pan, zoom and reopening do not randomize the edge.
+
+Enabled saves contain `settings.softCoast: true`; disabled saves omit it. Open accepts missing or
+boolean values, normalizes false away, and rejects other values with
+`settings.softCoast must be a boolean` without replacing the active map. Ordinary saves remain v3
+and detail saves v4. Old files need no migration and keep their appearance; older editors may reject
+enabled saves because they do not recognize this setting.
+
+The existing D3b cap is unchanged: at or below **262,144 coastal cells**, even a large sparse-coast map
+is eligible; strictly above it, every output keeps the raster-only fallback with no Soft coast or
+paper coastline effects. The checkbox remains saved and the existing cap notice is unchanged.
+Stroke scheduling is unchanged: at most one coastline rebuild per frame on grids up to 262,144
+total cells; larger grids stream raster updates during strokes and rebuild the final coast after release.
+
+The S5c smooth-coastline and T2 inland-shadow descriptions below describe the default, with Soft coast
+off. Their edge and inland-shadow details are replaced by B2 only while this setting is enabled.
+Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-render.ts`,
+`biome-borders.ts`, `editor-store.ts`, `toolbar/` and `map-canvas/map-canvas.ts`.
+
+## Activated features (S1, S2a, S2b, S3, S4a, S4b, S5b, S5c, S5d, T1, T2, T3, C1, C2, A1, A2, L1, L2, L3, X1, X2, X3, D3a, D3b, D4, D5, M1, M2, M3, Z1, B2)
 
 | Feature | Activated by | Implemented in |
 | --- | --- | --- |
