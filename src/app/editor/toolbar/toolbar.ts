@@ -482,6 +482,12 @@ export class Toolbar implements TextureMessageSink {
     input.value = String(this.store.brushRadius());
   }
 
+  onPaintMode(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setPaintMode(select.value);
+    select.value = this.store.paintMode();
+  }
+
   onPathKind(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.store.selectPathKind(select.value);

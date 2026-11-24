@@ -53,6 +53,22 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   painting water removes land and its biome.
 - Biome brushes (only on land): **Grass/Plains**, **Sand/Desert**, **Rocks**, **Forest**, **Snow**,
   **Swamp** and **Hills**.
+- Select a Terrain or Biome material, then choose **Bucket fill** in the **Paint mode** selector
+  in Properties. Click once to fill a matching region; dragging does not fill more regions.
+  Terrain fill matches the clicked cell's original terrain (Sea and Water are distinct), ignoring
+  biome differences. New Land gets Grass/Plains; Water and Sea clear the biome. Selecting Land on
+  existing Land leaves its biome unchanged.
+- Biome fill matches the clicked Land cell's original biome, including None, and cannot cross water
+  or another biome. Both fills connect only horizontally and vertically, never diagonally.
+  For example, outline an enclosed Sea region with Land, then Bucket-fill the inside with Land.
+- A fill is **one Undo step**. Locks on either the source or destination terrain area block it:
+  Sea and Water use the Water lock, and biome edits use the Land lock. Hidden layers are not locked.
+  A matching target or blocked click changes nothing and preserves Undo and Redo.
+- Choose **Brush** to resume click-and-drag painting. Bucket fill disables size and shape and hides
+  the brush preview, but retains their values. Paint mode is shared across paint materials and
+  survives New, Open and Generate for this editor session; it is not saved in project files.
+  Filled rasters appear in canvas and exports through the same existing coastline and biome-border
+  rendering, including Soft coast and the large-grid coastline limits.
 - **Brush size** (4–256 map units) is in the Properties panel.
 - **Brush shape** beside size offers **Hard circle** (default), **Soft** and **Rough**.
   Soft feathers coverage with fewer whole cells toward the rim, not translucent paint.

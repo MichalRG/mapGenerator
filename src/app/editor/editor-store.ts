@@ -3,10 +3,12 @@ import type { DesktopDocumentState } from './desktop-bridge';
 import { isMapDimension, type MapSize } from '../map/map-size';
 import { Observable, Subject } from 'rxjs';
 import { DEFAULT_BRUSH_RADIUS, normalizeBrushRadius, rasterizeSegment, type Brush, type BrushShape } from '../map/brush';
+import { prepareBucketFill } from '../map/bucket-fill';
 import {
   ZOOM_STEP,
   fitView,
   formatMapCoordinates,
+  mapToCellIndex,
   zoomAt,
   type Point,
   type ViewTransform,
@@ -46,7 +48,7 @@ import {
   type ExportTileSize,
   type TiledExportScale,
 } from '../map/export-tile-choices';
-import { StrokeRecorder } from '../map/history';
+import { applyPatch, StrokeRecorder } from '../map/history';
 import { hitTestLabel } from '../map/label-geometry';
 import {
   DEFAULT_LABEL_COLOR,
@@ -154,6 +156,8 @@ import { checkGenerationResult, type CheckedGenerationResult } from './generatio
 import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
 import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, toolLockLayers, type ToolDef, type ToolId } from './tools';
+
+export type PaintMode = 'brush' | 'bucket';
 
 /** A Select symbol drag: the symbol index, the press point and the symbol centre at the press. */
 interface SymbolDrag {
@@ -1150,6 +1154,8 @@ export class EditorStore
 
   private readonly brushRadiusState = signal(DEFAULT_BRUSH_RADIUS);
   readonly brushRadius = this.brushRadiusState.asReadonly();
+  private readonly paintModeState = signal<PaintMode>('brush');
+  readonly paintMode: Signal<PaintMode> = this.paintModeState.asReadonly();
   private readonly brushShapeState = signal<BrushShape>('hard');
   readonly brushShape: Signal<BrushShape> = this.brushShapeState.asReadonly();
   readonly effectiveBrushFootprint: Signal<Readonly<{ radius: number; shape: BrushShape }>> = computed(
@@ -1217,6 +1223,7 @@ export class EditorStore
       const label = labelFontEntry(this.labelFont())?.label ?? this.labelFont();
       return `${tool.label}: ${label} · Size ${String(this.labelSize())}`;
     }
+    if (this.paintMode() === 'bucket') return `Bucket fill: ${tool.label}`;
     const kind = tool.group === 'terrain' ? 'Terrain brush' : 'Biome brush';
     return `${kind}: ${tool.label} · Size ${size}`;
   });
@@ -1973,6 +1980,33 @@ export class EditorStore
 
   setBrushShape(input: unknown): void {
     if (input === 'hard' || input === 'soft' || input === 'rough') this.brushShapeState.set(input);
+  }
+
+  setPaintMode(input: unknown): void {
+    if (input === 'brush' || input === 'bucket') this.paintModeState.set(input);
+  }
+
+  fillAt(point: Point): void {
+    const brush = this.activeTool().brush;
+    if (this.paintMode() !== 'bucket' || !brush || this.modalDialogOpen() ||
+        this.recorder || !isFinitePoint(point)) return;
+    let patch;
+    try {
+      patch = prepareBucketFill(
+        this.project,
+        mapToCellIndex(this.project, point.x, point.y),
+        brush,
+        terrainLocks(this.lockedLayersState()),
+      );
+      if (!patch) return;
+      this.pushHistory({ type: 'stroke', patch }, true);
+    } catch {
+      this.reportCanvasProblem('Could not complete Bucket fill. The map has not been changed.');
+      return;
+    }
+    applyPatch(this.project, patch, 'redo');
+    this.syncHistory();
+    this.emit(patch.bounds);
   }
 
   setViewportSize(width: number, height: number): void {

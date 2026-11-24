@@ -111,6 +111,7 @@ export class MapCanvas {
   readonly brushPreview = computed(() => {
     const pointer = this.previewPointer();
     if (!pointer || !this.ready() || !this.store.activeTool().brush ||
+        this.store.paintMode() === 'bucket' ||
         this.store.modalDialogOpen() || this.previewPanning()) return null;
     const footprint = this.store.effectiveBrushFootprint();
     return { ...pointer, shape: footprint.shape, diameter: 2 * footprint.radius * this.store.view().scale };
@@ -1115,6 +1116,7 @@ export class MapCanvas {
     this.hoverName.set(null);
     // Defence in depth: nothing is painted or placed while the Generate or Export dialog is open.
     if (this.store.modalDialogOpen()) return;
+    if (e.isPrimary === false) return;
     if (e.button === 1) e.preventDefault();
     if (this.isOtherPointer(e)) return;
     const p = this.localPoint(e);
@@ -1173,6 +1175,10 @@ export class MapCanvas {
       case 'erase-label':
         this.store.eraseLabelAt(mapPoint);
         return;
+    }
+    if (this.store.paintMode() === 'bucket') {
+      this.store.fillAt(mapPoint);
+      return;
     }
     this.stroking = true;
     this.store.beginStroke(mapPoint);

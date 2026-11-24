@@ -21,7 +21,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   Erase symbol), the **Paths** group (Draw path, Select path, Erase path), **Regions** (Draw region, Select region) and the **Labels** group
   (Add label, Select label, Erase label).
 - **Map canvas** in the dark centre, between the Tools strip and the Properties panel.
-- **Properties panel** (right column): **Brush size** and **Brush shape** while a terrain or biome brush is active;
+- **Properties panel** (right column): **Paint mode**, **Brush size** and **Brush shape** while a terrain or biome brush is active;
   **Symbol scale** (slider and number box), the **Symbol palette** (with its **Custom** section of imported
   icons), **Import icons…** and, while the map has imported icons, **Remove icon** while Place symbol is active;
   **Path kind** and **Path width** while any path tool is active; the **label controls** (Label text,
@@ -39,6 +39,34 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   tiled export. X3 adds **SVG** as a third **Format**.
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
+
+## Bucket fill (P3 F1)
+
+Select a Terrain or Biome material and use the labelled native **Paint mode** selector in Properties:
+**Brush** (the fresh-editor default) or **Bucket fill**. The Tools strip and selected material do not
+change. Bucket status names the material; size and shape stay visible but disabled with their values
+retained, and the footprint preview is hidden. Brush restores ordinary click-and-drag painting.
+Mode is session-only, survives tool switches, New, Open and Generate, and changes no document state,
+history or file fields.
+
+A primary map press fills exactly one four-connected region of raw cells, including partial edge
+cells under pan and zoom. Terrain fill matches the seed's original terrain, ignoring biome variation;
+Sea and Water are distinct. New Land gets Grass/Plains, Water and Sea clear the biome, and selecting
+Land on existing Land preserves its biome. Biome fill matches connected Land with the seed's original
+biome, including None, without crossing other biomes or water. Diagonal and row-wrap contacts never
+connect. An enclosed Sea region can therefore be turned into Land without changing the exterior.
+
+Both current and resulting terrain areas must be unlocked: Sea and Water belong to Water; biome
+edits belong to Land. Visibility is not a lock. Matching, locked, invalid or non-Land biome clicks
+publish nothing and preserve revision, dirty state, Undo and Redo. Successful fill publishes one final
+raster rectangle and creates one reversible history entry. Preparation failures use the editor error
+banner without committing partial bytes. Space and middle-button panning remain available.
+
+`src/app/map/bucket-fill.ts` prepares an iterative, read-only typed-array patch.
+`editor-store.ts` commits it synchronously through the existing history; `toolbar/toolbar.html` and
+`map-canvas/map-canvas.ts` provide mode controls and press routing. Canvas and exports consume the
+same committed raster. Existing Soft coast, biome-border, once-per-frame coastline scheduling and
+the separate coastal-cell raster-only fallback remain unchanged. No file migration is needed.
 
 ## Soft coast (P3 B2)
 
