@@ -149,6 +149,21 @@
         (change)="onSymbolScale($event)"
       />
     </div>
+    <div class="scale">
+      <label>
+        <input type="checkbox" [checked]="store.randomiseSymbols()" (change)="onRandomiseSymbols($event)" />
+        Randomise
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          [checked]="store.varySymbolVariant()"
+          [disabled]="!store.randomiseSymbols() || store.activeIconId() !== null"
+          (change)="onVarySymbolVariant($event)"
+        />
+        Vary variant
+      </label>
+    </div>
     <div role="group" aria-label="Symbol palette">
       @if (openSymbolCategory() === null) {
         <div class="symbol-categories">
@@ -178,6 +193,7 @@
               (click)="store.selectSymbolKind(item.kind)"
             >
               <svg viewBox="0 0 64 64" aria-hidden="true">
+                <title>{{ item.label }}</title>
                 @for (path of item.paths; track $index) {
                   <path
                     [attr.d]="path.d"

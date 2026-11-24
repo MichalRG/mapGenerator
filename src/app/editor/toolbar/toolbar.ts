@@ -605,4 +605,14 @@ export class Toolbar implements TextureMessageSink {
     // As for Brush size: a rejected or unchanged value would otherwise stay in the DOM.
     input.value = String(this.store.symbolScale());
   }
+
+  onRandomiseSymbols(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setRandomiseSymbols(input.checked);
+  }
+
+  onVarySymbolVariant(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setVarySymbolVariant(input.checked);
+  }
 }

@@ -1,4 +1,7 @@
-import { Injectable, computed, signal, type Signal } from '@angular/core';
+import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
+import { createPrng } from '../map/prng';
+import { randomisePlacedSymbol } from '../map/symbol-placement';
+import { randomSeed } from './seed-source';
 import type { DesktopDocumentState } from './desktop-bridge';
 import { isMapDimension, type MapSize } from '../map/map-size';
 import { Observable, Subject } from 'rxjs';
@@ -646,7 +649,12 @@ interface RegionDrag {
   before: PlacedRegion;
 }
 
-/** Editor state for one map. No constructor dependencies, so specs can use `new EditorStore()`. */
+export const SYMBOL_PLACEMENT_SEED_SOURCE = new InjectionToken<() => number>(
+  'Symbol placement seed source',
+  { providedIn: 'root', factory: () => randomSeed },
+);
+
+/** Editor state for one map. Also supports direct construction without an injector. */
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
@@ -655,6 +663,17 @@ export class EditorStore
     CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState,
     DesktopDocumentState
 {
+  private readonly placementPrng = createPrng(this.placementSeed());
+
+  private placementSeed(): number {
+    try {
+      assertInInjectionContext(EditorStore);
+    } catch {
+      // Direct construction intentionally uses the default seed provider.
+      return randomSeed();
+    }
+    return inject(SYMBOL_PLACEMENT_SEED_SOURCE)();
+  }
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
   private readonly documentRevisionState = signal(0);
@@ -1031,6 +1050,10 @@ export class EditorStore
   readonly texturesChanged: Observable<TextureArea> = this.texturesSubject.asObservable();
   private readonly symbolScaleState = signal(DEFAULT_SYMBOL_SCALE);
   readonly symbolScale = this.symbolScaleState.asReadonly();
+  private readonly randomiseSymbolsState = signal(false);
+  readonly randomiseSymbols = this.randomiseSymbolsState.asReadonly();
+  private readonly varySymbolVariantState = signal(true);
+  readonly varySymbolVariant = this.varySymbolVariantState.asReadonly();
   /** Index into project.symbols of the selected symbol, or -1 for none. */
   private readonly selectedSymbolIndexState = signal(-1);
   readonly selectedSymbolIndex = this.selectedSymbolIndexState.asReadonly();
@@ -1885,6 +1908,14 @@ export class EditorStore
     this.symbolScaleState.set(normalizeSymbolScale(input, this.symbolScale()));
   }
 
+  setRandomiseSymbols(enabled: boolean): void {
+    this.randomiseSymbolsState.set(enabled);
+  }
+
+  setVarySymbolVariant(enabled: boolean): void {
+    this.varySymbolVariantState.set(enabled);
+  }
+
   /** Place symbol: appends one symbol of the active kind and scale at a point inside the map. */
   placeSymbol(p: Point): void {
     // isInsideMap also rejects non-finite coordinates; only a missing point needs a separate guard.
@@ -1892,10 +1923,13 @@ export class EditorStore
     const symbols = this.project.symbols;
     if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
     const iconId = this.activeIconId();
-    const symbol: PlacedSymbol =
+    const base: PlacedSymbol =
       iconId !== null && findProjectAsset(this.project, iconId)
         ? { kind: CUSTOM_SYMBOL_KIND, asset: iconId, x: p.x, y: p.y, scale: this.symbolScale() }
         : { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
+    const symbol = this.randomiseSymbols()
+      ? randomisePlacedSymbol(base, this.varySymbolVariant(), this.placementPrng.next)
+      : base;
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();

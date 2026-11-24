@@ -87,6 +87,18 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town), **Fortifications** (castle, bastion, tower),
   **Landmarks** (ruins, temple, cave, bridge), **Sea** (ship). **Symbol scale** goes from 0.25 to 4.
+- **Randomise**: off by default. Turn it on to vary each click's size by up to 15% around
+  **Symbol scale** (limited to 0.25–4), rotation by up to 8 degrees, and horizontal mirroring.
+  **Vary variant** starts checked and also picks artwork from the selected symbol's category.
+  Uncheck it to keep the chosen kind. Browsing another category does not change this pool.
+  Custom icons keep their asset and colours, varying only size, rotation and mirror. Vary variant
+  is disabled for custom icons or while Randomise is off, without forgetting its checked state.
+  Tab reaches both checkboxes and Space toggles them. One press places one symbol, even if dragged;
+  the chosen preview and Symbol scale stay unchanged.
+- **Placement preferences**: both choices survive tool switches, New, Generate and Open in the
+  same editor, but are not saved to files and do not mark the map changed. Each placed result is
+  stored: Undo/Redo, moving, copying to a detail map and exports do not reroll it. There are no
+  manual rotation or mirroring controls for existing symbols.
 - **Browse and keyboard**: **Back to categories** returns to the list. Tab reaches categories and
   previews; Enter or Space activates buttons. Arrow keys move and select previews, wrapping at either
   end; Tab leaves the previews. Opening a category focuses Back without selecting artwork; Back restores
@@ -97,13 +109,21 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   front; only identical centres use placement order (later placements in front). Canvas, PNG, tile
   and SVG exports use this same order. Saved project files keep the original placement order.
 - **Select symbol**: click to select the depth-front symbol whose design box contains the pointer,
-  drag to move, Delete or Backspace to remove. Empty space clears selection.
+  including its edges. The square box and screen-only selection outline rotate with the symbol,
+  rather than using a larger axis-aligned box. Drag to move, Delete or Backspace to remove.
+  Empty space clears selection.
 - **Erase symbol**: click to remove only that depth-front matching symbol. Undo restores its original
   saved position in the symbol array and its automatic depth.
 - **S2 file compatibility**: pre-S2 editors reject files containing Mountain trio, Snowy peak, Hill,
   Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
   is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
   Files without S2 kinds acquire no new fields and have no new compatibility restriction.
+- **R1 file compatibility**: this editor opens old v1–v4 files unchanged. Optional rotation and
+  mirror values are stored with each symbol and displayed alike on canvas and in PNG, tiles and SVG.
+  Open accepts finite rotation angles from -180 to 180 degrees and boolean mirror values;
+  invalid values leave the active map untouched. Ordinary files still save as v3 and detail files
+  as v4. Pre-R1 editors reject records containing either new key (even 0 or false).
+  Randomise-off placements add neither field; preferences and placement seed are never saved.
 - **Your own icons**: **Custom** appears last only when this project has imported icons, in import
   order. **Import icons…** is available in every category and on the category list. Accepted PNG or SVG
   files are saved inside the project; a successful import opens Custom and selects the first added icon

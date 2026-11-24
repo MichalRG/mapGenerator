@@ -526,7 +526,30 @@ without textures is saved byte for byte as before A2.
 S3a added the symbol model, the catalog, its artwork, drawing and the file format; S3b activated
 them in the UI: the Symbols group in the Tools strip, the Symbol palette and Symbol scale in the
 Properties panel, the symbol layer on the map canvas, the Delete/Backspace key and symbol undo/redo
-in the shared history. Symbols have no rotation or flip, and placed symbols are not rescaled.
+in the shared history. R1 adds opt-in randomised placement; there are no manual controls to rotate,
+flip or rescale placed symbols.
+
+Place symbol Properties has keyboard-operable **Randomise** (default off) and **Vary variant**
+(default on) checkboxes. Vary variant is disabled unless Randomise is on and a built-in is selected;
+disabling it preserves its checked state. Each randomised click varies scale by up to 15%, clamped
+to 0.25–4 without UI-step snapping, rotates up to 8 degrees clockwise or anticlockwise, and may mirror
+horizontally before rotation about the unchanged centre. Vary variant samples the selected kind's
+category, not the browsed category; turning it off keeps that kind. Custom icons keep their asset,
+aspect fit and colours and vary only scale, rotation and mirror. A press places once, not on drag.
+
+Both preferences and the seeded placement sequence belong to the editor instance. Tool switches,
+New, Generate, Open and history do not reset them. Preference changes do not edit the document or
+add history. Only valid randomised placements advance the sequence. Each result is one undo step;
+Redo, copies, detail maps and exports retain the sampled result without rerolling. Selection uses
+the rotated, edge-inclusive square design box; its matching outline is screen-only. Automatic
+depth still uses the stored centre, independent of orientation or size.
+
+Optional symbol fields `rotation` (finite degrees in [-180, 180]) and `mirror` (boolean) round-trip
+through Save/Open in supported v1–v4 files, including explicit 0 and false. Absent fields stay absent
+and mean identity. Generated identity fields are omitted, and Randomise-off records keep their
+old shape. Canvas, PNG, tiles and SVG share these transforms. Preferences and seed are never saved.
+Ordinary files remain v3 and detail files v4; R1 opens old files without migration, but **pre-R1
+editors reject records containing either transform key**, even with an identity value.
 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill), **Trees** (conifer, deciduous,
@@ -538,8 +561,8 @@ Category and Back buttons support Tab, Enter and Space. Opening focuses Back wit
 variant; returning focuses the originating category. Preview radios have one tab stop (the checked
 preview, or the first when none is checked); all four arrow keys select and focus the next or previous
 preview with wrapping. Tab leaves the radios. Focus has a white outline distinct from blue selection.
-Navigation is session-only: no category or palette-selection data is saved. Placement, artwork,
-scale, automatic depth, canvas/PNG/SVG rendering and existing file kinds are unchanged.
+Navigation is session-only: no category or palette-selection data is saved. Browsing does not
+change placement choices, scale or the random variant pool.
 
 Symbol catalog (`SYMBOL_CATALOG` in `src/app/map/symbols.ts`; kind and label, in catalogue order,
 not category palette order):

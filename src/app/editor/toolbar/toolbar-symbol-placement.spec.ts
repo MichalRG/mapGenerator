@@ -1,0 +1,145 @@
+import { type InjectionToken } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { createMapProject } from '../../map/map-project';
+import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
+import * as storeModule from '../editor-store';
+import { EditorStore } from '../editor-store';
+import { Toolbar } from './toolbar';
+
+describe('R1 placement properties controls', () => {
+  let fixture: ComponentFixture<Toolbar>;
+  let store: EditorStore;
+  let root: HTMLElement;
+
+  beforeEach(async () => {
+    const token: unknown = Reflect.get(storeModule, 'SYMBOL_PLACEMENT_SEED_SOURCE');
+    await TestBed.configureTestingModule({
+      imports: [Toolbar],
+      providers: [
+        EditorStore,
+        ...(token
+          ? [{ provide: token as InjectionToken<() => number>, useValue: () => 918273 }]
+          : []),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(Toolbar);
+    root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    store = TestBed.inject(EditorStore);
+    store.loadProject(createMapProject({ width: 128, height: 128 }));
+    store.selectTool('place-symbol');
+    await settle();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    root.remove();
+    TestBed.resetTestingModule();
+  });
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function checkbox(name: string): HTMLInputElement {
+    const panel = root.querySelector('[aria-label="Properties"]');
+    expect(panel, 'Place symbol Properties exists').not.toBeNull();
+    const input = Array.from(
+      panel!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    ).find(
+      (candidate) =>
+        (candidate.getAttribute('aria-label') ??
+          Array.from(candidate.labels ?? [])
+            .map((label) => label.textContent?.trim())
+            .join(' ')) === name,
+    );
+    expect(input, `R1 Properties exposes the labelled ${name} checkbox`).toBeDefined();
+    return input!;
+  }
+
+  async function toggle(name: string): Promise<void> {
+    checkbox(name).click();
+    await settle();
+  }
+
+  async function click(name: string): Promise<void> {
+    const button = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('[aria-label="Properties"] button'),
+    ).find((item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === name);
+    expect(button, `palette button ${name}`).toBeDefined();
+    button!.click();
+    await settle();
+  }
+
+  it('R1 labelled native checkboxes expose defaults and preserve state while disabled', async () => {
+    expect(checkbox('Randomise').checked).toBe(false);
+    expect(checkbox('Randomise').disabled).toBe(false);
+    expect(checkbox('Vary variant').checked).toBe(true);
+    expect(checkbox('Vary variant').disabled).toBe(true);
+    checkbox('Randomise').focus();
+    expect(document.activeElement).toBe(checkbox('Randomise'));
+    expect(checkbox('Randomise').tabIndex).toBeGreaterThanOrEqual(0);
+    await toggle('Randomise');
+    expect(checkbox('Vary variant').disabled).toBe(false);
+    checkbox('Vary variant').focus();
+    expect(document.activeElement).toBe(checkbox('Vary variant'));
+    await toggle('Vary variant');
+    expect(checkbox('Vary variant').checked).toBe(false);
+    await toggle('Randomise');
+    expect(checkbox('Vary variant').disabled).toBe(true);
+    await toggle('Randomise');
+    expect(checkbox('Vary variant').checked).toBe(false);
+    await toggle('Vary variant');
+    store.addIcons(store.project, [
+      {
+        name: 'Arrow',
+        data:
+          'data:image/svg+xml;base64,' +
+          btoa(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="4"><path d="M0 0L8 4L0 4Z"/></svg>',
+          ),
+      },
+    ]);
+    const icon = store.activeIconId();
+    expect(icon).not.toBeNull();
+    await settle();
+    expect(checkbox('Vary variant').disabled).toBe(true);
+    expect(checkbox('Vary variant').checked).toBe(true);
+    store.selectSymbolKind('conifer');
+    await settle();
+    expect(checkbox('Vary variant').disabled).toBe(false);
+    expect(checkbox('Vary variant').checked).toBe(true);
+    expect(checkbox('Randomise').checked).toBe(true);
+    await toggle('Vary variant');
+    store.selectIcon(icon!);
+    await settle();
+    expect(checkbox('Vary variant').disabled).toBe(true);
+    expect(checkbox('Vary variant').checked).toBe(false);
+    store.selectSymbolKind('conifer');
+    await settle();
+    expect(checkbox('Vary variant').disabled).toBe(false);
+    expect(checkbox('Vary variant').checked).toBe(false);
+  });
+
+  it('R1 browsing another palette category never changes the random variant pool or chosen preview', async () => {
+    store.selectSymbolKind('conifer');
+    store.setSymbolScale(1.35);
+    await toggle('Randomise');
+    await click('Mountains');
+    expect(root.querySelector('[aria-label="Properties"]')?.textContent).toContain('Mountain');
+    const selected = store.activeSymbolKind(),
+      scale = store.symbolScale();
+    for (let i = 0; i < 160; i++) store.placeSymbol({ x: 64, y: 64 });
+    const treeKinds = SYMBOL_CATEGORIES.find((category) => category.id === 'trees')!.kinds;
+    expect([...new Set(store.project.symbols.map((symbol) => symbol.kind))].sort()).toEqual(
+      [...treeKinds].sort(),
+    );
+    expect(store.activeSymbolKind()).toBe(selected);
+    expect(store.symbolScale()).toBe(scale);
+    await toggle('Vary variant');
+    store.placeSymbol({ x: 64, y: 64 });
+    expect(store.project.symbols.at(-1)?.kind).toBe('conifer');
+  });
+});
