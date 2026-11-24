@@ -224,3 +224,55 @@ button:disabled {
 .textures summary {
   cursor: pointer;
 }
+
+.brush-shapes {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: 0;
+  display: flex;
+  gap: 0.4rem;
+
+  legend {
+    margin-bottom: 0.25rem;
+  }
+
+  input {
+    appearance: none;
+    width: 2.8rem;
+    height: 2.8rem;
+    margin: 0;
+    border: 2px solid #777;
+    border-radius: 4px;
+    cursor: pointer;
+    background: radial-gradient(circle, #ddd 0 55%, transparent 57%);
+  }
+
+  .shape-soft {
+    background: radial-gradient(circle, #ddd 15%, #ddd8 40%, transparent 70%);
+  }
+
+  .shape-rough {
+    background: transparent;
+
+    &::before {
+      content: '';
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #ddd;
+      clip-path: polygon(8% 30%, 25% 24%, 26% 7%, 45% 17%, 61% 4%, 68% 24%, 91% 19%, 83% 42%, 98% 56%, 78% 66%, 82% 90%, 59% 80%, 43% 98%, 34% 78%, 10% 85%, 18% 62%, 2% 48%);
+    }
+  }
+
+  input:checked {
+    outline: 2px solid #72baff;
+    outline-offset: 2px;
+    border-color: #72baff;
+  }
+
+  input:focus-visible {
+    box-shadow: inset 0 0 0 3px #111;
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+  }
+}

@@ -91,6 +91,11 @@ export class Toolbar implements TextureMessageSink {
     const group = this.store.activeTool().group;
     return group === 'terrain' || group === 'biome';
   });
+  readonly brushShapes = [
+    { value: 'hard', label: 'Hard circle' },
+    { value: 'soft', label: 'Soft' },
+    { value: 'rough', label: 'Rough' },
+  ] as const;
   /** The label controls show for all three label tools, and only for them. */
   readonly labelToolActive = computed(() => this.store.activeTool().group === 'label');
   /** Symbol scale and the palette show only for Place symbol. */

@@ -1,4 +1,16 @@
 <div #container class="stage"></div>
+@if (brushPreview(); as preview) {
+  <div
+    aria-hidden="true"
+    class="brush-preview"
+    [class.soft]="preview.shape === 'soft'"
+    [class.rough]="preview.shape === 'rough'"
+    [style.left.px]="preview.x"
+    [style.top.px]="preview.y"
+    [style.width.px]="preview.diameter"
+    [style.height.px]="preview.diameter"
+  ></div>
+}
 @if (hoverName(); as hover) {
   <div #tooltip role="tooltip" class="hover-name" [style.left.px]="hover.x" [style.top.px]="hover.y">{{ hover.name }}</div>
 }

@@ -79,6 +79,21 @@
         (change)="onBrushSize($event)"
       />
     </div>
+    <fieldset class="brush-shapes">
+      <legend>Brush shape</legend>
+      @for (shape of brushShapes; track shape.value) {
+        <input
+          type="radio"
+          name="brush-shape"
+          [class]="'shape-' + shape.value"
+          [value]="shape.value"
+          [attr.aria-label]="shape.label"
+          [attr.title]="shape.label"
+          [checked]="store.brushShape() === shape.value"
+          (change)="store.setBrushShape(shape.value)"
+        />
+      }
+    </fieldset>
   }
   @if (pathToolActive()) {
     <div class="field">

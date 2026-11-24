@@ -54,6 +54,14 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - Biome brushes (only on land): **Grass/Plains**, **Sand/Desert**, **Rocks**, **Forest**, **Snow**,
   **Swamp** and **Hills**.
 - **Brush size** (4–256 map units) is in the Properties panel.
+- **Brush shape** beside size offers **Hard circle** (default), **Soft** and **Rough**.
+  Soft feathers coverage with fewer whole cells toward the rim, not translucent paint.
+  Rough makes a spatially irregular edge. Both keep a solid center and stay within the selected radius.
+  The pointer preview shows the size and edge style, including under zoom and pan.
+  Shape is shared by terrain and biome brushes for this editor session and survives New, Open and Generate.
+  A stroke keeps the size and shape it started with and remains one Undo step.
+  Saved projects and PNG/SVG exports contain the painted result, not the preference or cursor.
+  Shapes do not change coastline rendering or the existing large-grid coastline limits (D3b).
 - Coastlines and biome borders are drawn smooth with an ink outline at every zoom, on screen and in exports.
 
 ### Symbols

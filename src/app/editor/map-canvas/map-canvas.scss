@@ -19,6 +19,30 @@
   color: #fff;
 }
 
+.brush-preview {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0009;
+  background: #ffffff12;
+
+  &.soft {
+    border: 0;
+    box-shadow: none;
+    background: radial-gradient(circle, #ffffff30 20%, #ffffff60 45%, #0004 58%, transparent 71%);
+  }
+
+  &.rough {
+    border: 0;
+    border-radius: 0;
+    background: #ffffff70;
+    clip-path: polygon(8% 30%, 25% 24%, 26% 7%, 45% 17%, 61% 4%, 68% 24%, 91% 19%, 83% 42%, 98% 56%, 78% 66%, 82% 90%, 59% 80%, 43% 98%, 34% 78%, 10% 85%, 18% 62%, 2% 48%);
+  }
+}
+
 .hover-name {
   position: absolute;
   pointer-events: none;

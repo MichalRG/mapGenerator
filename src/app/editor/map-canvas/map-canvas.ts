@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   afterNextRender,
@@ -49,6 +50,7 @@ import { TextureImages } from '../texture-images';
 import { TexturePatterns, texturePatternFill } from '../texture-patterns';
 import { EditorStore } from '../editor-store';
 import { CoastlineCapNotice } from '../coastline-cap-notice';
+import { CoastlineCanvasContext } from '../coastline-canvas-context';
 import { createCoastlineSchedule, defersStrokeCoastline, type CoastlineSchedule } from '../coastline-schedule';
 import { isTypingTarget } from '../shortcuts';
 import { TerrainMaskAllocator, terrainMaskMessage } from '../terrain-mask-canvas';
@@ -104,6 +106,15 @@ export class MapCanvas {
 
   readonly unsupported = signal(false);
   private readonly ready = signal(false);
+  private readonly previewPointer = signal<Point | null>(null);
+  private readonly previewPanning = signal(false);
+  readonly brushPreview = computed(() => {
+    const pointer = this.previewPointer();
+    if (!pointer || !this.ready() || !this.store.activeTool().brush ||
+        this.store.modalDialogOpen() || this.previewPanning()) return null;
+    const footprint = this.store.effectiveBrushFootprint();
+    return { ...pointer, shape: footprint.shape, diameter: 2 * footprint.radius * this.store.view().scale };
+  });
   readonly hoverName = signal<{ name: string; x: number; y: number; context: string } | null>(null);
   private readonly regionHoverBounds = new WeakMap<readonly Point[], RegionOutline['bounds']>();
   private locksSubscription: Subscription | null = null;
@@ -211,7 +222,10 @@ export class MapCanvas {
     });
 
     effect(() => {
-      if (this.store.modalDialogOpen()) this.stopInteraction();
+      if (this.store.modalDialogOpen()) {
+        this.previewPointer.set(null);
+        this.stopInteraction();
+      }
     });
     effect(() => {
       const context = this.hoverContext();
@@ -297,11 +311,13 @@ export class MapCanvas {
   }
 
   private onProjectReplaced(): void {
+    this.previewPointer.set(null);
     this.cancelDetailInstall();
     this.detailRender = takeDetailRender(this.store.project);
     this.hoverName.set(null);
     this.stopInteraction();
     this.spacePan.reset();
+    this.previewPanning.set(false);
     // A mask that failed for the old project is tried again for the new one (D2); only here, so theme
     // and decoration redraws, which rebuild the raster too, never report the same failure again.
     this.maskAllocator.reset();
@@ -658,18 +674,19 @@ export class MapCanvas {
   private drawCoastlineLayer(ctx: CanvasRenderingContext2D): void {
     const coastline = this.biomeless ?? this.coastline;
     if (!coastline) return;
+    const drawing = typeof Path2D === 'function' ? new CoastlineCanvasContext(ctx) : ctx;
     const theme = this.store.theme();
     const look = this.paperLook;
     const visibility = this.hiddenTerrain();
     if (!look) {
-      if (visibility) drawVisibleCoastline(ctx, coastline, visibility, theme);
-      else drawCoastline(ctx, coastline, theme);
+      if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme);
+      else drawCoastline(drawing, coastline, theme);
       return;
     }
     const fills = this.textureFills(ctx, look.width, look.height);
-    if (visibility) drawVisibleCoastline(ctx, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
-    else if (fills) drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look), fills);
-    else drawCoastline(ctx, coastline, theme, look, this.patternGrain(ctx, look));
+    if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
+    else if (fills) drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look), fills);
+    else drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look));
   }
 
   /**
@@ -886,15 +903,18 @@ export class MapCanvas {
     // While the Generate or Export dialog is open, Space must not arm a pan hold (keyup still resets it).
     if (this.store.modalDialogOpen()) return;
     if (this.spacePan.keydown(e) === 'hold-prevent') e.preventDefault();
+    this.previewPanning.set(this.panning || this.spacePan.held);
   }
 
   onKeyup(e: KeyboardEvent): void {
     // After a Space-pan, cancelling the keyup keeps a focused button from being pressed.
     if (this.spacePan.keyup(e)) e.preventDefault();
+    this.previewPanning.set(this.panning);
   }
 
   onBlur(): void {
     this.spacePan.reset();
+    this.previewPointer.set(null);
     if (this.desktop.available && this.regionDragging) {
       this.regionDragging = false;
       this.store.cancelRegionDrag();
@@ -1030,6 +1050,7 @@ export class MapCanvas {
     this.listen(host, 'pointercancel', (e) => this.onPointerEnd(e as PointerEvent));
     this.listen(host, 'dblclick', (e) => this.onDoubleClick(e as MouseEvent));
     this.listen(host, 'pointerleave', (e) => {
+      this.previewPointer.set(null);
       this.hoverName.set(null);
       this.onPointerEnd(e as PointerEvent);
       this.store.setPointer(null);
@@ -1094,8 +1115,10 @@ export class MapCanvas {
     this.blurTypingFocus();
     this.stopInteraction();
     this.activePointerId = e.pointerId;
+    this.previewPointer.set(p);
     if (decision === 'pan') {
       this.panning = true;
+      this.previewPanning.set(true);
       this.lastScreen = p;
       if (this.spacePan.pannedDuringHold) this.blurSpaceActivatedFocus();
       return;
@@ -1173,7 +1196,10 @@ export class MapCanvas {
   }
 
   private onPointerEnd(e: PointerEvent): void {
-    if (!this.isOtherPointer(e)) this.stopInteraction();
+    if (!this.isOtherPointer(e)) {
+      if (e.type === 'pointercancel') this.previewPointer.set(null);
+      this.stopInteraction();
+    }
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -1184,9 +1210,11 @@ export class MapCanvas {
     if (this.isOtherPointer(e)) return;
     const p = this.localPoint(e);
     if (!p) {
+      this.previewPointer.set(null);
       this.hoverName.set(null);
       return;
     }
+    this.previewPointer.set(p);
     if (this.panning && this.lastScreen) {
       this.store.panBy(p.x - this.lastScreen.x, p.y - this.lastScreen.y);
       this.lastScreen = p;
@@ -1260,6 +1288,7 @@ export class MapCanvas {
       this.store.endRegionDrag();
     }
     this.panning = false;
+    this.previewPanning.set(this.spacePan.held);
     this.lastScreen = null;
     this.activePointerId = null;
     if (this.stroking) {
