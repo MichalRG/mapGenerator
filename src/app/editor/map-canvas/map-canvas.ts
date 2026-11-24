@@ -205,6 +205,7 @@ export class MapCanvas {
   private panning = false;
   private stroking = false;
   private scattering = false;
+  private freehandDrawing = false;
   // Whether the current press is a Select symbol drag (place and erase act once on press).
   private symbolDragging = false;
   // Whether the current press is a Select path drag.
@@ -801,6 +802,8 @@ export class MapCanvas {
     }
     try {
       drawPaths(ctx, store.project.paths, store.theme());
+      const freehand = store.freehandPathPreview();
+      if (freehand) drawPaths(ctx, [freehand], store.theme());
       const draft = store.draftPath();
       if (draft && draft.length >= 2) {
         drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }], store.theme());
@@ -1129,6 +1132,7 @@ export class MapCanvas {
     if (e.isPrimary === false) return;
     if (e.button === 1) e.preventDefault();
     if (this.isOtherPointer(e)) return;
+    if (this.freehandDrawing) return;
     const p = this.localPoint(e);
     if (!p) return;
     const decision = this.spacePan.pointerDown(e.button, this.store.activeToolId());
@@ -1161,7 +1165,9 @@ export class MapCanvas {
         this.store.eraseSymbolAt(mapPoint);
         return;
       case 'draw-path':
-        this.store.addPathPoint(mapPoint);
+        if (this.store.freehandEnabled()) {
+          this.freehandDrawing = this.store.beginFreehandPath(mapPoint, p);
+        } else this.store.addPathPoint(mapPoint);
         return;
       case 'select-path':
         this.store.selectPathAt(mapPoint);
@@ -1201,6 +1207,7 @@ export class MapCanvas {
     if (this.store.modalDialogOpen()) return;
     if (e.button !== 0 || this.spacePan.held) return;
     if (this.store.activeToolId() !== 'draw-path') return;
+    if (this.store.freehandEnabled()) return;
     this.store.finishPath();
   }
 
@@ -1225,6 +1232,11 @@ export class MapCanvas {
 
   private onPointerEnd(e: PointerEvent): void {
     if (!this.isOtherPointer(e)) {
+      if (this.freehandDrawing && e.type === 'pointerup') {
+        if (e.isPrimary === false || e.button !== 0) return;
+        const p = this.localPoint(e);
+        if (p && this.insideStage(p)) this.store.finishFreehandPath(screenToMap(this.store.view(), p), p);
+      }
       if (e.type === 'pointercancel') this.previewPointer.set(null);
       this.stopInteraction();
     }
@@ -1237,10 +1249,18 @@ export class MapCanvas {
     }
     if (this.isOtherPointer(e)) return;
     if (e.isPrimary === false) return;
+    if (this.freehandDrawing && (!(e.buttons & 1) || !this.store.freehandPathActive())) {
+      this.stopInteraction();
+      return;
+    }
     if (this.scattering && (!(e.buttons & 1) || !this.store.scatterStrokeActive())) {
       this.stopInteraction();
     }
     const p = this.localPoint(e);
+    if (this.freehandDrawing && (!p || !this.insideStage(p))) {
+      this.stopInteraction();
+      return;
+    }
     if (!p) {
       this.previewPointer.set(null);
       this.hoverName.set(null);
@@ -1255,6 +1275,7 @@ export class MapCanvas {
     this.store.setPointer(mapPoint);
     if (this.stroking) this.store.extendStroke(mapPoint);
     if (this.scattering) this.store.extendScatterStroke(mapPoint);
+    if (this.freehandDrawing) this.store.extendFreehandPath(mapPoint, p);
     if (this.symbolDragging) this.store.dragSymbol(mapPoint);
     if (this.pathDragging) this.store.dragPath(mapPoint);
     if (this.labelDragging) this.store.dragLabel(mapPoint);
@@ -1314,8 +1335,15 @@ export class MapCanvas {
     return bounds;
   }
 
+  private insideStage(p: Point): boolean {
+    const host = this.container().nativeElement;
+    return p.x >= 0 && p.y >= 0 && p.x <= host.clientWidth && p.y <= host.clientHeight;
+  }
+
   private stopInteraction(): void {
     this.hoverName.set(null);
+    this.freehandDrawing = false;
+    this.store.cancelFreehandPath();
     if (this.scattering) {
       this.scattering = false;
       this.store.endScatterStroke();
@@ -1349,6 +1377,7 @@ export class MapCanvas {
 
   private teardown(): void {
     this.destroyed = true;
+    this.store.cancelFreehandPath();
     this.cancelDetailInstall();
     for (const remove of this.removers) remove();
     this.removers.length = 0;

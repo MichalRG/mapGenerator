@@ -11,7 +11,6 @@ import {
   projectFileName,
   serializeProject,
 } from '../../map/project-file';
-import { PATH_CATALOG } from '../../map/paths';
 import { symbolEntry } from '../../map/symbols';
 import { SYMBOL_CATEGORIES, type SymbolCategoryId } from '../../map/symbol-categories';
 import { symbolThumbnail } from '../../map/symbol-render';
@@ -41,6 +40,7 @@ import { TEXTURE_MESSAGE_SINK, type TextureMessageSink } from '../texture-messag
 import { TextureProperties } from '../texture-properties/texture-properties';
 import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
 import { ScatterProperties } from './scatter-properties';
+import { PathProperties } from './path-properties';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -64,7 +64,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -82,8 +82,6 @@ export class Toolbar implements TextureMessageSink {
     group('Regions', 'region'),
     group('Labels', 'label'),
   ];
-  /** Path kinds for the Path kind select, in catalog order. */
-  readonly pathKinds = PATH_CATALOG;
   /** Path kind and Path width show for all three path tools. */
   readonly pathToolActive = computed(() => this.store.activeTool().group === 'path');
   readonly symbolCategories = SYMBOL_CATEGORIES.map((category) => ({
@@ -572,19 +570,6 @@ export class Toolbar implements TextureMessageSink {
     const select = event.target as HTMLSelectElement;
     this.store.setPaintMode(select.value);
     select.value = this.store.paintMode();
-  }
-
-  onPathKind(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.store.selectPathKind(select.value);
-    select.value = this.store.activePathKind();
-  }
-
-  onPathWidth(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.store.setPathWidth(input.value);
-    // As for Brush size: a rejected value reverts to the current width.
-    input.value = String(this.store.pathWidth());
   }
 
   /** The dialog already closed itself in the store; the focus returns to the Generate… button. */

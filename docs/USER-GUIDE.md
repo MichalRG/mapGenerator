@@ -152,6 +152,22 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - **Draw path**: choose River, Road or Sea route and a width (1–32), click points, then finish with a
   double-click or Enter (Escape cancels). Rivers taper towards their source; sea routes are dashed.
 - **Select path**: drag control points to reshape a path; **Erase path** removes one.
+- **Drawing** in Draw path Properties defaults to **Click points**. Choose **Freehand** to press and
+  drag a River, Road or Sea route, then release to add one editable path and one Undo step.
+  The stroke captures the kind and width at press. Move more than 4 screen pixels; smaller gestures
+  do nothing at any zoom. Traces are simplified to at most 500 points; a map holds at most 2,000 paths.
+- In Freehand, **Wobble** offers **Off** (default), **Low** and **High**. Low and High add a small,
+  repeatable sideways variation on release; the provisional trace does not show Wobble.
+  These editor preferences survive tool changes, New, Generate and Open, without editing the map.
+  They never affect Click points.
+- A visible Paths layer shows the provisional stroke, but Save and exports omit it. Escape,
+  leaving the canvas, losing focus or the pressed button, pointer cancellation, changing tool or
+  Drawing mode, opening a dialog, locking Paths, Undo/Redo or replacing the map cancels it.
+  Enter and double-click finish only click drafts. Hidden Paths can still be drawn; locked Paths cannot.
+- Committed freehand paths use the usual selection handles, eraser, Undo/Redo and shared canvas,
+  PNG, tile and SVG rendering. Existing files need no migration. Ordinary maps containing linear
+  freehand paths save as version 4 and require a W1-capable reader; maps without linear paths retain
+  their existing save format.
 
 ### Labels
 

@@ -106,26 +106,9 @@
     </fieldset>
   }
   @if (pathToolActive()) {
-    <div class="field">
-      <label for="path-kind">Path kind</label>
-      <select id="path-kind" (change)="onPathKind($event)">
-        @for (k of pathKinds; track k.kind) {
-          <option [value]="k.kind" [selected]="store.activePathKind() === k.kind">{{ k.label }}</option>
-        }
-      </select>
-    </div>
-    <div class="field">
-      <label for="path-width">Path width</label>
-      <input
-        id="path-width"
-        type="number"
-        min="1"
-        max="32"
-        step="1"
-        [value]="store.pathWidth()"
-        (change)="onPathWidth($event)"
-      />
-    </div>
+    @defer (when pathToolActive()) {
+      <app-path-properties />
+    }
   }
   @if (placeToolActive()) {
     <div class="scale">
@@ -259,7 +242,9 @@
     }
   }
   @if (labelToolActive()) {
-    <app-label-properties />
+    @defer (when labelToolActive()) {
+      <app-label-properties />
+    }
   }
   @if (store.activeToolId() === 'select-region' && store.selectedRegion() !== null) {
     @defer (on immediate) {

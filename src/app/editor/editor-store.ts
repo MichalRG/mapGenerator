@@ -1,4 +1,5 @@
 import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
+import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
 import { createPrng } from '../map/prng';
 import { randomisePlacedSymbol } from '../map/symbol-placement';
 import { SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
@@ -182,6 +183,16 @@ interface PathDrag {
 
 /** The path editing members of EditorStore (S4a2). */
 export interface PathEditing {
+  readonly freehandEnabled: Signal<boolean>;
+  readonly pathWobble: Signal<PathWobble>;
+  setFreehandEnabled(enabled: boolean): void;
+  setPathWobble(input: unknown): void;
+  freehandPathActive(): boolean;
+  freehandPathPreview(): PlacedPath | null;
+  beginFreehandPath(mapPoint: Point, screenPoint: Point): boolean;
+  extendFreehandPath(mapPoint: Point, screenPoint: Point): void;
+  finishFreehandPath(mapPoint: Point, screenPoint: Point): boolean;
+  cancelFreehandPath(): boolean;
   /** The open Draw path draft (a new array on every change), or null. */
   readonly draftPath: Signal<readonly Point[] | null>;
   addPathPoint(p: Point): void;
@@ -656,6 +667,10 @@ export const SYMBOL_PLACEMENT_SEED_SOURCE = new InjectionToken<() => number>(
   { providedIn: 'root', factory: () => randomSeed },
 );
 
+export const FREEHAND_PATH_SEED_SOURCE = new InjectionToken<() => number>(
+  'Freehand path seed source', { providedIn: 'root', factory: () => randomSeed },
+);
+
 /** Editor state for one map. Also supports direct construction without an injector. */
 @Injectable()
 export class EditorStore
@@ -665,18 +680,18 @@ export class EditorStore
     CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState,
     DesktopDocumentState
 {
-  private readonly placementSeedValue = this.placementSeed();
+  private readonly placementSeedValue = this.seedSource(SYMBOL_PLACEMENT_SEED_SOURCE)();
   private readonly placementPrng = createPrng(this.placementSeedValue);
   private readonly scatterPrng = createPrng(this.placementSeedValue ^ 0x73636174);
 
-  private placementSeed(): number {
+  private seedSource(token: InjectionToken<() => number>): () => number {
     try {
       assertInInjectionContext(EditorStore);
     } catch {
       // Direct construction intentionally uses the default seed provider.
-      return randomSeed();
+      return randomSeed;
     }
-    return inject(SYMBOL_PLACEMENT_SEED_SOURCE)();
+    return inject(token);
   }
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
@@ -729,7 +744,7 @@ export class EditorStore
   goToPlace(target: PlaceTarget): PlaceNavigationOutcome {
     if (this.modalDialogOpen()) return 'modal';
     if (this.draftPath() || this.draftRegion()) return 'draft';
-    if (this.strokeActive() || this.scatterStrokeActive() || this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return 'busy';
+    if (this.strokeActive() || this.scatterStrokeActive() || this.freehandPathActive() || this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return 'busy';
     const index = target.kind === 'symbol' ? this.project.symbols.indexOf(target.item)
       : target.kind === 'label' ? this.project.labels.indexOf(target.item)
       : this.project.regions.indexOf(target.item);
@@ -958,6 +973,7 @@ export class EditorStore
         this.endSymbolDrag();
         this.setSelection(-1);
       } else if (layer === 'paths') {
+        this.cancelFreehandPath();
         this.endPathDrag();
         this.setPathSelection(-1);
         // Finished like Enter, so a later undo, redo or generation never commits it onto the locked layer.
@@ -1096,6 +1112,15 @@ export class EditorStore
   private readonly draftPathState = signal<readonly Point[] | null>(null);
   readonly draftPath = this.draftPathState.asReadonly();
   private pathDrag: PathDrag | null = null;
+  private readonly freehandEnabledState = signal(false);
+  readonly freehandEnabled = this.freehandEnabledState.asReadonly();
+  private readonly pathWobbleState = signal<PathWobble>('off');
+  readonly pathWobble = this.pathWobbleState.asReadonly();
+  private readonly freehandSeed = this.seedSource(FREEHAND_PATH_SEED_SOURCE);
+  private freehand: {
+    samples: FreehandPathSamples; start: Point; distance: number;
+    kind: PathKind; width: number; wobble: PathWobble; seed: number;
+  } | null = null;
 
   private readonly labelTextState = signal(DEFAULT_LABEL_TEXT);
   readonly labelText = this.labelTextState.asReadonly();
@@ -1136,6 +1161,7 @@ export class EditorStore
 
   openNewDialog(): void {
     if (this.modalDialogOpen()) return;
+    this.cancelFreehandPath();
     this.endScatterStroke();
     this.newDialogOpenState.set(true);
   }
@@ -1152,6 +1178,7 @@ export class EditorStore
   openDetailDialog(): void {
     if (this.modalDialogOpen() || this.generating() || this.strokeActive() || this.scatterStrokeActive() ||
         this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return;
+    this.cancelFreehandPath();
     this.detailDialogOpenState.set(true);
   }
 
@@ -1279,6 +1306,7 @@ export class EditorStore
   selectTool(id: ToolId): void {
     const tool = ALL_TOOLS.find((t) => t.id === id);
     if (!tool) return;
+    if (tool.id !== this.activeToolId()) this.cancelFreehandPath();
     if (tool.id !== this.activeToolId()) this.endScatterStroke();
     // A tool switch ends a drag like a release, and finishes a draft unless Draw path stays active.
     this.endSymbolDrag();
@@ -1678,8 +1706,82 @@ export class EditorStore
     this.labelsSubject.next();
   }
 
+  setFreehandEnabled(enabled: boolean): void {
+    if (enabled === this.freehandEnabled()) return;
+    this.cancelFreehandPath();
+    if (enabled) this.finishPath();
+    this.freehandEnabledState.set(enabled);
+  }
+
+  setPathWobble(input: unknown): void {
+    if (input === 'off' || input === 'low' || input === 'high') this.pathWobbleState.set(input);
+  }
+
+  freehandPathActive(): boolean { return this.freehand !== null; }
+
+  freehandPathPreview(): PlacedPath | null {
+    const stroke = this.freehand;
+    return stroke && stroke.distance > PATH_MIN_POINT_SPACING_PX
+      ? { kind: stroke.kind, width: stroke.width, geometry: 'linear', points: stroke.samples.previewPoints() }
+      : null;
+  }
+
+  beginFreehandPath(mapPoint: Point, screenPoint: Point): boolean {
+    if (this.freehand || !this.freehandAllowed() || !isFinitePoint(mapPoint) ||
+        !isFinitePoint(screenPoint) || !isInsideMap(this.project, mapPoint)) return false;
+    const wobble = this.pathWobble();
+    this.freehand = {
+      samples: new FreehandPathSamples(mapPoint, this.viewScale()), start: { ...screenPoint }, distance: 0,
+      kind: this.activePathKind(), width: this.pathWidth(), wobble, seed: wobble === 'off' ? 0 : this.freehandSeed(),
+    };
+    return true;
+  }
+
+  extendFreehandPath(mapPoint: Point, screenPoint: Point): void {
+    const stroke = this.freehand;
+    if (!stroke || !isFinitePoint(mapPoint) || !isFinitePoint(screenPoint)) return;
+    stroke.distance = Math.max(stroke.distance, Math.hypot(screenPoint.x - stroke.start.x, screenPoint.y - stroke.start.y));
+    stroke.samples.append(clampToMap(this.project, mapPoint));
+    this.pathsSubject.next();
+  }
+
+  finishFreehandPath(mapPoint: Point, screenPoint: Point): boolean {
+    const stroke = this.freehand;
+    if (!stroke) return false;
+    const allowed = this.freehandAllowed() && isFinitePoint(mapPoint) && isFinitePoint(screenPoint);
+    if (allowed) this.extendFreehandPath(mapPoint, screenPoint);
+    this.freehand = null;
+    if (allowed && stroke.distance > PATH_MIN_POINT_SPACING_PX) {
+      let points = stroke.samples.finish(stroke.kind, stroke.wobble, stroke.seed).map((p) => clampToMap(this.project, p));
+      if (points.length && !points.some((p) => p.x !== points[0].x || p.y !== points[0].y)) {
+        points = stroke.samples.finish(stroke.kind);
+      }
+      if (points.length >= MIN_PATH_POINTS) {
+        const path: PlacedPath = { kind: stroke.kind, width: stroke.width, geometry: 'linear', points };
+        this.project.paths.push(path);
+        this.pushHistory({ type: 'path-add', index: this.project.paths.length - 1, path });
+        this.syncHistory();
+      }
+    }
+    this.pathsSubject.next();
+    return true;
+  }
+
+  cancelFreehandPath(): boolean {
+    if (!this.freehand) return false;
+    this.freehand = null;
+    this.pathsSubject.next();
+    return true;
+  }
+
+  private freehandAllowed(): boolean {
+    return this.activeToolId() === 'draw-path' && this.freehandEnabled() && !this.modalDialogOpen() &&
+      !this.isLayerLocked('paths') && this.project.paths.length < MAX_PATHS;
+  }
+
   /** Draw path: appends a point inside the map to the draft, starting one if needed. */
   addPathPoint(p: Point): void {
+    if (this.freehandEnabled()) return;
     if (this.activeToolId() !== 'draw-path' || !isFinitePoint(p) || this.isLayerLocked('paths')) return;
     if (!isInsideMap(this.project, p)) return;
     const draft = this.draftPath();
@@ -2247,6 +2349,7 @@ export class EditorStore
 
   /** Finishes a draft and ends every interaction before one undo or redo step. */
   private prepareHistoryStep(): void {
+    this.cancelFreehandPath();
     this.endScatterStroke();
     this.finishRegion();
     this.endRegionDrag();
@@ -2268,6 +2371,7 @@ export class EditorStore
   openGenerateDialog(): void {
     // Only one modal dialog at a time (X1).
     if (this.newDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    this.cancelFreehandPath();
     this.endScatterStroke();
     this.dialogGenerationAppliedState.set(false);
     this.generateDialogOpenState.set(true);
@@ -2279,6 +2383,7 @@ export class EditorStore
 
   openExportDialog(): void {
     if (this.newDialogOpenState() || this.generateDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    this.cancelFreehandPath();
     this.endScatterStroke();
     this.exportDialogOpenState.set(true);
   }
@@ -2577,6 +2682,7 @@ export class EditorStore
   }
 
   private replaceProject(project: MapProject, dirty = false): void {
+    this.freehand = null;
     this.scatterStroke = null;
     this.scatterStrokeActiveState.set(false);
     this.documentRevisionState.update((value) => value + 1);
