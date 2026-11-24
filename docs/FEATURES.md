@@ -138,7 +138,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Undo / Redo | **Undo** / **Redo** buttons in the menu bar (disabled when there is nothing to undo or redo). Strokes, symbol edits, path edits and label edits share one history (see below) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`undo`, `redo`), `src/app/map/project-history.ts`, `src/app/map/history.ts` |
 | Undo/redo keyboard shortcuts | Ctrl/Cmd+Z undo; Ctrl/Cmd+Shift+Z or Ctrl+Y redo; ignored while typing in an input, textarea, select or editable text | `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/shortcuts.ts` |
 | Status bar | Always visible at the bottom, below the map; shows the active tool, terrain/biome and brush size (for example `Terrain brush: Land · Size 32`); for the symbol tools `Place symbol: Mountain · Scale 1`, `Select symbol` or `Erase symbol`; for the path tools `Draw path: River · Width 4`, `Select path` or `Erase path`; for the label tools `Add label: Serif · Size 32` (font and size), `Select label` or `Erase label` | `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-editor/map-editor.html`, `src/app/editor/map-editor/map-editor.scss`, `src/app/editor/editor-store.ts` (`statusText`) |
-| Place symbol | **Place symbol** button (Tools strip, Symbols group), then click on the map: one symbol of the palette's kind at the current Symbol scale per press, centred on the pointer. Presses outside the map, and presses once the map holds 10000 symbols, place nothing. Each placement is one undo step | `src/app/editor/tools.ts` (`SYMBOL_TOOLS`), `src/app/editor/editor-store.ts` (`placeSymbol`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbols.ts` (`isInsideMap`, `MAX_SYMBOLS`) |
+| Place symbol | **Place symbol** button (Tools strip, Symbols group), then choose **Single** (default) or **Scatter** in Properties. Single places one symbol per press; Scatter paints a group along a drag, one undo step per stroke. Both use the selected artwork and scale and respect the Symbols lock and 10000-symbol cap | `src/app/editor/tools.ts` (`SYMBOL_TOOLS`), `src/app/editor/editor-store.ts`, `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbol-scatter.ts` |
 | Select symbol | **Select symbol** button (Tools strip, Symbols group), then press on a symbol to select the topmost one there (a dashed outline marks it on screen only); press on empty map to deselect. Drag to move it: it keeps the grab offset and its centre is clamped to the map. A move is one undo step, and only if the position changed. Switching tools, undo, redo, New and Open clear the selection | `src/app/editor/editor-store.ts` (`selectSymbolAt`, `dragSymbol`, `endSymbolDrag`, `selectedSymbolIndex`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbols.ts` (`hitTestSymbol`, `clampToMap`) |
 | Erase symbol | **Erase symbol** button (Tools strip, Symbols group), then press on a symbol: removes the depth-front matching design box, one per press, one undo step each (undo restores its original project-array position and automatic depth) | `src/app/editor/editor-store.ts` (`eraseSymbolAt`), `src/app/editor/map-canvas/map-canvas.ts` |
 | Symbol layer | The map canvas draws built-in symbols and custom icons in automatic depth order: increasing stored centre y, then x, then placement order for identical centres. Lower symbols cover higher ones, independent of scale or icon dimensions. Follows pan and zoom; redrawn on every symbol change and New/Open. Space+drag and middle-drag still pan with every symbol tool | `src/app/editor/map-canvas/map-canvas.ts` (symbols group in the Konva items layer), `src/app/map/symbol-render.ts` (`drawSymbols`) |
@@ -535,14 +535,42 @@ disabling it preserves its checked state. Each randomised click varies scale by 
 to 0.25–4 without UI-step snapping, rotates up to 8 degrees clockwise or anticlockwise, and may mirror
 horizontally before rotation about the unchanged centre. Vary variant samples the selected kind's
 category, not the browsed category; turning it off keeps that kind. Custom icons keep their asset,
-aspect fit and colours and vary only scale, rotation and mirror. A press places once, not on drag.
+aspect fit and colours and vary only scale, rotation and mirror. In Single mode a press places once,
+not on drag; Scatter applies these rules to each accepted symbol.
 
-Both preferences and the seeded placement sequence belong to the editor instance. Tool switches,
+These preferences and the seeded placement sequences belong to the editor instance. Tool switches,
 New, Generate, Open and history do not reset them. Preference changes do not edit the document or
-add history. Only valid randomised placements advance the sequence. Each result is one undo step;
+add history. Only valid Single placements advance the Single sequence. Each Single result is one undo step;
 Redo, copies, detail maps and exports retain the sampled result without rerolling. Selection uses
 the rotated, edge-inclusive square design box; its matching outline is screen-only. Automatic
 depth still uses the stored centre, independent of orientation or size.
+
+### Scatter placement (P1)
+
+The labelled **Placement mode** select defaults to **Single**. Choose **Scatter** to drag a circular
+symbol brush. Its independent **Scatter radius** is 4-256 whole map units (default 32).
+**Density** is 1-16 symbols per 4,096 square map units (default 4): each circle targets
+`ceil(density * PI * radius^2 / 4096)` accepted symbols. Circles are sampled at the press and every
+radius of travel, including between sparse pointer events, not repeatedly while stationary.
+Rejected positions have bounded retries, so crowded areas may produce fewer symbols.
+
+**Only on land** starts checked and accepts actual Land cells of any biome, irrespective of theme or
+visibility. Sea and Water are excluded; a blank Sea map needs painted land or an unchecked filter.
+Anchors stay within the map; artwork may extend past its edge. Every candidate must be at least
+`8 * (its scale + the neighbor's scale)` map units from every existing or earlier stroke symbol,
+across kinds and custom icons. This size-aware spacing allows artwork to overlap like a dense forest.
+Randomise and Vary variant use R1 rules; with Randomise off all symbols keep the chosen kind and scale.
+Each stroke captures all placement preferences when pressed.
+
+One complete nonempty drag is one Undo step; Redo restores its exact records without rerolling.
+The Symbols lock blocks painting and ends an active stroke; visibility alone does not block it.
+Release, cancellation, leave, blur, a modal, tool or mode change, and history actions end the stroke.
+The per-map limit is 10,000 symbols; reaching it stops the stroke and shows a clear message.
+The round cursor follows Scatter radius and zoom, independently of terrain brush preferences, and
+never appears in exports. Scatter mode, radius, density and land filter survive tool switches and
+project replacement in the same editor but are not saved and do not mark the document changed.
+Scattered symbols are ordinary records with the existing depth order, validation and file version.
+Custom icons remain protected while a stroke or either history stack references them.
 
 Optional symbol fields `rotation` (finite degrees in [-180, 180]) and `mirror` (boolean) round-trip
 through Save/Open in supported v1–v4 files, including explicit 0 and false. Absent fields stay absent

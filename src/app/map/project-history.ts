@@ -15,6 +15,7 @@ import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols'
 export type HistoryEntry =
   | { type: 'stroke'; patch: EditPatch }
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
+  | { type: 'symbol-scatter'; index: number; symbols: readonly PlacedSymbol[] }
   | { type: 'symbol-move'; index: number; from: Point; to: Point }
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
   | { type: 'path-add'; index: number; path: PlacedPath }
@@ -104,6 +105,8 @@ function copyPath(p: PlacedPath): PlacedPath {
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
 function copyEntry(entry: HistoryEntry): HistoryEntry {
   switch (entry.type) {
+    case 'symbol-scatter':
+      return { ...entry, symbols: entry.symbols.map(copySymbol) };
     case 'region-add':
     case 'region-delete':
       return { ...entry, region: copyPlacedRegion(entry.region) };
@@ -174,6 +177,10 @@ function hasRemovalFields(entry: GenerateHistoryEntry): boolean {
 
 function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 'redo'): HistoryEffect {
   switch (entry.type) {
+    case 'symbol-scatter':
+      if (direction === 'undo') project.symbols.splice(entry.index, entry.symbols.length);
+      else insertCopies(project.symbols, entry.index, entry.symbols, copySymbol);
+      return { type: 'symbols' };
     case 'region-add':
       if (direction === 'undo') project.regions.splice(entry.index, 1);
       else project.regions.splice(entry.index, 0, copyPlacedRegion(entry.region));
@@ -298,9 +305,11 @@ export interface AssetHistoryQuery {
   usesAsset(id: unknown): boolean;
 }
 
-// Only symbol-add, symbol-delete and generate entries hold symbols, and so icon references.
+// Entries holding symbol records also retain their icon references.
 function entryUsesAsset(entry: HistoryEntry, id: string): boolean {
   switch (entry.type) {
+    case 'symbol-scatter':
+      return entry.symbols.some((symbol) => symbolUsesAsset(symbol, id));
     case 'symbol-add':
     case 'symbol-delete':
       return symbolUsesAsset(entry.symbol, id);
@@ -364,6 +373,9 @@ function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number)
 export function historyEntryBytes(entry: HistoryEntry): number {
   let total = ENTRY_BYTES;
   switch (entry.type) {
+    case 'symbol-scatter':
+      total += sumBytes(entry.symbols, symbolBytes);
+      break;
     case 'region-add':
     case 'region-delete':
       total += regionBytes(entry.region);

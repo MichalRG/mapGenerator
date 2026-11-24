@@ -83,7 +83,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ### Symbols
 
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
-  the map. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
+  the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
   Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town), **Fortifications** (castle, bastion, tower),
   **Landmarks** (ruins, temple, cave, bridge), **Sea** (ship). **Symbol scale** goes from 0.25 to 4.
@@ -93,9 +93,23 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Uncheck it to keep the chosen kind. Browsing another category does not change this pool.
   Custom icons keep their asset and colours, varying only size, rotation and mirror. Vary variant
   is disabled for custom icons or while Randomise is off, without forgetting its checked state.
-  Tab reaches both checkboxes and Space toggles them. One press places one symbol, even if dragged;
+  Tab reaches both checkboxes and Space toggles them. In Single, one press places one symbol, even if dragged;
   the chosen preview and Symbol scale stay unchanged.
-- **Placement preferences**: both choices survive tool switches, New, Generate and Open in the
+- **Scatter**: choose **Scatter** in the keyboard-operable **Placement mode** select, then drag to
+  paint symbols. **Scatter radius** is independent of the terrain brush: 4-256 map units, default 32.
+  **Density** is a target of 1-16 symbols per 4,096 square map units, default 4. Each circle targets
+  that density; crowded areas may accept fewer. Circles are sampled at press and every radius of
+  travel, including gaps between pointer events; holding still does not spray more.
+  Size-aware minimum spacing applies against all symbols, while allowing dense artwork overlap.
+  **Only on land** is checked by default: it skips Sea and Water regardless of biome or visibility.
+  On a blank Sea map, paint land first or uncheck it. Symbol anchors stay inside the map, but artwork
+  may cross its edges. Randomise varies every scattered symbol using the rules above; when off,
+  all keep the chosen artwork and scale. Changes to preferences apply to the next drag.
+  One Undo removes a whole nonempty stroke; Redo restores exactly those symbols. The Symbols lock
+  blocks Scatter and ends a stroke. Release, leave, cancellation, blur, dialogs, tool or mode changes
+  and Undo/Redo also end it. At 10,000 symbols per map, painting stops with a limit message.
+  The circular cursor shows the radius at the current zoom and is never exported.
+- **Placement preferences**: mode, radius, density, land filter and randomisation survive tool switches, New, Generate and Open in the
   same editor, but are not saved to files and do not mark the map changed. Each placed result is
   stored: Undo/Redo, moving, copying to a detail map and exports do not reroll it. There are no
   manual rotation or mirroring controls for existing symbols.
@@ -129,6 +143,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   files are saved inside the project; a successful import opens Custom and selects the first added icon
   if Place symbol is still active. Cancelling or rejecting every file leaves your view and choice unchanged.
   **Remove icon** removes the active unused icon, unless the map or Undo/Redo still refers to it.
+  An active Scatter stroke also protects its captured icon, even before a symbol is accepted.
   Removal restores the remembered built-in choice, leaving remaining Custom previews unselected; removing
   the last icon returns to categories. New/Open clear the custom choice and show only the new project's icons.
 

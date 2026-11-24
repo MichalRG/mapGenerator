@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
 import { createPrng } from '../map/prng';
 import { randomisePlacedSymbol } from '../map/symbol-placement';
+import { SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
 import { randomSeed } from './seed-source';
 import type { DesktopDocumentState } from './desktop-bridge';
 import { isMapDimension, type MapSize } from '../map/map-size';
@@ -161,6 +162,7 @@ import { createDefaultGenerationClient } from './generation-worker-factory';
 import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, toolLockLayers, type ToolDef, type ToolId } from './tools';
 
 export type PaintMode = 'brush' | 'bucket';
+export type SymbolPlacementMode = 'single' | 'scatter';
 
 /** A Select symbol drag: the symbol index, the press point and the symbol centre at the press. */
 interface SymbolDrag {
@@ -663,7 +665,9 @@ export class EditorStore
     CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState,
     DesktopDocumentState
 {
-  private readonly placementPrng = createPrng(this.placementSeed());
+  private readonly placementSeedValue = this.placementSeed();
+  private readonly placementPrng = createPrng(this.placementSeedValue);
+  private readonly scatterPrng = createPrng(this.placementSeedValue ^ 0x73636174);
 
   private placementSeed(): number {
     try {
@@ -725,7 +729,7 @@ export class EditorStore
   goToPlace(target: PlaceTarget): PlaceNavigationOutcome {
     if (this.modalDialogOpen()) return 'modal';
     if (this.draftPath() || this.draftRegion()) return 'draft';
-    if (this.strokeActive() || this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return 'busy';
+    if (this.strokeActive() || this.scatterStrokeActive() || this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return 'busy';
     const index = target.kind === 'symbol' ? this.project.symbols.indexOf(target.item)
       : target.kind === 'label' ? this.project.labels.indexOf(target.item)
       : this.project.regions.indexOf(target.item);
@@ -950,6 +954,7 @@ export class EditorStore
     // Not an undo step: only what locking ends (a drag, a path draft, a stroke) can add its own step.
     if (locked) {
       if (layer === 'symbols') {
+        this.endScatterStroke();
         this.endSymbolDrag();
         this.setSelection(-1);
       } else if (layer === 'paths') {
@@ -1054,6 +1059,25 @@ export class EditorStore
   readonly randomiseSymbols = this.randomiseSymbolsState.asReadonly();
   private readonly varySymbolVariantState = signal(true);
   readonly varySymbolVariant = this.varySymbolVariantState.asReadonly();
+  private readonly symbolPlacementModeState = signal<SymbolPlacementMode>('single');
+  readonly symbolPlacementMode = this.symbolPlacementModeState.asReadonly();
+  private readonly scatterRadiusState = signal(DEFAULT_BRUSH_RADIUS);
+  readonly scatterRadius = this.scatterRadiusState.asReadonly();
+  private readonly scatterDensityState = signal(4);
+  readonly scatterDensity = this.scatterDensityState.asReadonly();
+  private readonly scatterOnlyOnLandState = signal(true);
+  readonly scatterOnlyOnLand = this.scatterOnlyOnLandState.asReadonly();
+  private readonly scatterStrokeActiveState = signal(false);
+  readonly scatterStrokeActive = this.scatterStrokeActiveState.asReadonly();
+  private scatterStroke: {
+    sampler: SymbolScatterStroke;
+    index: number;
+    symbols: PlacedSymbol[];
+    radius: number;
+    asset?: string;
+  } | null = null;
+  readonly effectiveScatterRadius = computed(() => this.scatterStrokeActive()
+    ? this.scatterStroke!.radius : this.scatterRadius());
   /** Index into project.symbols of the selected symbol, or -1 for none. */
   private readonly selectedSymbolIndexState = signal(-1);
   readonly selectedSymbolIndex = this.selectedSymbolIndexState.asReadonly();
@@ -1112,6 +1136,7 @@ export class EditorStore
 
   openNewDialog(): void {
     if (this.modalDialogOpen()) return;
+    this.endScatterStroke();
     this.newDialogOpenState.set(true);
   }
 
@@ -1125,7 +1150,7 @@ export class EditorStore
   readonly detailDialogOpen = this.detailDialogOpenState.asReadonly();
 
   openDetailDialog(): void {
-    if (this.modalDialogOpen() || this.generating() || this.strokeActive() ||
+    if (this.modalDialogOpen() || this.generating() || this.strokeActive() || this.scatterStrokeActive() ||
         this.symbolDrag || this.labelDrag || this.pathDrag || this.regionDrag) return;
     this.detailDialogOpenState.set(true);
   }
@@ -1254,6 +1279,7 @@ export class EditorStore
   selectTool(id: ToolId): void {
     const tool = ALL_TOOLS.find((t) => t.id === id);
     if (!tool) return;
+    if (tool.id !== this.activeToolId()) this.endScatterStroke();
     // A tool switch ends a drag like a release, and finishes a draft unless Draw path stays active.
     this.endSymbolDrag();
     this.endPathDrag();
@@ -1863,7 +1889,8 @@ export class EditorStore
   isIconInUse(id: unknown): boolean {
     const asset = findProjectAsset(this.project, id);
     if (!asset) return false;
-    return this.project.symbols.some((s) => symbolUsesAsset(s, asset.id)) || this.history.usesAsset(asset.id);
+    return this.scatterStroke?.asset === asset.id ||
+      this.project.symbols.some((s) => symbolUsesAsset(s, asset.id)) || this.history.usesAsset(asset.id);
   }
 
   removeIcon(id: unknown): boolean {
@@ -1914,6 +1941,90 @@ export class EditorStore
 
   setVarySymbolVariant(enabled: boolean): void {
     this.varySymbolVariantState.set(enabled);
+  }
+
+  setSymbolPlacementMode(mode: unknown): void {
+    if ((mode !== 'single' && mode !== 'scatter') || mode === this.symbolPlacementMode()) return;
+    this.endScatterStroke();
+    this.symbolPlacementModeState.set(mode);
+  }
+
+  setScatterRadius(value: number | string | null | undefined): void {
+    this.scatterRadiusState.set(normalizeBrushRadius(value, this.scatterRadius()));
+  }
+
+  setScatterDensity(value: number | string | null | undefined): void {
+    if ((typeof value !== 'number' && typeof value !== 'string') ||
+        (typeof value === 'string' && !value.trim())) return;
+    const number = Number(value);
+    if (Number.isFinite(number)) this.scatterDensityState.set(Math.min(16, Math.max(1, Math.round(number))));
+  }
+
+  setScatterOnlyOnLand(value: boolean): void {
+    this.scatterOnlyOnLandState.set(value);
+  }
+
+  beginScatterStroke(point: Point): boolean {
+    if (!this.scatterAllowed() || !isFinitePoint(point) || !isInsideMap(this.project, point)) return false;
+    this.endScatterStroke();
+    const asset = findProjectAsset(this.project, this.activeIconId())?.id;
+    const settings: SymbolScatterSettings = {
+      kind: asset ? CUSTOM_SYMBOL_KIND : this.activeSymbolKind(),
+      ...(asset ? { asset } : {}),
+      scale: this.symbolScale(),
+      randomise: this.randomiseSymbols(),
+      varyVariant: this.varySymbolVariant(),
+      radius: this.scatterRadius(),
+      density: this.scatterDensity(),
+      onlyOnLand: this.scatterOnlyOnLand(),
+    };
+    this.scatterStroke = {
+      sampler: new SymbolScatterStroke(this.project, this.project.symbols, settings, this.scatterPrng.next),
+      index: this.project.symbols.length, symbols: [], radius: settings.radius, asset,
+    };
+    this.scatterStrokeActiveState.set(true);
+    this.syncIconRemoval();
+    this.extendScatterStroke(point);
+    return true;
+  }
+
+  extendScatterStroke(point: Point): void {
+    const stroke = this.scatterStroke;
+    if (!stroke) return;
+    if (!this.scatterAllowed()) {
+      this.endScatterStroke();
+      return;
+    }
+    const batch = stroke.sampler.sampleTo(point);
+    if (batch.length) {
+      for (const symbol of batch) {
+        this.project.symbols.push(symbol);
+        stroke.symbols.push(symbol);
+      }
+      this.documentChanged();
+      this.placesRevisionState.update((value) => value + 1);
+      this.symbolsSubject.next();
+    }
+    if (stroke.sampler.atLimit) {
+      this.reportCanvasProblem(`The per-map symbol limit is ${MAX_SYMBOLS.toLocaleString('en-US')}.`);
+      this.endScatterStroke();
+    }
+  }
+
+  endScatterStroke(): void {
+    const stroke = this.scatterStroke;
+    if (!stroke) return;
+    this.scatterStroke = null;
+    this.scatterStrokeActiveState.set(false);
+    if (stroke.symbols.length) this.pushHistory({
+      type: 'symbol-scatter', index: stroke.index, symbols: stroke.symbols,
+    }, true);
+    this.syncHistory();
+  }
+
+  private scatterAllowed(): boolean {
+    return this.activeToolId() === 'place-symbol' && this.symbolPlacementMode() === 'scatter' &&
+      !this.modalDialogOpen() && !this.isLayerLocked('symbols');
   }
 
   /** Place symbol: appends one symbol of the active kind and scale at a point inside the map. */
@@ -2136,6 +2247,7 @@ export class EditorStore
 
   /** Finishes a draft and ends every interaction before one undo or redo step. */
   private prepareHistoryStep(): void {
+    this.endScatterStroke();
     this.finishRegion();
     this.endRegionDrag();
     this.setRegionSelection(-1);
@@ -2156,6 +2268,7 @@ export class EditorStore
   openGenerateDialog(): void {
     // Only one modal dialog at a time (X1).
     if (this.newDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    this.endScatterStroke();
     this.dialogGenerationAppliedState.set(false);
     this.generateDialogOpenState.set(true);
   }
@@ -2166,6 +2279,7 @@ export class EditorStore
 
   openExportDialog(): void {
     if (this.newDialogOpenState() || this.generateDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    this.endScatterStroke();
     this.exportDialogOpenState.set(true);
   }
 
@@ -2463,6 +2577,8 @@ export class EditorStore
   }
 
   private replaceProject(project: MapProject, dirty = false): void {
+    this.scatterStroke = null;
+    this.scatterStrokeActiveState.set(false);
     this.documentRevisionState.update((value) => value + 1);
     this.documentDirtyState.set(dirty);
     this.draftRegionState.set(null);

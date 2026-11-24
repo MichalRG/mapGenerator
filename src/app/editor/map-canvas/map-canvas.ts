@@ -110,9 +110,12 @@ export class MapCanvas {
   private readonly previewPanning = signal(false);
   readonly brushPreview = computed(() => {
     const pointer = this.previewPointer();
-    if (!pointer || !this.ready() || !this.store.activeTool().brush ||
-        this.store.paintMode() === 'bucket' ||
+    if (!pointer || !this.ready() ||
         this.store.modalDialogOpen() || this.previewPanning()) return null;
+    if (this.store.activeToolId() === 'place-symbol' && this.store.symbolPlacementMode() === 'scatter') {
+      return { ...pointer, shape: 'hard', diameter: 2 * this.store.effectiveScatterRadius() * this.store.view().scale };
+    }
+    if (!this.store.activeTool().brush || this.store.paintMode() === 'bucket') return null;
     const footprint = this.store.effectiveBrushFootprint();
     return { ...pointer, shape: footprint.shape, diameter: 2 * footprint.radius * this.store.view().scale };
   });
@@ -201,6 +204,7 @@ export class MapCanvas {
   private readonly spacePan = new SpacePan();
   private panning = false;
   private stroking = false;
+  private scattering = false;
   // Whether the current press is a Select symbol drag (place and erase act once on press).
   private symbolDragging = false;
   // Whether the current press is a Select path drag.
@@ -1145,7 +1149,9 @@ export class MapCanvas {
     const tool = this.store.activeToolId();
     switch (tool) {
       case 'place-symbol':
-        this.store.placeSymbol(mapPoint);
+        if (this.store.symbolPlacementMode() === 'scatter') {
+          this.scattering = this.store.beginScatterStroke(mapPoint);
+        } else this.store.placeSymbol(mapPoint);
         return;
       case 'select-symbol':
         this.store.selectSymbolAt(mapPoint);
@@ -1230,6 +1236,10 @@ export class MapCanvas {
       return;
     }
     if (this.isOtherPointer(e)) return;
+    if (e.isPrimary === false) return;
+    if (this.scattering && (!(e.buttons & 1) || !this.store.scatterStrokeActive())) {
+      this.stopInteraction();
+    }
     const p = this.localPoint(e);
     if (!p) {
       this.previewPointer.set(null);
@@ -1244,6 +1254,7 @@ export class MapCanvas {
     const mapPoint = screenToMap(this.store.view(), p);
     this.store.setPointer(mapPoint);
     if (this.stroking) this.store.extendStroke(mapPoint);
+    if (this.scattering) this.store.extendScatterStroke(mapPoint);
     if (this.symbolDragging) this.store.dragSymbol(mapPoint);
     if (this.pathDragging) this.store.dragPath(mapPoint);
     if (this.labelDragging) this.store.dragLabel(mapPoint);
@@ -1305,6 +1316,10 @@ export class MapCanvas {
 
   private stopInteraction(): void {
     this.hoverName.set(null);
+    if (this.scattering) {
+      this.scattering = false;
+      this.store.endScatterStroke();
+    }
     if (this.regionDragging) {
       this.regionDragging = false;
       this.store.endRegionDrag();

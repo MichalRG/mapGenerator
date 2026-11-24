@@ -129,6 +129,18 @@
   }
   @if (placeToolActive()) {
     <div class="scale">
+      <label for="symbol-placement-mode">Placement mode</label>
+      <select id="symbol-placement-mode" [value]="store.symbolPlacementMode()" (change)="onSymbolPlacementMode($event)">
+        <option value="single">Single</option>
+        <option value="scatter">Scatter</option>
+      </select>
+    </div>
+    @if (store.symbolPlacementMode() === 'scatter') {
+      @defer (when store.symbolPlacementMode() === 'scatter') {
+        <app-scatter-properties />
+      }
+    }
+    <div class="scale">
       <label for="symbol-scale">Symbol scale</label>
       <input
         id="symbol-scale"

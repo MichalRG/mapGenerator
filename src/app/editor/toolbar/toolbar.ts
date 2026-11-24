@@ -40,6 +40,7 @@ import { TextureImages } from '../texture-images';
 import { TEXTURE_MESSAGE_SINK, type TextureMessageSink } from '../texture-message';
 import { TextureProperties } from '../texture-properties/texture-properties';
 import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
+import { ScatterProperties } from './scatter-properties';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -63,7 +64,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -604,6 +605,12 @@ export class Toolbar implements TextureMessageSink {
     this.store.setSymbolScale(input.value);
     // As for Brush size: a rejected or unchanged value would otherwise stay in the DOM.
     input.value = String(this.store.symbolScale());
+  }
+
+  onSymbolPlacementMode(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setSymbolPlacementMode(select.value);
+    select.value = this.store.symbolPlacementMode();
   }
 
   onRandomiseSymbols(event: Event): void {
