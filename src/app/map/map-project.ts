@@ -26,6 +26,7 @@ export interface MapSettings {
   borderFrame?: true;
   /** The compass rose (P1 THEME T3). The key exists only while true (see setProjectCompassRose in map-decorations.ts). */
   compassRose?: true;
+  softCoast?: true;
   /**
    * The hidden layers (P1 LAYERS L1), in the canonical order of MAP_LAYERS. The key exists only while
    * at least one layer is hidden (see setProjectLayerHidden in layers.ts).
@@ -74,6 +75,16 @@ export interface CellRect {
 
 export function projectDescription(project: MapProject): string {
   return project.settings.description ?? '';
+}
+
+export function projectSoftCoast(project: { settings?: MapSettings }): boolean {
+  const settings = project.settings;
+  return !!settings && Object.prototype.hasOwnProperty.call(settings, 'softCoast') && settings.softCoast === true;
+}
+
+export function setProjectSoftCoast(project: Pick<MapProject, 'settings'>, enabled: boolean): void {
+  if (enabled) project.settings.softCoast = true;
+  else delete project.settings.softCoast;
 }
 
 export function setProjectDescription(project: MapProject, text: string): void {
