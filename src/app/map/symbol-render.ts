@@ -1,5 +1,5 @@
 import type { PathCommand } from './symbol-art';
-import { SYMBOL_DESIGN_SIZE, isCustomSymbol, symbolEntry, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
+import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
 /**
@@ -155,14 +155,14 @@ export function drawSymbol(
   }
 }
 
-/** Draws the symbols in placement order, index 0 first (so later symbols are on top). */
+/** Draws by stored y, then x, preserving placement order for identical centres. */
 export function drawSymbols(
   ctx: SymbolContext,
   symbols: readonly PlacedSymbol[],
   theme?: MapTheme,
   icons?: SymbolIconLookup | null,
 ): void {
-  for (let i = 0; i < symbols.length; i++) drawSymbol(ctx, symbols[i], theme, icons);
+  for (const symbol of [...symbols].sort(compareSymbolDepth)) drawSymbol(ctx, symbol, theme, icons);
 }
 
 /** The SVG viewBox of a palette thumbnail: the symbol design box. */

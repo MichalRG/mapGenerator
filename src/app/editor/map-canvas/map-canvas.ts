@@ -39,7 +39,7 @@ import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer'
 import type { MapTheme } from '../../map/themes';
 import { hitTestSymbol, SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { projectAssets } from '../../map/assets';
-import { drawSymbol, drawSymbols } from '../../map/symbol-render';
+import { drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
 import { IconImages } from '../icon-images';
 import { TEXTURE_AREAS, projectTexture, projectTextures, type TextureArea } from '../../map/textures';
@@ -816,7 +816,7 @@ export class MapCanvas {
   }
 
   /**
-   * Draws every symbol in array order. A custom symbol whose image is not decoded yet is skipped (the
+   * Draws symbols in depth order. A custom symbol whose image is not decoded yet is skipped (the
    * layer is redrawn when it is ready), so nothing throws out of the sceneFunc.
    */
   private drawSymbolLayer(ctx: CanvasRenderingContext2D): void {
@@ -828,10 +828,8 @@ export class MapCanvas {
       return;
     }
     const lookup = this.images.lookup(project);
-    for (const s of symbols) {
-      if (isCustomSymbol(s) && !lookup(s.asset as string)) continue;
-      drawSymbol(ctx, s, theme, lookup);
-    }
+    const ready = symbols.filter((s) => !isCustomSymbol(s) || lookup(s.asset as string));
+    drawSymbols(ctx, ready, theme, lookup);
   }
 
   /** The on-screen-only outline around the selected symbol. */

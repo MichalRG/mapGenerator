@@ -230,9 +230,9 @@ describe('hitTestSymbol', () => {
     expect(hitTestSymbol(symbols, { x: 310, y: 290 })).toBe(1);
   });
 
-  it('returns the highest index when boxes overlap', () => {
+  it('O1 returns the rightmost original index when equal-y boxes overlap', () => {
     const symbols = [sym(50, 50), sym(60, 50), sym(55, 50)];
-    expect(hitTestSymbol(symbols, { x: 55, y: 50 })).toBe(2);
+    expect(hitTestSymbol(symbols, { x: 55, y: 50 })).toBe(1);
     // Only the first box reaches x = 20.
     expect(hitTestSymbol(symbols, { x: 20, y: 50 })).toBe(0);
     // The last symbol's box is outside here, so the next highest hit wins.

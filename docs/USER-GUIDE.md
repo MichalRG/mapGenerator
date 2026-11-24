@@ -61,8 +61,14 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - **Place symbol**: choose a kind in the **Symbol palette** and click the map. Built-in, original hand-drawn
   style artwork: mountain, mountain range, conifer and deciduous trees, castle, bastion, tower, city, village,
   camp, ruins, port, temple, cave, ship and bridge. **Symbol scale** goes from 0.25 to 4.
-- **Select symbol**: click to select, drag to move, Delete or Backspace to remove.
-- **Erase symbol**: click a symbol to remove it.
+- **Automatic depth**: built-in symbols and custom icons lower on the map cover higher ones, using
+  their stored centres, regardless of scale or icon size. At equal height, the rightmost symbol is in
+  front; only identical centres use placement order (later placements in front). Canvas, PNG, tile
+  and SVG exports use this same order. Saved project files keep the original placement order.
+- **Select symbol**: click to select the depth-front symbol whose design box contains the pointer,
+  drag to move, Delete or Backspace to remove. Empty space clears selection.
+- **Erase symbol**: click to remove only that depth-front matching symbol. Undo restores its original
+  saved position in the symbol array and its automatic depth.
 - **Your own icons**: **Import icons…** adds PNG or SVG files to the palette's **Custom** section; they are
   saved inside the project file. **Remove icon** removes one.
 

@@ -129,7 +129,7 @@ describe('PngEncoder with symbols', () => {
     expect(names.filter((n) => n === 'restore').length).toBe(3);
   });
 
-  it('draws exactly what drawSymbols draws, in placement order, with no extra transform', async () => {
+  it('O1 PNG draws the shared depth sequence with no extra transform', async () => {
     await encoder.encode(projectWith(SYMBOLS));
     const putIndex = log.findIndex((c) => c[0] === 'putImageData');
     const blobIndex = log.findIndex((c) => c[0] === 'toBlob');
@@ -140,9 +140,9 @@ describe('PngEncoder with symbols', () => {
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn).toEqual(expected.log);
     expect(drawn.filter((c) => c[0] === 'translate')).toEqual([
+      ['translate', 24, 44],
       ['translate', 68, 88],
       ['translate', 236, 136],
-      ['translate', 24, 44],
     ]);
   });
 

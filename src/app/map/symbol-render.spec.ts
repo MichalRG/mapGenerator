@@ -280,7 +280,7 @@ describe('drawSymbol', () => {
 });
 
 describe('drawSymbols', () => {
-  it('draws the symbols in array order, index 0 first', () => {
+  it('O1 draws complete built-in blocks in increasing stored y', () => {
     const { ctx, log } = recorder();
     drawSymbols(ctx, [
       { kind: 'mountain', x: 100, y: 100, scale: 1 },
@@ -290,9 +290,9 @@ describe('drawSymbols', () => {
     expect(count(log, 'save')).toBe(3);
     expect(count(log, 'restore')).toBe(3);
     expect(log.filter((c) => c[0] === 'translate')).toEqual([
+      ['translate', 34, 44],
       ['translate', 68, 68],
       ['translate', 236, 136],
-      ['translate', 34, 44],
     ]);
     // Each block is complete before the next one starts.
     let depth = 0;

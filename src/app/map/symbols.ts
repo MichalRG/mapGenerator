@@ -125,17 +125,22 @@ export function normalizeSymbolScale(input: unknown, previous: number): number {
   return Math.min(MAX_SYMBOL_SCALE, Math.max(MIN_SYMBOL_SCALE, snapped));
 }
 
-/** Index of the topmost symbol whose design box contains the point (edges inclusive), or -1. */
+export function compareSymbolDepth(a: PlacedSymbol, b: PlacedSymbol): number {
+  return a.y - b.y || a.x - b.x;
+}
+
+/** Original index of the depth-front symbol whose design box contains the point (edges inclusive), or -1. */
 export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): number {
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return -1;
+  let best = -1;
   for (let i = symbols.length - 1; i >= 0; i--) {
     const s = symbols[i];
     const half = (SYMBOL_DESIGN_SIZE / 2) * s.scale;
     if (point.x >= s.x - half && point.x <= s.x + half && point.y >= s.y - half && point.y <= s.y + half) {
-      return i;
+      if (best < 0 || compareSymbolDepth(s, symbols[best]) > 0) best = i;
     }
   }
-  return -1;
+  return best;
 }
 
 export function isInsideMap(project: Pick<MapProject, 'width' | 'height'>, p: Point): boolean {

@@ -173,15 +173,15 @@ describe('drawSymbol and drawSymbols with built-in symbols', () => {
     }
   });
 
-  it('draws a mix of built-in and custom symbols in array order', () => {
+  it('O1 draws complete mixed symbol blocks in increasing stored y', () => {
     const symbols = [builtin('castle'), custom('icon-1', 100, 100, 1), builtin('tower', 5, 6, 1)];
     const { ctx, log } = recording();
     drawMany(ctx, symbols, undefined, lookupOf({ 'icon-1': icon(32, 32) }));
 
     const expected = recording();
+    drawSymbol(expected.ctx, symbols[2]);
     drawSymbol(expected.ctx, symbols[0]);
     expected.log.push(['save'], ['drawImage', IMAGE, 68, 68, 64, 64], ['restore']);
-    drawSymbol(expected.ctx, symbols[2]);
     expect(log).toEqual(expected.log);
   });
 
