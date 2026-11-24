@@ -42,14 +42,14 @@ export class IconImporter {
 
   /** Never rejects. An import that finishes after New, Open or a replaced project adds nothing. */
   importFiles(files: readonly IconFile[]): Promise<IconImportReport> {
-    const run = this.queue.then(() => this.run(files));
+    const project = this.store.project;
+    const run = this.queue.then(() => this.run(files, project));
     this.queue = run.catch(() => undefined);
     return run.catch(() => EMPTY_REPORT);
   }
 
-  private async run(files: readonly IconFile[]): Promise<IconImportReport> {
-    if (files.length === 0) return EMPTY_REPORT;
-    const project = this.store.project;
+  private async run(files: readonly IconFile[], project: MapProject): Promise<IconImportReport> {
+    if (files.length === 0 || project !== this.store.project) return EMPTY_REPORT;
     const accepted: IconData[] = [];
     const rejections: string[] = [];
     for (const file of files) {
