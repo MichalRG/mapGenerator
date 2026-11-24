@@ -461,10 +461,10 @@ export class ProjectHistory implements AssetHistoryQuery {
 
   push(entry: HistoryEntry): void {
     const copy = copyEntry(entry);
-    for (const stored of this.redoStack) this.totalBytes -= stored.bytes;
-    this.redoStack.length = 0;
     const bytes = historyEntryBytes(copy);
     this.undoStack.push({ entry: copy, bytes });
+    for (const stored of this.redoStack) this.totalBytes -= stored.bytes;
+    this.redoStack.length = 0;
     this.totalBytes += bytes;
     // Oldest first; the newest entry is always kept, even when it alone is over the budget.
     while (
