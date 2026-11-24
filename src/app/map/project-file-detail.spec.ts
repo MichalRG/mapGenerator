@@ -158,6 +158,10 @@ describe('DT1 strict detail file compatibility', () => {
     delete orphanGeometry.settings['detailOf'];
     delete orphanGeometry.settings['detailSeed'];
     orphanGeometry.paths.push({ kind: 'road', width: 4, points: [{ x: 0, y: 0 }, { x: 20, y: 20 }], geometry: 'linear' });
+    orphanGeometry.regions!.push({
+      kind: 'region', color: 'gold', borderStyle: 'solid', ringStarts: [0],
+      points: [{ x: 0, y: 0 }, { x: 128, y: 0 }, { x: 128, y: 128 }, { x: 0, y: 128 }],
+    });
     expect(rejected(orphanGeometry)).toContain('detailOf');
   });
 });

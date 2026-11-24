@@ -203,7 +203,7 @@ export function serializeProject(project: MapProject): string {
   // Built in key order; the assets slot (A1) only with icons, so files without icons are unchanged.
   const head: Record<string, unknown> = {
     format: PROJECT_FILE_FORMAT,
-    version: project.settings.detailOf ? DETAIL_PROJECT_FILE_VERSION : PROJECT_FILE_VERSION,
+    version: project.settings.detailOf || project.paths.some((p) => p.geometry === 'linear') ? DETAIL_PROJECT_FILE_VERSION : PROJECT_FILE_VERSION,
     width: project.width,
     height: project.height,
     cellSize: CELL_SIZE,
@@ -752,7 +752,7 @@ function parseOrReject(text: string): MapProject {
     if (values['width'] * scale !== width) reject('settings.detailOf.width must be consistent with the map width');
     if (values['height'] * scale !== height) reject('settings.detailOf.height must be consistent with the map height');
     parsedSettings.detailOf = { parentTitle, x: values['x'], y: values['y'], width: values['width'], height: values['height'], scale };
-  } else if (seed !== undefined || paths.some((p) => p.geometry) || regions.some((r) => r.ringStarts)) {
+  } else if (seed !== undefined || regions.some((r) => r.ringStarts)) {
     reject('settings.detailOf must be present for detail seed or bounded geometry');
   }
   if (seed !== undefined) {
