@@ -64,6 +64,8 @@ export interface PlacedSymbol extends PlaceNotes {
   x: number;
   y: number;
   scale: number;
+  rotation?: number;
+  mirror?: boolean;
 }
 
 export interface SymbolCatalogEntry {
@@ -124,10 +126,18 @@ export function symbolUsesAsset(symbol: PlacedSymbol, id: string): boolean {
   return isCustomSymbol(symbol) && symbol.asset === id;
 }
 
-/** A fresh copy with exactly the keys of its shape: {kind, x, y, scale}, or {kind, asset, x, y, scale} for a custom symbol. */
+/** A fresh allow-listed copy, retaining absent and explicitly supplied optional fields. */
 export function copyPlacedSymbol(s: PlacedSymbol): PlacedSymbol {
-  if (isCustomSymbol(s)) return { kind: CUSTOM_SYMBOL_KIND, asset: s.asset, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
-  return { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
+  const copy: PlacedSymbol = isCustomSymbol(s)
+    ? { kind: CUSTOM_SYMBOL_KIND, asset: s.asset, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) }
+    : { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
+  if (s.rotation !== undefined) copy.rotation = s.rotation;
+  if (s.mirror !== undefined) copy.mirror = s.mirror;
+  return copy;
+}
+
+export function symbolRotationRadians(symbol: PlacedSymbol): number {
+  return ((symbol.rotation ?? 0) * Math.PI) / 180;
 }
 
 /**
@@ -152,7 +162,13 @@ export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): n
   for (let i = symbols.length - 1; i >= 0; i--) {
     const s = symbols[i];
     const half = (SYMBOL_DESIGN_SIZE / 2) * s.scale;
-    if (point.x >= s.x - half && point.x <= s.x + half && point.y >= s.y - half && point.y <= s.y + half) {
+    const angle = symbolRotationRadians(s);
+    const dx = point.x - s.x;
+    const dy = point.y - s.y;
+    const x = dx * Math.cos(angle) + dy * Math.sin(angle);
+    const y = dy * Math.cos(angle) - dx * Math.sin(angle);
+    const tolerance = Number.EPSILON * 8 * Math.max(1, Math.abs(point.x), Math.abs(point.y), Math.abs(s.x), Math.abs(s.y), half);
+    if (Math.abs(x) <= half + tolerance && Math.abs(y) <= half + tolerance) {
       if (best < 0 || compareSymbolDepth(s, symbols[best]) > 0) best = i;
     }
   }

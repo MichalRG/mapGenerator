@@ -1,5 +1,5 @@
 import type { PathCommand } from './symbol-art';
-import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
+import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, symbolRotationRadians, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
 /**
@@ -14,6 +14,7 @@ export type SymbolContext = Pick<
   | 'restore'
   | 'translate'
   | 'scale'
+  | 'rotate'
   | 'beginPath'
   | 'moveTo'
   | 'lineTo'
@@ -121,7 +122,14 @@ export function drawSymbol(
     const box = customSymbolBox(symbol, icon);
     ctx.save();
     try {
-      ctx.drawImage(icon.image, box.x, box.y, box.width, box.height);
+      if (symbol.rotation || symbol.mirror) {
+        ctx.translate(symbol.x, symbol.y);
+        if (symbol.rotation) ctx.rotate(symbolRotationRadians(symbol));
+        if (symbol.mirror) ctx.scale(-1, 1);
+        ctx.drawImage(icon.image, -box.width / 2, -box.height / 2, box.width, box.height);
+      } else {
+        ctx.drawImage(icon.image, box.x, box.y, box.width, box.height);
+      }
     } finally {
       ctx.restore();
     }
@@ -133,8 +141,15 @@ export function drawSymbol(
   ctx.save();
   try {
     const half = (SYMBOL_DESIGN_SIZE / 2) * symbol.scale;
-    ctx.translate(symbol.x - half, symbol.y - half);
-    ctx.scale(symbol.scale, symbol.scale);
+    if (symbol.rotation || symbol.mirror) {
+      ctx.translate(symbol.x, symbol.y);
+      if (symbol.rotation) ctx.rotate(symbolRotationRadians(symbol));
+      ctx.scale(symbol.mirror ? -symbol.scale : symbol.scale, symbol.scale);
+      ctx.translate(-SYMBOL_DESIGN_SIZE / 2, -SYMBOL_DESIGN_SIZE / 2);
+    } else {
+      ctx.translate(symbol.x - half, symbol.y - half);
+      ctx.scale(symbol.scale, symbol.scale);
+    }
     for (const shape of entry.art) {
       ctx.beginPath();
       for (const command of shape.path) replay(ctx, command);

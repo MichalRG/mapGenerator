@@ -267,8 +267,8 @@ describe('parseProjectFile symbols: unknown keys', () => {
   });
 
   it('reports the unknown key before an invalid kind', () => {
-    expect(rejected(withEntry((e) => Object.assign(e, { kind: 'dragon', rotation: 90 })))).toBe(
-      'symbols[0] has an unknown key "rotation"',
+    expect(rejected(withEntry((e) => Object.assign(e, { kind: 'dragon', wobble: 90 })))).toBe(
+      'symbols[0] has an unknown key "wobble"',
     );
   });
 

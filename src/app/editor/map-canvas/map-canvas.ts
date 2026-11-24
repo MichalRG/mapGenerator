@@ -38,7 +38,7 @@ import { DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND, type PlacedRegion } from '..
 import { rasterDisplay } from '../../map/raster-display';
 import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
-import { hitTestSymbol, SYMBOL_DESIGN_SIZE } from '../../map/symbols';
+import { hitTestSymbol, symbolRotationRadians, SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { projectAssets } from '../../map/assets';
 import { drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
@@ -871,7 +871,13 @@ export class MapCanvas {
     ctx.setLineDash([6 / s, 4 / s]);
     ctx.lineWidth = 1.5 / s;
     ctx.strokeStyle = '#ffd34d';
-    ctx.strokeRect(selected.x - half, selected.y - half, half * 2, half * 2);
+    if (selected.rotation) {
+      ctx.translate(selected.x, selected.y);
+      ctx.rotate(symbolRotationRadians(selected));
+      ctx.strokeRect(-half, -half, half * 2, half * 2);
+    } else {
+      ctx.strokeRect(selected.x - half, selected.y - half, half * 2, half * 2);
+    }
     ctx.restore();
   }
 

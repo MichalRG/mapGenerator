@@ -101,7 +101,7 @@ const FILE_KEYS = [
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 // A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
-const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale']);
+const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror']);
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
@@ -163,9 +163,12 @@ function serializeSettings(project: MapProject): MapSettings {
 }
 
 function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
-  return isCustomSymbol(s)
+  const record: Record<string, unknown> = isCustomSymbol(s)
     ? { asset: s.asset, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) }
     : { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
+  if (s.rotation !== undefined) record['rotation'] = s.rotation;
+  if (s.mirror !== undefined) record['mirror'] = s.mirror;
+  return record;
 }
 
 function serializeAssets(assets: readonly MapAsset[]): Record<string, unknown>[] {
@@ -462,7 +465,18 @@ function parseSymbols(
       reject(`${at}.scale must be a number from ${MIN_SYMBOL_SCALE} to ${MAX_SYMBOL_SCALE}`);
     }
     const notes = parseNotes(item, at);
-    symbols.push(asset === null ? { kind, x, y, scale, ...notes } : { kind, asset, x, y, scale, ...notes });
+    const symbol: PlacedSymbol = asset === null ? { kind, x, y, scale, ...notes } : { kind, asset, x, y, scale, ...notes };
+    if (Object.prototype.hasOwnProperty.call(item, 'rotation')) {
+      const rotation = own(item, 'rotation');
+      if (!inRange(rotation, -180, 180)) reject(`${at}.rotation must be a number from -180 to 180`);
+      symbol.rotation = rotation;
+    }
+    if (Object.prototype.hasOwnProperty.call(item, 'mirror')) {
+      const mirror = own(item, 'mirror');
+      if (typeof mirror !== 'boolean') reject(`${at}.mirror must be a boolean`);
+      symbol.mirror = mirror;
+    }
+    symbols.push(symbol);
   }
   return symbols;
 }
