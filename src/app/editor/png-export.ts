@@ -1,4 +1,7 @@
 import { Injectable } from '@angular/core';
+import type { BiomeCode } from '../map/catalog';
+import type { BiomeTextureCoverage } from '../map/biome-texture-render';
+import { projectBiomeTextures } from '../map/map-project';
 import { findProjectAsset } from '../map/assets';
 import { buildCoastline, type CoastlineGeometry } from '../map/coastline';
 import { emptyCoastline, exceedsCoastlineCap } from '../map/coastline-cap';
@@ -148,6 +151,7 @@ export function snapshotProject(project: MapProject): MapProject {
  * snapshot, its theme and visibility, the loaded icons and textures, and the coastline and paper look.
  */
 export interface MapDrawing {
+  readonly biomes?: BiomeDrawing | null;
   readonly project: MapProject;
   readonly theme: MapTheme;
   readonly visibility: TerrainVisibility | null;
@@ -162,6 +166,23 @@ export interface MapDrawing {
    * as a pattern). Absent or null, every call is exactly as before.
    */
   readonly drawGrain?: (() => void) | null;
+}
+
+export interface BiomeDrawing {
+  readonly tiles: ReadonlyMap<BiomeCode, HTMLCanvasElement>;
+  readonly coverage: BiomeTextureCoverage;
+}
+
+export async function prepareBiomeDrawing(
+  drawing: Omit<MapDrawing, 'biomes'>,
+): Promise<BiomeDrawing | null> {
+  if (!projectBiomeTextures(drawing.project)) return null;
+  try {
+    const { prepareBiomeTextures } = await import('./biome-texture-drawing');
+    return await prepareBiomeTextures(drawing);
+  } catch {
+    throw new Error('the biome textures could not be prepared');
+  }
 }
 
 /**
@@ -261,11 +282,13 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   const showLabels = !hidden.includes('labels');
   let landTexture: TextureFill | null = null;
   let failedArea = null as TextureArea | null;
+  const biomePaint = drawing.biomes?.coverage.paint(ctx, drawing.biomes.tiles, geometry);
   if (!look) {
     try {
-      if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme);
+      if (visibility || biomePaint) drawVisibleCoastline(ctx, geometry, visibility ?? { land: true, water: true }, theme, null, undefined, null, biomePaint);
       else drawCoastline(ctx, geometry, theme);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && /biome texture/.test(error.message)) throw error;
       throw new Error('the coastline could not be drawn');
     }
   } else {
@@ -307,10 +330,11 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
       }
     };
     try {
-      if (visibility) drawVisibleCoastline(ctx, geometry, visibility, theme, paper, drawGrain, textureFills);
+      if (visibility || biomePaint) drawVisibleCoastline(ctx, geometry, visibility ?? { land: true, water: true }, theme, paper, drawGrain, textureFills, biomePaint);
       else if (textureFills) drawCoastline(ctx, geometry, theme, paper, drawGrain, textureFills);
       else drawCoastline(ctx, geometry, theme, paper, drawGrain);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && /biome texture/.test(error.message)) throw error;
       if (failedArea) throw textureFailed(failedArea);
       throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
     }
@@ -511,7 +535,9 @@ export class PngEncoder {
     // shading, ripples) is drawn inside the coastline drawing, between the fringe fills and the ink
     // outline, through the same pure modules as the canvas; its grain is drawn on every map.
     const layers = buildMapLayers(project, theme);
-    drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers });
+    const drawing = { project, theme, visibility, lookup, loaded, ...layers };
+    const biomes = await prepareBiomeDrawing(drawing);
+    drawMapLayers(ctx, { ...drawing, biomes });
     return encodeCanvas(canvas, jpeg, quality);
   }
 }

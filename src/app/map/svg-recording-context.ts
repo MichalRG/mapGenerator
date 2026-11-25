@@ -463,6 +463,25 @@ export class SvgRecordingContext {
     return new SvgPatternToken(id);
   }
 
+  /** A grid-resolution, nearest-neighbour coverage mask for the current origin-anchored fill. */
+  fillRasterMask(href: string, width: number, height: number): void {
+    const id = this.writer.nextId('c');
+    const size: SvgAttribute[] = [['x', 0], ['y', 0], ['width', width], ['height', height]];
+    const image = svgElement('image', [
+      ...size, ['preserveAspectRatio', 'none'], ['image-rendering', 'optimizeSpeed'],
+      ['style', 'image-rendering:pixelated'], ['xlink:href', href],
+    ]);
+    this.writer.addDefinition(svgElement('mask', [
+      ['id', id], ['maskUnits', 'userSpaceOnUse'], ['maskContentUnits', 'userSpaceOnUse'], ...size,
+    ], { children: image }));
+    const attrs: SvgAttribute[] = [
+      ...this.rectAttributes(0, 0, width, height),
+      ['fill', this.paint(this.state.fillStyle)], ['mask', `url(#${id})`],
+    ];
+    this.pushOpacity(attrs);
+    this.emit(svgElement('rect', attrs));
+  }
+
   /** The terrain raster (not a canvas call): one image at the given box, with a nearest-neighbour hint. */
   drawEmbeddedImage(href: string, x: number, y: number, width: number, height: number, options: { pixelated?: boolean } = {}): void {
     const attrs: SvgAttribute[] = [

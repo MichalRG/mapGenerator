@@ -75,10 +75,6 @@
   }
 }
 
-.menu-decorations input + label {
-  margin-right: 0.25rem;
-}
-
 // Outranks the field-controls input rule, so the checkboxes sit right next to their labels.
 .menu-decorations input {
   width: auto;
@@ -94,6 +90,10 @@
 }
 
 @media (max-width: 1360px) {
+  .menu-bar {
+    flex-wrap: wrap;
+  }
+
   .menu-bar button {
     padding-inline: 0.125rem;
   }

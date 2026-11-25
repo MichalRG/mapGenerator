@@ -167,6 +167,11 @@ export class Toolbar implements TextureMessageSink {
     if (!this.store.setSoftCoast(box.checked)) box.checked = this.store.softCoast();
   }
 
+  onBiomeTexturesChange(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!this.store.setBiomeTextures(box.checked)) box.checked = this.store.biomeTextures();
+  }
+
   private readonly downloader = inject(FileDownload);
   private readonly desktop = inject(DesktopBridge);
   private readonly destroyRef = inject(DestroyRef);

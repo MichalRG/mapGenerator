@@ -31,7 +31,7 @@ import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type 
 import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, isLayerOrder, normalizeLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
 import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
-import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, type MapProject, type MapSettings } from './map-project';
+import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
 import { itemNotes, isNoteName, isNoteDescription, MAX_NOTE_NAME_LENGTH, MAX_NOTE_DESCRIPTION_LENGTH, type PlaceNotes } from './place-notes';
 import {
   MAX_PATHS,
@@ -131,7 +131,7 @@ const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
 /** The allow-listed keys of the settings object. */
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
 const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description']);
@@ -148,6 +148,7 @@ function serializeSettings(project: MapProject): MapSettings {
   if (projectBorderFrame(project)) settings.borderFrame = true;
   if (projectCompassRose(project)) settings.compassRose = true;
   if (projectSoftCoast(project)) settings.softCoast = true;
+  if (projectBiomeTextures(project)) settings.biomeTextures = true;
   // P1 LAYERS L1: only while some layer is hidden, so files with every layer visible stay unchanged.
   const hidden = projectHiddenLayers(project);
   if (hidden.length > 0) settings.hiddenLayers = hidden;
@@ -716,6 +717,8 @@ function parseOrReject(text: string): MapProject {
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
   const rawSoftCoast = own(settings, 'softCoast');
   if (rawSoftCoast !== undefined && typeof rawSoftCoast !== 'boolean') reject('settings.softCoast must be a boolean');
+  const rawBiomeTextures = own(settings, 'biomeTextures');
+  if (rawBiomeTextures !== undefined && typeof rawBiomeTextures !== 'boolean') reject('settings.biomeTextures must be a boolean');
   const hiddenLayers = parseLayerList(own(settings, 'hiddenLayers'), 'hiddenLayers', version);
   const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers', version);
   const layerOrder = parseLayerOrder(own(settings, 'layerOrder'), version);
@@ -724,6 +727,7 @@ function parseOrReject(text: string): MapProject {
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
   if (rawSoftCoast === true) parsedSettings.softCoast = true;
+  if (rawBiomeTextures === true) parsedSettings.biomeTextures = true;
   if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;
   if (lockedLayers.length > 0) parsedSettings.lockedLayers = lockedLayers;
   if (layerOrder && !isDefaultLayerOrder(layerOrder)) parsedSettings.layerOrder = layerOrder;

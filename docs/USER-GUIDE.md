@@ -8,7 +8,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 ## The editor at a glance
 
-- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast,
+- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast, Biome textures,
   Map details…, Places…, Detail map…, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
 - **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
   the four item layers can also be moved up and down.
@@ -218,6 +218,26 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   and larger grids with sparse shores remain eligible.
 - **Layers**: hide or show any layer (eye button), lock a layer against edits (padlock), and reorder Labels,
   Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
+
+**Biome textures**, immediately after Soft coast, replaces flat land colours with built-in procedural
+treatments: grass speckle, dune ripples and grains, cracked stone flecks, dark forest canopy, soft snow,
+swamp patches and reeds, hill contours, and faint paper grain for plain land (None). Colours follow
+the theme; Monochrome stays grey. No image download is needed. Patterns stay anchored to the map
+when panning, zooming and reopening, and match PNG, joined tiles and self-contained SVG.
+
+The setting is **off by default**, saved per map and inherited by detail maps. New and resized
+Generate start off; same-size Generate keeps it. Toggling marks the map unsaved without adding an
+Undo step or clearing Redo. Old files open unchanged; Open rejects a non-boolean setting without
+replacing your map. Older pre-T1 editors can reject enabled saves: turn it off before Save to omit
+the new field, while still observing other file compatibility limits.
+
+Textures cover only visible Land, not Sea or inland Water. Imported land textures take priority
+where Parchment or Monochrome actually draws them, keeping their existing colour base and opacity.
+Where imported land cannot draw (for example a coastless map), built-ins still apply; Coloured
+continues to ignore imported textures. Paper grain and coast effects follow the biome fill, then
+coast ink, item layers and frame. Above the coastal-cell cap, built-ins stay visible on stepped
+raster land, but coastline and paper effects remain omitted. Turning the setting off restores the
+previous flat rendering. Texture failures are reported rather than silently exported as flat colour.
 
 ## Undo and redo
 

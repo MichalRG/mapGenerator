@@ -27,6 +27,7 @@ export interface MapSettings {
   /** The compass rose (P1 THEME T3). The key exists only while true (see setProjectCompassRose in map-decorations.ts). */
   compassRose?: true;
   softCoast?: true;
+  biomeTextures?: true;
   /**
    * The hidden layers (P1 LAYERS L1), in the canonical order of MAP_LAYERS. The key exists only while
    * at least one layer is hidden (see setProjectLayerHidden in layers.ts).
@@ -85,6 +86,15 @@ export function projectSoftCoast(project: { settings?: MapSettings }): boolean {
 export function setProjectSoftCoast(project: Pick<MapProject, 'settings'>, enabled: boolean): void {
   if (enabled) project.settings.softCoast = true;
   else delete project.settings.softCoast;
+}
+
+export function projectBiomeTextures(project: { settings?: MapSettings }): boolean {
+  return !!project.settings && Object.prototype.hasOwnProperty.call(project.settings, 'biomeTextures') && project.settings.biomeTextures === true;
+}
+
+export function setProjectBiomeTextures(project: Pick<MapProject, 'settings'>, enabled: boolean): void {
+  if (enabled) project.settings.biomeTextures = true;
+  else delete project.settings.biomeTextures;
 }
 
 export function setProjectDescription(project: MapProject, text: string): void {

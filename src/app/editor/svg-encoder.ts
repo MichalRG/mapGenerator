@@ -17,6 +17,7 @@ import {
   exportVisibility,
   loadTextures,
   loadUsedIcons,
+  prepareBiomeDrawing,
   releaseCanvas,
   renderRasterScratch,
   snapshotProject,
@@ -118,6 +119,14 @@ export class SvgEncoder {
       const raster = this.encodeRaster(project, theme, visibility);
       const layers = buildMapLayers(project, theme);
       const { look } = layers;
+      const biomes = await prepareBiomeDrawing({ project, theme, visibility, lookup, loaded, ...layers });
+      if (biomes) {
+        for (const tile of biomes.tiles.values()) {
+          const href = canvasDataUrl(tile);
+          if (!href) throw new Error('the biome texture tile could not be encoded');
+          images.set(tile, { href, width: tile.width, height: tile.height });
+        }
+      }
       const recorder = new SvgRecordingContext(writer, (image) => images.get(image) ?? null, textMeasure());
       // The recorder implements the members of MapLayersContext that the shared drawing uses; its
       // createPattern returns its own pattern token instead of a CanvasPattern.
@@ -131,7 +140,7 @@ export class SvgEncoder {
         drawGrain = texturePatternFill(ctx, pattern as unknown as CanvasPattern, width, height);
       }
       recorder.drawEmbeddedImage(raster, 0, 0, width, height, { pixelated: true });
-      drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers, drawGrain });
+      drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers, drawGrain, biomes });
       return new Blob(writer.finish(), { type: SVG_MIME });
     } catch (error) {
       // The cap error is raised inside the drawing, whose steps rethrow their own messages.

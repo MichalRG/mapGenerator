@@ -3,7 +3,7 @@ import { MAX_COASTAL_CELLS } from '../map/coastline-cap';
 /** The menu-bar message the canvas reports once per project when it uses the coastline fallback (D3b). */
 export const COASTLINE_CAP_MESSAGE =
   `The coastline is too detailed to draw: this map has more than ${String(MAX_COASTAL_CELLS)} coastal cells, ` +
-  'so it shows plain terrain without the outline, shading and ripples.';
+  'so the coast ink, soft coast, paper, shading and ripples are omitted.';
 
 /**
  * Reports COASTLINE_CAP_MESSAGE on the first capped note since construction or the last reset. Pure:

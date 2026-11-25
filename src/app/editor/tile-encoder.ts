@@ -13,6 +13,7 @@ import {
   exportVisibility,
   loadTextures,
   loadUsedIcons,
+  prepareBiomeDrawing,
   releaseCanvas,
   renderRasterScratch,
   type MapDrawing,
@@ -80,7 +81,8 @@ export class TileEncoder {
     let drawing: MapDrawing;
     try {
       const layers = buildMapLayers(project, theme);
-      drawing = { project, theme, visibility, lookup, loaded, ...layers };
+      const biomes = await prepareBiomeDrawing({ project, theme, visibility, lookup, loaded, ...layers });
+      drawing = { project, theme, visibility, lookup, loaded, ...layers, biomes };
     } catch (error) {
       releaseCanvas(scratch);
       throw error;

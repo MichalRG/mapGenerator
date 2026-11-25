@@ -19,6 +19,7 @@ import { withoutBiomeBorders } from '../../map/biome-borders';
 import type { CoastlineGeometry } from '../../map/coastline';
 import { buildCoastlineLayers } from '../../map/coastline-cap';
 import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render';
+import type { BiomeTextureCanvas } from '../biome-texture-canvas';
 import type { PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
@@ -129,6 +130,9 @@ export class MapCanvas {
   private replacedSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
   private softCoastSubscription: Subscription | null = null;
+  private biomeSubscription: Subscription | null = null;
+  private biomeTextures: BiomeTextureCanvas | null = null;
+  private biomeLoad: Promise<void> | null = null;
   private decorationSubscription: Subscription | null = null;
   private iconSubscription: Subscription | null = null;
   private texturesSubscription: Subscription | null = null;
@@ -254,6 +258,14 @@ export class MapCanvas {
     // Also here, so a theme switch is a safe no-op under jsdom, where no layers exist.
     this.themeSubscription = this.store.themeChanged.subscribe(() => this.onThemeChanged());
     this.softCoastSubscription = this.store.softCoastChanged.subscribe(() => this.onSoftCoastChanged());
+    this.biomeSubscription = this.store.biomeTexturesChanged.subscribe(() => {
+      if (this.destroyed) return;
+      const installing = !!this.detailRender;
+      this.cancelDetailInstall();
+      if (installing) this.redrawWholeMap();
+      else this.syncBiomeTextures();
+      this.coastlineLayer?.batchDraw();
+    });
     // Also here, so a decoration toggle is a safe no-op under jsdom.
     this.decorationSubscription = this.store.decorationsChanged.subscribe(() => this.onDecorationsChanged());
     // Also here, so a finished icon decode is a safe no-op under jsdom.
@@ -360,7 +372,7 @@ export class MapCanvas {
     const steps = [
       () => { this.syncTexturePatterns(); this.rebuildRaster(); },
       () => this.syncLayerVisibility(),
-      () => { if (this.detailRender) this.refreshCoastline(); },
+      () => { if (this.detailRender) { this.refreshCoastline(); this.syncBiomeTextures(); } },
       () => { this.applyLayerOrder(); this.itemLayer?.batchDraw(); this.overlayLayer?.batchDraw(); },
     ];
     const next = () => {
@@ -384,6 +396,19 @@ export class MapCanvas {
     if (this.destroyed) return;
     this.cancelDetailInstall();
     this.redrawWholeMap();
+  }
+
+  private syncBiomeTextures(): void {
+    if (this.biomeTextures) this.biomeTextures.sync();
+    else if (!this.destroyed && this.store.biomeTextures() && !this.biomeLoad) {
+      this.biomeLoad = import('../biome-texture-drawing').then(({ BiomeTextureCanvas }) => {
+        if (this.destroyed) return;
+        this.biomeTextures = new BiomeTextureCanvas(this.store, () => !this.destroyed, () => this.coastlineLayer?.batchDraw(), drawVisibleCoastline);
+        this.biomeTextures.sync();
+      }, () => {
+        if (!this.destroyed && this.store.biomeTextures()) this.store.reportCanvasProblem('The biome textures could not be loaded.');
+      });
+    }
   }
 
   /** Redraws the whole map with the new border frame or compass rose setting. */
@@ -509,6 +534,7 @@ export class MapCanvas {
     this.syncLayerVisibility();
     // First, so the grain pattern of a new theme exists before the margin is drawn.
     this.refreshCoastline();
+    this.syncBiomeTextures();
     // The item layer order of the project (L3).
     this.applyLayerOrder();
     this.itemLayer?.batchDraw();
@@ -694,12 +720,14 @@ export class MapCanvas {
     const theme = this.store.theme();
     const look = this.paperLook;
     const visibility = this.hiddenTerrain();
+    const fills = look ? this.textureFills(ctx, look.width, look.height) : null;
+    if (this.biomeTextures?.draw(ctx, drawing, coastline, visibility, look,
+        look ? this.patternGrain(ctx, look) : undefined, fills, !!this.biomeless)) return;
     if (!look) {
       if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme);
       else drawCoastline(drawing, coastline, theme);
       return;
     }
-    const fills = this.textureFills(ctx, look.width, look.height);
     if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
     else if (fills) drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look), fills);
     else drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look));
@@ -711,7 +739,7 @@ export class MapCanvas {
    */
   private hideStaleBiomes(): void {
     const coastline = this.coastline;
-    if (this.biomeless || !coastline?.biomes || !this.coastlineSchedule?.deferred) return;
+    if (this.biomeless || !coastline || (!coastline.biomes && !this.store.biomeTextures()) || !this.coastlineSchedule?.deferred) return;
     this.biomeless = withoutBiomeBorders(coastline);
     this.coastlineLayer?.batchDraw();
   }
@@ -1026,12 +1054,14 @@ export class MapCanvas {
     this.rebuildRaster();
     this.syncLayerVisibility();
     this.refreshCoastline();
+    this.syncBiomeTextures();
     // The item group order of the project (L3); the groups above were added in that order already.
     this.applyLayerOrder();
 
     // Reads the current project and ImageData, so it keeps working after a replacement.
     this.subscription = this.store.regionChanged.subscribe((rect: CellRect) => {
       this.detailRender = undefined;
+      this.biomeTextures?.invalidate(rect);
       const imageData = this.imageData;
       if (this.ctx && imageData) {
         renderCells(this.store.project, imageData, rect, this.store.theme());
@@ -1377,6 +1407,9 @@ export class MapCanvas {
 
   private teardown(): void {
     this.destroyed = true;
+    this.biomeTextures = null;
+    this.biomeSubscription?.unsubscribe();
+    this.biomeSubscription = null;
     this.store.cancelFreehandPath();
     this.cancelDetailInstall();
     for (const remove of this.removers) remove();

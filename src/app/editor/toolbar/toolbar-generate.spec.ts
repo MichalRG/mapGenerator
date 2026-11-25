@@ -145,7 +145,7 @@ describe('Generate… menu button and dialog', () => {
   /** With the dialog closed, only the named map-setting checkboxes of the menu bar are allowed. */
   function expectOnlyMenuBarSettingBoxes(): void {
     for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
-      expect(['map-frame', 'map-compass', 'map-soft-coast'], `unexpected checkbox #${box.id}`).toContain(box.id);
+      expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures'], `unexpected checkbox #${box.id}`).toContain(box.id);
       expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
     }
   }

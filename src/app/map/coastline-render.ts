@@ -11,6 +11,10 @@ import { mapThemePalette, type MapTheme } from './themes';
 
 export type { PaperLookContext } from './paper-look-render';
 
+export interface BiomeTexturePaint {
+  readonly draw: (ctx: CoastlineContext) => void;
+}
+
 /**
  * Coastline drawing shared by the canvas and the PNG export. Pure TypeScript: no DOM globals,
  * no Path2D and nothing asynchronous. It only calls context methods and writes style properties;
@@ -143,8 +147,12 @@ function isBlank(geometry: CoastlineGeometry, withBiomes: boolean): boolean {
  * regions are filled inside the enclosing map clip alone. Without biome regions this is exactly the
  * inside fillGroup.
  */
-function fillInsideAndBiomes(ctx: CoastlineContext, geometry: CoastlineGeometry, batches: readonly FillBatch[]): void {
+function fillInsideAndBiomes(ctx: CoastlineContext, geometry: CoastlineGeometry, batches: readonly FillBatch[], paint?: BiomeTexturePaint | null): void {
   const biomes = biomesOf(geometry);
+  if (paint) {
+    paint.draw(ctx);
+    return;
+  }
   if (biomes && geometry.fringe.length === 0) fillBiomeRegions(ctx, biomes);
   else fillGroup(ctx, geometry, batches, false, biomes);
 }
@@ -232,6 +240,7 @@ export function drawCoastline(
   look: PaperLook | null | undefined,
   drawGrain?: () => void,
   textures?: TextureFills | null,
+  biomePaint?: BiomeTexturePaint | null,
 ): void;
 export function drawCoastline(
   ctx: CoastlineContext,
@@ -240,13 +249,14 @@ export function drawCoastline(
   look?: PaperLook | null,
   drawGrain?: () => void,
   textures?: TextureFills | null,
+  biomePaint?: BiomeTexturePaint | null,
 ): void {
   if (look) {
-    drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain, textures);
+    drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain, textures, biomePaint);
     return;
   }
   // Nothing to draw touches no context member at all.
-  if (isBlank(geometry, true)) return;
+  if (!biomePaint && isBlank(geometry, true)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -254,7 +264,7 @@ export function drawCoastline(
     ctx.rect(0, 0, geometry.width, geometry.height);
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
-    fillInsideAndBiomes(ctx, geometry, inside);
+    fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
     drawSoftCoast(ctx, geometry, theme);
     strokeOutline(ctx, geometry, theme);
   } finally {
@@ -269,6 +279,7 @@ function drawWithPaperLook(
   look: PaperLook,
   drawGrain: (() => void) | undefined,
   textures: TextureFills | null | undefined,
+  biomePaint?: BiomeTexturePaint | null,
 ): void {
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
@@ -277,7 +288,7 @@ function drawWithPaperLook(
     ctx.rect(0, 0, geometry.width, geometry.height);
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
-    fillInsideAndBiomes(ctx, geometry, inside);
+    fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
     if (hasTextureFills(textures)) drawPaperSurface(ctx, geometry, look, drawGrain, textures);
     else if (drawGrain) drawGrain();
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
@@ -313,18 +324,17 @@ export function drawVisibleCoastline(
   look?: PaperLook | null,
   drawGrain?: () => void,
   textures?: TextureFills | null,
+  biomePaint?: BiomeTexturePaint | null,
 ): void {
   const land = visibility.land !== false;
   const water = visibility.water !== false;
   if (land && water) {
-    if (!look) drawCoastline(ctx, geometry, theme);
-    else if (hasTextureFills(textures)) drawCoastline(ctx, geometry, theme, look, drawGrain, textures);
-    else drawCoastline(ctx, geometry, theme, look, drawGrain);
+    drawCoastline(ctx, geometry, theme, look, drawGrain, textures, biomePaint);
     return;
   }
   if (!land && !water) return;
   // The biome regions belong to Land, so with Land hidden they count as nothing to draw.
-  if (!look && isBlank(geometry, land)) return;
+  if (!look && !biomePaint && isBlank(geometry, land)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -333,7 +343,7 @@ export function drawVisibleCoastline(
     ctx.clip();
     if (land) {
       fillGroup(ctx, geometry, hiddenBatch(outside), true);
-      fillInsideAndBiomes(ctx, geometry, inside);
+      fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
     } else {
       fillGroup(ctx, geometry, outside, true);
       fillGroup(ctx, geometry, hiddenBatch(inside), false);

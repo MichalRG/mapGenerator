@@ -98,7 +98,7 @@ import {
   terrainLocks,
 } from '../map/layer-locks';
 import { moveLayerInOrder, projectLayerOrder, setProjectLayerOrder, type ItemLayer } from '../map/layer-order';
-import { createMapProject, projectDescription, setProjectDescription, projectSoftCoast, setProjectSoftCoast, type CellRect, type MapProject } from '../map/map-project';
+import { createMapProject, projectDescription, setProjectDescription, projectSoftCoast, setProjectSoftCoast, projectBiomeTextures, setProjectBiomeTextures, type CellRect, type MapProject } from '../map/map-project';
 import { itemNotes, normalizeNoteName, normalizeNoteDescription, type PlaceNotes } from '../map/place-notes';
 import { MAX_PROJECT_NAME_LENGTH } from '../map/project-file';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
@@ -868,6 +868,20 @@ export class EditorStore
   readonly softCoast: Signal<boolean> = this.softCoastState.asReadonly();
   private readonly softCoastSubject = new Subject<boolean>();
   readonly softCoastChanged: Observable<boolean> = this.softCoastSubject.asObservable();
+
+  private readonly biomeTexturesState = signal(projectBiomeTextures(this.projectState()));
+  readonly biomeTextures: Signal<boolean> = this.biomeTexturesState.asReadonly();
+  private readonly biomeTexturesSubject = new Subject<boolean>();
+  readonly biomeTexturesChanged: Observable<boolean> = this.biomeTexturesSubject.asObservable();
+
+  setBiomeTextures(input: unknown): boolean {
+    if (typeof input !== 'boolean' || input === this.biomeTexturesState()) return false;
+    setProjectBiomeTextures(this.project, input);
+    this.documentChanged();
+    this.biomeTexturesState.set(input);
+    this.biomeTexturesSubject.next(input);
+    return true;
+  }
 
   setSoftCoast(input: unknown): boolean {
     if (typeof input !== 'boolean' || input === this.softCoastState()) return false;
@@ -2727,6 +2741,7 @@ export class EditorStore
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
     this.softCoastState.set(projectSoftCoast(project));
+    this.biomeTexturesState.set(projectBiomeTextures(project));
     // The layer visibility follows the new project silently (L1); projectReplaced tells the canvas.
     this.hiddenLayersState.set(projectHiddenLayers(project));
     // The locks follow the new project silently too (L2).

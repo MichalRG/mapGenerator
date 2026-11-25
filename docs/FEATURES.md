@@ -68,6 +68,41 @@ banner without committing partial bytes. Space and middle-button panning remain 
 same committed raster. Existing Soft coast, biome-border, once-per-frame coastline scheduling and
 the separate coastal-cell raster-only fallback remain unchanged. No file migration is needed.
 
+## Biome textures (P3 T1)
+
+The native **Biome textures** checkbox (`#map-biome-textures`) immediately follows Soft coast in
+every theme. It is off at startup, after New and after resized Generate; same-size Generate retains
+it, and detail maps inherit it. A toggle marks the document dirty once without changing Undo, Redo,
+selection or view. Files save only `settings.biomeTextures: true`; missing or false opens off, and
+other types are rejected before replacing the document. Existing versions 1–4 need no migration,
+and file-version selection is unchanged. Pre-T1 readers can reject enabled saves: disable before
+saving to omit this key (other compatibility requirements still apply).
+
+All land classes have deterministic procedural tiles: Grass speckle, Sand dunes and grains, Rocks
+cracks and flecks, Forest canopy dabs, Snow soft blue-white shading in Coloured, Swamp mottling and
+reeds, Hills contour hatching, and None faint grain over the theme's Land colour. Paper themes use
+their established palettes; Monochrome stays grey. There are no bundled biome images or per-map
+seeds. The generator and fallback classifier load on demand, with preparation shared per theme.
+Patterns repeat from map coordinate (0,0), independently of pan, zoom, reopening and export tiles.
+
+Drawing order is the existing raster, outside fringe and visibility corrections, then textured
+inside fringe and smooth biome fills (current raster classes when smooth geometry is absent or
+capped), clipped to visible land and exact map bounds. Existing paper grain or imported A2 surface,
+inner shading, ripples, Soft coast and coast ink follow; item layers and frame keep their order.
+Where a paper theme actually draws imported A2 land over drawable land rings, it keeps its flat
+base and 0.4 opacity instead of any built-in biome pattern. Stored but inapplicable A2 land does
+not suppress built-ins, including coastless or coastal-capped maps; Coloured never activates A2.
+Sea, inland Water, imported sea textures and frame-margin treatments are unchanged.
+
+Canvas, PNG, joined tiles and self-contained SVG share coverage and tile sources. SVG embeds PNG
+pattern tiles and compact nearest-neighbour cell masks for raster fallback. Failed required texture
+preparation, drawing or embedding is an export error, not a successful flat export. Live failures
+use the canvas message without changing the saved setting. Turning off restores the flat rendering.
+Above the coastal-cell cap, enabled textures remain raster-aligned, without restoring disabled
+coastline or paper effects. During deferred large-grid strokes, coverage reads the changed raster
+and omits stale smooth biome and inward-fringe assignments until the scheduled rebuild.
+Elsewhere in this guide, "raster-only" describes the default textures-off cap fallback.
+
 ## Soft coast (P3 B2)
 
 The native **Soft coast** checkbox (`#map-soft-coast`) sits beside Theme, Border frame and Compass rose.
@@ -1429,13 +1464,14 @@ Check the map decorations in a browser at http://localhost:4800:
   (a cell with an in-map 8-neighbour of different Land-ness), limit `MAX_COASTAL_CELLS` 262144, the
   fallback applies strictly above it. A 2048 x 2048 checkerboard (262144) stays under the cap; grids of
   at most 262144 cells are never scanned. The count takes about 55 ms on the generated 8192 map (Node).
-- **Fallback above the cap**: raster only. The coastline layer draws nothing (no fringe, outline, inner
+- **Fallback above the cap**: raster-aligned terrain, optionally with T1 biome textures. The coastline
+  effects draw nothing (no fringe, outline, inner
   shading, ripples, land or sea grain, land or sea texture); Land and Sea show as the stepped theme
-  raster and the frame margin is plain theme Land colour. The canvas (`buildCoastlineLayers`) and Export
+  raster (or enabled built-in biome patterns), and the frame margin is plain theme Land colour. The canvas (`buildCoastlineLayers`) and Export
   PNG, tiled export and SVG export (`buildMapLayers`) share the same decision, independent of the theme,
   hidden layers, locks and textures.
 - **Message**: the menu-bar alert shows *The coastline is too detailed to draw: this map has more than
-  262144 coastal cells, so it shows plain terrain without the outline, shading and ripples.* once per
+  262144 coastal cells, so the coast ink, soft coast, paper, shading and ripples are omitted.* once per
   project, the first time the canvas uses the fallback; theme switches, hide/show, undo, redo, Generate
   and strokes do not repeat it. New and Open reset it. Exports never send it.
 - **Pan and zoom (follow-up)**: a coastline-layer redraw replays every fringe rect, every contour once
