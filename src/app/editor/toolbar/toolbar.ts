@@ -1,6 +1,8 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
+import { isPaintableBiome } from '../../map/biome-looks';
+import { BiomeLookProperties } from '../biome-look-properties/biome-look-properties';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
 import {
@@ -14,7 +16,7 @@ import {
 import { symbolEntry } from '../../map/symbols';
 import { SYMBOL_CATEGORIES, type SymbolCategoryId } from '../../map/symbol-categories';
 import { symbolThumbnail } from '../../map/symbol-render';
-import { TEXTURE_AREAS, projectTexture, projectTextures, textureSizeOk, type MapTexture } from '../../map/textures';
+import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { ExportDialog } from '../export-dialog/export-dialog';
@@ -64,7 +66,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -109,6 +111,10 @@ export class Toolbar implements TextureMessageSink {
   readonly brushToolActive = computed(() => {
     const group = this.store.activeTool().group;
     return group === 'terrain' || group === 'biome';
+  });
+  readonly activeBiome = computed(() => {
+    const brush = this.store.activeTool().brush;
+    return brush?.kind === 'biome' && isPaintableBiome(brush.biome) ? brush.biome : null;
   });
   readonly brushShapes = [
     { value: 'hard', label: 'Hard circle' },
@@ -466,20 +472,18 @@ export class Toolbar implements TextureMessageSink {
           if (token !== this.readToken) return null;
         }
         // Likewise every texture (A2), land then sea, with its decoded size checked.
-        for (const area of TEXTURE_AREAS) {
-          const texture = projectTexture(result.project, area);
-          if (!texture) continue;
+        for (const { field, texture } of importedTextureReferences(result.project)) {
           let size: { width: number; height: number };
           loadedTextures.push(texture);
           try {
             size = await this.textureImages.decode(texture);
           } catch {
-            if (token === this.readToken) this.message.set(`${OPEN_PREFIX}textures.${area} could not be decoded as an image.`);
+            if (token === this.readToken) this.message.set(`${OPEN_PREFIX}${field} could not be decoded as an image.`);
             return null;
           }
           if (token !== this.readToken) return null;
           if (!textureSizeOk(size.width, size.height)) {
-            this.message.set(`${OPEN_PREFIX}textures.${area} must be 1 to 1024 pixels wide and high.`);
+            this.message.set(`${OPEN_PREFIX}${field} must be 1 to 1024 pixels wide and high.`);
             return null;
           }
         }
@@ -510,7 +514,7 @@ export class Toolbar implements TextureMessageSink {
     const project = this.store.project;
     const assets = projectAssets(project);
     for (const icon of icons) this.images.evict(icon.data, assets);
-    const kept = projectTextures(project);
+    const kept = importedTextureReferences(project);
     for (const texture of textures) this.textureImages.evict(texture.data, kept);
   }
 

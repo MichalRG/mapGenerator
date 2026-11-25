@@ -239,6 +239,30 @@ coast ink, item layers and frame. Above the coastal-cell cap, built-ins stay vis
 raster land, but coastline and paper effects remain omitted. Turning the setting off restores the
 previous flat rendering. Texture failures are reported rather than silently exported as flat colour.
 
+### Choosing a biome look
+
+Select a Biome brush to show its **Biome look** swatches in Properties. Choose **Built-in** for the
+procedural treatment, or **Manual colour** (the brush icon) and commit a colour with the picker.
+Manual colour updates every area of that biome, including areas painted later, and works even with
+Biome textures off. Each biome keeps its own choice.
+
+Use **+** to import a PNG up to 256 KiB and 1–1024 pixels wide and high. The PNG repeats from the
+map origin at its natural size, keeping transparency. Turn on **Biome textures** to see it; turning
+the toggle off keeps the image but shows the theme's flat colour. Only one PNG is stored per biome.
+Switching away retains its swatch, importing again replaces it, and **Remove imported PNG** deletes
+it. Removing the active PNG returns to Built-in; removing an inactive one keeps your current choice.
+Tab to a swatch and use arrow keys to change the selection; the check marks the selected look.
+
+Every committed look change, colour, import and removal supports Undo and Redo. New and successful
+Generate start with default looks; Undo restores choices cleared by same-size Generate.
+Explicit colours and enabled biome PNGs take priority over an A2 Land texture in paper themes.
+Monochrome displays them in grey but keeps the original colours and PNG bytes for other themes.
+Canvas, PNG, tiles and SVG use the same appearance. Failed imports leave your map unchanged.
+
+Save retains inactive PNGs too, even with Biome textures off. Files containing biome choices or
+retained biome PNGs can require a T2-aware editor. To omit the new setting for an older reader,
+choose Built-in and remove retained PNGs for every edited biome. Existing files need no migration.
+
 ## Undo and redo
 
 - **Undo** and **Redo** (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y) cover every edit: strokes, symbols,

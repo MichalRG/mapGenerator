@@ -1,0 +1,79 @@
+:host {
+  display: contents;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+legend {
+  font-size: 0.8rem;
+}
+.swatches {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.8rem;
+}
+.swatch,
+.add {
+  position: relative;
+  width: 3rem;
+  height: 2.5rem;
+  border: 1px solid #786b50;
+  border-radius: 0.7rem;
+  background: var(--color, #c8b98a);
+}
+.built-in {
+  background-image: repeating-linear-gradient(
+    35deg,
+    transparent 0 3px,
+    #0002 3px 4px
+  );
+}
+.swatch input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.swatch input:focus-visible,
+.add:focus-visible {
+  outline: 3px solid #38699b;
+  outline-offset: 3px;
+}
+.swatch input:checked {
+  box-shadow: inset 0 0 0 2px #302719;
+}
+.check {
+  display: none;
+  position: absolute;
+  right: 0.15rem;
+  top: 0;
+  pointer-events: none;
+  color: white;
+  text-shadow: 0 1px 2px black;
+}
+input:checked ~ .check {
+  display: block;
+}
+.brush {
+  pointer-events: none;
+  font-size: 1.5rem;
+}
+.caption {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  max-width: 4rem;
+  font-size: 0.65rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.add {
+  cursor: pointer;
+  font-size: 1.6rem;
+}

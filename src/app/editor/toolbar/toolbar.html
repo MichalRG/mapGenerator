@@ -70,6 +70,9 @@
 </aside>
 
 <aside class="properties" aria-label="Properties">
+  @defer (when activeBiome() !== null) {
+    <app-biome-look-properties [biome]="activeBiome()" />
+  }
   @if (brushToolActive()) {
     <div class="field">
       <label for="paint-mode">Paint mode</label>
@@ -274,7 +277,9 @@
 </aside>
 
 @if (store.generateDialogOpen()) {
-  <app-generate-dialog (closed)="onGenerateClosed()" />
+  @defer (on immediate) {
+    <app-generate-dialog (closed)="onGenerateClosed()" />
+  }
 }
 
 @if (store.newDialogOpen()) {

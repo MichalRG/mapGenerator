@@ -1,0 +1,71 @@
+@if (biome() !== null) {
+<fieldset [disabled]="store.generating()">
+  <legend>Biome look</legend>
+  <div class="swatches">
+    <label
+      class="swatch built-in"
+      [style.--color]="builtinColor()"
+      title="Built-in"
+    >
+      <input
+        type="radio"
+        name="biome-look"
+        aria-label="Built-in"
+        [checked]="look().mode === 'built-in'"
+        (change)="select('built-in')"
+      />
+      <span class="check" aria-hidden="true">&#10003;</span>
+      <span class="caption">Built-in</span>
+    </label>
+    <label class="swatch" [style.--color]="color()" title="Manual colour">
+      <input
+        type="radio"
+        name="biome-look"
+        aria-label="Manual colour"
+        [checked]="look().mode === 'manual'"
+        (change)="select('manual')"
+      />
+      <span class="brush" aria-hidden="true">&#128396;</span>
+      <span class="check" aria-hidden="true">&#10003;</span>
+      <span class="caption">Manual colour</span>
+    </label>
+    @if (look().png; as png) {
+    <label
+      class="swatch"
+      [style.background-image]="'url(' + png.data + ')'"
+      [title]="png.name"
+    >
+      <input
+        type="radio"
+        name="biome-look"
+        [attr.aria-label]="'Imported PNG: ' + png.name"
+        [checked]="look().mode === 'png'"
+        (change)="select('png')"
+      />
+      <span class="check" aria-hidden="true">&#10003;</span>
+      <span class="caption">{{ png.name }}</span>
+    </label>
+    }
+    <button
+      class="add"
+      type="button"
+      aria-label="Import biome PNG texture"
+      title="Import PNG"
+      (click)="openPicker()"
+    >
+      +
+    </button>
+  </div>
+  @if (look().mode === 'manual') {
+  <label for="biome-manual-color">Manual colour</label>
+  <input
+    id="biome-manual-color"
+    type="color"
+    [value]="color()"
+    (change)="commitColor($event)"
+  />
+  } @if (look().png) {
+  <button type="button" (click)="remove()">Remove imported PNG</button>
+  }
+</fieldset>
+}

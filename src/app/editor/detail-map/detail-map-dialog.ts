@@ -10,7 +10,7 @@ import { SeedSource } from '../seed-source';
 import { IconImages } from '../icon-images';
 import { TextureImages } from '../texture-images';
 import { projectAssets } from '../../map/assets';
-import { projectTextures } from '../../map/textures';
+import { importedTextureReferences } from '../../map/textures';
 import { projectTheme } from '../../map/themes';
 import { messageReason } from '../error-text';
 import { prepareDetailRender } from '../detail-render-data';
@@ -92,8 +92,7 @@ export class DetailMapDialog implements OnDestroy {
       if (openNow && !detail.project) throw new Error('the detail worker returned no project');
       if (openNow) {
         for (const asset of projectAssets(detail.project!)) await this.images.load(asset);
-        const textures = projectTextures(detail.project!);
-        for (const texture of [textures.land, textures.sea]) if (texture) await this.textureImages.load(texture, projectTheme(detail.project!));
+        for (const { texture } of importedTextureReferences(detail.project!)) await this.textureImages.load(texture, projectTheme(detail.project!));
       }
       if (this.destroyed || this.store.project !== source) return;
       const delivery = this.downloader.download(detail.blob, projectFileName(result.options.name, 'json'));
@@ -126,8 +125,7 @@ export class DetailMapDialog implements OnDestroy {
       if (savedFile) this.desktop.releaseFile(savedFile);
       if (preparedProject && this.store.project !== preparedProject) {
         for (const asset of projectAssets(preparedProject)) this.images.evict(asset.data, projectAssets(this.store.project));
-        const textures = projectTextures(preparedProject);
-        for (const texture of [textures.land, textures.sea]) if (texture) this.textureImages.evict(texture.data, projectTextures(this.store.project));
+        for (const { texture } of importedTextureReferences(preparedProject)) this.textureImages.evict(texture.data, importedTextureReferences(this.store.project));
       }
       if (!this.destroyed) this.busy.set(false);
     }

@@ -68,6 +68,33 @@ banner without committing partial bytes. Space and middle-button panning remain 
 same committed raster. Existing Soft coast, biome-border, once-per-frame coastline scheduling and
 the separate coastal-cell raster-only fallback remain unchanged. No file migration is needed.
 
+## Per-biome looks (P3 T2)
+
+Each Biome brush has rounded **Built-in**, **Manual colour** (brush icon), and **+** PNG-import
+swatches in Properties. Native radios show one selected check and support keyboard navigation.
+Manual colour starts from the current theme's flat biome colour; commit the colour picker to update
+all existing and future areas of that biome, even with Biome textures off. Imported PNGs repeat at
+one image pixel per map unit with their original alpha when Biome textures is on. Off uses the
+normal theme flat for PNG and Built-in. None and non-Biome tools have no look picker.
+
+One PNG is retained per biome when switching away; importing replaces it, and Remove deletes it.
+Removing the selected PNG selects Built-in; removing an inactive PNG preserves the current choice.
+PNG validation reuses A2's file types, signature, normalized filename, 256 KiB and decoded 1–1024
+pixel dimensions. Failed or cancelled imports do not edit the document. Picker results belong to
+the captured project and biome. Each committed choice, colour, import and removal is one Undo step.
+New and successful Generate reset looks; same-size Generate restores them with Undo.
+
+Explicit Manual and enabled PNG looks draw above drawable A2 Land in paper themes; default
+built-ins retain T1 precedence. Monochrome greys both explicit looks without altering saved originals.
+Canvas, PNG, tiles and self-contained SVG share the same clipped drawing and map-origin phase.
+Exports own snapshots; preparation and pattern failures are reported rather than silently flattened.
+
+Optional sparse `settings.biomeLooks` records save the mode, Manual colour only while selected,
+and any retained PNG. Default-only entries and the empty setting are omitted. Open validates active
+and inactive assets before replacing the project. Detail maps inherit independent records.
+File versions and the 16 MiB ceiling are unchanged. Files containing this setting can require a
+T2-aware reader; files without it need no migration.
+
 ## Biome textures (P3 T1)
 
 The native **Biome textures** checkbox (`#map-biome-textures`) immediately follows Soft coast in

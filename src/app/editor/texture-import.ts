@@ -1,9 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { iconDataUrl, iconNameFromFileName } from '../map/assets';
 import type { MapProject } from '../map/map-project';
+import { isPaintableBiome, type PaintableBiomeCode } from '../map/biome-looks';
 import {
   MAX_TEXTURE_FILE_BYTES,
   isTextureArea,
+  importedTextureReferences,
   textureContentProblem,
   textureFileIsPng,
   textureSizeOk,
@@ -48,6 +50,28 @@ export class TextureImporter {
     return run.catch(() => NOTHING);
   }
 
+  importBiomeFile(project: MapProject, biome: unknown, file: TextureFile): Promise<TextureImportReport> {
+    if (!isPaintableBiome(biome) || !file) return Promise.resolve(NOTHING);
+    const run = this.queue.then(() => this.runBiome(project, biome, file));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async runBiome(project: MapProject, biome: PaintableBiomeCode, file: TextureFile): Promise<TextureImportReport> {
+    try {
+      this.checkCurrent(project);
+      const result = await this.check(file, project);
+      this.checkCurrent(project);
+      if (typeof result === 'string') return { applied: false, message: `${TEXTURE_IMPORT_PREFIX}${JSON.stringify(String(file.name))}: ${result}.` };
+      const applied = this.store.setBiomeLook(project, biome, { type: 'install-png', png: result });
+      this.textures.retain(importedTextureReferences(this.store.project));
+      return { applied, message: null };
+    } catch (error) {
+      if (error instanceof Stale) return NOTHING;
+      throw error;
+    }
+  }
+
   private async run(area: unknown, file: TextureFile): Promise<TextureImportReport> {
     if (!isTextureArea(area) || !file) return NOTHING;
     const project = this.store.project;
@@ -60,17 +84,17 @@ export class TextureImporter {
     }
     if (this.store.project !== project) {
       // D2b: a texture accepted for a project that was replaced afterwards leaves the cache too.
-      if (typeof result !== 'string') this.textures.evict(result.data, this.store.textures());
+      if (typeof result !== 'string') this.textures.evict(result.data, importedTextureReferences(this.store.project));
       return NOTHING;
     }
     if (typeof result === 'string') {
       return { applied: false, message: `${TEXTURE_IMPORT_PREFIX}${JSON.stringify(String(file.name))}: ${result}.` };
     }
     if (!this.store.setTexture(project, area, result)) {
-      this.textures.evict(result.data, this.store.textures());
+      this.textures.evict(result.data, importedTextureReferences(this.store.project));
       return NOTHING;
     }
-    this.textures.retain(this.store.textures());
+    this.textures.retain(importedTextureReferences(this.store.project));
     return { applied: true, message: null };
   }
 
@@ -101,11 +125,11 @@ export class TextureImporter {
     }
     // D2: a decoded texture that is not used leaves the cache at once, unless the project uses its data.
     if (this.store.project !== project) {
-      this.textures.evict(texture.data, this.store.textures());
+      this.textures.evict(texture.data, importedTextureReferences(this.store.project));
       throw new Stale();
     }
     if (!textureSizeOk(width, height)) {
-      this.textures.evict(texture.data, this.store.textures());
+      this.textures.evict(texture.data, importedTextureReferences(this.store.project));
       return 'the image must be 1 to 1024 pixels wide and high';
     }
     return texture;

@@ -1,5 +1,5 @@
 import { Component, DestroyRef, inject, output } from '@angular/core';
-import { TEXTURE_AREA_CATALOG, type TextureArea } from '../../map/textures';
+import { TEXTURE_AREA_CATALOG, importedTextureReferences, type TextureArea } from '../../map/textures';
 import { EditorStore } from '../editor-store';
 import { TextureImages } from '../texture-images';
 import { TextureImporter, type TextureFile } from '../texture-import';
@@ -60,7 +60,7 @@ export class TextureProperties {
 
   remove(area: TextureArea): void {
     if (!this.store.removeTexture(area)) return;
-    this.images.retain(this.store.textures());
+    this.images.retain(importedTextureReferences(this.store.project));
     this.report(null);
   }
 

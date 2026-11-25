@@ -178,7 +178,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         expect(scaleRange(), tool.id).toBeNull();
         expect(scaleBox(), tool.id).toBeNull();
         expect(palette(), tool.id).toBeNull();
-        expect(all('button', panel), tool.id).toEqual([]);
+        if (tool.group === 'terrain') expect(all('button', panel), tool.id).toEqual([]);
       }
     });
 
