@@ -158,6 +158,7 @@ import {
   type SymbolKind,
 } from '../map/symbols';
 import type { GenerationClient } from './generation-client';
+import { labelFontMetrics } from './label-fonts';
 import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './place-navigation';
 import { checkGenerationResult, type CheckedGenerationResult } from './generation-result';
 import { createDefaultGenerationClient } from './generation-worker-factory';
@@ -1584,7 +1585,7 @@ export class EditorStore
     // Items of a hidden (L1) or locked (L2) layer are not hit-tested.
     if (this.isLayerHidden('labels') || this.isLayerLocked('labels')) return;
     this.endLabelDrag();
-    const index = hitTestLabel(this.project.labels, p, this.viewScale());
+    const index = hitTestLabel(this.project.labels, p, this.viewScale(), labelFontMetrics);
     this.setLabelSelection(index);
     if (index < 0) return;
     const label = this.project.labels[index];
@@ -1637,7 +1638,7 @@ export class EditorStore
   eraseLabelAt(p: Point): void {
     if (this.activeToolId() !== 'erase-label' || !isFinitePoint(p) || this.isLayerHidden('labels')) return;
     if (this.isLayerLocked('labels')) return;
-    const index = hitTestLabel(this.project.labels, p, this.viewScale());
+    const index = hitTestLabel(this.project.labels, p, this.viewScale(), labelFontMetrics);
     if (index < 0) return;
     this.removeLabel(index);
   }

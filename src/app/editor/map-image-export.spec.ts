@@ -3,7 +3,7 @@ import { createMapProject, type MapProject } from '../map/map-project';
 import { EditorStore, type ExportDialogState, type ExportRunState } from './editor-store';
 import { FileDownload } from './file-download';
 import { MapImageExporter } from './map-image-export';
-import { PngEncoder } from './png-export';
+import { PngEncoder, snapshotProject } from './png-export';
 
 /**
  * The export runner behind the Export dialog (P1 EXPORT X1, AC18 to AC22): pressing Export sets the
@@ -55,7 +55,10 @@ describe('MapImageExporter', () => {
   let encodeCalls: EncodeCall[];
 
   const callsOf = (): EncodeCall[] =>
-    encode.mock.calls.map((c: unknown[]) => ({ project: c[0] as MapProject, options: (c[3] ?? {}) as EncodeCall['options'] }));
+    encode.mock.calls.map((c: unknown[]) => {
+      const input = c[0] as MapProject | { snapshot: MapProject };
+      return { project: 'snapshot' in input ? input.snapshot : input, options: (c[3] ?? {}) as EncodeCall['options'] };
+    });
 
   beforeEach(() => {
     encode = vi.fn();
@@ -94,7 +97,13 @@ describe('MapImageExporter', () => {
       setChoices('jpeg', 2, 0.8);
       const blob = new Blob(['jpeg'], { type: 'image/jpeg' });
       encode.mockResolvedValue(blob);
+      store.selectTool('add-label');
+      store.setLabelText('Export-start lettering');
+      store.placeLabel({ x: 100, y: 80 });
+      const atPress = snapshotProject(store.project);
       const finished = exporter.run(store);
+      store.project.labels[0].text = 'Changed during the task yield';
+      store.setLayerVisible('labels', false);
 
       // Synchronously after the press: the status is set, nothing is drawn yet.
       expect(state.exporting()).toBe(true);
@@ -107,7 +116,8 @@ describe('MapImageExporter', () => {
       await finished;
       encodeCalls = callsOf();
       expect(encodeCalls.length).toBe(1);
-      expect(encodeCalls[0].project).toBe(store.project);
+      expect(encodeCalls[0].project).not.toBe(store.project);
+      expect(encodeCalls[0].project).toEqual(atPress);
       expect(encodeCalls[0].options.format).toBe('jpeg');
       expect(encodeCalls[0].options.scale).toBe(2);
       expect(encodeCalls[0].options.quality as number).toBeCloseTo(0.8, 8);

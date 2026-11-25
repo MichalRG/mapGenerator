@@ -36,6 +36,7 @@ import { projectTheme, type MapTheme } from '../map/themes';
 import type { IconSource } from './icon-images';
 import type { TextureSource } from './texture-images';
 import { texturePatternFill } from './texture-patterns';
+import { labelFontMetrics, prepareExportLabelFonts } from './label-fonts';
 
 const PAPER_FAILED = 'the paper texture could not be drawn';
 const FRAME_FAILED = 'the border frame could not be drawn';
@@ -421,7 +422,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
       case 'labels':
         if (showLabels && project.labels.length > 0) {
           try {
-            drawLabels(ctx, project.labels);
+            drawLabels(ctx, project.labels, labelFontMetrics);
           } catch {
             throw new Error('the labels could not be drawn');
           }
@@ -473,10 +474,10 @@ export function encodeCanvas(canvas: HTMLCanvasElement, jpeg: boolean, quality: 
 @Injectable({ providedIn: 'root' })
 export class PngEncoder {
   /** The icon source loads the images of the used icons; it is needed only when a symbol is custom. */
-  async encode(live: MapProject, icons?: IconSource, textures?: TextureSource, options?: ExportImageOptions): Promise<Blob> {
+  async encode(live: MapProject | { snapshot: MapProject }, icons?: IconSource, textures?: TextureSource, options?: ExportImageOptions): Promise<Blob> {
     // The picture at the call: the icon and texture loads below are awaited, and strokes, drags and
     // generations change the project in place meanwhile (for example after the Export dialog closes).
-    const project = snapshotProject(live);
+    const project = 'snapshot' in live ? live.snapshot : snapshotProject(live);
     // X1: the Export dialog's format and scale. No options (Export PNG) is a PNG at 1x, exactly as before.
     const format: unknown = options ? options.format : 'png';
     const scale: unknown = options ? options.scale : 1;
@@ -492,6 +493,7 @@ export class PngEncoder {
     const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
     // A2: only Parchment and Monochrome draw textures, so only they decode and wait for them.
     const loaded = await loadTextures(project, projectTheme(project), textures);
+    await prepareExportLabelFonts(project);
     const { width, height } = project;
     const canvas = document.createElement('canvas');
     canvas.width = size.width;

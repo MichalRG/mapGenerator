@@ -25,6 +25,8 @@ import {
 } from './png-export';
 import type { TextureSource } from './texture-images';
 import { texturePatternFill } from './texture-patterns';
+import { prepareExportLabelFonts } from './label-fonts';
+import { encodeBase64 } from '../map/base64';
 
 const PAPER_FAILED = 'the paper texture could not be drawn';
 const RASTER_FAILED = 'the terrain image could not be encoded';
@@ -109,6 +111,7 @@ export class SvgEncoder {
     // L1: a hidden layer is left out, so hidden symbols need no icons; A2: only paper themes load textures.
     const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, recordingIcons) : null;
     const loaded = await loadTextures(project, theme, recordingTextures);
+    const faces = await prepareExportLabelFonts(project);
 
     const { width, height } = project;
     const name = project.settings.name;
@@ -116,6 +119,12 @@ export class SvgEncoder {
     let writer: SvgDocumentWriter | null = null;
     try {
       writer = new SvgDocumentWriter(width, height, title);
+      if (faces.length) {
+        const css = faces.map((face) =>
+          `@font-face{font-family:"${face.family}";font-weight:${face.weight};font-style:${face.style};src:url("data:font/ttf;base64,${encodeBase64(face.bytes)}") format("truetype");}`,
+        ).join('');
+        writer.addDefinition(`<style>${css}</style>`);
+      }
       const raster = this.encodeRaster(project, theme, visibility);
       const layers = buildMapLayers(project, theme);
       const { look } = layers;

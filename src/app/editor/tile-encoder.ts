@@ -19,6 +19,7 @@ import {
   type MapDrawing,
 } from './png-export';
 import type { TextureSource } from './texture-images';
+import { prepareExportLabelFonts } from './label-fonts';
 
 /** The options of a tiled export. */
 export interface TiledExportOptions {
@@ -77,6 +78,7 @@ export class TileEncoder {
     const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
     const theme = projectTheme(project);
     const loaded = await loadTextures(project, theme, textures);
+    await prepareExportLabelFonts(project);
     let scratch: HTMLCanvasElement | null = renderRasterScratch(project, theme, visibility);
     let drawing: MapDrawing;
     try {

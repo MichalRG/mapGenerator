@@ -171,10 +171,33 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 ### Labels
 
-- **Add label**: click the map and type. Set the size, font (Serif or Sans-serif), bold, italic, colour
+- **Add label**: click the map and type. Set the size, font, bold, italic, colour
   swatches, halo and letter spacing.
 - **Curve** bends a label along an arc (for example along a bay).
 - **Select label** moves and edits a label; **Erase label** removes one.
+
+**Font** keeps Serif and Sans-serif first and adds Uncial Antiqua, MedievalSharp, IM FELL DW Pica,
+Cinzel Decorative, Pirata One and Almendra. Use the keyboard to select a readable family name;
+typeface previews inside native options depend on the browser and operating system. A choice edits
+the selected unlocked label, or becomes the font for the next label. Undo and Redo restore edits.
+
+These six SIL OFL fonts ship with the app: no font installation or external provider is needed.
+The browser loads them from your local app server; packaged Electron can load them offline. Keep the
+local server running for browser use: this does not add offline page caching. The canvas redraws when
+a font becomes ready, including curved text and halos. A visible font-loading failure is reported;
+PNG, JPEG and tiles wait for required fonts instead of exporting fallback lettering.
+
+Cinzel Decorative and Almendra use real bold faces, and Almendra uses real italic. Missing styles
+are synthesized. Bold+italic uses Almendra italic with synthetic bold, Cinzel Decorative bold with
+synthetic italic, and regular with both synthesized for the other families.
+
+SVG includes only the bundled faces its visible labels use, once each, as embedded font data. It
+needs no font network requests when opened separately, but requires a viewer that supports embedded
+SVG fonts; some viewers ignore them. Font declarations and bytes count toward the existing 16 MiB
+SVG limit. This trusted font-only CSS does not permit project-supplied fonts or external references.
+
+Existing supported projects need no migration and keep their original fonts. Saving a fantasy font
+preserves its ID and bold/italic settings, but an older editor can reject that new ID.
 
 ### Regions and kingdoms
 

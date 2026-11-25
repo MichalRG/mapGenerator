@@ -169,8 +169,8 @@ describe('label round trip', () => {
       for (const color of LABEL_COLORS) {
         labels.push({
           text: `Label ${font} ${color}`,
-          x: i * 5,
-          y: i * 3,
+          x: (i * 5) % WIDTH,
+          y: (i * 3) % HEIGHT,
           size: 8 + i,
           font,
           bold: i % 2 === 0,

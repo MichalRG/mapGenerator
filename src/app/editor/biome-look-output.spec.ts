@@ -580,6 +580,7 @@ describe('T2 observable biome drawing and output contracts', () => {
     fixture?.destroy();
     fixture = undefined;
     TestBed.resetTestingModule();
+    drain();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });

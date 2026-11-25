@@ -14,6 +14,7 @@ import {
   MIN_LABEL_SIZE,
 } from '../../map/labels';
 import { EditorStore } from '../editor-store';
+import { prepareLabelFonts } from '../label-fonts';
 
 /**
  * The label controls of the Properties panel. The Toolbar renders this only while a label tool is
@@ -42,6 +43,14 @@ export class LabelProperties {
   readonly minCurve = MIN_LABEL_CURVE;
   readonly maxCurve = MAX_LABEL_CURVE;
   readonly curveStep = LABEL_CURVE_STEP;
+
+  constructor() {
+    // Previews are optional; errors for faces actually used on the map are reported by MapCanvas.
+    if (typeof FontFace !== 'undefined' && document.fonts) {
+      void prepareLabelFonts(this.fonts.map(({ id }) => ({ font: id, bold: false, italic: false })))
+        .catch(() => undefined);
+    }
+  }
 
   /**
    * Enter commits the text; typing alone never does. Enter then blur re-commits a no-op. An Enter

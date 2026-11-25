@@ -63,11 +63,11 @@ export class MapImageExporter {
     if (store.exportLayout() === 'tiles') return this.runTiles(store);
     if (!store.beginExport()) return;
     // The choices and the project at the press.
-    const project = store.project;
     const chosenFormat = store.exportFormat();
     const chosen = store.exportScale();
     const quality = store.exportQuality();
     try {
+      const project = snapshotProject(store.project);
       await nextTask();
       if (!isExportFormat(chosenFormat)) throw new Error(RASTER_FORMAT_REFUSED);
       const format = chosenFormat;
@@ -75,7 +75,7 @@ export class MapImageExporter {
       // anything is encoded. The dialog disables Export then, so this guards direct calls.
       if (!isExportScale(chosen)) throw new Error(singleScaleRefusal(chosen) || 'the scale must be 1x, 2x or 4x');
       const scale = chosen;
-      const blob = await this.encoder.encode(project, this.icons, this.textures, { format, scale, quality });
+      const blob = await this.encoder.encode({ snapshot: project }, this.icons, this.textures, { format, scale, quality });
       const name = exportFileName(project.settings.name, format, scale);
       const delivery = this.downloader.download(blob, name);
       if (delivery && (await delivery).status === 'cancelled') {

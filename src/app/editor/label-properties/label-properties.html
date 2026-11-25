@@ -28,7 +28,7 @@
   <label for="label-font">Font</label>
   <select id="label-font" [disabled]="store.selectedItemNotesReadOnly()" (change)="onFont($event)">
     @for (f of fonts; track f.id) {
-      <option [value]="f.id" [selected]="store.labelFont() === f.id">{{ f.label }}</option>
+      <option [value]="f.id" [selected]="store.labelFont() === f.id" [style.font-family]="f.family">{{ f.label }}</option>
     }
   </select>
 </div>

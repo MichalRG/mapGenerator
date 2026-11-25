@@ -40,6 +40,41 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
+## Fantasy label fonts (P3 N1)
+
+The labelled native Font select keeps Serif and Sans-serif first, with their original stacks and
+default, then adds Uncial Antiqua, MedievalSharp, IM FELL DW Pica, Cinzel Decorative, Pirata One and
+Almendra. Options preview their family where the platform supports native option styling; names stay
+readable and keyboard-selectable elsewhere. Choosing a font edits the selected unlocked label as one
+undo step or sets the next label's font. Undo and Redo retain their existing selection behavior.
+
+The nine SIL OFL TTF faces and licenses live in `public/fonts/`, outside the initial JavaScript and
+CSS payloads. The lazy `editor/label-font-loader.ts` fetches and decodes fixed local assets under the
+app base, registering app-scoped families through FontFace. No external font provider or system font
+installation is needed: the local development server supplies browser assets, and Electron ships
+the same assets for offline use. This does not add offline app-shell caching or replace a local server.
+
+Cinzel Decorative and Almendra have real bold faces; Almendra also has a real italic face. Other
+styles are synthesized. Bold+italic uses Almendra italic with synthetic bold, Cinzel Decorative bold
+with synthetic italic, or regular with both synthesized for the other four families.
+
+Visible labels redraw automatically when their needed face is ready. Ready Canvas measurements drive
+fantasy-label straight bounds, curved advances, selection and halo; legacy system-font geometry stays
+unchanged. PNG, JPEG and tiles wait for the captured export-start map's visible faces. Required font
+failures report errors rather than downloading fallback lettering; hidden labels need no font loads.
+
+SVG embeds each distinct matched visible bundled face once as base64 `@font-face` data, with measured
+Canvas baseline offsets. This is a narrow font-only exception to the no-style SVG description below:
+CSS comes only from the fixed catalog and shipped font bytes, never project text, URLs or filenames.
+Existing image/reference restrictions remain unchanged. Font CSS and bytes count toward the existing
+16 MiB SVG limit. Standalone rendering needs a viewer that supports embedded SVG fonts; viewers that
+ignore them can fall back. Normal Canvas/SVG rasterization differences remain.
+
+The stable IDs are `uncial-antiqua`, `medieval-sharp`, `im-fell-dw-pica`, `cinzel-decorative`,
+`pirata-one` and `almendra`. Save/Open use existing label fields, style flags and file versions, with
+no migration. Open validates IDs through the existing allowlist. Older editors can reject files saved
+with these new IDs; projects using only the original IDs retain their previous compatibility.
+
 ## Bucket fill (P3 F1)
 
 Select a Terrain or Biome material and use the labelled native **Paint mode** selector in Properties:
@@ -302,7 +337,7 @@ except `space-pan.ts` (S2a), `project-file.ts` (S2b), `symbols.ts`, `symbol-art.
 | `src/app/map/path-geometry.ts` | Curve geometry: uniform Catmull-Rom through the control points as cubic Bezier segments (`pathSegments`, `CubicSegment`), sampling (`samplePath`, `PATH_SAMPLES_PER_SEGMENT` 16), `distanceToPath`, `hitTestPath` (topmost path within width / 2 plus 6 screen pixels) and `hitTestHandle` (nearest control point within 8 screen pixels, ties to the later point). | active (`hitTestPath` and `hitTestHandle` used by `editor-store.ts`, `samplePath` by `map-canvas.ts` and `path-render.ts`) |
 | `src/app/map/path-colors.ts` (T1) | The Coloured path stroke colours `RIVER_COLOR`, `ROAD_COLOR` and `SEA_ROUTE_COLOR`, in one leaf module: `path-render.ts` re-exports them and the Coloured palette in `themes.ts` uses them, so an omitted theme and an explicit `coloured` draw from the same values. | active (used by `path-render.ts` and `themes.ts`) |
 | `src/app/map/path-render.ts` | Shared flat-colour path drawing (`drawPath`, `drawPaths`, `PathContext`, no Path2D): rivers in `RIVER_COLOR` blue, widening from 0.4 × width at the first point (the source) to the full width at the last; roads as solid `ROAD_COLOR` dark ink; sea routes dashed (`seaRouteDash`) in `SEA_ROUTE_COLOR`. | active (`drawPaths` used by `map-canvas.ts` and `png-export.ts`) |
-| `src/app/map/labels.ts` | Label model and constants (S4b1): `PlacedLabel`, `LabelFont` and `LABEL_FONTS` (`serif`, `sans`), `LabelColor` and `LABEL_COLORS` (`ink`, `sepia`, `red`, `blue`, `green`, `white`), the frozen `LABEL_FONT_CATALOG` (system font stacks only) and `LABEL_COLOR_CATALOG` (fill and halo colours), prototype-safe `labelFontEntry`, `isLabelFont`, `labelColorEntry`, `isLabelColor`, `isLabelText`, `normalizeLabelText`, `normalizeLabelSize`, `normalizeLabelLetterSpacing` and `labelCssFont`; C1 adds the optional `PlacedLabel.curve`, `MIN_LABEL_CURVE` −180, `MAX_LABEL_CURVE` 180, `DEFAULT_LABEL_CURVE` 0, `LABEL_CURVE_STEP` 1, `normalizeLabelCurve` (whole degrees, clamped, never −0), `labelCurve` (the stored curve clamped, 0 for absent or non-finite) and `copyPlacedLabel` (the one shared label copy: ten keys, plus `curve` only when not 0). | active (used by `editor-store.ts`, the label controls, `project-file.ts` and the renderers) |
+| `src/app/map/labels.ts` | Label model and constants (S4b1, N1): `PlacedLabel`, `LabelFont` and `LABEL_FONTS` (`serif`, `sans` and the six N1 IDs above), `LabelColor` and `LABEL_COLORS` (`ink`, `sepia`, `red`, `blue`, `green`, `white`), the frozen `LABEL_FONT_CATALOG` (unchanged system stacks plus bundled-family aliases) and `LABEL_COLOR_CATALOG` (fill and halo colours), prototype-safe `labelFontEntry`, `isLabelFont`, `labelColorEntry`, `isLabelColor`, `isLabelText`, `normalizeLabelText`, `normalizeLabelSize`, `normalizeLabelLetterSpacing` and `labelCssFont`; C1 adds the optional `PlacedLabel.curve`, `MIN_LABEL_CURVE` −180, `MAX_LABEL_CURVE` 180, `DEFAULT_LABEL_CURVE` 0, `LABEL_CURVE_STEP` 1, `normalizeLabelCurve` (whole degrees, clamped, never −0), `labelCurve` (the stored curve clamped, 0 for absent or non-finite) and `copyPlacedLabel` (the one shared label copy: ten keys, plus `curve` only when not 0). | active (used by `editor-store.ts`, the label controls, `project-file.ts` and the renderers) |
 | `src/app/map/label-geometry.ts` | Approximate label boxes without DOM measuring (`labelBounds`, centred on the anchor, height = size × `LABEL_LINE_HEIGHT` 1.2, width estimated per character from size, font, bold and letter spacing) and `hitTestLabel` (topmost label whose box, grown by 4 screen pixels, contains the point). C1: `labelArc` gives a curved label's circle (radius = straight width / angle, the anchor is the apex, centre below for a positive and above for a negative curve; the text region is the annular sector from radius − h/2, not below 0, to radius + h/2 over the curve angle); for curved labels `labelBounds` is the box around that sector and `hitTestLabel` hits within 4 screen pixels of it; `labelOutline` gives the selection outline polygon (the grown straight box for straight labels). Straight labels give exactly the S4b1 results. | active (used by `editor-store.ts` and the canvas selection outline) |
 | `src/app/map/label-render.ts` | Shared label drawing (`drawLabel`, `drawLabels`, `LabelContext`): centred text with `fillText`, plus a round-joined `strokeText` halo (line width 0.16 × size, at least 1) when the halo is on, and canvas `letterSpacing` in pixels. C1: a curved label is drawn one code point at a time along its arc (`translate` and `rotate` per glyph, advances from `measureText` or the straight estimate plus the letter spacing, context `letterSpacing` `0px`, all halo strokes before the fills); straight labels make exactly the S4b1 calls. | active (`drawLabels` used by the canvas label layer and `png-export.ts`) |
 | `src/app/map/prng.ts` (S5a1) | Seeded integer PRNG (`createPrng(seed)` returning a `Prng` with `next()` in [0, 1) and `nextUint32()`, mulberry32) and `hash2(seed, x, y)`, a uint32 hash of an integer lattice point. Integer arithmetic only, so the same seed gives the same values in every engine. | active (S5b: used by the Generate dialog) |
@@ -500,7 +535,7 @@ without textures is saved byte for byte as before A2.
   1–100 UTF-16 code units, not blank, with no control characters (U+0000–U+001F, U+007F–U+009F) and no
   line or paragraph separator (U+2028, U+2029), so it is a single line; `x` is a number from 0 to
   `width` and `y` from 0 to `height` (the text centre in map units); `size` is a number from 8 to 256
-  (fractional values are kept exactly); `font` is `serif` or `sans`; `color` is one of `ink`
+  (fractional values are kept exactly); `font` is `serif`, `sans` or one of the six N1 IDs above; `color` is one of `ink`
   (`#2b2118`), `sepia` (`#704214`), `red` (`#9b2226`), `blue` (`#1d3f6e`), `green` (`#2d5a27`) or
   `white` (`#ffffff`), stored by id; the dark colours have a parchment halo (`#f4ecd8`) and white an ink
   halo; `bold`, `italic` and `halo` are booleans; `letterSpacing` is a number from 0 to 64 (kept

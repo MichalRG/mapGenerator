@@ -1,5 +1,5 @@
 import { distanceToSegment, type Point } from './coordinates';
-import { LABEL_HIT_TOLERANCE_PX, labelCurve, type LabelFont, type PlacedLabel } from './labels';
+import { LABEL_HIT_TOLERANCE_PX, labelCurve, type PlacedLabel } from './labels';
 
 /**
  * Approximate label boxes for hit-testing and selection outlines, estimated from the text, size,
@@ -12,7 +12,7 @@ import { LABEL_HIT_TOLERANCE_PX, labelCurve, type LabelFont, type PlacedLabel } 
 export const LABEL_LINE_HEIGHT = 1.2;
 
 // Average advance per character, in em. The canvas may refine these later (S4b2).
-const WIDTH_FACTOR: Readonly<Record<LabelFont, number>> = { serif: 0.55, sans: 0.56 };
+const WIDTH_FACTOR = { serif: 0.55, sans: 0.56 };
 const BOLD_FACTOR = 1.1;
 // Largest angle step between outline vertices on an arc.
 const OUTLINE_STEP = (5 * Math.PI) / 180;
@@ -23,6 +23,20 @@ export interface LabelBounds {
   width: number;
   height: number;
 }
+
+export interface LabelLayoutMetrics {
+  readonly width: number;
+  readonly left: number;
+  readonly right: number;
+  readonly ascent: number;
+  readonly descent: number;
+  readonly advances: readonly number[];
+  readonly overhang: number;
+  /** Canvas middle to alphabetic baseline, in map units. */
+  readonly baselineOffset: number;
+}
+
+export type LabelMetricsResolver = (label: PlacedLabel) => LabelLayoutMetrics | undefined;
 
 /**
  * The circle of a curved label. The anchor (x, y) is the apex of the arc; a point at the signed
@@ -58,30 +72,68 @@ function baseWidth(label: PlacedLabel): number {
   return count * label.size * factor + count * label.letterSpacing;
 }
 
-function baseBounds(label: PlacedLabel): LabelBounds {
+function baseBounds(label: PlacedLabel, metrics?: LabelLayoutMetrics): LabelBounds {
+  if (metrics) {
+    return {
+      left: label.x - metrics.left,
+      top: label.y - metrics.ascent,
+      width: metrics.left + metrics.right,
+      height: metrics.ascent + metrics.descent,
+    };
+  }
   const width = baseWidth(label);
   const height = label.size * LABEL_LINE_HEIGHT;
   return { left: label.x - width / 2, top: label.y - height / 2, width, height };
 }
 
 /** The arc of a curved label, or null for a straight one (or one whose size estimate is unusable). */
-export function labelArc(label: PlacedLabel): LabelArc | null {
+export function labelArc(label: PlacedLabel, metrics?: LabelLayoutMetrics): LabelArc | null {
   const curve = labelCurve(label);
   if (curve === 0) return null;
-  const width = baseWidth(label);
+  const width = metrics?.width ?? baseWidth(label);
   const height = label.size * LABEL_LINE_HEIGHT;
   if (!(Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0)) return null;
   if (!Number.isFinite(label.x) || !Number.isFinite(label.y)) return null;
   const theta = (Math.abs(curve) * Math.PI) / 180;
   const radius = width / theta;
   const direction: 1 | -1 = curve > 0 ? 1 : -1;
+  const inward =
+    radius -
+    (metrics ? (direction > 0 ? metrics.descent : metrics.ascent) : height / 2);
+  const outward =
+    radius +
+    (metrics ? (direction > 0 ? metrics.ascent : metrics.descent) : height / 2);
+  let outerRadius = outward;
+  let halfAngle = theta / 2;
+  if (metrics) {
+    let before = 0;
+    for (const advance of metrics.advances) {
+      const halfWidth =
+        Math.abs(advance - label.letterSpacing) / 2 + metrics.overhang;
+      const phi =
+        (-width / 2 + before + (advance - label.letterSpacing) / 2) / radius;
+      before += advance;
+      // Rotated glyph corners have both tangential and radial distance from the arc centre.
+      outerRadius = Math.max(
+        outerRadius,
+        Math.hypot(halfWidth, inward),
+        Math.hypot(halfWidth, outward),
+      );
+      halfAngle = Math.max(
+        halfAngle,
+        Math.abs(phi) + Math.atan2(halfWidth, inward),
+      );
+    }
+    // A glyph box crossing the centre cannot be enclosed by a partial annular sector.
+    halfAngle = inward <= 0 ? Math.PI : Math.min(Math.PI, halfAngle);
+  }
   return {
     cx: label.x,
     cy: label.y + direction * radius,
     radius,
-    innerRadius: Math.max(0, radius - height / 2),
-    outerRadius: radius + height / 2,
-    halfAngle: theta / 2,
+    innerRadius: Math.max(0, inward),
+    outerRadius,
+    halfAngle,
     direction,
   };
 }
@@ -91,9 +143,9 @@ function arcPoint(arc: LabelArc, angle: number, r: number): Point {
 }
 
 /** The straight box, or for a curved label the axis-aligned box around its whole annular sector. */
-export function labelBounds(label: PlacedLabel): LabelBounds {
-  const arc = labelArc(label);
-  if (!arc) return baseBounds(label);
+export function labelBounds(label: PlacedLabel, metrics?: LabelLayoutMetrics): LabelBounds {
+  const arc = labelArc(label, metrics);
+  if (!arc) return baseBounds(label, metrics);
   const points: Point[] = [
     arcPoint(arc, -arc.halfAngle, arc.innerRadius),
     arcPoint(arc, arc.halfAngle, arc.innerRadius),
@@ -134,17 +186,18 @@ function distanceToSector(arc: LabelArc, p: Point): number {
  * The highest index whose region, grown by the screen tolerance, contains the point; -1 for none.
  * The region is the straight box, or the annular sector of a curved label.
  */
-export function hitTestLabel(labels: readonly PlacedLabel[], point: Point, viewScale: number): number {
+export function hitTestLabel(labels: readonly PlacedLabel[], point: Point, viewScale: number, resolve?: LabelMetricsResolver): number {
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return -1;
   if (!Number.isFinite(viewScale) || viewScale <= 0) return -1;
   const tolerance = LABEL_HIT_TOLERANCE_PX / viewScale;
   for (let i = labels.length - 1; i >= 0; i--) {
-    const arc = labelArc(labels[i]);
+    const metrics = resolve?.(labels[i]);
+    const arc = labelArc(labels[i], metrics);
     if (arc) {
       if (distanceToSector(arc, point) <= tolerance) return i;
       continue;
     }
-    const b = baseBounds(labels[i]);
+    const b = baseBounds(labels[i], metrics);
     if (
       point.x >= b.left - tolerance &&
       point.x <= b.left + b.width + tolerance &&
@@ -173,10 +226,10 @@ function offsetAt(arc: LabelArc, angle: number, p: Point, t: number, n: number):
  * corners of the grown straight box, or for a curved label a polygon that encloses every point
  * within `pad` of its annular sector.
  */
-export function labelOutline(label: PlacedLabel, pad: number): Point[] {
-  const arc = labelArc(label);
+export function labelOutline(label: PlacedLabel, pad: number, metrics?: LabelLayoutMetrics): Point[] {
+  const arc = labelArc(label, metrics);
   if (!arc) {
-    const b = baseBounds(label);
+    const b = baseBounds(label, metrics);
     return [
       { x: b.left - pad, y: b.top - pad },
       { x: b.left + b.width + pad, y: b.top - pad },
@@ -193,6 +246,7 @@ export function labelOutline(label: PlacedLabel, pad: number): Point[] {
   const outerDelta = (2 * half) / outerSteps;
   const outerR = (arc.outerRadius + p) / Math.cos(outerDelta / 2);
   for (let k = 0; k <= outerSteps; k++) outline.push(arcPoint(arc, -half + k * outerDelta, outerR));
+  if (half === Math.PI) return outline;
 
   // End cap at +half: the outer corner pushed out along the tangent and radially.
   outline.push(offsetAt(arc, half, arcPoint(arc, half, arc.outerRadius), p, p));

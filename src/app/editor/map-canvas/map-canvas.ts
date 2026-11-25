@@ -27,11 +27,12 @@ import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { hitTestLabel, labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
 import { drawLabels } from '../../map/label-render';
-import { LABEL_HIT_TOLERANCE_PX } from '../../map/labels';
+import { LABEL_HIT_TOLERANCE_PX, type PlacedLabel } from '../../map/labels';
 import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
-import type { CellRect } from '../../map/map-project';
+import type { CellRect, MapProject } from '../../map/map-project';
+import { isBundledLabelFont, labelFontMetrics, prepareLabelFonts } from '../label-fonts';
 import { samplePlacedPath } from '../../map/path-geometry';
 import { drawPaths } from '../../map/path-render';
 import { buildRegionOutline, buildPlacedRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
@@ -97,6 +98,7 @@ const TERRAIN_AREAS: readonly TerrainArea[] = ['land', 'water'];
   },
 })
 export class MapCanvas {
+  private readonly fontRequests = new WeakMap<MapProject, Set<string>>();
   private readonly store = inject(EditorStore);
   private readonly desktop = inject(DesktopBridge);
   // Decoded imported icons (A1), keyed by data URL; the symbol layer redraws when one becomes ready.
@@ -335,12 +337,14 @@ export class MapCanvas {
   /** Draws the layers that the plan lists for a change; the coastline follows once per frame when listed. */
   private redraw(change: CanvasChange): void {
     if (this.destroyed) return;
+    this.prepareVisibleLabelFonts();
     const targets = canvasRedrawTargets(change);
     for (const id of targets.now) this.layerById(id)?.batchDraw();
     if (targets.nextFrame.includes('coastline')) this.coastlineSchedule?.regionChanged();
   }
 
   private onProjectReplaced(): void {
+    this.prepareVisibleLabelFonts();
     this.previewPointer.set(null);
     this.cancelDetailInstall();
     this.detailRender = takeDetailRender(this.store.project);
@@ -804,7 +808,30 @@ export class MapCanvas {
 
   /** Draws every label in array order. */
   private drawLabelLayer(ctx: CanvasRenderingContext2D): void {
-    drawLabels(ctx, this.store.project.labels);
+    this.prepareVisibleLabelFonts();
+    drawLabels(ctx, this.store.project.labels, labelFontMetrics);
+  }
+
+  private prepareVisibleLabelFonts(): void {
+    if (this.destroyed || this.store.isLayerHidden('labels')) return;
+    const project = this.store.project;
+    let requested = this.fontRequests.get(project);
+    if (!requested) this.fontRequests.set(project, requested = new Set());
+    const keyOf = (label: PlacedLabel): string => `${label.font}:${label.bold}:${label.italic}`;
+    for (const label of project.labels) {
+      if (!isBundledLabelFont(label)) continue;
+      const key = keyOf(label);
+      if (requested.has(key)) continue;
+      requested.add(key);
+      const needed = (): boolean => !this.destroyed && this.store.project === project &&
+        !this.store.isLayerHidden('labels') && project.labels.some((current) => keyOf(current) === key);
+      void prepareLabelFonts([label]).then(() => {
+        if (needed()) this.redraw('labels');
+      }, (error: unknown) => {
+        if (needed()) this.store.reportCanvasProblem(error instanceof Error ? error.message : String(error));
+        else requested?.delete(key);
+      });
+    }
   }
 
   /** The on-screen-only outline around the selected label. */
@@ -818,15 +845,16 @@ export class MapCanvas {
     ctx.setLineDash([6 / s, 4 / s]);
     ctx.lineWidth = 1.5 / s;
     ctx.strokeStyle = '#ffd34d';
-    if (labelArc(selected)) {
+    const metrics = labelFontMetrics(selected);
+    if (labelArc(selected, metrics)) {
       // A curved label: the outline follows its annular sector (C1).
-      const outline = labelOutline(selected, pad);
+      const outline = labelOutline(selected, pad, metrics);
       ctx.beginPath();
       outline.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
       ctx.closePath();
       ctx.stroke();
     } else {
-      const b = labelBounds(selected);
+      const b = labelBounds(selected, metrics);
       ctx.strokeRect(b.left - pad, b.top - pad, b.width + pad * 2, b.height + pad * 2);
     }
     ctx.restore();
@@ -1342,7 +1370,7 @@ export class MapCanvas {
         if (!this.store.isLayerHidden('symbols')) name = project.symbols[hitTestSymbol(project.symbols, point)]?.name;
         break;
       case 'select-label':
-        if (!this.store.isLayerHidden('labels')) name = project.labels[hitTestLabel(project.labels, point, this.store.view().scale)]?.name;
+        if (!this.store.isLayerHidden('labels')) name = project.labels[hitTestLabel(project.labels, point, this.store.view().scale, labelFontMetrics)]?.name;
         break;
       case 'select-region':
         if (!this.store.isLayerHidden('regions')) {

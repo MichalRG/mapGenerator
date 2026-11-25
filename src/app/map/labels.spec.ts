@@ -77,12 +77,15 @@ describe('label constants', () => {
 
 describe('label font catalog', () => {
   it('lists the fonts serif then sans', () => {
-    expect([...LABEL_FONTS]).toEqual(['serif', 'sans']);
-    expect(LABEL_FONT_CATALOG.map((e) => e.id)).toEqual(['serif', 'sans']);
+    const ids = ['serif', 'sans', 'uncial-antiqua', 'medieval-sharp', 'im-fell-dw-pica', 'cinzel-decorative', 'pirata-one', 'almendra'];
+    expect([...LABEL_FONTS]).toEqual(ids);
+    expect(LABEL_FONT_CATALOG.map((e) => e.id)).toEqual(ids);
   });
 
   it('labels the fonts Serif and Sans-serif', () => {
-    expect(LABEL_FONT_CATALOG.map((e) => e.label)).toEqual(['Serif', 'Sans-serif']);
+    expect(LABEL_FONT_CATALOG.map((e) => e.label)).toEqual([
+      'Serif', 'Sans-serif', 'Uncial Antiqua', 'MedievalSharp', 'IM FELL DW Pica', 'Cinzel Decorative', 'Pirata One', 'Almendra',
+    ]);
   });
 
   it('freezes the font catalog and its entries', () => {

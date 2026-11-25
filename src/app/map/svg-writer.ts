@@ -6,7 +6,8 @@
  *
  * Safety: element and attribute names come only from the callers' constants, every attribute value and
  * text is escaped, ids come from the writer's own counters, and every href must be an internal '#id' or a
- * base64 PNG or SVG data URL. No DOCTYPE, entity, style, script or event-handler attribute is written.
+ * base64 PNG or SVG data URL. Only the encoder's fixed bundled-font CSS is added as a style definition;
+ * no project CSS, DOCTYPE, entity, script or event-handler attribute is written.
  */
 import { MAX_SVG_EXPORT_BYTES, SVG_TOO_LARGE } from './svg-export';
 

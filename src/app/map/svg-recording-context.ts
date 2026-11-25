@@ -110,7 +110,8 @@ function invert(m: Matrix): Matrix | null {
 
 const isIdentity = (m: Matrix): boolean => m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0;
 
-const matrixText = (m: Matrix): string => `matrix(${m.map(formatSvgNumber).join(' ')})`;
+const matrixText = (m: Matrix, preciseRotation = false): string =>
+  `matrix(${m.map((value, i) => preciseRotation && i < 4 ? String(Math.round(value * 1e6) / 1e6) : formatSvgNumber(value)).join(' ')})`;
 
 const TEXT_ANCHORS: Partial<Record<string, string>> = { center: 'middle', right: 'end', end: 'end' };
 const BASELINES: Partial<Record<string, string>> = {
@@ -579,7 +580,7 @@ export class SvgRecordingContext {
       ['x', x],
       ['y', y],
     ];
-    if (!isIdentity(s.matrix)) attrs.push(['transform', matrixText(s.matrix)]);
+    if (!isIdentity(s.matrix)) attrs.push(['transform', matrixText(s.matrix, font?.family.startsWith('"FMG ') ?? false)]);
     if (font) {
       attrs.push(['font-family', font.family], ['font-size', font.size]);
       if (font.bold) attrs.push(['font-weight', 'bold']);

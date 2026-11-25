@@ -7,7 +7,10 @@ import { INK } from './symbol-art';
  * Pure TypeScript: no DOM, Angular or Konva.
  */
 
-export const LABEL_FONTS = ['serif', 'sans'] as const;
+export const LABEL_FONTS = [
+  'serif', 'sans', 'uncial-antiqua', 'medieval-sharp', 'im-fell-dw-pica',
+  'cinzel-decorative', 'pirata-one', 'almendra',
+] as const;
 export type LabelFont = (typeof LABEL_FONTS)[number];
 
 export const LABEL_COLORS = ['ink', 'sepia', 'red', 'blue', 'green', 'white'] as const;
@@ -60,7 +63,7 @@ export const DEFAULT_LABEL_HALO = true;
 export interface LabelFontEntry {
   readonly id: LabelFont;
   readonly label: string;
-  /** A CSS font-family stack of system fonts only. */
+  /** A fixed CSS family alias or system stack, ending in a generic fallback. */
   readonly family: string;
 }
 
@@ -80,6 +83,12 @@ const FONT_DATA: Readonly<Record<LabelFont, Omit<LabelFontEntry, 'id'>>> = {
     label: 'Sans-serif',
     family: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
   },
+  'uncial-antiqua': { label: 'Uncial Antiqua', family: '"FMG Uncial Antiqua", serif' },
+  'medieval-sharp': { label: 'MedievalSharp', family: '"FMG MedievalSharp", serif' },
+  'im-fell-dw-pica': { label: 'IM FELL DW Pica', family: '"FMG IM FELL DW Pica", serif' },
+  'cinzel-decorative': { label: 'Cinzel Decorative', family: '"FMG Cinzel Decorative", serif' },
+  'pirata-one': { label: 'Pirata One', family: '"FMG Pirata One", serif' },
+  almendra: { label: 'Almendra', family: '"FMG Almendra", serif' },
 };
 
 const PARCHMENT = '#f4ecd8';

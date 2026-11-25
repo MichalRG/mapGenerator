@@ -110,7 +110,9 @@ describe('Toolbar Labels group and label controls (Toolbar mounted alone)', () =
 
     const f = one<HTMLSelectElement>('select#label-font');
     expect(Array.from(f.options).map((o) => o.value)).toEqual(LABEL_FONT_CATALOG.map((e) => e.id));
-    expect(Array.from(f.options).map((o) => text(o))).toEqual(['Serif', 'Sans-serif']);
+    expect(Array.from(f.options).map((o) => text(o))).toEqual([
+      'Serif', 'Sans-serif', 'Uncial Antiqua', 'MedievalSharp', 'IM FELL DW Pica', 'Cinzel Decorative', 'Pirata One', 'Almendra',
+    ]);
     expect(labelFor('label-font')).toMatch(/^font$/i);
 
     for (const [id, caption] of [
