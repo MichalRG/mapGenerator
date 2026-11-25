@@ -32,7 +32,7 @@ import type { MapTheme } from './themes';
 export const MAX_BIOME_BORDER_CELLS = 131072;
 export const BIOME_BORDER_SMOOTHING_PASSES = 2;
 
-export type BiomeBorderSource = Pick<MapProject, 'width' | 'height' | 'columns' | 'rows' | 'terrain' | 'biome'>;
+export type BiomeBorderSource = Pick<MapProject, 'width' | 'height' | 'columns' | 'rows' | 'terrain' | 'biome'> & Partial<Pick<MapProject, 'settings'>>;
 
 export interface BiomeRegion {
   /** The Land colour class (biome code 1..7, or 0 for None and unknown codes). */
@@ -117,7 +117,7 @@ export function buildBiomeBorders(
     if (ring) (byClass[loop.cls] ??= []).push(ring);
   }
   const regions: BiomeRegion[] = [];
-  byClass.forEach((rings, k) => regions.push({ biome: k, rgb: [...cellColor(TerrainCode.Land, k, theme)], rings }));
+  byClass.forEach((rings, k) => regions.push({ biome: k, rgb: [...cellColor(TerrainCode.Land, k, theme, project)], rings }));
   return { regions };
 }
 

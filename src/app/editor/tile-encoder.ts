@@ -81,7 +81,7 @@ export class TileEncoder {
     let drawing: MapDrawing;
     try {
       const layers = buildMapLayers(project, theme);
-      const biomes = await prepareBiomeDrawing({ project, theme, visibility, lookup, loaded, ...layers });
+      const biomes = await prepareBiomeDrawing({ project, theme, visibility, lookup, loaded, ...layers }, textures);
       drawing = { project, theme, visibility, lookup, loaded, ...layers, biomes };
     } catch (error) {
       releaseCanvas(scratch);

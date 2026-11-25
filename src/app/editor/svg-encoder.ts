@@ -119,9 +119,9 @@ export class SvgEncoder {
       const raster = this.encodeRaster(project, theme, visibility);
       const layers = buildMapLayers(project, theme);
       const { look } = layers;
-      const biomes = await prepareBiomeDrawing({ project, theme, visibility, lookup, loaded, ...layers });
+      const biomes = await prepareBiomeDrawing({ project, theme, visibility, lookup, loaded, ...layers }, recordingTextures);
       if (biomes) {
-        for (const tile of biomes.tiles.values()) {
+        for (const tile of [...biomes.tiles.values(), ...(biomes.above?.values() ?? [])]) {
           const href = canvasDataUrl(tile);
           if (!href) throw new Error('the biome texture tile could not be encoded');
           images.set(tile, { href, width: tile.width, height: tile.height });

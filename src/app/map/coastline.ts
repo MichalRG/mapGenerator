@@ -95,7 +95,7 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
     return emptyGeometry(width, height);
   }
 
-  const fringe = buildFringe(width, height, columns, rows, terrain, biome, theme);
+  const fringe = buildFringe(width, height, columns, rows, terrain, biome, theme, project);
   const biomes = buildBiomeBorders(project, theme);
   if (fringe.length === 0) {
     // An all-Land map (or one without a coast) keeps only its biome borders.
@@ -154,6 +154,7 @@ function buildFringe(
   terrain: Uint8Array,
   biome: Uint8Array,
   theme: MapTheme | undefined,
+  project: CoastlineSource,
 ): CoastFringeCell[] {
   const land = TerrainCode.Land;
   const out: CoastFringeCell[] = [];
@@ -177,7 +178,7 @@ function buildFringe(
           width: Math.min(CELL_SIZE, width - x),
           height: Math.min(CELL_SIZE, height - y),
           side: own ? 'outside' : 'inside',
-          rgb: cellColor(terrain[n], biome[n], theme),
+          rgb: cellColor(terrain[n], biome[n], theme, project),
         });
         break;
       }

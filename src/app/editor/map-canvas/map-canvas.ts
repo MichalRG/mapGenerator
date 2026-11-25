@@ -20,6 +20,8 @@ import type { CoastlineGeometry } from '../../map/coastline';
 import { buildCoastlineLayers } from '../../map/coastline-cap';
 import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render';
 import type { BiomeTextureCanvas } from '../biome-texture-canvas';
+import type { BiomeLooks } from '../../map/biome-looks';
+import { importedTextureReferences } from '../../map/textures';
 import type { PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
@@ -44,7 +46,7 @@ import { projectAssets } from '../../map/assets';
 import { drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
 import { IconImages } from '../icon-images';
-import { TEXTURE_AREAS, projectTexture, projectTextures, type TextureArea } from '../../map/textures';
+import { TEXTURE_AREAS, projectTexture, type TextureArea } from '../../map/textures';
 import { DesktopBridge } from '../desktop-bridge';
 import type { TextureFill, TextureFills } from '../../map/texture-render';
 import { TextureImages } from '../texture-images';
@@ -131,8 +133,10 @@ export class MapCanvas {
   private themeSubscription: Subscription | null = null;
   private softCoastSubscription: Subscription | null = null;
   private biomeSubscription: Subscription | null = null;
+  private biomeLookSubscription: Subscription | null = null;
   private biomeTextures: BiomeTextureCanvas | null = null;
   private biomeLoad: Promise<void> | null = null;
+  private biomeLookSettings: BiomeLooks | undefined;
   private decorationSubscription: Subscription | null = null;
   private iconSubscription: Subscription | null = null;
   private texturesSubscription: Subscription | null = null;
@@ -266,6 +270,12 @@ export class MapCanvas {
       else this.syncBiomeTextures();
       this.coastlineLayer?.batchDraw();
     });
+    this.biomeLookSubscription = this.store.biomeLooksChanged.subscribe(() => {
+      if (this.destroyed) return;
+      this.textureImages.retain(importedTextureReferences(this.store.project));
+      this.cancelDetailInstall();
+      this.redrawWholeMap();
+    });
     // Also here, so a decoration toggle is a safe no-op under jsdom.
     this.decorationSubscription = this.store.decorationsChanged.subscribe(() => this.onDecorationsChanged());
     // Also here, so a finished icon decode is a safe no-op under jsdom.
@@ -345,7 +355,7 @@ export class MapCanvas {
     this.capNotice.reset();
     // Images of icons that the new project does not hold are dropped from the cache.
     this.images.retain(projectAssets(this.store.project));
-    this.textureImages.retain(projectTextures(this.store.project));
+    this.textureImages.retain(importedTextureReferences(this.store.project));
     // The store has already fitted the view and dropped selections silently; redraw everything.
     if (this.detailRender && this.stage && this.ctx) {
       this.installDetailRender();
@@ -399,11 +409,12 @@ export class MapCanvas {
   }
 
   private syncBiomeTextures(): void {
+    this.biomeLookSettings = this.store.project.settings.biomeLooks;
     if (this.biomeTextures) this.biomeTextures.sync();
-    else if (!this.destroyed && this.store.biomeTextures() && !this.biomeLoad) {
+    else if (!this.destroyed && (this.store.biomeTextures() || this.store.project.settings.biomeLooks) && !this.biomeLoad) {
       this.biomeLoad = import('../biome-texture-drawing').then(({ BiomeTextureCanvas }) => {
         if (this.destroyed) return;
-        this.biomeTextures = new BiomeTextureCanvas(this.store, () => !this.destroyed, () => this.coastlineLayer?.batchDraw(), drawVisibleCoastline);
+        this.biomeTextures = new BiomeTextureCanvas(this.store, () => !this.destroyed, () => this.coastlineLayer?.batchDraw(), drawVisibleCoastline, this.textureImages);
         this.biomeTextures.sync();
       }, () => {
         if (!this.destroyed && this.store.biomeTextures()) this.store.reportCanvasProblem('The biome textures could not be loaded.');
@@ -1051,6 +1062,7 @@ export class MapCanvas {
     this.ctx = ctx;
     this.layer = layer;
     this.image = image;
+    this.syncTexturePatterns();
     this.rebuildRaster();
     this.syncLayerVisibility();
     this.refreshCoastline();
@@ -1060,6 +1072,7 @@ export class MapCanvas {
 
     // Reads the current project and ImageData, so it keeps working after a replacement.
     this.subscription = this.store.regionChanged.subscribe((rect: CellRect) => {
+      if (this.biomeLookSettings !== this.store.project.settings.biomeLooks) this.syncBiomeTextures();
       this.detailRender = undefined;
       this.biomeTextures?.invalidate(rect);
       const imageData = this.imageData;
@@ -1409,6 +1422,7 @@ export class MapCanvas {
     this.destroyed = true;
     this.biomeTextures = null;
     this.biomeSubscription?.unsubscribe();
+    this.biomeLookSubscription?.unsubscribe();
     this.biomeSubscription = null;
     this.store.cancelFreehandPath();
     this.cancelDetailInstall();

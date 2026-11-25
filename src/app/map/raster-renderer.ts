@@ -1,7 +1,8 @@
 import { BiomeCode, TerrainCode } from './catalog';
 import { HIDDEN_LAYER_COLOR, type TerrainVisibility } from './layers';
 import { CELL_SIZE, type CellRect, type MapProject } from './map-project';
-import { DEFAULT_MAP_THEME, MAP_THEMES, mapThemePalette, type MapTheme } from './themes';
+import { DEFAULT_MAP_THEME, MAP_THEMES, greyscaleColor, mapThemePalette, type MapTheme } from './themes';
+import type { BiomeLooks } from './biome-looks';
 
 /** A browser canvas pixel-data object satisfies this shape structurally, so this module stays DOM-free. */
 export interface PixelBuffer {
@@ -43,8 +44,23 @@ const TABLES = new Map<MapTheme, RgbTables>(
 );
 
 /** The RGB tables of a theme; an omitted or unknown theme uses Coloured. */
-function tablesFor(theme: MapTheme | undefined): RgbTables {
-  return TABLES.get(theme as MapTheme) ?? (TABLES.get(DEFAULT_MAP_THEME) as RgbTables);
+const lookTables = new WeakMap<BiomeLooks, Map<MapTheme | undefined, RgbTables>>();
+
+function tablesFor(theme: MapTheme | undefined, project?: { settings?: { biomeLooks?: BiomeLooks } }): RgbTables {
+  const base = TABLES.get(theme as MapTheme) ?? (TABLES.get(DEFAULT_MAP_THEME) as RgbTables);
+  const looks = project?.settings?.biomeLooks;
+  if (!looks) return base;
+  let themes = lookTables.get(looks);
+  if (!themes) lookTables.set(looks, themes = new Map());
+  const cached = themes.get(theme);
+  if (cached) return cached;
+  const biome = base.biome.slice();
+  for (const [code, look] of Object.entries(looks)) {
+    if (look.mode === 'manual') biome[Number(code)] = parseHex(theme === 'monochrome' ? greyscaleColor(look.color) : look.color);
+  }
+  const tables = { terrain: base.terrain, biome };
+  themes.set(theme, tables);
+  return tables;
 }
 
 function lookup(tables: RgbTables, terrain: number, biome: number): Rgb {
@@ -68,8 +84,8 @@ function visibleLookup(tables: RgbTables, terrain: number, biome: number, visibi
   return shown ? lookup(tables, terrain, biome) : HIDDEN_RGB;
 }
 
-export function cellColor(terrain: number, biome: number, theme: MapTheme = DEFAULT_MAP_THEME): Rgb {
-  return lookup(tablesFor(theme), terrain, biome);
+export function cellColor(terrain: number, biome: number, theme: MapTheme = DEFAULT_MAP_THEME, project?: { settings?: { biomeLooks?: BiomeLooks } }): Rgb {
+  return lookup(tablesFor(theme, project), terrain, biome);
 }
 
 /**
@@ -84,7 +100,7 @@ export function renderCells(
   theme?: MapTheme,
   visibility?: TerrainVisibility,
 ): void {
-  const tables = tablesFor(theme);
+  const tables = tablesFor(theme, project);
   const hiding = hidesTerrain(visibility) ? visibility : null;
   const { columns, rows, terrain, biome } = project;
   const minCol = Math.max(0, rect ? rect.minCol : 0);
@@ -122,7 +138,7 @@ export function renderMapImage(
   theme?: MapTheme,
   visibility?: TerrainVisibility,
 ): void {
-  const tables = tablesFor(theme);
+  const tables = tablesFor(theme, project);
   const hiding = hidesTerrain(visibility) ? visibility : null;
   const { width, height, columns, terrain, biome } = project;
   const cellSize = CELL_SIZE;

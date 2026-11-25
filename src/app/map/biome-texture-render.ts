@@ -23,9 +23,15 @@ export class BiomeTextureCoverage {
     tiles: ReadonlyMap<BiomeCode, HTMLCanvasElement>,
     geometry: CoastlineGeometry,
     deferred = false,
+    selective = false,
+    colors?: ReadonlyMap<BiomeCode, string>,
   ): BiomeTexturePaint {
-    const styles = patternsFor(context, tiles);
+    const styles = new Map<number, CanvasPattern | string>(
+      patternsFor(context, tiles),
+    );
+    for (const [biome, color] of colors ?? []) styles.set(biome, color);
     return {
+      ...(selective ? { preserveBase: true } : {}),
       draw: (ctx) => {
         const smooth = !!geometry.biomes?.regions.length;
         const rows: (readonly Run[])[] = [];
@@ -42,47 +48,63 @@ export class BiomeTextureCoverage {
         }
         ctx.save();
         try {
-          if (hasLandArea(geometry)) {
-            ctx.beginPath();
-            addLandRings(ctx, geometry.fillRings);
-            ctx.clip('evenodd');
-          }
-          for (const [biome, style] of styles) {
-            const runs = rows.flatMap((row) =>
-              row.filter((run) => run.biome === biome),
-            );
-            if (!runs.length) continue;
-            ctx.fillStyle = style;
-            if ('fillRasterMask' in ctx) {
-              const maskContext = ctx as CoastlineContext & {
-                fillRasterMask(
-                  href: string,
-                  width: number,
-                  height: number,
-                ): void;
-              };
-              maskContext.fillRasterMask(
-                this.mask(runs),
-                this.project.columns * this.project.cellSize,
-                this.project.rows * this.project.cellSize,
-              );
-            } else {
+          try {
+            if (hasLandArea(geometry)) {
               ctx.beginPath();
-              for (const run of runs) {
-                const { cellSize } = this.project;
-                ctx.rect(
-                  run.start * cellSize,
-                  run.row * cellSize,
-                  run.length * cellSize,
-                  cellSize,
-                );
-              }
-              ctx.fill();
+              addLandRings(ctx, geometry.fillRings);
+              ctx.clip('evenodd');
             }
+            ctx.save();
+            if (smooth && selective) {
+              // The smoothed regions own their pixels; the fringe must not blend there again.
+              ctx.beginPath();
+              ctx.rect(0, 0, geometry.width, geometry.height);
+              for (const region of geometry.biomes!.regions)
+                addLandRings(ctx, region.rings);
+              ctx.clip('evenodd');
+            }
+            for (const [biome, style] of styles) {
+              const runs = rows.flatMap((row) =>
+                row.filter((run) => run.biome === biome),
+              );
+              if (!runs.length) continue;
+              ctx.fillStyle = style;
+              if ('fillRasterMask' in ctx) {
+                const maskContext = ctx as CoastlineContext & {
+                  fillRasterMask(
+                    href: string,
+                    width: number,
+                    height: number,
+                  ): void;
+                };
+                maskContext.fillRasterMask(
+                  this.mask(runs),
+                  this.project.columns * this.project.cellSize,
+                  this.project.rows * this.project.cellSize,
+                );
+              } else {
+                ctx.beginPath();
+                for (const run of runs) {
+                  const { cellSize } = this.project;
+                  ctx.rect(
+                    run.start * cellSize,
+                    run.row * cellSize,
+                    run.length * cellSize,
+                    cellSize,
+                  );
+                }
+                ctx.fill();
+              }
+            }
+          } finally {
+            ctx.restore();
           }
           for (const region of geometry.biomes?.regions ?? []) {
             const style = styles.get(region.biome);
-            if (!style) throw new Error('the biome texture pattern is missing');
+            if (!style) {
+              if (selective) continue;
+              throw new Error('the biome texture pattern is missing');
+            }
             ctx.fillStyle = style;
             ctx.beginPath();
             addLandRings(ctx, region.rings);

@@ -13,6 +13,8 @@ export type { PaperLookContext } from './paper-look-render';
 
 export interface BiomeTexturePaint {
   readonly draw: (ctx: CoastlineContext) => void;
+  readonly preserveBase?: boolean;
+  readonly afterPaper?: (ctx: CoastlineContext) => void;
 }
 
 /**
@@ -149,12 +151,13 @@ function isBlank(geometry: CoastlineGeometry, withBiomes: boolean): boolean {
  */
 function fillInsideAndBiomes(ctx: CoastlineContext, geometry: CoastlineGeometry, batches: readonly FillBatch[], paint?: BiomeTexturePaint | null): void {
   const biomes = biomesOf(geometry);
-  if (paint) {
+  if (paint && !paint.preserveBase) {
     paint.draw(ctx);
     return;
   }
   if (biomes && geometry.fringe.length === 0) fillBiomeRegions(ctx, biomes);
   else fillGroup(ctx, geometry, batches, false, biomes);
+  if (paint?.preserveBase) paint.draw(ctx);
 }
 
 function fillBiomeRegions(ctx: CoastlineContext, biomes: BiomeBorders): void {
@@ -292,6 +295,7 @@ function drawWithPaperLook(
     if (hasTextureFills(textures)) drawPaperSurface(ctx, geometry, look, drawGrain, textures);
     else if (drawGrain) drawGrain();
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
+    biomePaint?.afterPaper?.(ctx);
     if (!geometry.softCoast) drawInnerShading(ctx, geometry, look);
     drawRipples(ctx, look);
     drawSoftCoast(ctx, geometry, theme);
@@ -351,6 +355,7 @@ export function drawVisibleCoastline(
     if (look) {
       const area = land ? 'land' : 'sea';
       drawPaperArea(ctx, geometry, area, look, drawGrain, textures?.[area]);
+      if (land) biomePaint?.afterPaper?.(ctx);
       if (land && !geometry.softCoast) drawInnerShading(ctx, geometry, look);
       if (water) drawRipples(ctx, look);
     }

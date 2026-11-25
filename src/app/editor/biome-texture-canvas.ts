@@ -1,5 +1,4 @@
-import { BiomeTextureCoverage } from '../map/biome-texture-render';
-import type { BiomeCode } from '../map/catalog';
+import { copyBiomeLooks } from '../map/biome-looks';
 import type { CoastlineGeometry } from '../map/coastline';
 import type { drawVisibleCoastline } from '../map/coastline-render';
 import { hasLandArea } from '../map/land-area-path';
@@ -9,7 +8,9 @@ import type { PaperLook } from '../map/paper-look';
 import type { PaperLookContext } from '../map/paper-look-render';
 import type { TextureFills } from '../map/texture-render';
 import type { MapTheme } from '../map/themes';
-import { loadBiomeTextureTiles } from './biome-texture-tiles';
+import { biomeLookDrawing, loadBiomeLooks } from './biome-texture-drawing';
+import type { TextureSource } from './texture-images';
+import type { BiomeDrawing } from './png-export';
 import type { EditorStore } from './editor-store';
 
 /** Canvas-only request ownership; exports prepare their private snapshots independently. */
@@ -18,8 +19,8 @@ export class BiomeTextureCanvas {
   private ready: {
     project: MapProject;
     theme: MapTheme;
-    tiles: ReadonlyMap<BiomeCode, HTMLCanvasElement>;
-    coverage: BiomeTextureCoverage;
+    plain: BiomeDrawing;
+    above: BiomeDrawing;
   } | null = null;
 
   constructor(
@@ -27,6 +28,7 @@ export class BiomeTextureCanvas {
     private readonly alive: () => boolean,
     private readonly redraw: () => void,
     private readonly render: typeof drawVisibleCoastline,
+    private readonly textures: TextureSource,
   ) {}
 
   sync(): void {
@@ -34,21 +36,28 @@ export class BiomeTextureCanvas {
     this.ready = null;
     const project = this.store.project,
       theme = this.store.theme();
-    if (!this.alive() || !this.store.biomeTextures()) return;
+    const enabled = this.store.biomeTextures(),
+      looks = project.settings.biomeLooks;
+    if (!this.alive() || (!enabled && !looks)) return;
     const current = () =>
       this.alive() &&
       request === this.request &&
       project === this.store.project &&
       theme === this.store.theme() &&
-      this.store.biomeTextures();
-    void loadBiomeTextureTiles(theme).then(
-      (tiles) => {
+      enabled === this.store.biomeTextures() &&
+      looks === project.settings.biomeLooks;
+    const snapshot = {
+      ...project,
+      settings: { ...project.settings, biomeLooks: copyBiomeLooks(looks) },
+    };
+    void loadBiomeLooks(snapshot, theme, this.textures).then(
+      (prepared) => {
         if (!current()) return;
         this.ready = {
           project,
           theme,
-          tiles,
-          coverage: new BiomeTextureCoverage(project),
+          plain: biomeLookDrawing(project, prepared, false),
+          above: biomeLookDrawing(project, prepared, true),
         };
         this.redraw();
       },
@@ -62,7 +71,8 @@ export class BiomeTextureCanvas {
   }
 
   invalidate(rect: CellRect): void {
-    this.ready?.coverage.invalidate(rect);
+    this.ready?.plain.coverage.invalidate(rect);
+    this.ready?.above.coverage.invalidate(rect);
   }
 
   draw(
@@ -79,15 +89,35 @@ export class BiomeTextureCanvas {
     if (
       !ready ||
       !this.alive() ||
-      !this.store.biomeTextures() ||
+      (!this.store.biomeTextures() &&
+        !this.store.project.settings.biomeLooks) ||
       ready.project !== this.store.project ||
       ready.theme !== this.store.theme() ||
-      visibility?.land === false ||
-      (look && fills?.land && hasLandArea(geometry))
+      visibility?.land === false
     )
       return false;
     try {
-      const paint = ready.coverage.paint(ctx, ready.tiles, geometry, deferred);
+      const a2 = !!(look && fills?.land && hasLandArea(geometry));
+      if (a2 && !this.store.project.settings.biomeLooks) return false;
+      const prepared = a2 ? ready.above : ready.plain;
+      const paint = prepared.coverage.paint(
+        ctx,
+        prepared.tiles,
+        geometry,
+        deferred,
+        prepared.selective,
+      );
+      if (prepared.above) {
+        const above = prepared.coverage.paint(
+          ctx,
+          prepared.above,
+          geometry,
+          deferred,
+          true,
+          prepared.colors,
+        );
+        Object.assign(paint, { afterPaper: above.draw });
+      }
       this.render(
         drawing,
         geometry,

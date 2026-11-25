@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { BiomeCode } from '../map/catalog';
+import { copyBiomeLooks } from '../map/biome-looks';
 import type { BiomeTextureCoverage } from '../map/biome-texture-render';
 import { projectBiomeTextures } from '../map/map-project';
 import { findProjectAsset } from '../map/assets';
@@ -135,6 +136,7 @@ export function snapshotProject(project: MapProject): MapProject {
     settings: { ...project.settings },
   };
   const settings = copy.settings;
+  if (settings.biomeLooks) settings.biomeLooks = copyBiomeLooks(settings.biomeLooks);
   if (settings.hiddenLayers) settings.hiddenLayers = settings.hiddenLayers.slice();
   if (settings.lockedLayers) settings.lockedLayers = settings.lockedLayers.slice();
   if (settings.layerOrder) settings.layerOrder = settings.layerOrder.slice();
@@ -171,15 +173,19 @@ export interface MapDrawing {
 export interface BiomeDrawing {
   readonly tiles: ReadonlyMap<BiomeCode, HTMLCanvasElement>;
   readonly coverage: BiomeTextureCoverage;
+  readonly selective?: boolean;
+  readonly above?: ReadonlyMap<BiomeCode, HTMLCanvasElement>;
+  readonly colors?: ReadonlyMap<BiomeCode, string>;
 }
 
 export async function prepareBiomeDrawing(
   drawing: Omit<MapDrawing, 'biomes'>,
+  textures?: TextureSource,
 ): Promise<BiomeDrawing | null> {
-  if (!projectBiomeTextures(drawing.project)) return null;
+  if (!projectBiomeTextures(drawing.project) && !drawing.project.settings.biomeLooks) return null;
   try {
     const { prepareBiomeTextures } = await import('./biome-texture-drawing');
-    return await prepareBiomeTextures(drawing);
+    return await prepareBiomeTextures(drawing, textures);
   } catch {
     throw new Error('the biome textures could not be prepared');
   }
@@ -282,7 +288,12 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   const showLabels = !hidden.includes('labels');
   let landTexture: TextureFill | null = null;
   let failedArea = null as TextureArea | null;
-  const biomePaint = drawing.biomes?.coverage.paint(ctx, drawing.biomes.tiles, geometry);
+  const prepared = drawing.biomes;
+  const biomePaint = prepared?.coverage.paint(ctx, prepared.tiles, geometry, false, prepared.selective);
+  if (biomePaint && prepared?.above) {
+    const above = prepared.coverage.paint(ctx, prepared.above, geometry, false, true, prepared.colors);
+    Object.assign(biomePaint, { afterPaper: above.draw });
+  }
   if (!look) {
     try {
       if (visibility || biomePaint) drawVisibleCoastline(ctx, geometry, visibility ?? { land: true, water: true }, theme, null, undefined, null, biomePaint);
@@ -536,7 +547,7 @@ export class PngEncoder {
     // outline, through the same pure modules as the canvas; its grain is drawn on every map.
     const layers = buildMapLayers(project, theme);
     const drawing = { project, theme, visibility, lookup, loaded, ...layers };
-    const biomes = await prepareBiomeDrawing(drawing);
+    const biomes = await prepareBiomeDrawing(drawing, textures);
     drawMapLayers(ctx, { ...drawing, biomes });
     return encodeCanvas(canvas, jpeg, quality);
   }
