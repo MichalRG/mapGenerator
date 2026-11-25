@@ -15,6 +15,13 @@ interface CacheEntry {
   value: TextureDrawable | null;
 }
 
+type TextureReferences = ProjectTextures | readonly { texture: MapTexture }[];
+
+function referenceData(textures: TextureReferences): Set<string> {
+  if ('length' in textures) return new Set(textures.map(({ texture }) => texture.data));
+  return new Set([textures.land?.data, textures.sea?.data].filter((data): data is string => !!data));
+}
+
 /**
  * The editor's cache of decoded textures (A2), keyed by the data URL and separate from IconImages, so
  * retaining icons never evicts a texture. IconDecoder stays the only Image user. The plain image is
@@ -64,10 +71,8 @@ export class TextureImages implements TextureSource {
   }
 
   /** Drops every cached image whose data is not among these textures. */
-  retain(textures: ProjectTextures): void {
-    const keep = new Set<string>();
-    if (textures.land) keep.add(textures.land.data);
-    if (textures.sea) keep.add(textures.sea.data);
+  retain(textures: TextureReferences): void {
+    const keep = referenceData(textures);
     for (const cache of [this.plain, this.grey]) {
       for (const data of [...cache.keys()]) {
         if (!keep.has(data)) cache.delete(data);
@@ -80,9 +85,9 @@ export class TextureImages implements TextureSource {
    * has that data. Input that is not a string and data that is not cached are ignored. A decode that is
    * still running resolves for its caller but is not stored.
    */
-  evict(data: unknown, keep: ProjectTextures): void {
+  evict(data: unknown, keep: TextureReferences): void {
     if (typeof data !== 'string') return;
-    if (keep.land?.data === data || keep.sea?.data === data) return;
+    if (referenceData(keep).has(data)) return;
     this.plain.delete(data);
     this.grey.delete(data);
   }

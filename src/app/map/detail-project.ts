@@ -57,6 +57,8 @@ export function buildDetailProject(source: MapProject, options: DetailOptions): 
     detailOf: { parentTitle: source.settings.name.trim() ? source.settings.name : 'Untitled map', ...area, scale },
   };
   delete project.settings.detailSeed;
+  if (source.settings.biomeLooks) project.settings.biomeLooks = copyBiomeLooks(source.settings.biomeLooks);
   if (options.addCoastlineDetail) project.settings.detailSeed = options.seed;
   return project;
 }
+import { copyBiomeLooks } from './biome-looks';

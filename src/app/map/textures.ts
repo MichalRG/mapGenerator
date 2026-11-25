@@ -44,6 +44,18 @@ export interface ProjectTextures {
   sea?: MapTexture;
 }
 
+export function importedTextureReferences(project: MapProject): readonly { field: string; texture: MapTexture }[] {
+  const refs: { field: string; texture: MapTexture }[] = [];
+  for (const area of TEXTURE_AREAS) {
+    const texture = projectTexture(project, area);
+    if (texture) refs.push({ field: `textures.${area}`, texture });
+  }
+  for (const [biome, look] of Object.entries(project.settings.biomeLooks ?? {})) {
+    if (look.png) refs.push({ field: `settings.biomeLooks.${biome}.png`, texture: look.png });
+  }
+  return refs;
+}
+
 /** A decoded texture image, ready to draw (the same shape as SymbolIcon). */
 export interface TextureDrawable {
   readonly image: CanvasImageSource;

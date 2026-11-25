@@ -1,4 +1,5 @@
 import type { Point } from './coordinates';
+import { copyBiomeLooks, setProjectBiomeLooks, type BiomeLooks, type PaintableBiomeCode } from './biome-looks';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
 import { copyPlacedLabel, type PlacedLabel } from './labels';
 import { setProjectDescription, type CellRect, type MapProject } from './map-project';
@@ -13,6 +14,7 @@ import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols'
  */
 
 export type HistoryEntry =
+  | { type: 'biome-look'; biome: PaintableBiomeCode; before: BiomeLooks; after: BiomeLooks }
   | { type: 'stroke'; patch: EditPatch }
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
   | { type: 'symbol-scatter'; index: number; symbols: readonly PlacedSymbol[] }
@@ -50,6 +52,7 @@ export interface GenerateRemovedItems {
  * (GenerateRemovedItems). Costs 2 bytes per cell plus the copies of the items.
  */
 export interface GenerateHistoryEntry extends GenerateRemovedItems {
+  biomeLooks?: BiomeLooks;
   type: 'generate';
   before: Uint8Array;
   after: Uint8Array;
@@ -63,6 +66,7 @@ export interface GenerateHistoryEntry extends GenerateRemovedItems {
  * labels changed.
  */
 export interface GenerateHistoryEffect {
+  biomeLooks?: boolean;
   type: 'generate';
   rect: CellRect;
   symbols: boolean;
@@ -82,6 +86,7 @@ export function packCells(terrain: Uint8Array, biome: Uint8Array): Uint8Array {
 
 /** What an undo or redo changed, or null for an empty stack. Metadata effects do not redraw the map. */
 export type HistoryEffect =
+  | { type: 'biome-looks' }
   | { type: 'region'; rect: CellRect }
   | { type: 'symbols' }
   | { type: 'paths' }
@@ -105,6 +110,8 @@ function copyPath(p: PlacedPath): PlacedPath {
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
 function copyEntry(entry: HistoryEntry): HistoryEntry {
   switch (entry.type) {
+    case 'biome-look':
+      return { ...entry, before: copyBiomeLooks(entry.before), after: copyBiomeLooks(entry.after) };
     case 'symbol-scatter':
       return { ...entry, symbols: entry.symbols.map(copySymbol) };
     case 'region-add':
@@ -159,6 +166,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       if (entry.removedPaths) copy.removedPaths = entry.removedPaths.map(copyPath);
       if (entry.removedLabels) copy.removedLabels = entry.removedLabels.map(copyPlacedLabel);
       if (entry.removedRegions) copy.removedRegions = entry.removedRegions.map(copyPlacedRegion);
+      if (entry.biomeLooks) copy.biomeLooks = copyBiomeLooks(entry.biomeLooks);
       return copy;
     }
   }
@@ -177,6 +185,13 @@ function hasRemovalFields(entry: GenerateHistoryEntry): boolean {
 
 function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 'redo'): HistoryEffect {
   switch (entry.type) {
+    case 'biome-look': {
+      const looks = { ...project.settings.biomeLooks };
+      delete looks[entry.biome];
+      Object.assign(looks, direction === 'undo' ? entry.before : entry.after);
+      setProjectBiomeLooks(project, looks);
+      return { type: 'biome-looks' };
+    }
     case 'symbol-scatter':
       if (direction === 'undo') project.symbols.splice(entry.index, entry.symbols.length);
       else insertCopies(project.symbols, entry.index, entry.symbols, copySymbol);
@@ -257,6 +272,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       }
       return { type: 'labels' };
     case 'generate': {
+      if (entry.biomeLooks) setProjectBiomeLooks(project, direction === 'undo' ? entry.biomeLooks : undefined);
       const packed = direction === 'undo' ? entry.before : entry.after;
       const removedSymbols = entry.removedSymbols ?? [];
       const removedPaths = entry.removedPaths ?? [];
@@ -290,6 +306,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         rect: { minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 },
         symbols: entry.symbols.length > 0 || removedSymbols.length > 0,
       };
+      if (entry.biomeLooks) effect.biomeLooks = true;
       if (hasRemovalFields(entry)) {
         effect.paths = removedPaths.length > 0;
         effect.labels = removedLabels.length > 0;
@@ -373,6 +390,9 @@ function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number)
 export function historyEntryBytes(entry: HistoryEntry): number {
   let total = ENTRY_BYTES;
   switch (entry.type) {
+    case 'biome-look':
+      total += CHAR_BYTES * (JSON.stringify(entry.before).length + JSON.stringify(entry.after).length);
+      break;
     case 'symbol-scatter':
       total += sumBytes(entry.symbols, symbolBytes);
       break;
@@ -419,6 +439,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       total += labelBytes(entry.before) + labelBytes(entry.after);
       break;
     case 'generate':
+      if (entry.biomeLooks) total += CHAR_BYTES * JSON.stringify(entry.biomeLooks).length;
       total +=
         entry.before.byteLength +
         entry.after.byteLength +

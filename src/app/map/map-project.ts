@@ -28,6 +28,7 @@ export interface MapSettings {
   compassRose?: true;
   softCoast?: true;
   biomeTextures?: true;
+  biomeLooks?: import('./biome-looks').BiomeLooks;
   /**
    * The hidden layers (P1 LAYERS L1), in the canonical order of MAP_LAYERS. The key exists only while
    * at least one layer is hidden (see setProjectLayerHidden in layers.ts).

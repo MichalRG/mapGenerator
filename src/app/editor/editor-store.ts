@@ -1,5 +1,7 @@
 import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
 import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
+import { copyBiomeLooks, isBiomeColor, isPaintableBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
+import { mapThemePalette } from '../map/themes';
 import { createPrng } from '../map/prng';
 import { randomisePlacedSymbol } from '../map/symbol-placement';
 import { SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
@@ -873,6 +875,52 @@ export class EditorStore
   readonly biomeTextures: Signal<boolean> = this.biomeTexturesState.asReadonly();
   private readonly biomeTexturesSubject = new Subject<boolean>();
   readonly biomeTexturesChanged: Observable<boolean> = this.biomeTexturesSubject.asObservable();
+
+  private readonly biomeLooksState = signal(copyBiomeLooks(this.project.settings.biomeLooks));
+  readonly biomeLooks = this.biomeLooksState.asReadonly();
+  private readonly biomeLooksSubject = new Subject<void>();
+  readonly biomeLooksChanged = this.biomeLooksSubject.asObservable();
+
+  setBiomeLook(project: MapProject, biome: unknown, edit: BiomeLookEdit): boolean {
+    if (project !== this.project || !isPaintableBiome(biome) || this.generating() ||
+        this.strokeActive() || this.scatterStrokeActive() || this.freehandPathActive()) return false;
+    const before = projectBiomeLook(project, biome);
+    const retained = before.png ? { png: before.png } : {};
+    let after: BiomeLook;
+    switch (edit.type) {
+      case 'select':
+        if (edit.mode === before.mode) return false;
+        if (edit.mode === 'manual') after = { mode: 'manual', color: mapThemePalette(this.theme()).biomeColors[biome], ...retained };
+        else if (edit.mode === 'png' && before.png) after = { mode: 'png', png: before.png };
+        else if (edit.mode === 'built-in') after = { mode: 'built-in', ...retained };
+        else return false;
+        break;
+      case 'color':
+        if (before.mode !== 'manual' || !isBiomeColor(edit.color)) return false;
+        after = { ...before, color: edit.color };
+        break;
+      case 'install-png':
+        if (!isMapTexture(edit.png)) return false;
+        after = { mode: 'png', png: { ...edit.png } };
+        break;
+      case 'remove-png':
+        if (!before.png) return false;
+        after = before.mode === 'manual' ? { mode: 'manual', color: before.color } : { mode: 'built-in' };
+        break;
+      default: return false;
+    }
+    if (JSON.stringify(before) === JSON.stringify(after)) return false;
+    setProjectBiomeLooks(project, { ...project.settings.biomeLooks, [biome]: after });
+    this.pushHistory({ type: 'biome-look', biome, before: copyBiomeLooks({ [biome]: before }), after: copyBiomeLooks({ [biome]: after }) });
+    this.publishBiomeLooks();
+    this.syncHistory();
+    return true;
+  }
+
+  private publishBiomeLooks(emit = true): void {
+    this.biomeLooksState.set(copyBiomeLooks(this.project.settings.biomeLooks));
+    if (emit) this.biomeLooksSubject.next();
+  }
 
   setBiomeTextures(input: unknown): boolean {
     if (typeof input !== 'boolean' || input === this.biomeTexturesState()) return false;
@@ -2630,7 +2678,9 @@ export class EditorStore
     const message = checked.symbols.length > room ? GENERATION_LIMIT_MESSAGE : '';
     const before = packCells(project.terrain, project.biome);
     const after = packCells(checked.terrain, checked.biome);
-    if (!removing && accepted.length === 0 && sameBytes(before, after)) {
+    const biomeLooks = copyBiomeLooks(project.settings.biomeLooks);
+    const clearingLooks = Object.keys(biomeLooks).length > 0;
+    if (!clearingLooks && !removing && accepted.length === 0 && sameBytes(before, after)) {
       this.generationMessageState.set(message);
       return 'applied';
     }
@@ -2647,6 +2697,7 @@ export class EditorStore
       removed.removedRegions = oldRegions;
     }
     try {
+      delete project.settings.biomeLooks;
       project.terrain.set(checked.terrain);
       project.biome.set(checked.biome);
       if (removing) {
@@ -2657,7 +2708,7 @@ export class EditorStore
       }
       const insertIndex = project.symbols.length;
       for (const s of accepted) project.symbols.push({ kind: s.kind, x: s.x, y: s.y, scale: s.scale });
-      this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted, ...removed });
+      this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted, ...removed, ...(clearingLooks ? { biomeLooks } : {}) });
       // A dialog generation on top lets the next dialog Generate skip the confirmation (owner S5b Q5);
       // the cleared marker says the top step is a dialog generation made with keepExisting === false,
       // whether or not it had items to remove, so a keep-off Generate may skip asking (owner S5d Q4).
@@ -2665,6 +2716,7 @@ export class EditorStore
       this.dialogGenerationOnTopState.set(fromDialog);
       this.dialogGenerationClearedOnTopState.set(fromDialog && clearItems);
     } catch (error) {
+      setProjectBiomeLooks(project, biomeLooks);
       for (let i = 0; i < before.length; i++) {
         project.terrain[i] = before[i] >> 3;
         project.biome[i] = before[i] & 7;
@@ -2676,6 +2728,7 @@ export class EditorStore
       throw error;
     }
     this.syncHistory();
+    if (clearingLooks) this.publishBiomeLooks(false);
     this.regionSubject.next({ minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 });
     if (accepted.length > 0 || (removing && oldSymbols.length > 0)) this.symbolsSubject.next();
     if (removing && oldPaths.length > 0) this.pathsSubject.next();
@@ -2742,6 +2795,7 @@ export class EditorStore
     this.compassRoseState.set(projectCompassRose(project));
     this.softCoastState.set(projectSoftCoast(project));
     this.biomeTexturesState.set(projectBiomeTextures(project));
+    this.publishBiomeLooks(false);
     // The layer visibility follows the new project silently (L1); projectReplaced tells the canvas.
     this.hiddenLayersState.set(projectHiddenLayers(project));
     // The locks follow the new project silently too (L2).
@@ -2789,6 +2843,9 @@ export class EditorStore
       this.placesRevisionState.update((value) => value + 1);
     }
     switch (effect.type) {
+      case 'biome-looks':
+        this.publishBiomeLooks();
+        return;
       case 'details':
         this.metadataRevision.update((value) => value + 1);
         this.detailsSubject.next();
@@ -2813,6 +2870,7 @@ export class EditorStore
         this.emitRegions();
         return;
       case 'generate':
+        if (effect.biomeLooks) this.publishBiomeLooks(false);
         this.regionSubject.next(effect.rect);
         if (effect.symbols) this.symbolsSubject.next();
         if (effect.paths) this.pathsSubject.next();

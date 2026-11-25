@@ -11,6 +11,7 @@ import {
   type MapAsset,
 } from './assets';
 import { base64Length, decodeBase64, encodeBase64 } from './base64';
+import { copyBiomeLooks, isBiomeColor, isPaintableBiome, type BiomeLook, type PaintableBiomeCode } from './biome-looks';
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import {
   MAX_LABELS,
@@ -131,7 +132,7 @@ const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
 /** The allow-listed keys of the settings object. */
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
 const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description']);
@@ -149,6 +150,8 @@ function serializeSettings(project: MapProject): MapSettings {
   if (projectCompassRose(project)) settings.compassRose = true;
   if (projectSoftCoast(project)) settings.softCoast = true;
   if (projectBiomeTextures(project)) settings.biomeTextures = true;
+  const looks = copyBiomeLooks(project.settings.biomeLooks);
+  if (Object.keys(looks).length) settings.biomeLooks = looks;
   // P1 LAYERS L1: only while some layer is hidden, so files with every layer visible stay unchanged.
   const hidden = projectHiddenLayers(project);
   if (hidden.length > 0) settings.hiddenLayers = hidden;
@@ -355,26 +358,58 @@ function parseTextures(obj: Record<string, unknown>): ProjectTextures {
   for (const area of TEXTURE_AREAS) {
     const item = own(slot, area);
     if (item === undefined) continue;
-    const at = `textures.${area}`;
-    if (!isPlainObject(item)) reject(`${at} must be an object`);
-    for (const key of Object.keys(item)) {
-      if (!TEXTURE_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
-    }
-    const name = own(item, 'name');
-    if (typeof name !== 'string' || name.length < 1 || name.length > MAX_TEXTURE_NAME_LENGTH) {
-      reject(`${at}.name must be a string of 1 to ${MAX_TEXTURE_NAME_LENGTH} characters`);
-    }
-    const data = own(item, 'data');
-    const parsed = inspectTextureDataUrl(data);
-    if (!parsed.ok) {
-      if (parsed.reason === 'size') reject(`${at}.data must be at most ${MAX_TEXTURE_FILE_BYTES} bytes`);
-      if (parsed.reason === 'not-png') reject(`${at}.data must be a PNG image`);
-      reject(`${at}.data must be a PNG data URL`);
-    }
-    const texture: MapTexture = { name, data: data as string };
-    textures[area] = texture;
+    textures[area] = parseTexture(item, `textures.${area}`);
   }
   return textures;
+}
+
+function parseTexture(item: unknown, at: string): MapTexture {
+  if (!isPlainObject(item)) reject(`${at} must be an object`);
+  for (const key of Object.keys(item)) {
+    if (!TEXTURE_KEY_SET.has(key)) reject(`${at} has an unknown key ${quoteKey(key)}`);
+  }
+  const name = own(item, 'name');
+  if (typeof name !== 'string' || name.length < 1 || name.length > MAX_TEXTURE_NAME_LENGTH) {
+    reject(`${at}.name must be a string of 1 to ${MAX_TEXTURE_NAME_LENGTH} characters`);
+  }
+  const data = own(item, 'data');
+  const parsed = inspectTextureDataUrl(data);
+  if (!parsed.ok) {
+    if (parsed.reason === 'size') reject(`${at}.data must be at most ${MAX_TEXTURE_FILE_BYTES} bytes`);
+    if (parsed.reason === 'not-png') reject(`${at}.data must be a PNG image`);
+    reject(`${at}.data must be a PNG data URL`);
+  }
+  return { name, data: data as string };
+}
+
+function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
+  if (raw === undefined) return undefined;
+  if (!isPlainObject(raw)) reject('settings.biomeLooks must be an object');
+  const looks: Partial<Record<PaintableBiomeCode, BiomeLook>> = {};
+  for (const key of Object.keys(raw)) {
+    const at = `settings.biomeLooks.${key}`, biome = Number(key);
+    if (!isPaintableBiome(biome) || String(biome) !== key) reject(`${at} is not a paintable biome`);
+    const item = raw[key];
+    if (!isPlainObject(item)) reject(`${at} must be an object`);
+    for (const field of Object.keys(item)) {
+      if (!['mode', 'color', 'png'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
+    }
+    const mode = own(item, 'mode'), color = own(item, 'color');
+    const png = own(item, 'png') === undefined ? undefined : parseTexture(own(item, 'png'), `${at}.png`);
+    if (mode === 'manual') {
+      if (!isBiomeColor(color)) reject(`${at}.color must be a six-digit RGB colour`);
+      looks[biome] = { mode, color, ...(png ? { png } : {}) };
+    } else {
+      if (color !== undefined) reject(`${at}.color is only valid for Manual colour`);
+      if (mode === 'png') {
+        if (!png) reject(`${at}.png is required`);
+        looks[biome] = { mode, png };
+      } else if (mode === 'built-in') {
+        if (png) looks[biome] = { mode, png };
+      } else reject(`${at}.mode must be built-in, manual or png`);
+    }
+  }
+  return Object.keys(looks).length ? looks : undefined;
 }
 
 /** Validates the optional untrusted assets slot (A1); absent or [] gives []. Rebuilt from validated primitives. */
@@ -728,6 +763,8 @@ function parseOrReject(text: string): MapProject {
   if (rawCompass === true) parsedSettings.compassRose = true;
   if (rawSoftCoast === true) parsedSettings.softCoast = true;
   if (rawBiomeTextures === true) parsedSettings.biomeTextures = true;
+  const biomeLooks = parseBiomeLooks(own(settings, 'biomeLooks'));
+  if (biomeLooks) parsedSettings.biomeLooks = biomeLooks;
   if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;
   if (lockedLayers.length > 0) parsedSettings.lockedLayers = lockedLayers;
   if (layerOrder && !isDefaultLayerOrder(layerOrder)) parsedSettings.layerOrder = layerOrder;
