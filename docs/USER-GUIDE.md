@@ -29,9 +29,17 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Unsaved changes require **Discard changes** confirmation, including focused fields committed on blur.
   **Back** declines; **Cancel** or Escape closes without replacing the map. Focus returns to New.
 - **Generate…** creates land automatically: choose a **Style** (Continents, Islands, Archipelago or
-  Pangaea), the **Land amount** and a **Seed**. **Decorations** (on by default) also places mountain and
-  tree symbols. Its size picker has the same presets, units and bounds as New, but starts at the active
+  Pangaea), the **Land amount** and a **Seed**. **Decorations** (on by default) adds biome-specific
+  symbols and a sparse sprinkling in open seas; turn it off to add none.
+  Its size picker has the same presets, units and bounds as New, but starts at the active
   map's exact dimensions every time.
+- Snow gets mostly Snowy peak and some Mountain; Hills mostly Hill and some Mountain. Rocks mixes
+  Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group,
+  Deciduous group and occasional Dead tree; Swamp gets occasional Dead tree. Other Land biomes receive
+  no decorations. Open Sea may get up to five Ship, Sailing ship, Big fish or Whirlpool symbols,
+  at least 48 map units from Land cell centres, never on inland Water lakes. All generated centres
+  stay at least 24 units apart. Generate adds at most **3000 decorations** per run, distinct from the
+  **10000 symbols per project** limit; with Keep existing on, only the remaining capacity is available.
 - At **the same size**, Generate edits the current document: layer locks and replacement confirmations
   apply; **Keep existing symbols, paths, labels and regions** keeps your items, otherwise they are removed.
   A changed result is one undo step and retains settings and the current desktop file.

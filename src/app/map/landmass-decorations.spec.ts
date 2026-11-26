@@ -20,7 +20,14 @@ import {
 const SLOW = 120000;
 
 const SEEDS: readonly number[] = [1, 42, 20261116];
-const MOUNTAIN_BIOMES: readonly number[] = [BiomeCode.Rocks, BiomeCode.Snow, BiomeCode.Hills];
+const SEA_KINDS = ['ship', 'sailing-ship', 'big-fish', 'whirlpool'];
+const LAND_KINDS: Readonly<Record<number, readonly string[]>> = {
+  [BiomeCode.Snow]: ['snowy-peak', 'mountain'],
+  [BiomeCode.Rocks]: ['mountain', 'mountain-trio', 'mountain-range'],
+  [BiomeCode.Hills]: ['hill', 'mountain'],
+  [BiomeCode.Forest]: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'],
+  [BiomeCode.Swamp]: ['dead-tree'],
+};
 
 const cache = new Map<string, GeneratedLandmass>();
 
@@ -36,7 +43,7 @@ function generate(seed: number, style: LandmassStyle, width: number, height: num
 }
 
 function isTree(s: PlacedSymbol): boolean {
-  return s.kind === 'conifer' || s.kind === 'deciduous';
+  return ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'].includes(s.kind);
 }
 
 function cellIndexOf(g: GeneratedLandmass, s: PlacedSymbol): number {
@@ -65,7 +72,7 @@ function checkKindsAndRange(style: LandmassStyle, width: number, height: number)
     let outside = 0;
     let badScale = 0;
     for (const s of g.symbols) {
-      if (s.kind !== 'mountain' && s.kind !== 'conifer' && s.kind !== 'deciduous') badKind++;
+      if (![...Object.values(LAND_KINDS).flat(), ...SEA_KINDS].includes(s.kind)) badKind++;
       if (!isInsideMap({ width, height }, s)) outside++;
       if (
         !Number.isFinite(s.scale) ||
@@ -85,22 +92,29 @@ function checkKindsAndRange(style: LandmassStyle, width: number, height: number)
 function checkOnMatchingLand(style: LandmassStyle, width: number, height: number): void {
   for (const seed of SEEDS) {
     const g = generate(seed, style, width, height);
-    let notOnLand = 0;
-    let mountainOffBiome = 0;
-    let treeOffForest = 0;
+    let misplaced = 0;
     for (const s of g.symbols) {
       const index = cellIndexOf(g, s);
-      if (index < 0 || g.terrain[index] !== TerrainCode.Land) {
-        notOnLand++;
+      if (index < 0) {
+        misplaced++;
         continue;
       }
-      const biome = g.biome[index];
-      if (s.kind === 'mountain' && !MOUNTAIN_BIOMES.includes(biome)) mountainOffBiome++;
-      if (isTree(s) && biome !== BiomeCode.Forest) treeOffForest++;
+      if (SEA_KINDS.includes(s.kind)) {
+        if (g.terrain[index] !== TerrainCode.Sea) misplaced++;
+        const col = index % g.columns;
+        const row = Math.floor(index / g.columns);
+        for (let i = 0; i < g.terrain.length; i++) {
+          if (g.terrain[i] !== TerrainCode.Land) continue;
+          const dx = (i % g.columns - col) * CELL_SIZE;
+          const dy = (Math.floor(i / g.columns) - row) * CELL_SIZE;
+          if (dx * dx + dy * dy < 48 * 48) misplaced++;
+        }
+      } else if (g.terrain[index] !== TerrainCode.Land ||
+        !(LAND_KINDS[g.biome[index]] ?? []).includes(s.kind)) {
+        misplaced++;
+      }
     }
-    expect(notOnLand).toBe(0);
-    expect(mountainOffBiome).toBe(0);
-    expect(treeOffForest).toBe(0);
+    expect(misplaced).toBe(0);
   }
 }
 
@@ -144,7 +158,7 @@ function checkSpacingAndCount(style: LandmassStyle): void {
 function checkHasMountainAndTree(style: LandmassStyle): void {
   for (const seed of SEEDS) {
     const g = generate(seed, style, 2048, 2048);
-    expect(g.symbols.some((s) => s.kind === 'mountain')).toBe(true);
+    expect(g.symbols.some((s) => ['mountain', 'mountain-trio', 'mountain-range', 'snowy-peak', 'hill'].includes(s.kind))).toBe(true);
     expect(g.symbols.some(isTree)).toBe(true);
   }
 }
@@ -179,37 +193,37 @@ describe('landmass biome variety', () => {
 });
 
 describe('landmass decoration kinds, range and scale', () => {
-  it('uses only mountain, conifer and deciduous inside the map with valid scales for continents', () => {
+  it('uses biome and Sea decoration kinds inside the map with valid scales for continents', () => {
     checkKindsAndRange('continents', 2048, 2048);
   }, SLOW);
 
-  it('uses only mountain, conifer and deciduous inside the map with valid scales for islands', () => {
+  it('uses biome and Sea decoration kinds inside the map with valid scales for islands', () => {
     checkKindsAndRange('islands', 2048, 2048);
   }, SLOW);
 
-  it('uses only mountain, conifer and deciduous inside the map with valid scales for archipelago', () => {
+  it('uses biome and Sea decoration kinds inside the map with valid scales for archipelago', () => {
     checkKindsAndRange('archipelago', 2048, 2048);
   }, SLOW);
 
-  it('uses only mountain, conifer and deciduous inside the map with valid scales for pangaea', () => {
+  it('uses biome and Sea decoration kinds inside the map with valid scales for pangaea', () => {
     checkKindsAndRange('pangaea', 2048, 2048);
   }, SLOW);
 });
 
 describe('landmass decoration placement', () => {
-  it('puts continents mountains on Rocks, Snow or Hills Land and trees on Forest Land', () => {
+  it('puts continents decorations on matching Land biomes or clear open Sea', () => {
     checkOnMatchingLand('continents', 2048, 2048);
   }, SLOW);
 
-  it('puts islands mountains on Rocks, Snow or Hills Land and trees on Forest Land', () => {
+  it('puts islands decorations on matching Land biomes or clear open Sea', () => {
     checkOnMatchingLand('islands', 2048, 2048);
   }, SLOW);
 
-  it('puts archipelago mountains on Rocks, Snow or Hills Land and trees on Forest Land', () => {
+  it('puts archipelago decorations on matching Land biomes or clear open Sea', () => {
     checkOnMatchingLand('archipelago', 2048, 2048);
   }, SLOW);
 
-  it('puts pangaea mountains on Rocks, Snow or Hills Land and trees on Forest Land', () => {
+  it('puts pangaea decorations on matching Land biomes or clear open Sea', () => {
     checkOnMatchingLand('pangaea', 2048, 2048);
   }, SLOW);
 });
@@ -251,22 +265,22 @@ describe('landmass decoration coverage', () => {
 });
 
 describe('landmass decorations on a map whose size is not a multiple of 4', () => {
-  it('keeps continents decorations inside a 1025 x 769 map, on matching Land', () => {
+  it('keeps continents decorations inside a 1025 x 769 map on matching Land or open Sea', () => {
     checkKindsAndRange('continents', 1025, 769);
     checkOnMatchingLand('continents', 1025, 769);
   }, SLOW);
 
-  it('keeps islands decorations inside a 1025 x 769 map, on matching Land', () => {
+  it('keeps islands decorations inside a 1025 x 769 map on matching Land or open Sea', () => {
     checkKindsAndRange('islands', 1025, 769);
     checkOnMatchingLand('islands', 1025, 769);
   }, SLOW);
 
-  it('keeps archipelago decorations inside a 1025 x 769 map, on matching Land', () => {
+  it('keeps archipelago decorations inside a 1025 x 769 map on matching Land or open Sea', () => {
     checkKindsAndRange('archipelago', 1025, 769);
     checkOnMatchingLand('archipelago', 1025, 769);
   }, SLOW);
 
-  it('keeps pangaea decorations inside a 1025 x 769 map, on matching Land', () => {
+  it('keeps pangaea decorations inside a 1025 x 769 map on matching Land or open Sea', () => {
     checkKindsAndRange('pangaea', 1025, 769);
     checkOnMatchingLand('pangaea', 1025, 769);
   }, SLOW);

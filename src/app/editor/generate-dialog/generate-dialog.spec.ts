@@ -287,9 +287,16 @@ describe('GenerateDialog', () => {
       expect(button('New seed')).toBeTruthy();
     });
 
-    it('has a Decorations checkbox with its hint text', () => {
+    it('G1 Decorations describes biome decorations and sparse open seas through its linked hint', () => {
       expect(decorations().type).toBe('checkbox');
-      expect(dialogText()).toContain('Auto-place mountain and tree symbols');
+      const hintId = decorations().getAttribute('aria-describedby');
+      expect(hintId).toBeTruthy();
+      const hint = fixture.nativeElement.querySelector(`[id="${hintId}"]`) as HTMLElement | null;
+      expect(hint).not.toBeNull();
+      expect(hint!.textContent).toMatch(/biome|land|mountain|tree|forest|snow|hill|rock/i);
+      expect(hint!.textContent).toMatch(
+        /(?:few|sparse|handful|occasional|rare).*(?:sea|ocean)|(?:sea|ocean).*(?:few|sparse|handful|occasional|rare)/is,
+      );
     });
 
     it('has a Generate button and a Close button', () => {

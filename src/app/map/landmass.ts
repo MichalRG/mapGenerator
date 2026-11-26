@@ -1,5 +1,6 @@
 import { BiomeCode, TerrainCode } from './catalog';
 import { validateGenerationOptions, type GenerationOptions, type LandmassStyle } from './generation-options';
+import { hasOpenSeaClearance, selectLandDecorationKind } from './landmass-decoration-policy';
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
 import { createPrng, hash2, type Prng } from './prng';
@@ -7,7 +8,7 @@ import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol } fr
 
 /**
  * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
- * and spaced mountain and tree decoration symbols. Pure TypeScript: no DOM, Angular, Konva or
+ * and spaced biome and open-sea decoration symbols. Pure TypeScript: no DOM, Angular, Konva or
  * Worker globals, so S5a2 can run it in a Web Worker.
  *
  * Determinism rule: everything that decides the output uses integer hashing, + - * /,
@@ -148,8 +149,8 @@ const SWAMP_HEIGHT_SHARE = 0.3;
 
 /** Decoration candidates: one per square of this many cells (DECORATION_MIN_SPACING / CELL_SIZE). */
 const DECORATION_SQUARE_CELLS = DECORATION_MIN_SPACING / CELL_SIZE;
-const MOUNTAIN_CHANCE = 0.75;
-const TREE_CHANCE = 0.6;
+const SEA_DECORATION_KINDS = ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] as const;
+const MAX_SEA_DECORATIONS = 5;
 
 interface Blob {
   x: number;
@@ -505,7 +506,7 @@ function stepScale(steps: number): number {
 }
 
 /**
- * Mountains on Rocks, Snow and Hills and trees on Forest: one jittered candidate per
+ * Biome variants and sparse open-sea symbols: one jittered candidate per
  * DECORATION_MIN_SPACING square, at cell centres, kept at least DECORATION_MIN_SPACING apart
  * through a bucket grid, and capped at MAX_DECORATIONS.
  */
@@ -523,6 +524,8 @@ function placeDecorations(
   const map = { width, height };
   const squaresX = Math.ceil(columns / DECORATION_SQUARE_CELLS);
   const squaresY = Math.ceil(rows / DECORATION_SQUARE_CELLS);
+  const seaChance = Math.min(1, 8 / (squaresX * squaresY));
+  let seaCount = 0;
   // Bucket side equals the spacing, so any too-close pair lies in the 3 x 3 neighbourhood.
   const buckets = new Map<number, number[]>();
   const symbols: PlacedSymbol[] = [];
@@ -558,28 +561,33 @@ function placeDecorations(
       const row = sy * DECORATION_SQUARE_CELLS + Math.floor(jy * DECORATION_SQUARE_CELLS);
       if (col >= columns || row >= rows) continue;
       const i = row * columns + col;
-      if (terrain[i] !== TerrainCode.Land) continue;
       const b = biome[i];
       let symbol: PlacedSymbol;
       const x = (col + 0.5) * CELL_SIZE;
       const y = (row + 0.5) * CELL_SIZE;
-      if (b === BiomeCode.Snow || b === BiomeCode.Rocks || b === BiomeCode.Hills) {
-        if (chance >= MOUNTAIN_CHANCE) continue;
+      if (!isInsideMap(map, { x, y }) || isCrowded(x, y)) continue;
+      const sea = terrain[i] === TerrainCode.Sea;
+      if (sea) {
+        if (seaCount >= MAX_SEA_DECORATIONS || chance >= seaChance) continue;
+        if (!hasOpenSeaClearance(terrain, columns, rows, col, row)) continue;
+        symbol = { kind: SEA_DECORATION_KINDS[Math.floor(variant * SEA_DECORATION_KINDS.length)], x, y, scale: stepScale(13) };
+      } else if (terrain[i] === TerrainCode.Land) {
+        const kind = selectLandDecorationKind(b, chance, variant);
+        if (!kind) continue;
         const steps = b === BiomeCode.Snow ? 20 : b === BiomeCode.Rocks ? 18 : 14;
-        symbol = { kind: 'mountain', x, y, scale: stepScale(steps + Math.floor(variant * 3)) };
-      } else if (b === BiomeCode.Forest) {
-        if (chance >= TREE_CHANCE) continue;
-        const kind = variant < 0.5 ? 'conifer' : 'deciduous';
-        symbol = { kind, x, y, scale: stepScale(8 + Math.floor(elevation[i] % 5)) };
+        const scale = b === BiomeCode.Forest || b === BiomeCode.Swamp
+          ? stepScale(8 + Math.floor(elevation[i] % 5))
+          : stepScale(steps + Math.floor(variant * 3));
+        symbol = { kind, x, y, scale };
       } else {
         continue;
       }
-      if (!isInsideMap(map, symbol) || isCrowded(x, y)) continue;
       const key = Math.floor(y / DECORATION_MIN_SPACING) * (squaresX + 2) + Math.floor(x / DECORATION_MIN_SPACING);
       const list = buckets.get(key);
       if (list) list.push(symbols.length);
       else buckets.set(key, [symbols.length]);
       symbols.push(symbol);
+      if (sea) seaCount++;
     }
   }
   return symbols;
