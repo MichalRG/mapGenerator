@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import {
   LABEL_COLOR_CATALOG,
+  LABEL_BACKGROUNDS,
   LABEL_CURVE_STEP,
   LABEL_FONT_CATALOG,
   LABEL_LETTER_SPACING_STEP,
@@ -33,6 +34,7 @@ export class LabelProperties {
   readonly store = inject(EditorStore);
   readonly fonts = LABEL_FONT_CATALOG;
   readonly colors = LABEL_COLOR_CATALOG;
+  readonly backgrounds = LABEL_BACKGROUNDS;
   readonly maxTextLength = MAX_LABEL_TEXT_LENGTH;
   readonly minSize = MIN_LABEL_SIZE;
   readonly maxSize = MAX_LABEL_SIZE;
@@ -136,10 +138,10 @@ export class LabelProperties {
     input.checked = this.store.labelItalic();
   }
 
-  onHalo(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.store.setLabelHalo(input.checked);
-    input.checked = this.store.labelHalo();
+  onBackground(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setLabelBackground(select.value);
+    select.value = this.store.labelBackground();
   }
 }
 

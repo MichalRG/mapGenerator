@@ -60,9 +60,21 @@
   </div>
 </fieldset>
 <div class="field">
-  <label for="label-halo">Halo</label>
-  <input id="label-halo" type="checkbox" [disabled]="store.selectedItemNotesReadOnly()" [checked]="store.labelHalo()" (change)="onHalo($event)" />
+  <label for="label-background">Background</label>
+  <select id="label-background"
+    [disabled]="store.selectedItemNotesReadOnly()"
+    [attr.aria-describedby]="store.labelBannersAllowed() ? null : 'label-banner-reason'"
+    (change)="onBackground($event)">
+    @for (background of backgrounds; track background) {
+      <option [value]="background"
+        [selected]="store.labelBackground() === background"
+        [disabled]="!store.labelBannersAllowed() && background !== 'none' && background !== 'halo'">{{ background[0].toUpperCase() + background.slice(1) }}</option>
+    }
+  </select>
 </div>
+@if (!store.labelBannersAllowed()) {
+  <p id="label-banner-reason" class="message">Banners require straight labels. Choose None or Halo for curved text.</p>
+}
 <div class="field">
   <label for="label-letter-spacing">Letter spacing</label>
   <input

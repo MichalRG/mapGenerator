@@ -228,8 +228,8 @@ describe('MapEditor label keys (Delete, Backspace, and shortcuts inside label co
       await expectShortcutsBlocked('#label-italic');
     });
 
-    it('blocks Delete, Backspace, undo and redo shortcuts in #label-halo', async () => {
-      await expectShortcutsBlocked('#label-halo');
+    it('blocks Delete, Backspace, undo and redo shortcuts in #label-background', async () => {
+      await expectShortcutsBlocked('#label-background');
     });
   });
 });

@@ -33,7 +33,7 @@ const CONTROL_IDS = [
   '#label-bold',
   '#label-italic',
   '#label-color',
-  '#label-halo',
+  '#label-background',
   '#label-letter-spacing',
 ];
 
@@ -118,12 +118,17 @@ describe('Toolbar Labels group and label controls (Toolbar mounted alone)', () =
     for (const [id, caption] of [
       ['label-bold', 'Bold'],
       ['label-italic', 'Italic'],
-      ['label-halo', 'Halo'],
     ] as const) {
       const box = one<HTMLInputElement>(`input#${id}`);
       expect(box.getAttribute('type')).toBe('checkbox');
       expect(labelFor(id)).toBe(caption);
     }
+    const background = one<HTMLSelectElement>('select#label-background');
+    expect(labelFor('label-background')).toBe('Background');
+    expect(background.tabIndex).toBeGreaterThanOrEqual(0);
+    expect(Array.from(background.options).map((option) => text(option))).toEqual([
+      'None', 'Halo', 'Ribbon', 'Scroll', 'Plaque',
+    ]);
 
     // C2: the Colour control is a fieldset of native radio swatches with a legend.
     const c = one<HTMLFieldSetElement>('fieldset#label-color');
@@ -222,7 +227,7 @@ describe('Toolbar Labels group and label controls (Toolbar mounted alone)', () =
       expect(one<HTMLInputElement>('#label-letter-spacing').value).toBe('0');
       expect(one<HTMLInputElement>('#label-bold').checked).toBe(false);
       expect(one<HTMLInputElement>('#label-italic').checked).toBe(false);
-      expect(one<HTMLInputElement>('#label-halo').checked).toBe(true);
+      expect(one<HTMLSelectElement>('#label-background').value).toBe('halo');
       expect(text(one('[data-testid="label-message"]'))).toBe('');
     });
 

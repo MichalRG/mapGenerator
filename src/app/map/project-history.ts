@@ -1,7 +1,7 @@
 import type { Point } from './coordinates';
 import { copyBiomeLooks, setProjectBiomeLooks, type BiomeLooks, type PaintableBiomeCode } from './biome-looks';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
-import { copyPlacedLabel, type PlacedLabel } from './labels';
+import { copyPlacedLabel, effectiveLabelBackground, type PlacedLabel } from './labels';
 import { setProjectDescription, type CellRect, type MapProject } from './map-project';
 import type { PlaceNotes } from './place-notes';
 import type { PlacedPath } from './paths';
@@ -90,7 +90,7 @@ export type HistoryEffect =
   | { type: 'region'; rect: CellRect }
   | { type: 'symbols' }
   | { type: 'paths' }
-  | { type: 'labels' }
+  | { type: 'labels'; backgroundIndex?: number }
   | { type: 'regions' }
   | { type: 'details' }
   | { type: 'notes' }
@@ -270,7 +270,8 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       if (entry.index < project.labels.length) {
         project.labels[entry.index] = copyPlacedLabel(direction === 'undo' ? entry.before : entry.after);
       }
-      return { type: 'labels' };
+      return effectiveLabelBackground(entry.before) !== effectiveLabelBackground(entry.after)
+        ? { type: 'labels', backgroundIndex: entry.index } : { type: 'labels' };
     case 'generate': {
       if (entry.biomeLooks) setProjectBiomeLooks(project, direction === 'undo' ? entry.biomeLooks : undefined);
       const packed = direction === 'undo' ? entry.before : entry.after;

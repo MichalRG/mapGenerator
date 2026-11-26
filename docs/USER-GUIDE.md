@@ -172,9 +172,26 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ### Labels
 
 - **Add label**: click the map and type. Set the size, font, bold, italic, colour
-  swatches, halo and letter spacing.
+  swatches, Background and letter spacing.
 - **Curve** bends a label along an arc (for example along a bay).
 - **Select label** moves and edits a label; **Erase label** removes one.
+
+**Background** offers None, Halo (the initial choice), Ribbon, Scroll and Plaque. Halo keeps the
+existing text outline. Straight labels can instead use an original vector parchment ribbon with
+folded, forked tails, a scroll with rolled ends, or a rounded double-bordered plaque. Banners replace
+the halo, fit measured text (including fantasy fonts), and use theme parchment and ink, or greys in
+Monochrome. Theme changes do not recolour the text.
+
+Curved labels offer only None and Halo; banner choices stay visible but disabled with an explanation.
+Applying a nonzero Curve to a banner removes it and uses the label's retained halo setting. Returning
+Curve to zero does not restore the banner; one Undo restores both the previous curve and background
+on an edited label. In Add label mode these choices affect only subsequent placements.
+
+Clicking a banner end also selects or erases its label; the selection outline includes the ends.
+Canvas, PNG/JPEG, tiled PNG and SVG use the same banner art; SVG backgrounds remain vector and
+exports omit editor outlines and hidden labels. Save/Open preserves each label's choice without
+migrating old projects. Files with a background override require a K1-capable editor: older readers
+reject that new field. Labels without the field retain their original halo appearance.
 
 **Font** keeps Serif and Sans-serif first and adds Uncial Antiqua, MedievalSharp, IM FELL DW Pica,
 Cinzel Decorative, Pirata One and Almendra. Use the keyboard to select a readable family name;

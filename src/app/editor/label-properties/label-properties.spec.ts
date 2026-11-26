@@ -79,7 +79,11 @@ describe('LabelProperties (mounted alone)', () => {
   const bold = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input#label-bold') as HTMLInputElement;
   const italic = (): HTMLInputElement =>
     root.querySelector<HTMLInputElement>('input#label-italic') as HTMLInputElement;
-  const halo = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input#label-halo') as HTMLInputElement;
+  const background = (): HTMLSelectElement => {
+    const control = root.querySelector<HTMLSelectElement>('select#label-background');
+    expect(control, 'Background replaces the Halo checkbox').not.toBeNull();
+    return control!;
+  };
   const message = (): HTMLElement =>
     root.querySelector<HTMLElement>('[role="status"][data-testid="label-message"]') as HTMLElement;
 
@@ -124,7 +128,7 @@ describe('LabelProperties (mounted alone)', () => {
       expect(spacing().value).toBe('0');
       expect(bold().checked).toBe(false);
       expect(italic().checked).toBe(false);
-      expect(halo().checked).toBe(true);
+      expect(background().value).toBe('halo');
       expect((message().textContent ?? '').trim()).toBe('');
     });
 
@@ -151,7 +155,7 @@ describe('LabelProperties (mounted alone)', () => {
       expect(spacing().value).toBe('5');
       expect(bold().checked).toBe(true);
       expect(italic().checked).toBe(true);
-      expect(halo().checked).toBe(false);
+      expect(background().value).toBe('none');
     });
   });
 
@@ -463,7 +467,7 @@ describe('LabelProperties (mounted alone)', () => {
     });
   });
 
-  describe('Bold, Italic and Halo checkboxes', () => {
+  describe('Bold, Italic and Background controls', () => {
     it('commits Bold, Italic and Halo through their setters and shows the store values without a selection', async () => {
       store.selectTool(tid('add-label'));
       await settle(fixture);
@@ -471,15 +475,15 @@ describe('LabelProperties (mounted alone)', () => {
       change(bold());
       italic().checked = true;
       change(italic());
-      halo().checked = false;
-      change(halo());
+      background().value = 'none';
+      change(background());
       await settle(fixture);
       expect(ed.labelBold()).toBe(true);
       expect(ed.labelItalic()).toBe(true);
       expect(ed.labelHalo()).toBe(false);
       expect(bold().checked).toBe(true);
       expect(italic().checked).toBe(true);
-      expect(halo().checked).toBe(false);
+      expect(background().value).toBe('none');
       expect(store.canUndo()).toBe(false);
     });
 
@@ -507,12 +511,12 @@ describe('LabelProperties (mounted alone)', () => {
     it('edits the selected label with one undo step for a Halo toggle and none for the same value again', async () => {
       selectSeeded();
       await settle(fixture);
-      halo().checked = false;
-      change(halo());
+      background().value = 'none';
+      change(background());
       await settle(fixture);
       expect(store.project.labels[0].halo).toBe(false);
-      expect(halo().checked).toBe(false);
-      change(halo());
+      expect(background().value).toBe('none');
+      change(background());
       await settle(fixture);
       store.undo();
       expect(store.project.labels[0].halo).toBe(true);

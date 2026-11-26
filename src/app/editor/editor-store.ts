@@ -66,6 +66,8 @@ import {
   DEFAULT_LABEL_SIZE,
   MAX_LABELS,
   copyPlacedLabel,
+  effectiveLabelBackground,
+  isLabelBackground,
   isLabelColor,
   isLabelFont,
   labelCurve,
@@ -75,6 +77,7 @@ import {
   normalizeLabelSize,
   normalizeLabelText,
   type LabelColor,
+  type LabelBackground,
   type LabelFont,
   type PlacedLabel,
 } from '../map/labels';
@@ -232,6 +235,8 @@ export interface LabelEditing extends LabelStreams {
   readonly labelItalic: Signal<boolean>;
   readonly labelColor: Signal<LabelColor>;
   readonly labelHalo: Signal<boolean>;
+  readonly labelBackground: Signal<LabelBackground>;
+  readonly labelBannersAllowed: Signal<boolean>;
   readonly labelLetterSpacing: Signal<number>;
   /** Index into project.labels of the selected label, or -1 for none. */
   readonly selectedLabelIndex: Signal<number>;
@@ -250,6 +255,7 @@ export interface LabelEditing extends LabelStreams {
   setLabelItalic(input: unknown): void;
   setLabelColor(input: unknown): void;
   setLabelHalo(input: unknown): void;
+  setLabelBackground(input: unknown): void;
   setLabelLetterSpacing(input: unknown): void;
 }
 
@@ -588,7 +594,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 
 type LabelStyle = Pick<
   PlacedLabel,
-  'size' | 'font' | 'bold' | 'italic' | 'color' | 'halo' | 'letterSpacing' | 'curve'
+  'size' | 'font' | 'bold' | 'italic' | 'color' | 'halo' | 'letterSpacing' | 'curve' | 'background'
 >;
 
 function copyPoints(points: readonly Point[]): Point[] {
@@ -1205,6 +1211,15 @@ export class EditorStore
   readonly labelCurve = this.labelCurveState.asReadonly();
   private readonly selectedLabelIndexState = signal(-1);
   readonly selectedLabelIndex = this.selectedLabelIndexState.asReadonly();
+  private readonly labelBackgroundState = signal<LabelBackground>('halo');
+  readonly labelBackground = this.labelBackgroundState.asReadonly();
+  readonly labelBannersAllowed = computed(() => {
+    this.documentRevision();
+    const curve = this.labelCurve();
+    const selected = this.activeToolId() === 'select-label'
+      ? this.project.labels[this.selectedLabelIndex()] : undefined;
+    return (selected ? labelCurve(selected) : curve) === 0;
+  });
   private readonly labelMessageState = signal('');
   readonly labelMessage = this.labelMessageState.asReadonly();
   private labelDrag: LabelDrag | null = null;
@@ -1602,6 +1617,7 @@ export class EditorStore
     this.labelItalicState.set(label.italic === true);
     if (isLabelColor(label.color)) this.labelColorState.set(label.color);
     this.labelHaloState.set(label.halo === true);
+    this.labelBackgroundState.set(effectiveLabelBackground(label));
     this.labelLetterSpacingState.set(normalizeLabelLetterSpacing(label.letterSpacing, this.labelLetterSpacing()));
     this.labelCurveState.set(normalizeLabelCurve(labelCurve(label), 0));
   }
@@ -1690,8 +1706,14 @@ export class EditorStore
 
   setLabelCurve(input: unknown): void {
     const curve = normalizeLabelCurve(input, NaN);
-    if (Number.isNaN(curve)) return;
-    this.styleLabel(() => this.labelCurveState.set(curve), { curve });
+    if (Number.isNaN(curve) || this.selectedItemNotesReadOnly()) return;
+    const background = this.labelBackground();
+    const clearBanner = curve !== 0 && background !== 'none' && background !== 'halo';
+    const patch: Partial<LabelStyle> = clearBanner ? { curve, background: undefined } : { curve };
+    this.styleLabel(() => {
+      this.labelCurveState.set(curve);
+      if (clearBanner) this.labelBackgroundState.set(this.labelHalo() ? 'halo' : 'none');
+    }, patch);
   }
 
   setLabelFont(input: unknown): void {
@@ -1716,7 +1738,19 @@ export class EditorStore
 
   setLabelHalo(input: unknown): void {
     if (typeof input !== 'boolean') return;
-    this.styleLabel(() => this.labelHaloState.set(input), { halo: input });
+    this.setLabelBackground(input ? 'halo' : 'none');
+  }
+
+  setLabelBackground(input: unknown): void {
+    if (!isLabelBackground(input) || this.selectedItemNotesReadOnly()) return;
+    const banner = input !== 'none' && input !== 'halo';
+    if (banner && !this.labelBannersAllowed()) return;
+    const current = this.selectedLabelForEdit();
+    if ((current ? effectiveLabelBackground(current) : this.labelBackground()) === input) return;
+    this.styleLabel(() => {
+      this.labelBackgroundState.set(input);
+      if (!banner) this.labelHaloState.set(input === 'halo');
+    }, banner ? { background: input } : { halo: input === 'halo', background: undefined });
   }
 
   /**
@@ -1737,6 +1771,8 @@ export class EditorStore
       color: this.labelColor(),
       halo: this.labelHalo(),
       letterSpacing: this.labelLetterSpacing(),
+      ...(this.labelBackground() !== (this.labelHalo() ? 'halo' : 'none')
+        ? { background: this.labelBackground() } : {}),
     };
   }
 
@@ -2865,6 +2901,14 @@ export class EditorStore
         this.pathsSubject.next();
         return;
       case 'labels':
+        if (effect.backgroundIndex !== undefined && this.activeToolId() === 'select-label') {
+          const label = this.project.labels[effect.backgroundIndex];
+          if (label) {
+            this.labelBackgroundState.set(effectiveLabelBackground(label));
+            this.labelHaloState.set(label.halo);
+            this.labelCurveState.set(normalizeLabelCurve(labelCurve(label), 0));
+          }
+        }
         this.labelsSubject.next();
         return;
       case 'regions':

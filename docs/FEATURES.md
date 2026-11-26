@@ -25,7 +25,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   **Symbol scale** (slider and number box), the category-first **Symbol palette** (with its **Custom** category of imported
   icons), **Import icons…** and, while the map has imported icons, **Remove icon** while Place symbol is active;
   **Path kind** and **Path width** while any path tool is active; the **label controls** (Label text,
-  Size, Font, Bold, Italic, Colour swatches, Halo, Letter spacing, Curve and a status line) while any label tool is
+  Size, Font, Bold, Italic, Colour swatches, Background, Letter spacing, Curve and a status line) while any label tool is
   active; **Kind**, **Colour** and **Border style** for a selected region; **Place notes** (M1/M2) when Select symbol, Select label or Select region has an item selected;
   nothing for Pan or Erase symbol. In **Parchment** and **Monochrome** the panel also
   ends, under every tool, with a collapsed **Textures** section (A2) for importing a Land and a Sea and water texture.
@@ -39,6 +39,38 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   tiled export. X3 adds **SVG** as a third **Format**.
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
+
+## Label backgrounds (P3 K1)
+
+The keyboard-accessible native **Background** select replaces the Halo checkbox, in the order None,
+Halo, Ribbon, Scroll, Plaque. Halo remains the placement default. Selection reads the effective choice
+without editing; a real change is one undoable edit, and repeating the effective choice is a no-op.
+Locked labels cannot be restyled. Ribbon has a lightly arched panel and folded forked tails, Scroll
+has rolled ends, and Plaque has rounded corners and two ink borders. Text stays straight without a
+halo on banners. The theme supplies parchment fill and ink, or grey paints in Monochrome; text and
+legacy halo colours are unchanged.
+
+Banners require an exactly zero stored curve. Curved labels retain all five visible options with
+the banners disabled and an accessible reason. Applying either sign of nonzero Curve clears a banner
+and falls back through its retained halo; straightening does not restore it. One Undo/Redo restores
+both parts of an existing-label edit while retaining historical deselection. In Add label mode the
+transition changes placement style only.
+
+`label-geometry.ts` shares a measured panel and full outer envelope between bounds, hit testing,
+selection and `label-banner-render.ts`. System-font banners and pending bundled faces use current
+Canvas run measurements, including overhang and spacing; bundled readiness refits drawing and
+interaction bounds automatically. Legacy None/Halo geometry stays unchanged. Ends outside the text
+can select or erase the topmost label, with the existing screen-space tolerance and layer restrictions.
+The shared renderer supplies identical map-space art to canvas, PNG/JPEG, tiles and SVG; tile clipping
+does not add borders, SVG art remains vector, and exports omit hidden labels and selection outlines.
+
+`PlacedLabel` retains required `halo` and adds optional `background`: `none`, `halo`, `ribbon`,
+`scroll`, `plaque`. An explicit choice takes precedence; absent means Halo for true, None for false.
+None/Halo edits set the boolean and clear the override; banners preserve it as fallback. The canonical
+copier retains overrides only when different from that fallback, including through history and detail
+maps. Open validates the ID and rejects nonzero-curve banners through the indexed label error path
+without replacing the project. File versions are unchanged; old files retain their appearance.
+Saved overrides require a K1-capable reader because older editors reject unknown label fields.
 
 ## Fantasy label fonts (P3 N1)
 
@@ -260,7 +292,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Select label | **Select label**, then press on a label to select the topmost one (within 4 screen pixels); its text and style load into the label controls and also become the defaults for the next Add label. Drag to move it (clamped to the map), one undo step per drag that moved; a press on empty map deselects. The drag also ends on pointer cancel, leaving the canvas, leaving the window, New and Open (dropped silently for New and Open) | `src/app/editor/map-canvas/map-canvas.ts` (`onPointerDown`, `onPointerMove`, `stopInteraction`), `src/app/editor/editor-store.ts` (`selectLabelAt`, `dragLabel`, `endLabelDrag`) |
 | Erase label | **Erase label**, then press on a label: removes the topmost one under the pointer as one undo step | `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/editor-store.ts` (`eraseLabelAt`) |
 | Label text | Properties panel, label tools only: the **Label text** field (at most 100 characters). Enter or leaving the field (blur) commits it, typing alone does not; Escape reverts the field to the stored text. An Enter or Escape that belongs to an IME composition (CJK input and similar) is left to the composition and neither commits nor reverts. Switching away from the browser window (for example alt-tab) does not commit: the edit stays pending in the field, which gets focus back with the window. Surrounding spaces are trimmed. With a label selected under Select label a commit edits that label as one undo step and an empty text is rejected (the field shows the label's text again); without a selection it sets the text for new labels, and an empty text leaves the field empty so Add label places nothing. Text is typed only here: there is no in-canvas or double-click text editing (owner decision) | `src/app/editor/label-properties/label-properties.ts`, `src/app/editor/label-properties/label-properties.html`, `src/app/editor/label-properties/label-properties.scss`, `src/app/editor/editor-store.ts` (`setLabelText`, `labelText`) |
-| Label style controls | Properties panel, label tools only: **Size** (8–256, step 1), **Font** select (Serif, Sans-serif), **Bold**, **Italic**, **Colour** swatches (C2: `fieldset#label-color` with the legend Colour, holding one native radio per catalog colour in catalog order: Ink, Sepia, Red, Blue, Green, White; each chip is filled with the label fill colour and ringed in its halo colour, so Ink and White show on the dark panel; the colour name is its accessible name and tooltip; the checked swatch is marked by a yellow outer ring and a check mark; Tab reaches the group and the arrow keys move the choice, a click selects; with a selected label each move is one undo step, with no selection it sets the next label's colour; New and Open keep the choice; the swatches always show the label catalog colours, in every theme; a focused swatch is a typing target, so editor shortcuts do not act), **Halo**, **Letter spacing** (0–64, step 1) and **Curve** (C1: `#label-curve`, −180 to 180 degrees, step 1, default 0; the angle of arc that the text spans: 0 is straight, positive arches the text with its ends down, negative bends it with its ends up; New and Open keep the value). Numbers are rounded and clamped; unusable entries revert. Each change edits the selected label as one undo step (a value equal to the label's adds no step), or else sets the style for new labels. Resizing a label is done with Size (no canvas resize handles) | `src/app/editor/label-properties/label-properties.ts`, `src/app/editor/label-properties/label-properties.html` (Colour swatches), `src/app/editor/label-properties/label-properties.scss` (swatch styles), `src/app/editor/editor-store.ts` (`setLabelSize`, `setLabelFont`, `setLabelBold`, `setLabelItalic`, `setLabelColor`, `setLabelHalo`, `setLabelLetterSpacing`; `LabelCurveEditing`: `labelCurve`, `setLabelCurve`), `src/app/map/labels.ts` |
+| Label style controls | Properties panel, label tools only: **Size** (8–256, step 1), **Font** (Serif, Sans-serif and the six N1 families), **Bold**, **Italic**, **Colour** swatches (C2: native radios in `fieldset#label-color`, catalog order Ink, Sepia, Red, Blue, Green, White; accessible names and tooltips, fill and halo rings, yellow checked ring and check mark; keyboard arrow selection; catalog colours in every theme), **Background** (K1: None, Halo, Ribbon, Scroll, Plaque; banners disabled for curves), **Letter spacing** (0–64, step 1) and **Curve** (`#label-curve`, −180 to 180 degrees, step 1, default 0; positive arches ends down, negative up). Applying a curve clears a banner as described above. Numbers are rounded and clamped; unusable entries revert. Each real change is one selected-label undo step, otherwise a placement preference; no-op values add no step. New and Open keep placement preferences, focused controls block editor shortcuts, and Size replaces canvas resize handles. | `src/app/editor/label-properties/label-properties.ts`, `.html`, `.scss`; `src/app/editor/editor-store.ts` (label setters); `src/app/map/labels.ts` |
 | Label status line | Properties panel, label tools only: a `role="status"` line (`data-testid="label-message"`) reading `Label not placed: enter a label text first.` or `Label not placed: the map already has 2000 labels.`; cleared by a successful placement, any tool change, New and Open | `src/app/editor/label-properties/label-properties.html`, `src/app/editor/editor-store.ts` (`labelMessage`) |
 | Label layer | The map canvas draws the project's labels above the symbols in array order, following pan and zoom, through the same `drawLabels` as Export PNG; the selected label gets a dashed outline of its box whose line keeps its screen size; for a curved label (C1) the outline follows the curved text (`labelOutline`) instead of the straight box. The outline is on screen only. Redrawn on every label change and on New/Open, so labels from an opened file appear on the canvas | `src/app/editor/map-canvas/map-canvas.ts` (labels group in the Konva items layer, `drawLabelLayer`), `src/app/map/label-render.ts` (`drawLabels`), `src/app/map/label-geometry.ts` (`labelBounds`, `labelArc`, `labelOutline`) |
 | Blur-before-press | Before the canvas acts on a press (any press that paints, places, selects, erases or pans), it blurs a focused text, number, select or checkbox field, so a pending edit commits first: typed text is never lost, Add label uses the text just typed, and with Select label the pending text goes to the previously selected label before the new selection or drag starts. Presses that are ignored (right button, a second pointer) do not blur. Clicking **Undo** with an uncommitted edit also commits it first (the field loses focus), so that Undo then reverts it | `src/app/editor/map-canvas/map-canvas.ts` (`blurTypingFocus`), `src/app/editor/shortcuts.ts` (`isTypingTarget`) |
@@ -1165,14 +1197,15 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
 - **Size cap**: 16 MiB of UTF-8 (`MAX_SVG_EXPORT_BYTES`; exactly 16 MiB is allowed). The writer counts bytes
   while it builds and stops at once; the status is `Could not export image: the SVG would be larger than
   16 MiB.` and nothing downloads. Rivers on very detailed maps are the largest vector part.
-- **Fonts**: label text refers to the same font family names as the canvas (`LABEL_FONT_CATALOG`); fonts are
-  not embedded, so another machine may substitute fonts and SVG text may differ slightly from the canvas text
-  (letter spacing and the `dominant-baseline="central"` match for canvas `middle` are approximate). Curved
-  glyphs are placed by widths measured on a hidden canvas in the same browser.
+- **Fonts**: label text refers to the same font family names as the canvas (`LABEL_FONT_CATALOG`).
+  N1 embeds visible bundled faces with trusted font-only CSS and measured baseline alignment. System
+  fonts are not embedded and may be substituted on another machine. Curved glyphs and K1 banners use
+  shared Canvas measurements. Normal rasterization differences between viewers remain.
 - **Safety**: XML 1.0 with a declaration, no DOCTYPE or entities, `version="1.1"`, `width`/`height` and
   `viewBox="0 0 <W> <H>"` in map units, a `<title>` with the project name (or `Untitled map`). All user text
-  (label text, project name) is escaped and forbidden characters become U+FFFD. No script, style,
-  foreignObject or event-handler attribute; every `href` is a base64 PNG or SVG data URL or an internal
+  (label text, project name) is escaped and forbidden characters become U+FFFD. No script,
+  foreignObject or event-handler attribute; the only style element is trusted bundled-font CSS.
+  Every `href` is a base64 PNG or SVG data URL or an internal
   `#id`, every `url()` points to an id in the document, ids come from counters. Imported SVG icons are only
   ever an `<image>` with a data URL, never inlined markup; icon names are not written.
 - **Errors**: the PNG reasons are kept (coastline, paper texture, paths, symbols, labels, border frame,
@@ -1182,7 +1215,7 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
 - **Main thread**: the document is built synchronously after the `Exporting…` paint, like X1.
 - **Bundle**: the writer, recorder, encoder and constants are in the lazy Export dialog chunk; only
   `export-format-choices.ts` reaches the initial bundle.
-- **Not in X3**: importing SVG maps, editable layer groups, font embedding, PDF or print, a raster resolution
+- **Not in X3**: importing SVG maps, editable layer groups, system-font embedding, PDF or print, a raster resolution
   choice, scaled or tiled SVG.
 
 ## Manual browser check for the SVG export (X3)
