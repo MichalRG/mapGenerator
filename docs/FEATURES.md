@@ -193,8 +193,10 @@ pattern tiles and compact nearest-neighbour cell masks for raster fallback. Fail
 preparation, drawing or embedding is an export error, not a successful flat export. Live failures
 use the canvas message without changing the saved setting. Turning off restores the flat rendering.
 Above the coastal-cell cap, enabled textures remain raster-aligned, without restoring disabled
-coastline or paper effects. During deferred large-grid strokes, coverage reads the changed raster
-and omits stale smooth biome and inward-fringe assignments until the scheduled rebuild.
+coastline or paper effects. During deferred large-grid strokes, each rendered update clears obsolete
+coverage only in the cells actually changed, exposing their current raster colour without replaying
+whole-map textures. View redraws retain that cell mask; the scheduled stroke-end rebuild restores
+settled texture coverage and smooth biome and inward-fringe assignments.
 Elsewhere in this guide, "raster-only" describes the default textures-off cap fallback.
 
 ## Soft coast (P3 B2)
@@ -682,6 +684,8 @@ symbol brush. Its independent **Scatter radius** is 4-256 whole map units (defau
 **Density** is 1-16 symbols per 4,096 square map units (default 4): each circle targets
 `ceil(density * PI * radius^2 / 4096)` accepted symbols. Circles are sampled at the press and every
 radius of travel, including between sparse pointer events, not repeatedly while stationary.
+Forward collinear subdivisions produce exactly the same saved symbol records: the live tail can
+be corrected as the straight run extends, without resampling on release or Redo.
 Rejected positions have bounded retries, so crowded areas may produce fewer symbols.
 
 **Only on land** starts checked and accepts actual Land cells of any biome, irrespective of theme or
@@ -695,7 +699,8 @@ Each stroke captures all placement preferences when pressed.
 One complete nonempty drag is one Undo step; Redo restores its exact records without rerolling.
 The Symbols lock blocks painting and ends an active stroke; visibility alone does not block it.
 Release, cancellation, leave, blur, a modal, tool or mode change, and history actions end the stroke.
-The per-map limit is 10,000 symbols; reaching it stops the stroke and shows a clear message.
+The per-map limit is 10,000 symbols; reaching it stops new placements and shows a clear message.
+A provisional straight-run tail can still be corrected until release or a genuine turn commits it.
 The round cursor follows Scatter radius and zoom, independently of terrain brush preferences, and
 never appears in exports. Scatter mode, radius, density and land filter survive tool switches and
 project replacement in the same editor but are not saved and do not mark the document changed.
@@ -1644,9 +1649,11 @@ project file are unchanged; every cell keeps its biome.
   512 x 512 cells, on the frame after the stroke on larger ones, at once on New, Open and a theme change,
   and on undo, redo and Generate as the coastline); pan, zoom, resize and item edits redraw from the
   cached geometry. On grids above 512 x 512 cells, the first terrain change of a deferred stroke drops
-  the cached biome fills from the canvas (one coastline-layer redraw), so the painted cells show their
-  raster colour; the end-of-stroke rebuild brings the smooth borders back (A12; MapCanvas
-  `hideStaleBiomes`, not testable under jsdom).
+  the cached smooth biome fills from the canvas (one coastline-layer redraw). Each later rendered
+  update clears only the exact edited cells of obsolete texture and fringe coverage, showing their
+  current raster colour while neighbouring coverage stays visible. Full view redraws reapply the
+  accumulated cell mask; the end-of-stroke rebuild restores settled coverage and smooth borders
+  (A12; MapCanvas `hideStaleBiomes` and `DeferredBiomeMask`).
 - **Known limits**: a water cell between lands of two biomes takes one biome, so a small wedge of one
   biome can show on the other's coast; a three-way junction or checker saddle shows a crisp point at the
   cell corner by design; one pixel at a junction may blend a third colour through antialiasing.

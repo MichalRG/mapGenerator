@@ -59,6 +59,7 @@ import { createCoastlineSchedule, defersStrokeCoastline, type CoastlineSchedule 
 import { isTypingTarget } from '../shortcuts';
 import { TerrainMaskAllocator, terrainMaskMessage } from '../terrain-mask-canvas';
 import { SpacePan, isSpaceActivatedTarget } from '../space-pan';
+import { DeferredBiomeMask } from './deferred-biome-mask';
 import {
   canvasLayerPlan,
   canvasRedrawTargets,
@@ -171,10 +172,28 @@ export class MapCanvas {
   private coastlineLayer: KonvaLayer | null = null;
   private coastline: CoastlineGeometry | null = null;
   private coastlineSchedule: CoastlineSchedule | null = null;
-  // D5 (AC16): while a stroke on a grid above 262144 cells defers the rebuild, the cached smooth biome
-  // fills would cover the cells being painted, so the layer draws this copy without them (stepped
-  // raster and the fringe squares, as before D5) until rebuildCoastline runs at the stroke end.
+  // D5: drop smooth biome fills once, then patch only edited cells until the deferred rebuild.
   private biomeless: CoastlineGeometry | null = null;
+  private strokeCellsSubscription: Subscription | null = null;
+  private readonly deferredBiomeMask = new DeferredBiomeMask((cells) => {
+    const layer = this.coastlineLayer;
+    if (this.destroyed || !layer) return;
+    const canvas = layer.getCanvas();
+    const ctx = canvas.getContext()._context;
+    const ratio = canvas.getPixelRatio();
+    ctx.save();
+    try {
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const m = layer.getAbsoluteTransform().getMatrix();
+      ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      this.deferredBiomeMask.apply(ctx, this.store.project, cells);
+    } finally {
+      ctx.restore();
+    }
+  }, {
+    request: (callback) => requestAnimationFrame(() => callback()),
+    cancel: (id) => cancelAnimationFrame(id),
+  });
   private strokeEndedSubscription: Subscription | null = null;
   // Above the coastal-cell cap the coastline falls back to the raster only; the menu-bar alert says so
   // once per project (D3b). Reset only in onProjectReplaced, never by theme or other redraws.
@@ -344,6 +363,7 @@ export class MapCanvas {
   }
 
   private onProjectReplaced(): void {
+    this.deferredBiomeMask.reset();
     this.prepareVisibleLabelFonts();
     this.previewPointer.set(null);
     this.cancelDetailInstall();
@@ -736,25 +756,29 @@ export class MapCanvas {
     const look = this.paperLook;
     const visibility = this.hiddenTerrain();
     const fills = look ? this.textureFills(ctx, look.width, look.height) : null;
-    if (this.biomeTextures?.draw(ctx, drawing, coastline, visibility, look,
-        look ? this.patternGrain(ctx, look) : undefined, fills, !!this.biomeless)) return;
-    if (!look) {
-      if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme);
-      else drawCoastline(drawing, coastline, theme);
-      return;
+    try {
+      if (this.biomeTextures?.draw(ctx, drawing, coastline, visibility, look,
+          look ? this.patternGrain(ctx, look) : undefined, fills, !!this.biomeless)) return;
+      if (!look) {
+        if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme);
+        else drawCoastline(drawing, coastline, theme);
+        return;
+      }
+      if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
+      else if (fills) drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look), fills);
+      else drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look));
+    } finally {
+      this.deferredBiomeMask.apply(ctx, this.store.project);
     }
-    if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
-    else if (fills) drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look), fills);
-    else drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look));
   }
 
   /**
    * D5: the first region change of a deferred stroke drops the cached biome fills from the drawing (one
-   * coastline redraw), so the painted cells show their raster colour until the end-of-stroke rebuild.
+   * coastline redraw). Exact edited cells are masked on subsequent frames and full view redraws.
    */
   private hideStaleBiomes(): void {
     const coastline = this.coastline;
-    if (this.biomeless || !coastline || (!coastline.biomes && !this.store.biomeTextures()) || !this.coastlineSchedule?.deferred) return;
+    if (this.biomeless || !coastline || (!coastline.biomes && !this.store.biomeTextures() && !this.store.project.settings.biomeLooks) || !this.coastlineSchedule?.deferred) return;
     this.biomeless = withoutBiomeBorders(coastline);
     this.coastlineLayer?.batchDraw();
   }
@@ -768,6 +792,7 @@ export class MapCanvas {
     const layers = this.detailRender?.coastline ?? buildCoastlineLayers(project, theme, this.paperLook?.grain);
     this.coastline = layers.geometry;
     this.biomeless = null;
+    this.deferredBiomeMask.reset();
     this.paperLook = layers.look;
     this.capNotice.note(layers.capped);
     // Also when a look appears again after a capped build left no pattern for this theme.
@@ -1065,6 +1090,9 @@ export class MapCanvas {
     );
     // On large grids the deferred coastline is rebuilt once on the frame after the stroke ends (D3b).
     this.strokeEndedSubscription = this.store.strokeEnded.subscribe(() => this.coastlineSchedule?.strokeEnded());
+    this.strokeCellsSubscription = this.store.strokeCellsChanged.subscribe((cells) => {
+      if (this.biomeless) this.deferredBiomeMask.add(cells);
+    });
     const itemLayer = layers.items;
     const draws: Record<ItemGroupId, (ctx: CanvasRenderingContext2D) => void> = {
       paths: (c) => this.drawPathLayer(c),
@@ -1448,6 +1476,8 @@ export class MapCanvas {
 
   private teardown(): void {
     this.destroyed = true;
+    this.deferredBiomeMask.reset();
+    this.strokeCellsSubscription?.unsubscribe();
     this.biomeTextures = null;
     this.biomeSubscription?.unsubscribe();
     this.biomeLookSubscription?.unsubscribe();

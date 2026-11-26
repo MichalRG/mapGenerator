@@ -100,6 +100,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   **Density** is a target of 1-16 symbols per 4,096 square map units, default 4. Each circle targets
   that density; crowded areas may accept fewer. Circles are sampled at press and every radius of
   travel, including gaps between pointer events; holding still does not spray more.
+  Extra points along the same straight run do not change its saved symbols; the live tail may
+  adjust as you extend it, while release and Redo keep its exact records.
   Size-aware minimum spacing applies against all symbols, while allowing dense artwork overlap.
   **Only on land** is checked by default: it skips Sea and Water regardless of biome or visibility.
   On a blank Sea map, paint land first or uncheck it. Symbol anchors stay inside the map, but artwork
@@ -107,7 +109,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   all keep the chosen artwork and scale. Changes to preferences apply to the next drag.
   One Undo removes a whole nonempty stroke; Redo restores exactly those symbols. The Symbols lock
   blocks Scatter and ends a stroke. Release, leave, cancellation, blur, dialogs, tool or mode changes
-  and Undo/Redo also end it. At 10,000 symbols per map, painting stops with a limit message.
+  and Undo/Redo also end it. At 10,000 symbols per map, new placements stop with a limit message;
+  the current straight-run tail can still adjust until release or a turn.
   The circular cursor shows the radius at the current zoom and is never exported.
 - **Placement preferences**: mode, radius, density, land filter and randomisation survive tool switches, New, Generate and Open in the
   same editor, but are not saved to files and do not mark the map changed. Each placed result is
@@ -278,6 +281,8 @@ continues to ignore imported textures. Paper grain and coast effects follow the 
 coast ink, item layers and frame. Above the coastal-cell cap, built-ins stay visible on stepped
 raster land, but coastline and paper effects remain omitted. Turning the setting off restores the
 previous flat rendering. Texture failures are reported rather than silently exported as flat colour.
+While painting on large grids, changed cells may temporarily show their current flat colour instead
+of a texture. Nearby unedited textures remain visible; release restores the settled coverage.
 
 ### Choosing a biome look
 
