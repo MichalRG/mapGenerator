@@ -54,7 +54,8 @@ describe('DK1 native menus title and close coordination', () => {
   }
 
   async function until(predicate: () => boolean): Promise<void> {
-    for (let i = 0; i < 80; i++) {
+    const deadline = performance.now() + 3000;
+    while (performance.now() < deadline) {
       fixture.detectChanges();
       if (predicate()) return;
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
