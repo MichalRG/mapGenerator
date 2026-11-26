@@ -8,6 +8,7 @@ import { MAX_SYMBOLS, type PlacedSymbol } from '../map/symbols';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from './editor-store';
 
 interface ScatterEditor {
+  setSymbolRandomisation(effect: 'size' | 'rotation' | 'mirror' | 'variant', enabled: boolean): void;
   symbolPlacementMode(): 'single' | 'scatter';
   scatterRadius(): number;
   scatterDensity(): number;
@@ -21,6 +22,11 @@ interface ScatterEditor {
   beginScatterStroke(point: Point): boolean;
   extendScatterStroke(point: Point): void;
   endScatterStroke(): void;
+}
+
+function setTransforms(store: EditorStore, enabled: boolean): void {
+  for (const effect of ['size', 'rotation', 'mirror'] as const)
+    scatter(store).setSymbolRandomisation(effect, enabled);
 }
 
 function scatter(store: EditorStore): ScatterEditor {
@@ -103,15 +109,15 @@ describe('P1 scatter editor transactions', () => {
               store.addIcons(store.project, [
                 { name: 'Arrow', data: iconData },
               ]);
-            store.setRandomiseSymbols(randomise);
-            store.setVarySymbolVariant(vary);
+            setTransforms(store, randomise);
+            scatter(store).setSymbolRandomisation('variant', vary);
             enabled(store).beginScatterStroke(start);
           }
           const asset = changed.activeIconId();
           changed.selectSymbolKind('tower');
           changed.setSymbolScale(3);
-          changed.setRandomiseSymbols(!randomise);
-          changed.setVarySymbolVariant(!vary);
+          setTransforms(changed, !randomise);
+          scatter(changed).setSymbolRandomisation('variant', !vary);
           const api = scatter(changed);
           api.setScatterRadius(4);
           api.setScatterDensity(16);
@@ -128,7 +134,7 @@ describe('P1 scatter editor transactions', () => {
           )!.kinds;
           for (const record of records) {
             if (custom) expect(record).toMatchObject({ kind: 'custom', asset });
-            else if (!randomise || !vary) expect(record.kind).toBe('conifer');
+            else if (!vary) expect(record.kind).toBe('conifer');
             else expect(treeKinds).toContain(record.kind);
             if (!randomise) {
               expect(record.scale).toBe(0.5);
@@ -149,11 +155,11 @@ describe('P1 scatter editor transactions', () => {
             );
             expect(records.some((record) => record.mirror === true)).toBe(true);
             expect(records.some((record) => record.mirror !== true)).toBe(true);
-            if (!custom && vary)
-              expect(
-                new Set(records.map((record) => record.kind)).size,
-              ).toBeGreaterThan(1);
           }
+          if (!custom && vary)
+            expect(
+              new Set(records.map((record) => record.kind)).size,
+            ).toBeGreaterThan(1);
         }
       }
     }
@@ -171,8 +177,10 @@ describe('P1 scatter editor transactions', () => {
     for (const randomise of [false, true]) {
       const sparse = editor();
       const dense = editor();
-      sparse.setRandomiseSymbols(randomise);
-      dense.setRandomiseSymbols(randomise);
+      setTransforms(sparse, randomise);
+      setTransforms(dense, randomise);
+      scatter(sparse).setSymbolRandomisation('variant', randomise);
+      scatter(dense).setSymbolRandomisation('variant', randomise);
       const expected = stroke(sparse, [first, last]);
       expect(expected.length).toBeGreaterThan(1);
       expect(stroke(dense, divided)).toEqual(expected);
@@ -241,7 +249,8 @@ describe('P1 scatter editor transactions', () => {
     const store = editor();
     store.addIcons(store.project, [{ name: 'Arrow', data: iconData }]);
     const asset = store.activeIconId()!;
-    store.setRandomiseSymbols(true);
+    setTransforms(store, true);
+    scatter(store).setSymbolRandomisation('variant', true);
     store.project.symbols.push({ kind: 'ship', x: 5, y: 5, scale: 1 });
     const before = store.project.symbols.map((symbol) => ({ ...symbol }));
     store.markDocumentSaved(store.documentRevision());
@@ -408,7 +417,8 @@ describe('P1 scatter editor transactions', () => {
     expect(api.scatterRadius()).toBe(48);
     expect(api.scatterDensity()).toBe(8);
     expect(api.scatterOnlyOnLand()).toBe(false);
-    store.setRandomiseSymbols(true);
+    setTransforms(store, true);
+    scatter(store).setSymbolRandomisation('variant', true);
     stroke(store, [start, finish]);
     store.addIcons(store.project, [{ name: 'Arrow', data: iconData }]);
     stroke(store, [

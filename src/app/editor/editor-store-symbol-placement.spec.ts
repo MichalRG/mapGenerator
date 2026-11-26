@@ -11,10 +11,8 @@ import type { GenerationClient } from './generation-client';
 import { PngEncoder } from './png-export';
 
 interface PlacementPreferences {
-  randomiseSymbols(): boolean;
-  varySymbolVariant(): boolean;
-  setRandomiseSymbols(enabled: boolean): void;
-  setVarySymbolVariant(enabled: boolean): void;
+  symbolRandomisation(): Readonly<{ size: boolean; rotation: boolean; mirror: boolean; variant: boolean }>;
+  setSymbolRandomisation(effect: 'size' | 'rotation' | 'mirror' | 'variant', enabled: boolean): void;
 }
 type OrientedSymbol = PlacedSymbol & { rotation?: number; mirror?: boolean };
 const SEED = 918273;
@@ -27,13 +25,18 @@ const iconData =
 
 function preferences(store: EditorStore): PlacementPreferences {
   const result = store as unknown as PlacementPreferences;
-  expect(typeof result.setRandomiseSymbols, 'R1 exposes editor-only Randomise preference').toBe(
+  expect(typeof result.setSymbolRandomisation, 'R2 exposes independent editor-only preferences').toBe(
     'function',
   );
-  expect(typeof result.setVarySymbolVariant, 'R1 exposes editor-only Vary variant preference').toBe(
+  expect(typeof result.symbolRandomisation, 'R2 exposes its preference snapshot').toBe(
     'function',
   );
   return result;
+}
+
+function setTransforms(pref: PlacementPreferences, enabled: boolean): void {
+  for (const effect of ['size', 'rotation', 'mirror'] as const)
+    pref.setSymbolRandomisation(effect, enabled);
 }
 
 function seededEditors(): [EditorStore, EditorStore] {
@@ -109,15 +112,14 @@ describe('R1 editor placement transactions', () => {
     store.placeSymbol(point);
     store.markDocumentSaved(store.documentRevision());
     const pref = preferences(store);
-    expect(pref.randomiseSymbols()).toBe(false);
-    expect(pref.varySymbolVariant()).toBe(true);
+    expect(pref.symbolRandomisation()).toEqual({ size: false, rotation: false, mirror: false, variant: false });
     const before = serializeProject(store.project);
     const plain = createMapProject({ width: 128, height: 128 });
     plain.symbols.push({ ...store.project.symbols[0] });
     expect(before).toBe(serializeProject(plain));
     const revision = store.documentRevision();
-    pref.setRandomiseSymbols(true);
-    pref.setVarySymbolVariant(false);
+    setTransforms(pref, true);
+    pref.setSymbolRandomisation('variant', false);
     expect(serializeProject(store.project)).toBe(before);
     expect(store.documentDirty()).toBe(false);
     expect(store.documentRevision()).toBe(revision);
@@ -130,10 +132,10 @@ describe('R1 editor placement transactions', () => {
       revision: store.documentRevision(),
       dirty: store.documentDirty(),
     };
-    pref.setRandomiseSymbols(false);
-    pref.setRandomiseSymbols(true);
-    pref.setVarySymbolVariant(true);
-    pref.setVarySymbolVariant(false);
+    setTransforms(pref, false);
+    setTransforms(pref, true);
+    pref.setSymbolRandomisation('variant', true);
+    pref.setSymbolRandomisation('variant', false);
     expect(store.canRedo()).toBe(true);
     expect(store.canUndo()).toBe(false);
     expect({
@@ -142,8 +144,7 @@ describe('R1 editor placement transactions', () => {
       dirty: store.documentDirty(),
     }).toEqual(undone);
     const check = () => {
-      expect(pref.randomiseSymbols()).toBe(true);
-      expect(pref.varySymbolVariant()).toBe(false);
+      expect(pref.symbolRandomisation()).toEqual({ size: true, rotation: true, mirror: true, variant: false });
     };
     store.selectTool('land');
     store.selectTool('place-symbol');
@@ -161,7 +162,7 @@ describe('R1 editor placement transactions', () => {
     expect(serializeProject(store.project)).toBe(before);
   });
 
-  it('R1 Randomise off preserves exact built-in and custom legacy placement records', () => {
+  it('R1 unchecked effects preserve exact built-in and custom legacy placement records', () => {
     const store = new EditorStore();
     store.loadProject(createMapProject({ width: 128, height: 128 }));
     store.selectTool('place-symbol');
@@ -187,11 +188,11 @@ describe('R1 editor placement transactions', () => {
     const pref = preferences(store);
     store.addIcons(store.project, [{ name: 'Arrow', data: iconData }]);
     const asset = store.activeIconId();
-    pref.setRandomiseSymbols(true);
+    setTransforms(pref, true);
     store.setSymbolScale(1.35);
     const results: OrientedSymbol[] = [];
     for (const vary of [true, false]) {
-      pref.setVarySymbolVariant(vary);
+      pref.setSymbolRandomisation('variant', vary);
       for (let i = 0; i < 12; i++) {
         store.placeSymbol(point);
         results.push({ ...store.project.symbols.at(-1)! });
@@ -213,7 +214,8 @@ describe('R1 editor placement transactions', () => {
   it('R1 seeded placement ignores rejected off drawing export history and replacement actions', async () => {
     const [control, noisy] = seededEditors();
     for (const store of [control, noisy]) {
-      preferences(store).setRandomiseSymbols(true);
+      setTransforms(preferences(store), true);
+      preferences(store).setSymbolRandomisation('variant', true);
       store.selectSymbolKind('conifer');
       store.setSymbolScale(1.35);
     }
@@ -242,9 +244,11 @@ describe('R1 editor placement transactions', () => {
         noisy.placeSymbol(point);
         expect(noisy.project.symbols).toHaveLength(MAX_SYMBOLS);
         noisy.project.symbols = symbols;
-        preferences(noisy).setRandomiseSymbols(false);
+        setTransforms(preferences(noisy), false);
+        preferences(noisy).setSymbolRandomisation('variant', false);
         noisy.placeSymbol(point);
-        preferences(noisy).setRandomiseSymbols(true);
+        setTransforms(preferences(noisy), true);
+        preferences(noisy).setSymbolRandomisation('variant', true);
       }
       if (i === 1) {
         drawSymbols(context, noisy.project.symbols);
@@ -272,7 +276,8 @@ describe('R1 editor placement transactions', () => {
 
   it('R1 placement guards leave history unchanged even when randomisation is enabled', () => {
     const [store] = seededEditors();
-    preferences(store).setRandomiseSymbols(true);
+    setTransforms(preferences(store), true);
+    preferences(store).setSymbolRandomisation('variant', true);
     const reject = (attempt: () => void) => {
       const before = serializeProject(store.project);
       const undo = store.canUndo(),
@@ -309,15 +314,16 @@ describe('R1 editor placement transactions', () => {
   it('R1 undo redo deletion and movement retain the originally sampled record', () => {
     const [store] = seededEditors();
     const pref = preferences(store);
-    pref.setRandomiseSymbols(true);
+    setTransforms(pref, true);
+    pref.setSymbolRandomisation('variant', true);
     store.project.symbols.push({ kind: 'ship', x: 5, y: 5, scale: 1 });
     store.placeSymbol(point);
     const original = { ...store.project.symbols[1] };
     store.undo();
     expect(store.project.symbols).toHaveLength(1);
     expect(store.canUndo()).toBe(false);
-    pref.setRandomiseSymbols(false);
-    pref.setVarySymbolVariant(false);
+    setTransforms(pref, false);
+    pref.setSymbolRandomisation('variant', false);
     store.selectSymbolKind('tower');
     store.setSymbolScale(3);
     store.redo();
@@ -342,13 +348,13 @@ describe('R1 editor placement transactions', () => {
   it('R1 variant opt-out and the single-kind Sea category retain the selected kind', () => {
     const [store] = seededEditors();
     const pref = preferences(store);
-    pref.setRandomiseSymbols(true);
+    setTransforms(pref, true);
     for (const [kind, vary] of [
       ['ship', true],
       ['dead-tree', false],
     ] as const) {
       store.selectSymbolKind(kind);
-      pref.setVarySymbolVariant(vary);
+      pref.setSymbolRandomisation('variant', vary);
       for (let i = 0; i < 16; i++) store.placeSymbol(point);
       const results = store.project.symbols.splice(0) as OrientedSymbol[];
       expect(results.every((symbol) => symbol.kind === kind)).toBe(true);
@@ -356,7 +362,7 @@ describe('R1 editor placement transactions', () => {
       expect(results.some((symbol) => (symbol.rotation ?? 0) !== 0)).toBe(true);
     }
     store.selectSymbolKind('conifer');
-    pref.setVarySymbolVariant(true);
+    pref.setSymbolRandomisation('variant', true);
     for (let i = 0; i < 160; i++) store.placeSymbol(point);
     const treeKinds = SYMBOL_CATEGORIES.find((category) => category.id === 'trees')!.kinds;
     expect([...new Set(store.project.symbols.map((symbol) => symbol.kind))].sort()).toEqual(

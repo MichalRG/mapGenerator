@@ -87,14 +87,18 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town), **Fortifications** (castle, bastion, tower),
   **Landmarks** (ruins, temple, cave, bridge), **Sea** (ship). **Symbol scale** goes from 0.25 to 4.
-- **Randomise**: off by default. Turn it on to vary each click's size by up to 15% around
-  **Symbol scale** (limited to 0.25–4), rotation by up to 8 degrees, and horizontal mirroring.
-  **Vary variant** starts checked and also picks artwork from the selected symbol's category.
-  Uncheck it to keep the chosen kind. Browsing another category does not change this pool.
-  Custom icons keep their asset and colours, varying only size, rotation and mirror. Vary variant
-  is disabled for custom icons or while Randomise is off, without forgetting its checked state.
-  Tab reaches both checkboxes and Space toggles them. In Single, one press places one symbol, even if dragged;
-  the chosen preview and Symbol scale stay unchanged.
+- **Random size**, **Random rotation**, **Random mirror** and **Random variant** are independent
+  checkboxes, all unchecked by default, for both Single and Scatter.
+  Random size varies **Symbol scale** by up to 15% (limited to 0.25–4, without rounding to the control step).
+  Random rotation varies the angle by up to 8 degrees. Random mirror gives each symbol a 50% chance
+  of a horizontal flip. Random variant picks artwork from the selected symbol's category, including
+  the selected kind. Browsing another category does not change this pool.
+  Only Random variant is disabled for custom icons: they have no variants. Its checked state is
+  remembered when you return to built-in artwork. Custom icons keep their asset and colours;
+  the other three controls still work independently.
+  With all four off, symbols keep the chosen artwork and scale, without rotation or mirroring.
+  Tab reaches each enabled checkbox and Space toggles only that checkbox.
+  In Single, one press places one symbol, even if dragged; the chosen preview and Symbol scale stay unchanged.
 - **Scatter**: choose **Scatter** in the keyboard-operable **Placement mode** select, then drag to
   paint symbols. **Scatter radius** is independent of the terrain brush: 4-256 map units, default 32.
   **Density** is a target of 1-16 symbols per 4,096 square map units, default 4. Each circle targets
@@ -105,14 +109,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Size-aware minimum spacing applies against all symbols, while allowing dense artwork overlap.
   **Only on land** is checked by default: it skips Sea and Water regardless of biome or visibility.
   On a blank Sea map, paint land first or uncheck it. Symbol anchors stay inside the map, but artwork
-  may cross its edges. Randomise varies every scattered symbol using the rules above; when off,
-  all keep the chosen artwork and scale. Changes to preferences apply to the next drag.
+  may cross its edges. The four randomisation checkboxes apply independently using the rules above.
+  All unchecked keeps the chosen artwork and scale. Preferences are captured at press;
+  changes during a drag apply to the next drag.
   One Undo removes a whole nonempty stroke; Redo restores exactly those symbols. The Symbols lock
   blocks Scatter and ends a stroke. Release, leave, cancellation, blur, dialogs, tool or mode changes
   and Undo/Redo also end it. At 10,000 symbols per map, new placements stop with a limit message;
   the current straight-run tail can still adjust until release or a turn.
   The circular cursor shows the radius at the current zoom and is never exported.
-- **Placement preferences**: mode, radius, density, land filter and randomisation survive tool switches, New, Generate and Open in the
+- **Placement preferences**: mode, radius, density, land filter and all four randomisation choices survive tool switches, New, Generate, Open, Undo and Redo in the
   same editor, but are not saved to files and do not mark the map changed. Each placed result is
   stored: Undo/Redo, moving, copying to a detail map and exports do not reroll it. There are no
   manual rotation or mirroring controls for existing symbols.
@@ -140,7 +145,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Open accepts finite rotation angles from -180 to 180 degrees and boolean mirror values;
   invalid values leave the active map untouched. Ordinary files still save as v3 and detail files
   as v4. Pre-R1 editors reject records containing either new key (even 0 or false).
-  Randomise-off placements add neither field; preferences and placement seed are never saved.
+  Placements with Random rotation and Random mirror unchecked add neither field;
+  preferences and placement seed are never saved. These controls do not change the file format.
 - **Your own icons**: **Custom** appears last only when this project has imported icons, in import
   order. **Import icons…** is available in every category and on the category list. Accepted PNG or SVG
   files are saved inside the project; a successful import opens Custom and selects the first added icon

@@ -214,12 +214,15 @@ describe('R1 mounted canvas placement and selection', () => {
   }
 
   it('R1 one registered pointer press and drag places one randomised symbol and one undo step', () => {
-    const pref = store as unknown as { setRandomiseSymbols(value: boolean): void };
+    const pref = store as EditorStore & {
+      setSymbolRandomisation(effect: 'size' | 'rotation' | 'mirror' | 'variant', enabled: boolean): void;
+    };
     expect(
-      typeof pref.setRandomiseSymbols,
+      typeof pref.setSymbolRandomisation,
       'R1 randomisation is available to the mounted editor',
     ).toBe('function');
-    pref.setRandomiseSymbols(true);
+    for (const effect of ['size', 'rotation', 'mirror', 'variant'] as const)
+      pref.setSymbolRandomisation(effect, true);
     store.selectTool('place-symbol');
     pointer('pointerdown', 80, 90);
     pointer('pointermove', 100, 110);

@@ -8,7 +8,12 @@ import * as symbols from './symbols';
 import type { PlacedSymbol } from './symbols';
 
 type OrientedSymbol = PlacedSymbol & { rotation?: number; mirror?: boolean };
-type Randomise = (base: PlacedSymbol, varyVariant: boolean, next: () => number) => OrientedSymbol;
+type Randomise = (
+  base: PlacedSymbol,
+  options: { size: boolean; rotation: boolean; mirror: boolean; variant: boolean },
+  next: () => number,
+) => OrientedSymbol;
+const transforms = { size: true, rotation: true, mirror: true, variant: false };
 
 // Angular cannot mock relative modules. Load the planned pure API without a missing import
 // masking assertion-level RED, and supply its public dependencies from the normal test bundle.
@@ -51,7 +56,7 @@ describe('R1 placement sampling contract', () => {
     const randomise = placement();
     const base: PlacedSymbol = { kind: 'conifer', x: 12.5, y: 28.75, scale: 1.35 };
     for (const draw of [0, 0.123456, 0.5, 1 - Number.EPSILON]) {
-      const result = randomise(base, false, () => draw);
+      const result = randomise(base, transforms, () => draw);
       expect(result.x).toBe(base.x);
       expect(result.y).toBe(base.y);
       expect(result.kind).toBe(base.kind);
@@ -60,25 +65,25 @@ describe('R1 placement sampling contract', () => {
     }
     expect(base).toEqual({ kind: 'conifer', x: 12.5, y: 28.75, scale: 1.35 });
     expect(
-      randomise(base, false, () => 0.123456).scale % symbols.SYMBOL_SCALE_STEP,
+      randomise(base, transforms, () => 0.123456).scale % symbols.SYMBOL_SCALE_STEP,
     ).not.toBeCloseTo(0, 6);
   });
 
   it('R1 controlled extremes clamp both scale limits and omit generated identity transforms', () => {
     const randomise = placement();
     const base: PlacedSymbol = { kind: 'ship', x: 10, y: 20, scale: 1 };
-    expect(randomise({ ...base, scale: symbols.MIN_SYMBOL_SCALE }, false, () => 0).scale).toBe(
+    expect(randomise({ ...base, scale: symbols.MIN_SYMBOL_SCALE }, transforms, () => 0).scale).toBe(
       symbols.MIN_SYMBOL_SCALE,
     );
     expect(
-      randomise({ ...base, scale: symbols.MAX_SYMBOL_SCALE }, false, () => 1 - Number.EPSILON)
+      randomise({ ...base, scale: symbols.MAX_SYMBOL_SCALE }, transforms, () => 1 - Number.EPSILON)
         .scale,
     ).toBe(symbols.MAX_SYMBOL_SCALE);
     const mirrorOutcomes = [0, 1 - Number.EPSILON].map((draw) =>
-      randomise(base, false, () => draw),
+      randomise(base, transforms, () => draw),
     );
     expect(mirrorOutcomes.map((result) => result.mirror === true).sort()).toEqual([false, true]);
-    const identity = randomise(base, false, () => 0.5);
+    const identity = randomise(base, transforms, () => 0.5);
     expect(Object.hasOwn(identity, 'rotation')).toBe(false);
     for (const result of [...mirrorOutcomes, identity]) {
       if (result.mirror !== true) expect(Object.hasOwn(result, 'mirror')).toBe(false);

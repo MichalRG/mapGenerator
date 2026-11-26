@@ -74,24 +74,22 @@ describe('R1 placement properties controls', () => {
   }
 
   it('R1 labelled native checkboxes expose defaults and preserve state while disabled', async () => {
-    expect(checkbox('Randomise').checked).toBe(false);
-    expect(checkbox('Randomise').disabled).toBe(false);
-    expect(checkbox('Vary variant').checked).toBe(true);
-    expect(checkbox('Vary variant').disabled).toBe(true);
-    checkbox('Randomise').focus();
-    expect(document.activeElement).toBe(checkbox('Randomise'));
-    expect(checkbox('Randomise').tabIndex).toBeGreaterThanOrEqual(0);
-    await toggle('Randomise');
-    expect(checkbox('Vary variant').disabled).toBe(false);
-    checkbox('Vary variant').focus();
-    expect(document.activeElement).toBe(checkbox('Vary variant'));
-    await toggle('Vary variant');
-    expect(checkbox('Vary variant').checked).toBe(false);
-    await toggle('Randomise');
-    expect(checkbox('Vary variant').disabled).toBe(true);
-    await toggle('Randomise');
-    expect(checkbox('Vary variant').checked).toBe(false);
-    await toggle('Vary variant');
+    for (const name of ['Random size', 'Random rotation', 'Random mirror', 'Random variant']) {
+      expect(checkbox(name).checked).toBe(false);
+      expect(checkbox(name).disabled).toBe(false);
+      checkbox(name).focus();
+      expect(document.activeElement).toBe(checkbox(name));
+      expect(checkbox(name).tabIndex).toBeGreaterThanOrEqual(0);
+    }
+    await toggle('Random size');
+    expect(checkbox('Random rotation').checked).toBe(false);
+    expect(checkbox('Random mirror').checked).toBe(false);
+    expect(checkbox('Random variant').checked).toBe(false);
+    await toggle('Random variant');
+    expect(checkbox('Random variant').checked).toBe(true);
+    await toggle('Random size');
+    expect(checkbox('Random variant').disabled).toBe(false);
+    expect(checkbox('Random variant').checked).toBe(true);
     store.addIcons(store.project, [
       {
         name: 'Arrow',
@@ -105,28 +103,28 @@ describe('R1 placement properties controls', () => {
     const icon = store.activeIconId();
     expect(icon).not.toBeNull();
     await settle();
-    expect(checkbox('Vary variant').disabled).toBe(true);
-    expect(checkbox('Vary variant').checked).toBe(true);
+    expect(checkbox('Random variant').disabled).toBe(true);
+    expect(checkbox('Random variant').checked).toBe(true);
     store.selectSymbolKind('conifer');
     await settle();
-    expect(checkbox('Vary variant').disabled).toBe(false);
-    expect(checkbox('Vary variant').checked).toBe(true);
-    expect(checkbox('Randomise').checked).toBe(true);
-    await toggle('Vary variant');
+    expect(checkbox('Random variant').disabled).toBe(false);
+    expect(checkbox('Random variant').checked).toBe(true);
+    expect(checkbox('Random size').checked).toBe(false);
+    await toggle('Random variant');
     store.selectIcon(icon!);
     await settle();
-    expect(checkbox('Vary variant').disabled).toBe(true);
-    expect(checkbox('Vary variant').checked).toBe(false);
+    expect(checkbox('Random variant').disabled).toBe(true);
+    expect(checkbox('Random variant').checked).toBe(false);
     store.selectSymbolKind('conifer');
     await settle();
-    expect(checkbox('Vary variant').disabled).toBe(false);
-    expect(checkbox('Vary variant').checked).toBe(false);
+    expect(checkbox('Random variant').disabled).toBe(false);
+    expect(checkbox('Random variant').checked).toBe(false);
   });
 
   it('R1 browsing another palette category never changes the random variant pool or chosen preview', async () => {
     store.selectSymbolKind('conifer');
     store.setSymbolScale(1.35);
-    await toggle('Randomise');
+    await toggle('Random variant');
     await click('Mountains');
     expect(root.querySelector('[aria-label="Properties"]')?.textContent).toContain('Mountain');
     const selected = store.activeSymbolKind(),
@@ -138,7 +136,7 @@ describe('R1 placement properties controls', () => {
     );
     expect(store.activeSymbolKind()).toBe(selected);
     expect(store.symbolScale()).toBe(scale);
-    await toggle('Vary variant');
+    await toggle('Random variant');
     store.placeSymbol({ x: 64, y: 64 });
     expect(store.project.symbols.at(-1)?.kind).toBe('conifer');
   });

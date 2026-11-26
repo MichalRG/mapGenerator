@@ -13,8 +13,10 @@ interface ScatterSettings {
   kind: PlacedSymbol['kind'];
   asset?: string;
   scale: number;
-  randomise: boolean;
-  varyVariant: boolean;
+  size: boolean;
+  rotation: boolean;
+  mirror: boolean;
+  variant: boolean;
   radius: number;
   density: number;
   onlyOnLand: boolean;
@@ -78,8 +80,10 @@ function settings(overrides: Partial<ScatterSettings> = {}): ScatterSettings {
   return {
     kind: 'conifer',
     scale: 0.25,
-    randomise: false,
-    varyVariant: true,
+    size: false,
+    rotation: false,
+    mirror: false,
+    variant: false,
     radius: 32,
     density: 4,
     onlyOnLand: true,
@@ -153,8 +157,10 @@ describe('P1 pure scatter acceptance', () => {
         scale: 1,
         radius: 4,
         density: 1,
-        randomise,
-        varyVariant: false,
+        size: randomise,
+        rotation: randomise,
+        mirror: randomise,
+        variant: false,
       });
       const anchor = { x: 256, y: 256 };
       const candidate = new Stroke(
@@ -211,7 +217,7 @@ describe('P1 pure scatter acceptance', () => {
     const varied = new Stroke(
       land(),
       [],
-      settings({ scale: 1, radius: 64, density: 16, randomise: true }),
+      settings({ scale: 1, radius: 64, density: 16, size: true, rotation: true, mirror: true, variant: true }),
       createPrng(918273).next,
     );
     const records = [

@@ -8,23 +8,36 @@ import {
   type PlacedSymbol,
 } from './symbols';
 
+export interface SymbolRandomisation {
+  size: boolean;
+  rotation: boolean;
+  mirror: boolean;
+  variant: boolean;
+}
+
 export function randomisePlacedSymbol(
   base: PlacedSymbol,
-  varyVariant: boolean,
+  options: Readonly<SymbolRandomisation>,
   next: Prng['next'],
 ): PlacedSymbol {
   const symbol = copyPlacedSymbol(base);
-  symbol.scale = Math.min(
-    MAX_SYMBOL_SCALE,
-    Math.max(MIN_SYMBOL_SCALE, base.scale * (0.85 + next() * 0.3)),
-  );
-  const rotation = -8 + next() * 16;
-  const mirror = next() < 0.5;
-  delete symbol.rotation;
-  delete symbol.mirror;
-  if (rotation !== 0) symbol.rotation = rotation;
-  if (mirror) symbol.mirror = true;
-  if (varyVariant && !isCustomSymbol(base)) {
+  if (options.size) {
+    symbol.scale = Math.min(
+      MAX_SYMBOL_SCALE,
+      Math.max(MIN_SYMBOL_SCALE, base.scale * (0.85 + next() * 0.3)),
+    );
+  }
+  if (options.rotation) {
+    const rotation = -8 + next() * 16;
+    delete symbol.rotation;
+    if (rotation !== 0) symbol.rotation = rotation;
+  }
+  if (options.mirror) {
+    const mirror = next() < 0.5;
+    delete symbol.mirror;
+    if (mirror) symbol.mirror = true;
+  }
+  if (options.variant && !isCustomSymbol(base)) {
     const category = SYMBOL_CATEGORIES.find((entry: SymbolCategory) =>
       entry.kinds.some((kind) => kind === base.kind),
     );

@@ -15,6 +15,7 @@ import {
 } from '../../map/project-file';
 import { symbolEntry } from '../../map/symbols';
 import { SYMBOL_CATEGORIES, type SymbolCategoryId } from '../../map/symbol-categories';
+import type { SymbolRandomisation } from '../../map/symbol-placement';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG } from '../../map/themes';
@@ -607,13 +608,8 @@ export class Toolbar implements TextureMessageSink {
     select.value = this.store.symbolPlacementMode();
   }
 
-  onRandomiseSymbols(event: Event): void {
+  onSymbolRandomisation(effect: keyof SymbolRandomisation, event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.store.setRandomiseSymbols(input.checked);
-  }
-
-  onVarySymbolVariant(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.store.setVarySymbolVariant(input.checked);
+    this.store.setSymbolRandomisation(effect, input.checked);
   }
 }

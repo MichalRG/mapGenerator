@@ -661,18 +661,22 @@ Properties panel, the symbol layer on the map canvas, the Delete/Backspace key a
 in the shared history. R1 adds opt-in randomised placement; there are no manual controls to rotate,
 flip or rescale placed symbols.
 
-Place symbol Properties has keyboard-operable **Randomise** (default off) and **Vary variant**
-(default on) checkboxes. Vary variant is disabled unless Randomise is on and a built-in is selected;
-disabling it preserves its checked state. Each randomised click varies scale by up to 15%, clamped
-to 0.25–4 without UI-step snapping, rotates up to 8 degrees clockwise or anticlockwise, and may mirror
-horizontally before rotation about the unchanged centre. Vary variant samples the selected kind's
-category, not the browsed category; turning it off keeps that kind. Custom icons keep their asset,
-aspect fit and colours and vary only scale, rotation and mirror. In Single mode a press places once,
-not on drag; Scatter applies these rules to each accepted symbol.
+Place symbol Properties has four independent keyboard-operable checkboxes, all unchecked by default.
+**Random size** varies Symbol scale by up to 15%, clamped to 0.25–4 without UI-step snapping.
+**Random rotation** rotates up to 8 degrees clockwise or anticlockwise about the unchanged centre.
+**Random mirror** gives each symbol a 50% chance of horizontal mirroring before rotation.
+**Random variant** samples the selected kind's category, including that kind, not the browsed category.
+Only Random variant is disabled for custom icons, with a visible explanation that custom icons have no
+variants; its checked state is remembered. Custom icons keep their asset, aspect fit and colours.
+Each checkbox applies only its own effect in both Single and Scatter. With all four off, placements
+keep the chosen artwork and Symbol scale and omit rotation and mirror. In Single mode a press places
+once, not on drag. Placement never changes the chosen preview or Symbol scale.
 
 These preferences and the seeded placement sequences belong to the editor instance. Tool switches,
 New, Generate, Open and history do not reset them. Preference changes do not edit the document or
-add history. Only valid Single placements advance the Single sequence. Each Single result is one undo step;
+add history. Only valid Single placements with applicable checked effects advance the Single sequence.
+Active effects draw in size, rotation, mirror, variant order; custom icons take no variant draw.
+Single and Scatter use separate sequences. Each Single result is one undo step;
 Redo, copies, detail maps and exports retain the sampled result without rerolling. Selection uses
 the rotated, edge-inclusive square design box; its matching outline is screen-only. Automatic
 depth still uses the stored centre, independent of orientation or size.
@@ -693,8 +697,9 @@ visibility. Sea and Water are excluded; a blank Sea map needs painted land or an
 Anchors stay within the map; artwork may extend past its edge. Every candidate must be at least
 `8 * (its scale + the neighbor's scale)` map units from every existing or earlier stroke symbol,
 across kinds and custom icons. This size-aware spacing allows artwork to overlap like a dense forest.
-Randomise and Vary variant use R1 rules; with Randomise off all symbols keep the chosen kind and scale.
-Each stroke captures all placement preferences when pressed.
+Random size, Random rotation, Random mirror and Random variant apply independently to every candidate.
+With all four unchecked, symbols keep the chosen kind and scale. Each stroke captures all placement
+preferences when pressed; changes during a stroke apply to the next stroke.
 
 One complete nonempty drag is one Undo step; Redo restores its exact records without rerolling.
 The Symbols lock blocks painting and ends an active stroke; visibility alone does not block it.
@@ -709,7 +714,7 @@ Custom icons remain protected while a stroke or either history stack references 
 
 Optional symbol fields `rotation` (finite degrees in [-180, 180]) and `mirror` (boolean) round-trip
 through Save/Open in supported v1–v4 files, including explicit 0 and false. Absent fields stay absent
-and mean identity. Generated identity fields are omitted, and Randomise-off records keep their
+and mean identity. Generated identity fields are omitted, and all-unchecked records keep their
 old shape. Canvas, PNG, tiles and SVG share these transforms. Preferences and seed are never saved.
 Ordinary files remain v3 and detail files v4; R1 opens old files without migration, but **pre-R1
 editors reject records containing either transform key**, even with an identity value.

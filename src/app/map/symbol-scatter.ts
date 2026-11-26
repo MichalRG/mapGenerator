@@ -1,7 +1,10 @@
 import { TerrainCode } from './catalog';
 import { mapToCellIndex, type Point } from './coordinates';
 import type { MapProject } from './map-project';
-import { randomisePlacedSymbol } from './symbol-placement';
+import {
+  randomisePlacedSymbol,
+  type SymbolRandomisation,
+} from './symbol-placement';
 import {
   isInsideMap,
   MAX_SYMBOLS,
@@ -9,12 +12,10 @@ import {
   type PlacedSymbol,
 } from './symbols';
 
-export interface SymbolScatterSettings {
+export interface SymbolScatterSettings extends SymbolRandomisation {
   kind: PlacedSymbol['kind'];
   asset?: string;
   scale: number;
-  randomise: boolean;
-  varyVariant: boolean;
   radius: number;
   density: number;
   onlyOnLand: boolean;
@@ -242,9 +243,7 @@ export class SymbolScatterStroke {
           TerrainCode.Land
       )
         continue;
-      const symbol = settings.randomise
-        ? randomisePlacedSymbol(base, settings.varyVariant, this.random.next)
-        : base;
+      const symbol = randomisePlacedSymbol(base, settings, this.random.next);
       if (this.crowded(symbol)) continue;
       this.index(symbol);
       this.symbols.push(symbol);

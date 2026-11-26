@@ -151,18 +151,30 @@
     </div>
     <div class="scale">
       <label>
-        <input type="checkbox" [checked]="store.randomiseSymbols()" (change)="onRandomiseSymbols($event)" />
-        Randomise
+        <input type="checkbox" [checked]="store.symbolRandomisation().size" (change)="onSymbolRandomisation('size', $event)" />
+        Random size
+      </label>
+      <label>
+        <input type="checkbox" [checked]="store.symbolRandomisation().rotation" (change)="onSymbolRandomisation('rotation', $event)" />
+        Random rotation
+      </label>
+      <label>
+        <input type="checkbox" [checked]="store.symbolRandomisation().mirror" (change)="onSymbolRandomisation('mirror', $event)" />
+        Random mirror
       </label>
       <label>
         <input
           type="checkbox"
-          [checked]="store.varySymbolVariant()"
-          [disabled]="!store.randomiseSymbols() || store.activeIconId() !== null"
-          (change)="onVarySymbolVariant($event)"
+          [checked]="store.symbolRandomisation().variant"
+          [disabled]="store.activeIconId() !== null"
+          [attr.aria-describedby]="store.activeIconId() !== null ? 'symbol-variant-reason' : null"
+          (change)="onSymbolRandomisation('variant', $event)"
         />
-        Vary variant
+        Random variant
       </label>
+      @if (store.activeIconId() !== null) {
+        <span id="symbol-variant-reason" class="remove-reason">Custom icons have no variants.</span>
+      }
     </div>
     <div role="group" aria-label="Symbol palette">
       @if (openSymbolCategory() === null) {

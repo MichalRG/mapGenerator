@@ -3,7 +3,7 @@ import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
 import { copyBiomeLooks, isBiomeColor, isPaintableBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
 import { createPrng } from '../map/prng';
-import { randomisePlacedSymbol } from '../map/symbol-placement';
+import { randomisePlacedSymbol, type SymbolRandomisation } from '../map/symbol-placement';
 import { ScatterRandomCursor, SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
 import { randomSeed } from './seed-source';
 import { defersStrokeCoastline } from './coastline-schedule';
@@ -1144,10 +1144,10 @@ export class EditorStore
   readonly texturesChanged: Observable<TextureArea> = this.texturesSubject.asObservable();
   private readonly symbolScaleState = signal(DEFAULT_SYMBOL_SCALE);
   readonly symbolScale = this.symbolScaleState.asReadonly();
-  private readonly randomiseSymbolsState = signal(false);
-  readonly randomiseSymbols = this.randomiseSymbolsState.asReadonly();
-  private readonly varySymbolVariantState = signal(true);
-  readonly varySymbolVariant = this.varySymbolVariantState.asReadonly();
+  private readonly symbolRandomisationState = signal<Readonly<SymbolRandomisation>>({
+    size: false, rotation: false, mirror: false, variant: false,
+  });
+  readonly symbolRandomisation = this.symbolRandomisationState.asReadonly();
   private readonly symbolPlacementModeState = signal<SymbolPlacementMode>('single');
   readonly symbolPlacementMode = this.symbolPlacementModeState.asReadonly();
   private readonly scatterRadiusState = signal(DEFAULT_BRUSH_RADIUS);
@@ -2140,12 +2140,8 @@ export class EditorStore
     this.symbolScaleState.set(normalizeSymbolScale(input, this.symbolScale()));
   }
 
-  setRandomiseSymbols(enabled: boolean): void {
-    this.randomiseSymbolsState.set(enabled);
-  }
-
-  setVarySymbolVariant(enabled: boolean): void {
-    this.varySymbolVariantState.set(enabled);
+  setSymbolRandomisation(effect: keyof SymbolRandomisation, enabled: boolean): void {
+    this.symbolRandomisationState.update((options) => ({ ...options, [effect]: enabled }));
   }
 
   setSymbolPlacementMode(mode: unknown): void {
@@ -2177,8 +2173,7 @@ export class EditorStore
       kind: asset ? CUSTOM_SYMBOL_KIND : this.activeSymbolKind(),
       ...(asset ? { asset } : {}),
       scale: this.symbolScale(),
-      randomise: this.randomiseSymbols(),
-      varyVariant: this.varySymbolVariant(),
+      ...this.symbolRandomisation(),
       radius: this.scatterRadius(),
       density: this.scatterDensity(),
       onlyOnLand: this.scatterOnlyOnLand(),
@@ -2254,9 +2249,7 @@ export class EditorStore
       iconId !== null && findProjectAsset(this.project, iconId)
         ? { kind: CUSTOM_SYMBOL_KIND, asset: iconId, x: p.x, y: p.y, scale: this.symbolScale() }
         : { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
-    const symbol = this.randomiseSymbols()
-      ? randomisePlacedSymbol(base, this.varySymbolVariant(), this.placementPrng.next)
-      : base;
+    const symbol = randomisePlacedSymbol(base, this.symbolRandomisation(), this.placementPrng.next);
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();

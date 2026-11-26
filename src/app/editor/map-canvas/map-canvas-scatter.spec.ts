@@ -30,6 +30,7 @@ const frames = vi.hoisted(() => {
 });
 
 interface ScatterCanvasStore {
+  setSymbolRandomisation(effect: 'size' | 'rotation' | 'mirror' | 'variant', enabled: boolean): void;
   setSymbolPlacementMode(mode: 'single' | 'scatter'): void;
   setScatterRadius(value: number): void;
   setScatterDensity(value: number): void;
@@ -405,7 +406,8 @@ describe('P1 mounted scatter pointer contracts', () => {
   it('P1 ordinary scattered records reach canvas PNG and SVG in depth order without reordering storage', async () => {
     const api = scatter();
     api.setScatterRadius(32);
-    store.setRandomiseSymbols(true);
+    for (const effect of ['size', 'rotation', 'mirror', 'variant'] as const)
+      api.setSymbolRandomisation(effect, true);
     pointer('pointerdown', { x: 128, y: 128 });
     pointer('pointermove', { x: 384, y: 256 });
     pointer('pointerup', { x: 384, y: 256 });

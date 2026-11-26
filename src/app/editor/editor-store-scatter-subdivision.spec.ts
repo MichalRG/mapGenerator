@@ -35,8 +35,12 @@ function editor(randomise = false, project = land()): EditorStore {
   store.setScatterRadius(32);
   store.setScatterDensity(4);
   store.setScatterOnlyOnLand(true);
-  store.setRandomiseSymbols(randomise);
-  store.setVarySymbolVariant(true);
+  const preferences = store as EditorStore & {
+    setSymbolRandomisation(effect: 'size' | 'rotation' | 'mirror' | 'variant', enabled: boolean): void;
+  };
+  expect(typeof preferences.setSymbolRandomisation).toBe('function');
+  for (const effect of ['size', 'rotation', 'mirror', 'variant'] as const)
+    preferences.setSymbolRandomisation(effect, randomise);
   return store;
 }
 
@@ -66,7 +70,7 @@ describe('CL1 saved Scatter subdivision invariance', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  it('CL1 saves identical whole records for the reported straight run with Randomise off', () => {
+  it('CL1 saves identical whole records for the reported straight run with all effects off', () => {
     const expected = stroke(editor(), [first, last]);
     expect(expected.length).toBeGreaterThan(0);
     for (const points of [
@@ -76,7 +80,7 @@ describe('CL1 saved Scatter subdivision invariance', () => {
       expect.soft(stroke(editor(), points)).toEqual(expected);
   });
 
-  it('CL1 saves identical whole records for the reported straight run with Randomise on', () => {
+  it('CL1 saves identical whole records for the reported straight run with all effects on', () => {
     const expected = stroke(editor(true), [first, last]);
     expect(expected.length).toBeGreaterThan(0);
     expect(
