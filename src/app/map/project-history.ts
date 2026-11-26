@@ -5,7 +5,7 @@ import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
 import { copyPlacedLabel, effectiveLabelBackground, type PlacedLabel } from './labels';
 import { setProjectDescription, type CellRect, type MapProject } from './map-project';
 import type { PlaceNotes } from './place-notes';
-import type { PlacedPath } from './paths';
+import { copyPlacedPath, type PlacedPath } from './paths';
 import { copyPlacedRegion, type PlacedRegion } from './regions';
 import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
 
@@ -104,8 +104,7 @@ function copySymbol(s: PlacedSymbol): PlacedSymbol {
 }
 
 function copyPath(p: PlacedPath): PlacedPath {
-  return { kind: p.kind, width: p.width, points: p.points.map((q) => ({ x: q.x, y: q.y })),
-    ...(p.geometry === 'linear' ? { geometry: 'linear' as const } : {}) };
+  return copyPlacedPath(p);
 }
 
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.

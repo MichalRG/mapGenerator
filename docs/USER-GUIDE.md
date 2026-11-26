@@ -174,7 +174,24 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ### Rivers, roads and sea routes
 
 - **Draw path**: choose River, Road or Sea route and a width (1–32), click points, then finish with a
-  double-click or Enter (Escape cancels). Sea routes are dashed.
+  double-click or Enter (Escape cancels). Roads default to Solid; sea routes default to Dashed.
+- In **Draw path** and **Select path** Properties, **Line style** offers **Solid**, **Dashed**,
+  **Dotted**, **Slashes** (standalone diagonal marks) and **Double** (parallel lines) for roads and
+  sea routes. **Path width** controls thickness or the overall cross-path span; pattern spacing
+  scales with it. Rivers keep their tapered band and offer width and colour, not Line style.
+- **Colour** defaults to **Theme colour**, following theme changes. Choose **Custom** to reveal
+  a colour picker; only committing a colour changes the path. Choose **Theme colour** again, or
+  pick the exact theme RGB, to restore inheritance. Monochrome displays custom RGB in grey without
+  changing the stored colour. Custom river colour changes the water only, not the ink banks.
+  Selecting a path loads its settings without an edit; committed changes are individually undoable.
+  Locked Paths cannot be edited, and Erase path controls are unchanged.
+- Click drafts use the preferences current at finish. Freehand previews and completed strokes
+  retain the kind, width, colour and style captured at press; mid-stroke changes affect the next stroke.
+  Canvas, PNG, tiled PNG and vector SVG use the same styles, with patterns aligned across tile seams.
+  Save writes only non-default style and colour overrides. If a custom RGB matches the current
+  theme on Save, it is omitted without changing the live map; reopening then inherits the theme.
+  Legacy version 1-4 maps need no migration. Version selection stays unchanged, but files containing
+  W3 override keys require a W3-capable reader.
 - Draw rivers **from source to mouth**: the first point starts at 12.5% of Path width and the last
   reaches the full width, including the thin theme-ink banks. Widening follows travelled distance,
   not point spacing, with eased growth concentrated in the upper course. The continuous interior

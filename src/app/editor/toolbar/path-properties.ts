@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { PATH_CATALOG } from '../../map/paths';
+import { PATH_CATALOG, PATH_LINE_STYLE_CATALOG } from '../../map/paths';
 import { EditorStore } from '../editor-store';
 
 @Component({
@@ -44,6 +44,49 @@ import { EditorStore } from '../editor-store';
         }
       </select>
     </div>
+    @if (store.activeToolId() !== 'erase-path') {
+      @if (store.activePathKind() !== 'river') {
+        <div>
+          <label for="path-line-style">Line style</label>
+          <select
+            id="path-line-style"
+            [value]="store.pathLineStyle()"
+            (change)="onLineStyle($event)"
+          >
+            @for (entry of lineStyles; track entry.style) {
+              <option
+                [value]="entry.style"
+                [selected]="store.pathLineStyle() === entry.style"
+              >
+                {{ entry.label }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+      <div>
+        <label for="path-colour-mode">Colour</label>
+        <select
+          id="path-colour-mode"
+          [value]="store.pathColorMode()"
+          (change)="onColorMode($event)"
+        >
+          <option value="theme">Theme colour</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      @if (store.pathColorMode() === 'custom') {
+        <div>
+          <label for="path-custom-colour">Custom colour</label>
+          <input
+            id="path-custom-colour"
+            type="color"
+            [value]="store.pathColorValue()"
+            (change)="onColor($event)"
+          />
+        </div>
+      }
+    }
     <div>
       <label for="path-width">Path width</label>
       <input
@@ -74,6 +117,19 @@ import { EditorStore } from '../editor-store';
 export class PathProperties {
   readonly store = inject(EditorStore);
   readonly kinds = PATH_CATALOG;
+  readonly lineStyles = PATH_LINE_STYLE_CATALOG;
+
+  onLineStyle(event: Event): void {
+    this.store.setPathLineStyle((event.target as HTMLSelectElement).value);
+  }
+
+  onColorMode(event: Event): void {
+    this.store.setPathColorMode((event.target as HTMLSelectElement).value);
+  }
+
+  onColor(event: Event): void {
+    this.store.setPathColor((event.target as HTMLInputElement).value);
+  }
 
   onDrawing(event: Event): void {
     this.store.setFreehandEnabled(

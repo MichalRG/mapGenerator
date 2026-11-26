@@ -122,9 +122,14 @@ import {
   MIN_PATH_POINTS,
   PATH_MIN_POINT_SPACING_PX,
   isPathKind,
+  copyPlacedPath,
+  defaultPathLineStyle,
+  isPathLineStyle,
+  isPathColor,
   normalizePathWidth,
   pathEntry,
   type PathKind,
+  type PathLineStyle,
   type PlacedPath,
 } from '../map/paths';
 import { hasPlacedItems } from '../map/map-content';
@@ -138,7 +143,7 @@ import {
   type ProjectTextures,
   type TextureArea,
 } from '../map/textures';
-import { isMapTheme, projectTheme, setProjectTheme, type MapTheme } from '../map/themes';
+import { isMapTheme, projectTheme, setProjectTheme, pathThemeColor, type MapTheme } from '../map/themes';
 import {
   ProjectHistory,
   packCells,
@@ -190,6 +195,13 @@ interface PathDrag {
 
 /** The path editing members of EditorStore (S4a2). */
 export interface PathEditing {
+  readonly pathLineStyle: Signal<PathLineStyle | undefined>;
+  readonly pathColorMode: Signal<'theme' | 'custom'>;
+  readonly pathColorValue: Signal<string>;
+  setPathLineStyle(input: unknown): void;
+  setPathColorMode(input: unknown): void;
+  setPathColor(input: unknown): void;
+  clickPathPreview(): PlacedPath | null;
   readonly freehandEnabled: Signal<boolean>;
   readonly pathWobble: Signal<PathWobble>;
   setFreehandEnabled(enabled: boolean): void;
@@ -603,8 +615,7 @@ function copyPoints(points: readonly Point[]): Point[] {
 }
 
 function copyPath(p: PlacedPath): PlacedPath {
-  return { kind: p.kind, width: p.width, points: copyPoints(p.points),
-    ...(p.geometry === 'linear' ? { geometry: 'linear' as const } : {}) };
+  return copyPlacedPath(p);
 }
 
 function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
@@ -1192,6 +1203,12 @@ export class EditorStore
   readonly activePathKind = this.activePathKindState.asReadonly();
   private readonly pathWidthState = signal(DEFAULT_PATH_WIDTH);
   readonly pathWidth = this.pathWidthState.asReadonly();
+  private readonly pathLineStyleState = signal<PathLineStyle | undefined>(undefined);
+  readonly pathLineStyle = computed(() => this.pathLineStyleState() ?? defaultPathLineStyle(this.activePathKind()));
+  private readonly pathColorState = signal<string | undefined>(undefined);
+  private readonly pathColorModeState = signal<'theme' | 'custom'>('theme');
+  readonly pathColorMode = this.pathColorModeState.asReadonly();
+  readonly pathColorValue = computed(() => this.pathColorState() ?? pathThemeColor(this.activePathKind(), this.theme()));
   private readonly selectedPathIndexState = signal(-1);
   readonly selectedPathIndex = this.selectedPathIndexState.asReadonly();
   private readonly draftPathState = signal<readonly Point[] | null>(null);
@@ -1205,6 +1222,7 @@ export class EditorStore
   private freehand: {
     samples: FreehandPathSamples; start: Point; distance: number;
     kind: PathKind; width: number; wobble: PathWobble; seed: number;
+    lineStyle?: PathLineStyle; color?: string;
   } | null = null;
 
   private readonly labelTextState = signal(DEFAULT_LABEL_TEXT);
@@ -1837,7 +1855,7 @@ export class EditorStore
   freehandPathPreview(): PlacedPath | null {
     const stroke = this.freehand;
     return stroke && stroke.distance > PATH_MIN_POINT_SPACING_PX
-      ? { kind: stroke.kind, width: stroke.width, geometry: 'linear', points: stroke.samples.previewPoints() }
+      ? { kind: stroke.kind, width: stroke.width, ...this.pathOverrides(stroke), geometry: 'linear', points: stroke.samples.previewPoints() }
       : null;
   }
 
@@ -1848,6 +1866,7 @@ export class EditorStore
     this.freehand = {
       samples: new FreehandPathSamples(mapPoint, this.viewScale()), start: { ...screenPoint }, distance: 0,
       kind: this.activePathKind(), width: this.pathWidth(), wobble, seed: wobble === 'off' ? 0 : this.freehandSeed(),
+      ...this.pathOverrides(),
     };
     return true;
   }
@@ -1872,7 +1891,7 @@ export class EditorStore
         points = stroke.samples.finish(stroke.kind);
       }
       if (points.length >= MIN_PATH_POINTS) {
-        const path: PlacedPath = { kind: stroke.kind, width: stroke.width, geometry: 'linear', points };
+        const path: PlacedPath = { kind: stroke.kind, width: stroke.width, ...this.pathOverrides(stroke), geometry: 'linear', points };
         this.project.paths.push(path);
         this.pushHistory({ type: 'path-add', index: this.project.paths.length - 1, path });
         this.syncHistory();
@@ -1925,6 +1944,7 @@ export class EditorStore
       const path: PlacedPath = {
         kind: this.activePathKind(),
         width: this.pathWidth(),
+        ...this.pathOverrides(),
         points: copyPoints(draft),
       };
       paths.push(path);
@@ -1967,6 +1987,7 @@ export class EditorStore
     // Selecting loads the path's style into the controls (no history entry).
     this.activePathKindState.set(path.kind);
     this.pathWidthState.set(normalizePathWidth(path.width, this.pathWidth()));
+    this.loadPathOverrides(path);
     this.pathDrag = { mode: 'whole', index, pointIndex: -1, start, before: copyPath(path) };
   }
 
@@ -2032,6 +2053,12 @@ export class EditorStore
     this.endPathDrag();
     const changed = this.activePathKind() !== kind;
     this.activePathKindState.set(kind);
+    if (changed) {
+      const overrides = this.pathOverrides();
+      if (kind === 'river' || overrides.lineStyle === defaultPathLineStyle(kind)) delete overrides.lineStyle;
+      if (overrides.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete overrides.color;
+      this.loadPathOverrides(overrides);
+    }
     this.applyPathStyle({ kind }, changed);
   }
 
@@ -2045,7 +2072,59 @@ export class EditorStore
     this.applyPathStyle({ width }, changed);
   }
 
-  private applyPathStyle(style: { kind?: PathKind; width?: number }, defaultChanged: boolean): void {
+  setPathLineStyle(input: unknown): void {
+    if (!isPathLineStyle(input) || this.activePathKind() === 'river') return;
+    this.endPathDrag();
+    const lineStyle = input === defaultPathLineStyle(this.activePathKind()) ? undefined : input;
+    const changed = this.pathLineStyleState() !== lineStyle;
+    this.pathLineStyleState.set(lineStyle);
+    this.applyPathStyle({ lineStyle }, changed);
+  }
+
+  setPathColorMode(input: unknown): void {
+    if (input !== 'theme' && input !== 'custom') return;
+    this.pathColorModeState.set(input);
+    if (input === 'theme') {
+      this.endPathDrag();
+      const changed = this.pathColorState() !== undefined;
+      this.pathColorState.set(undefined);
+      this.applyPathStyle({ color: undefined }, changed);
+    }
+  }
+
+  setPathColor(input: unknown): void {
+    if (!isPathColor(input)) return;
+    this.endPathDrag();
+    const color = input.toLowerCase() === pathThemeColor(this.activePathKind(), this.theme()).toLowerCase() ? undefined : input;
+    const changed = this.pathColorState()?.toLowerCase() !== color?.toLowerCase();
+    this.pathColorState.set(color);
+    this.pathColorModeState.set(color ? 'custom' : 'theme');
+    this.applyPathStyle({ color }, changed);
+  }
+
+  clickPathPreview(): PlacedPath | null {
+    const points = this.draftPath();
+    return points && points.length >= MIN_PATH_POINTS
+      ? { kind: this.activePathKind(), width: this.pathWidth(), points: copyPoints(points), ...this.pathOverrides() }
+      : null;
+  }
+
+  private pathOverrides(source: { lineStyle?: PathLineStyle; color?: string } = {
+    lineStyle: this.pathLineStyleState(), color: this.pathColorState(),
+  }): Pick<PlacedPath, 'lineStyle' | 'color'> {
+    return {
+      ...(source.lineStyle !== undefined ? { lineStyle: source.lineStyle } : {}),
+      ...(source.color !== undefined ? { color: source.color } : {}),
+    };
+  }
+
+  private loadPathOverrides(path: Pick<PlacedPath, 'lineStyle' | 'color'>): void {
+    this.pathLineStyleState.set(path.lineStyle);
+    this.pathColorState.set(path.color);
+    this.pathColorModeState.set(path.color ? 'custom' : 'theme');
+  }
+
+  private applyPathStyle(style: Partial<Pick<PlacedPath, 'kind' | 'width' | 'lineStyle' | 'color'>>, defaultChanged: boolean): void {
     const tool = this.activeToolId();
     if (tool === 'draw-path') {
       if (defaultChanged && this.draftPath()) this.pathsSubject.next();
@@ -2057,9 +2136,17 @@ export class EditorStore
     if (!path) return;
     const kind = style.kind ?? path.kind;
     const width = style.width ?? path.width;
-    if (kind === path.kind && width === path.width) return;
     const before = copyPath(path);
-    const after: PlacedPath = { ...copyPath(path), kind, width };
+    const after: PlacedPath = { ...copyPath(path), ...style, kind, width };
+    if (style.kind !== undefined && style.kind !== path.kind) {
+      if (kind === 'river' || after.lineStyle === defaultPathLineStyle(kind)) delete after.lineStyle;
+      if (after.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete after.color;
+    }
+    if (after.lineStyle === undefined) delete after.lineStyle;
+    if (after.color === undefined) delete after.color;
+    if (kind === path.kind && width === path.width && after.lineStyle === path.lineStyle &&
+      after.color?.toLowerCase() === path.color?.toLowerCase()) return;
+    this.loadPathOverrides(after);
     this.project.paths[index] = after;
     this.pushHistory({ type: 'path-edit', index, before, after });
     this.syncHistory();

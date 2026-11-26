@@ -5,6 +5,29 @@ implement them. Every later slice keeps it up to date.
 
 For a shorter, user-facing description of every feature, see [USER-GUIDE.md](USER-GUIDE.md).
 
+## Path style options (P3 W3)
+
+Draw path and Select path Properties add native **Line style** and **Colour** selects, without
+buttons or checkboxes. Roads default to Solid and sea routes to Dashed (3 widths on, 2 off).
+Both offer Solid, Dashed, Dotted, Slashes (standalone diagonal marks) and Double (parallel strokes).
+The existing Path width scales thickness, spacing and the overall cross-path span. Rivers expose
+only width and colour, preserving the W2 taper, mouth and theme-ink banks.
+
+Colour offers Theme colour (inherited) and Custom, which reveals a labelled native colour picker.
+Revealing alone is not an edit; changes commit on change, not input. Theme colour or an exact
+palette RGB clears the override. Monochrome uses the T2 greyscale conversion at paint time without
+changing saved RGB. Selecting a path loads its values without history; edits are independently
+undoable, preserve fractional widths and obey the Paths lock. Erase path is unchanged.
+Click drafts use current preferences; freehand strokes capture them at press.
+
+`paths.ts` defines optional `lineStyle` and six-digit `color` overrides, shared by history and detail
+fragments. `path-render.ts` and `path-geometry.ts` share map-coordinate geometry for canvas, PNG,
+PNG tiles and vector SVG; patterns do not restart at tile seams. Save omits kind-default styles
+and exact current-theme RGB matches without mutating live paths. Open validates indexed fields,
+rejects river line styles, and normalizes redundant defaults. Version 1-4 inputs need no migration;
+ordinary smooth output stays v3 and linear/detail output v4. Files containing W3 override keys
+require a W3-capable reader despite the unchanged version numbers.
+
 Run `npm start` and open http://localhost:4800. The editor uses a dark layout with flat catalog colours:
 
 - **Page heading** (Fantasy Map Generator) as a slim row at the very top.
