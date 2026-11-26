@@ -54,7 +54,7 @@ describe('S1 pure symbol category catalogue', () => {
         label: 'Landmarks',
         kinds: ['ruins', 'temple', 'cave', 'bridge'],
       },
-      { id: 'sea', label: 'Sea', kinds: ['ship'] },
+      { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
     ]);
     const members = categories!.flatMap((category) =>
       Array.from(category.kinds),

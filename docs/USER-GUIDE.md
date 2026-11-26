@@ -86,7 +86,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
   Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town), **Fortifications** (castle, bastion, tower),
-  **Landmarks** (ruins, temple, cave, bridge), **Sea** (ship). **Symbol scale** goes from 0.25 to 4.
+  **Landmarks** (ruins, temple, cave, bridge), **Sea** (Ship, Sailing ship, Big fish, Whirlpool).
+  **Symbol scale** goes from 0.25 to 4.
 - **Random size**, **Random rotation**, **Random mirror** and **Random variant** are independent
   checkboxes, all unchecked by default, for both Single and Scatter.
   Random size varies **Symbol scale** by up to 15% (limited to 0.25–4, without rounding to the control step).
@@ -108,8 +109,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   adjust as you extend it, while release and Redo keep its exact records.
   Size-aware minimum spacing applies against all symbols, while allowing dense artwork overlap.
   **Only on land** is checked by default: it skips Sea and Water regardless of biome or visibility.
-  On a blank Sea map, paint land first or uncheck it. Symbol anchors stay inside the map, but artwork
-  may cross its edges. The four randomisation checkboxes apply independently using the rules above.
+  Uncheck **Only on land** to scatter Sea symbols over Sea or Water; selecting Sea artwork does not
+  change this checkbox. On a blank Sea map, paint land first or uncheck it. Symbol anchors stay
+  inside the map, but artwork may cross its edges. The four randomisation checkboxes apply
+  independently using the rules above.
   All unchecked keeps the chosen artwork and scale. Preferences are captured at press;
   changes during a drag apply to the next drag.
   One Undo removes a whole nonempty stroke; Redo restores exactly those symbols. The Symbols lock
@@ -140,6 +143,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
   is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
   Files without S2 kinds acquire no new fields and have no new compatibility restriction.
+- **S3 file compatibility**: pre-S3 editors reject files containing Sailing ship, Big fish or Whirlpool
+  as unknown symbol kinds. These are ordinary built-ins with the same theme colours, automatic depth,
+  randomisation and canvas/PNG/tile/SVG rendering as Ship. S3 adds no fields or file version and
+  changes no Save-version rules. Files without S3 kinds have no new compatibility restriction.
 - **R1 file compatibility**: this editor opens old v1–v4 files unchanged. Optional rotation and
   mirror values are stored with each symbol and displayed alike on canvas and in PNG, tiles and SVG.
   Open accepts finite rotation angles from -180 to 180 degrees and boolean mirror values;

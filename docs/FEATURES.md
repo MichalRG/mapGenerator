@@ -723,7 +723,7 @@ The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill), **Trees** (conifer, deciduous,
 conifer-group, deciduous-group, dead-tree), **Settlements** (city, village, camp, port, hamlet, town),
 **Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge),
-**Sea** (ship). Adding a registered kind to a category requires no palette UI change.
+**Sea** (ship, sailing-ship, big-fish, whirlpool). Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
 variant; returning focuses the originating category. Preview radios have one tab stop (the checked
@@ -761,6 +761,9 @@ not category palette order):
 | `dead-tree` | Dead tree |
 | `hamlet` | Hamlet |
 | `town` | Town |
+| `sailing-ship` | Sailing ship |
+| `big-fish` | Big fish |
+| `whirlpool` | Whirlpool |
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
@@ -771,6 +774,15 @@ canvas/PNG/tile/SVG rendering as the earlier kinds. Ordinary projects still save
 projects as v4; Open still supports v1 through v4. **Pre-S2 editors reject files containing any S2
 kind as an unknown symbol kind**, even though the file version is unchanged. Files without S2 kinds
 have no new compatibility restriction and acquire no new fields from S2.
+
+S3 expands **Sea** to **Ship, Sailing ship, Big fish, Whirlpool**, in that order. The three
+additions are original vector art: a two-masted sailing vessel, a leaping sea creature and a spiral
+with foam strokes. They use the existing theme colours, automatic depth, independent randomisation,
+Random variant pool and canvas/PNG/tile/SVG rendering. To scatter them over Sea or Water, explicitly
+uncheck **Only on land**; selecting Sea artwork does not change the filter.
+**Pre-S3 editors reject files containing any S3 kind as an unknown symbol kind.** S3 introduces no
+fields, file version or migration and does not change which version Save writes. Files without S3
+kinds have no new compatibility restriction; this editor still opens valid v1 through v4 projects.
 
 ### Imported icons (A1)
 

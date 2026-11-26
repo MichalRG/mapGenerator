@@ -399,7 +399,7 @@ describe('S1 category-first symbol palette public contracts', () => {
       const before = state();
       release(ready);
       await pending;
-      expect(radios().map(name)).toEqual(['Ship']);
+      expect(radios().map(name)).toEqual(['Ship', 'Sailing ship', 'Big fish', 'Whirlpool']);
       expect(state()).toEqual(before);
       expect(store.icons()).toEqual([]);
     } finally {

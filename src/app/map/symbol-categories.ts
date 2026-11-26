@@ -28,7 +28,7 @@ export const SYMBOL_CATEGORIES = [
     label: 'Landmarks',
     kinds: ['ruins', 'temple', 'cave', 'bridge'],
   },
-  { id: 'sea', label: 'Sea', kinds: ['ship'] },
+  { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
 ] as const satisfies readonly SymbolCategory[];
 
 export type SymbolCategoryId = (typeof SYMBOL_CATEGORIES)[number]['id'];

@@ -42,6 +42,9 @@ const SYMBOL_KINDS = [
   'dead-tree',
   'hamlet',
   'town',
+  'sailing-ship',
+  'big-fish',
+  'whirlpool',
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -99,6 +102,9 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'dead-tree': 'Dead tree',
   hamlet: 'Hamlet',
   town: 'Town',
+  'sailing-ship': 'Sailing ship',
+  'big-fish': 'Big fish',
+  whirlpool: 'Whirlpool',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(

@@ -170,7 +170,10 @@ describe('R2 independent controlled sampling', () => {
     for (const draw of [0, 1 - Number.EPSILON]) {
       const next = vi.fn(() => draw);
       const ship = { ...base, kind: 'ship' as const };
-      expect(sample(ship, { ...off, variant: true }, next)).toEqual(ship);
+      expect(sample(ship, { ...off, variant: true }, next)).toEqual({
+        ...ship,
+        kind: draw === 0 ? 'ship' : 'whirlpool',
+      });
       expect(next).toHaveBeenCalledTimes(1);
       const variant = sample(base, { ...off, variant: true }, () => draw);
       expect(variant).toEqual({

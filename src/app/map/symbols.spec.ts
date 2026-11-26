@@ -43,6 +43,9 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['dead-tree', 'Dead tree'],
   ['hamlet', 'Hamlet'],
   ['town', 'Town'],
+  ['sailing-ship', 'Sailing ship'],
+  ['big-fish', 'Big fish'],
+  ['whirlpool', 'Whirlpool'],
 ];
 const KINDS = EXPECTED_CATALOG.map(([kind]) => kind);
 

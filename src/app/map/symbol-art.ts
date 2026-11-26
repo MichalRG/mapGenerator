@@ -319,6 +319,33 @@ const town: SymbolArt = [
   shape([M(14, 28), L(14, 31), M(32, 22), L(32, 25), M(49, 30), L(49, 33), M(30, 43), L(35, 43), M(4, 59), L(60, 59)], null, INK, 1.2),
 ];
 
+const sailingShip: SymbolArt = [
+  shape([M(6, 40), L(15, 44), L(49, 42), L(59, 35), L(55, 48), Q(50, 55, 22, 54), Q(12, 52, 6, 40), Z], HULL, INK, 2),
+  shape([M(22, 43), L(22, 5), M(42, 42), L(42, 11), M(55, 39), L(60, 32)], null, INK, 1.8),
+  shape([M(12, 12), Q(23, 15, 31, 11), Q(38, 22, 32, 30), Q(23, 27, 12, 31), Q(16, 22, 12, 12), Z], SAIL, INK, 1.5),
+  shape([M(35, 18), Q(43, 21, 50, 17), Q(56, 27, 51, 35), Q(44, 32, 35, 36), Q(39, 27, 35, 18), Z], SAIL, INK, 1.5),
+  shape([M(22, 5), L(31, 7), L(22, 10), Z, M(42, 11), L(49, 13), L(42, 15), Z], ROOF, INK, 1),
+  shape([M(17, 47), Q(34, 50, 51, 45), M(22, 50), L(24, 50), M(31, 50), L(33, 50), M(40, 49), L(42, 49)], null, INK, 1.2),
+  shape([M(3, 58), Q(9, 54, 16, 58), Q(23, 62, 30, 58), M(37, 58), Q(43, 54, 50, 58), Q(56, 61, 61, 57)], null, WATER, 1.6),
+];
+
+const bigFish: SymbolArt = [
+  shape([M(29, 18), L(34, 7), Q(35, 14, 41, 16), Z], WATER, INK, 1.6),
+  shape([M(18, 33), Q(20, 16, 38, 15), Q(53, 12, 59, 27), Q(61, 35, 50, 39), Q(38, 45, 24, 36), L(15, 44), L(16, 34), L(5, 26), Q(13, 22, 18, 33), Z], WATER, INK, 2),
+  shape([M(24, 33), Q(41, 40, 58, 30), Q(57, 37, 48, 39), Q(35, 42, 24, 33), Z], SAIL, null),
+  shape([M(35, 32), Q(28, 37, 29, 44), Q(39, 42, 42, 32)], WATER, INK, 1.5),
+  shape([M(50, 23), L(52, 22), L(53, 24), L(51, 25), Z], INK, null),
+  shape([M(52, 32), Q(56, 33, 59, 29), M(43, 23), Q(40, 26, 43, 29)], null, INK, 1.2),
+  shape([M(5, 53), Q(15, 47, 25, 53), Q(35, 59, 45, 53), Q(53, 48, 60, 52), M(17, 59), Q(27, 55, 36, 59), M(10, 47), L(8, 43), M(49, 47), L(53, 43)], null, WATER, 1.8),
+];
+
+const whirlpool: SymbolArt = [
+  shape([M(59, 28), Q(63, 42, 48, 50), Q(30, 60, 12, 49), Q(1, 43, 5, 29), Q(10, 14, 31, 14), Q(52, 12, 59, 28), Z], WATER, INK, 1.8),
+  shape([M(56, 25), Q(44, 14, 24, 20), Q(6, 25, 10, 38), Q(14, 51, 35, 49), Q(56, 47, 54, 34), Q(52, 24, 34, 26), Q(18, 27, 19, 36), Q(20, 44, 35, 41), Q(46, 39, 41, 33), Q(36, 29, 30, 34), Q(28, 38, 34, 36)], null, INK, 1.6),
+  shape([M(12, 28), Q(15, 23, 23, 22), M(30, 19), Q(42, 17, 49, 22), M(15, 43), Q(21, 48, 31, 47), M(44, 46), Q(51, 43, 51, 38), M(22, 32), Q(27, 27, 35, 28), M(25, 39), Q(30, 41, 36, 38)], null, SAIL, 2),
+  shape([M(3, 19), Q(9, 15, 15, 17), M(48, 56), Q(56, 55, 61, 49), M(6, 54), Q(10, 58, 17, 58)], null, WATER, 1.5),
+];
+
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   mountain,
@@ -345,4 +372,7 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   'dead-tree': deadTree,
   hamlet,
   town,
+  'sailing-ship': sailingShip,
+  'big-fish': bigFish,
+  whirlpool,
 };

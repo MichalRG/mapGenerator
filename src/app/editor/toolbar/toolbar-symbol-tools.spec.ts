@@ -63,7 +63,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town'] },
     { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower'] },
     { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge'] },
-    { label: 'Sea', kinds: ['ship'] },
+    { label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
   ];
   async function openCategory(label: string): Promise<void> {
     const group = palette();

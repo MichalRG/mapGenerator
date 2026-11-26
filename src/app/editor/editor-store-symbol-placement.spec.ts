@@ -345,7 +345,7 @@ describe('R1 editor placement transactions', () => {
     expect(store.project.symbols[1]).toEqual({ ...original, x: point.x + 10, y: point.y + 12 });
   });
 
-  it('R1 variant opt-out and the single-kind Sea category retain the selected kind', () => {
+  it('R1 variant opt-out retains the selected kind and Sea variants reach the expanded roster', () => {
     const [store] = seededEditors();
     const pref = preferences(store);
     setTransforms(pref, true);
@@ -357,7 +357,13 @@ describe('R1 editor placement transactions', () => {
       pref.setSymbolRandomisation('variant', vary);
       for (let i = 0; i < 16; i++) store.placeSymbol(point);
       const results = store.project.symbols.splice(0) as OrientedSymbol[];
-      expect(results.every((symbol) => symbol.kind === kind)).toBe(true);
+      if (vary) {
+        expect([...new Set(results.map((symbol) => symbol.kind))].sort()).toEqual(
+          ['ship', 'sailing-ship', 'big-fish', 'whirlpool'].sort(),
+        );
+      } else {
+        expect(results.every((symbol) => symbol.kind === kind)).toBe(true);
+      }
       expect(results.some((symbol) => symbol.scale !== store.symbolScale())).toBe(true);
       expect(results.some((symbol) => (symbol.rotation ?? 0) !== 0)).toBe(true);
     }
