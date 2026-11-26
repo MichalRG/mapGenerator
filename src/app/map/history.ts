@@ -26,7 +26,7 @@ export class StrokeRecorder {
 
   constructor(private readonly project: MapProject) {}
 
-  paint(brush: Brush, indices: Iterable<number>): CellRect | null {
+  paint(brush: Brush, indices: Iterable<number>, changed?: number[]): CellRect | null {
     if (this.finished) return null;
     const { terrain, biome, columns } = this.project;
     let rect: CellRect | null = null;
@@ -40,6 +40,7 @@ export class StrokeRecorder {
       if (!this.originals.has(idx)) this.originals.set(idx, (t << 8) | b);
       terrain[idx] = next.terrain;
       biome[idx] = next.biome;
+      changed?.push(idx);
       rect = unionRect(rect, cellRect(idx, columns));
     }
     return rect;

@@ -20,6 +20,32 @@ export interface SymbolScatterSettings {
   onlyOnLand: boolean;
 }
 
+/** Retains unread speculative draws across run and stroke boundaries. */
+export class ScatterRandomCursor {
+  private readonly values: number[] = [];
+  private position = 0;
+
+  constructor(private readonly source: () => number) {}
+
+  readonly next = (): number => {
+    if (this.position === this.values.length) this.values.push(this.source());
+    return this.values[this.position++];
+  };
+
+  checkpoint(): number {
+    return this.position;
+  }
+
+  rewind(position: number): void {
+    this.position = position;
+  }
+
+  commit(): void {
+    this.values.splice(0, this.position);
+    this.position = 0;
+  }
+}
+
 export class SymbolScatterStroke {
   private readonly settings: SymbolScatterSettings;
   private readonly buckets = new Map<string, PlacedSymbol[]>();
@@ -28,14 +54,33 @@ export class SymbolScatterStroke {
   private origin: Point | null = null;
   private direction: Point | null = null;
   private runLength = 0;
-  private nextDistance = 0;
+  private firstDistance = 0;
+  private readonly random: ScatterRandomCursor;
+  private readonly symbols: PlacedSymbol[] = [];
+  private readonly dabs: {
+    point: Point;
+    randomStart: number;
+    symbolStart: number;
+  }[] = [];
+  private replacement = 0;
+
+  /** Offset into this stroke's records replaced by the latest returned batch. */
+  get replaceFrom(): number {
+    return this.replacement;
+  }
+
+  get committedLimit(): boolean {
+    return this.atLimit && this.dabs.length === 0;
+  }
 
   constructor(
     private readonly grid: MapProject,
     existingSymbols: readonly PlacedSymbol[],
     settings: SymbolScatterSettings,
-    private readonly next: () => number,
+    next: (() => number) | ScatterRandomCursor,
   ) {
+    this.random =
+      typeof next === 'function' ? new ScatterRandomCursor(next) : next;
     this.settings = { ...settings };
     this.count = existingSymbols.length;
     for (const symbol of existingSymbols) this.index(symbol);
@@ -46,24 +91,25 @@ export class SymbolScatterStroke {
   }
 
   sampleTo(point: Point): PlacedSymbol[] {
-    const result: PlacedSymbol[] = [];
+    this.replacement = this.symbols.length;
     if (
       !point ||
       !Number.isFinite(point.x) ||
       !Number.isFinite(point.y) ||
-      this.atLimit
+      this.committedLimit
     )
-      return result;
+      return [];
     if (!this.last) {
       this.last = { ...point };
-      this.dab(point, result);
-      this.nextDistance = this.settings.radius;
-      return result;
+      this.dab(point);
+      this.random.commit();
+      this.firstDistance = this.settings.radius;
+      return this.symbols.slice(this.replacement);
     }
     const dx = point.x - this.last.x;
     const dy = point.y - this.last.y;
     const length = Math.hypot(dx, dy);
-    if (length === 0) return result;
+    if (length === 0) return [];
     const direction = { x: dx / length, y: dy / length };
     const straight =
       this.direction &&
@@ -72,7 +118,20 @@ export class SymbolScatterStroke {
       ) < 1e-10 &&
       direction.x * this.direction.x + direction.y * this.direction.y > 0;
     if (!straight) {
-      this.nextDistance -= this.runLength;
+      if (this.direction) {
+        const radius = this.settings.radius;
+        const nextDistance =
+          this.firstDistance +
+          Math.max(
+            0,
+            Math.floor((this.runLength + 1e-9 - this.firstDistance) / radius) +
+              1,
+          ) *
+            radius;
+        this.firstDistance = nextDistance - this.runLength;
+        this.commit();
+        if (this.atLimit) return [];
+      }
       this.origin = this.last;
       this.direction = direction;
       this.runLength = 0;
@@ -101,28 +160,61 @@ export class SymbolScatterStroke {
         high = Math.min(high, Math.max(a, b));
       }
     }
-    let distance = this.nextDistance;
+    let distance = this.firstDistance;
     if (low > distance)
       distance += Math.max(0, Math.ceil((low - distance) / radius)) * radius;
-    for (; distance <= high + 1e-9 && !this.atLimit; distance += radius) {
-      this.dab(
-        {
-          x: stableCoordinate(origin.x + unit.x * distance),
-          y: stableCoordinate(origin.y + unit.y * distance),
-        },
-        result,
-      );
+    let ordinal = 0;
+    for (; distance <= high + 1e-9; distance += radius) {
+      const centre = {
+        x: stableCoordinate(origin.x + unit.x * distance),
+        y: stableCoordinate(origin.y + unit.y * distance),
+      };
+      const previous = this.dabs[ordinal];
+      if (
+        previous &&
+        previous.point.x === centre.x &&
+        previous.point.y === centre.y
+      ) {
+        ordinal++;
+        continue;
+      }
+      if (previous) this.rewindDab(ordinal);
+      if (this.atLimit) break;
+      this.dabs.push({
+        point: centre,
+        randomStart: this.random.checkpoint(),
+        symbolStart: this.symbols.length,
+      });
+      this.dab(centre);
+      ordinal++;
     }
-    if (this.nextDistance <= this.runLength + 1e-9) {
-      this.nextDistance +=
-        (Math.floor((this.runLength + 1e-9 - this.nextDistance) / radius) + 1) *
-        radius;
-    }
+    if (ordinal < this.dabs.length) this.rewindDab(ordinal);
     this.last = { ...point };
-    return result;
+    return this.symbols.slice(this.replacement);
   }
 
-  private dab(point: Point, result: PlacedSymbol[]): void {
+  commit(): void {
+    this.dabs.length = 0;
+    this.random.commit();
+  }
+
+  private rewindDab(ordinal: number): void {
+    const dab = this.dabs[ordinal];
+    this.random.rewind(dab.randomStart);
+    this.replacement = Math.min(this.replacement, dab.symbolStart);
+    for (let i = this.symbols.length - 1; i >= dab.symbolStart; i--) {
+      const symbol = this.symbols[i];
+      const key = this.bucketKey(symbol);
+      const bucket = this.buckets.get(key)!;
+      bucket.splice(bucket.lastIndexOf(symbol), 1);
+      if (!bucket.length) this.buckets.delete(key);
+      this.count--;
+    }
+    this.symbols.length = dab.symbolStart;
+    this.dabs.length = ordinal;
+  }
+
+  private dab(point: Point): void {
     const settings = this.settings;
     const target = Math.ceil(
       (settings.density * Math.PI * settings.radius ** 2) / 4096,
@@ -134,8 +226,8 @@ export class SymbolScatterStroke {
       attempt < attempts && accepted < target && !this.atLimit;
       attempt++
     ) {
-      const radius = Math.sqrt(this.next()) * settings.radius;
-      const angle = this.next() * 2 * Math.PI;
+      const radius = Math.sqrt(this.random.next()) * settings.radius;
+      const angle = this.random.next() * 2 * Math.PI;
       const base: PlacedSymbol = {
         kind: settings.kind,
         ...(settings.asset ? { asset: settings.asset } : {}),
@@ -151,21 +243,25 @@ export class SymbolScatterStroke {
       )
         continue;
       const symbol = settings.randomise
-        ? randomisePlacedSymbol(base, settings.varyVariant, this.next)
+        ? randomisePlacedSymbol(base, settings.varyVariant, this.random.next)
         : base;
       if (this.crowded(symbol)) continue;
       this.index(symbol);
-      result.push(symbol);
+      this.symbols.push(symbol);
       accepted++;
       this.count++;
     }
   }
 
   private index(symbol: PlacedSymbol): void {
-    const key = `${Math.floor(symbol.x / BUCKET_SIZE)},${Math.floor(symbol.y / BUCKET_SIZE)}`;
+    const key = this.bucketKey(symbol);
     const bucket = this.buckets.get(key);
     if (bucket) bucket.push(symbol);
     else this.buckets.set(key, [symbol]);
+  }
+
+  private bucketKey(symbol: PlacedSymbol): string {
+    return `${Math.floor(symbol.x / BUCKET_SIZE)},${Math.floor(symbol.y / BUCKET_SIZE)}`;
   }
 
   private crowded(symbol: PlacedSymbol): boolean {

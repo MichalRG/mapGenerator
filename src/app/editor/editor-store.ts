@@ -4,8 +4,9 @@ import { copyBiomeLooks, isBiomeColor, isPaintableBiome, projectBiomeLook, setPr
 import { mapThemePalette } from '../map/themes';
 import { createPrng } from '../map/prng';
 import { randomisePlacedSymbol } from '../map/symbol-placement';
-import { SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
+import { ScatterRandomCursor, SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
 import { randomSeed } from './seed-source';
+import { defersStrokeCoastline } from './coastline-schedule';
 import type { DesktopDocumentState } from './desktop-bridge';
 import { isMapDimension, type MapSize } from '../map/map-size';
 import { Observable, Subject } from 'rxjs';
@@ -691,7 +692,7 @@ export class EditorStore
 {
   private readonly placementSeedValue = this.seedSource(SYMBOL_PLACEMENT_SEED_SOURCE)();
   private readonly placementPrng = createPrng(this.placementSeedValue);
-  private readonly scatterPrng = createPrng(this.placementSeedValue ^ 0x73636174);
+  private readonly scatterPrng = new ScatterRandomCursor(createPrng(this.placementSeedValue ^ 0x73636174).next);
 
   private seedSource(token: InjectionToken<() => number>): () => number {
     try {
@@ -1097,6 +1098,9 @@ export class EditorStore
   readonly strokeActive: Signal<boolean> = this.strokeActiveState.asReadonly();
   private readonly strokeEndedSubject = new Subject<void>();
   readonly strokeEnded: Observable<void> = this.strokeEndedSubject.asObservable();
+  private readonly strokeCellsSubject = new Subject<readonly number[]>();
+  /** Exact changed cells on deferred grids, emitted after their matching region update. */
+  readonly strokeCellsChanged: Observable<readonly number[]> = this.strokeCellsSubject.asObservable();
   // Captured at beginStroke so a tool or size change mid-stroke cannot switch brushes or widths.
   private strokeBrush: Brush | null = null;
   private strokeRadius = DEFAULT_BRUSH_RADIUS;
@@ -2180,7 +2184,7 @@ export class EditorStore
       onlyOnLand: this.scatterOnlyOnLand(),
     };
     this.scatterStroke = {
-      sampler: new SymbolScatterStroke(this.project, this.project.symbols, settings, this.scatterPrng.next),
+      sampler: new SymbolScatterStroke(this.project, this.project.symbols, settings, this.scatterPrng),
       index: this.project.symbols.length, symbols: [], radius: settings.radius, asset,
     };
     this.scatterStrokeActiveState.set(true);
@@ -2197,7 +2201,17 @@ export class EditorStore
       return;
     }
     const batch = stroke.sampler.sampleTo(point);
-    if (batch.length) {
+    const replaceFrom = stroke.sampler.replaceFrom;
+    const previous = stroke.symbols.slice(replaceFrom);
+    const changed = previous.length !== batch.length || previous.some((symbol, index) => {
+      const next = batch[index];
+      return symbol.x !== next.x || symbol.y !== next.y || symbol.kind !== next.kind ||
+        symbol.asset !== next.asset || symbol.scale !== next.scale ||
+        symbol.rotation !== next.rotation || symbol.mirror !== next.mirror;
+    });
+    if (changed) {
+      this.project.symbols.length = stroke.index + replaceFrom;
+      stroke.symbols.length = replaceFrom;
       for (const symbol of batch) {
         this.project.symbols.push(symbol);
         stroke.symbols.push(symbol);
@@ -2208,13 +2222,14 @@ export class EditorStore
     }
     if (stroke.sampler.atLimit) {
       this.reportCanvasProblem(`The per-map symbol limit is ${MAX_SYMBOLS.toLocaleString('en-US')}.`);
-      this.endScatterStroke();
+      if (stroke.sampler.committedLimit) this.endScatterStroke();
     }
   }
 
   endScatterStroke(): void {
     const stroke = this.scatterStroke;
     if (!stroke) return;
+    stroke.sampler.commit();
     this.scatterStroke = null;
     this.scatterStrokeActiveState.set(false);
     if (stroke.symbols.length) this.pushHistory({
@@ -2852,8 +2867,10 @@ export class EditorStore
     if (!this.recorder || !this.strokeBrush) return;
     const indices = rasterizeSegment(this.project, from, to, this.strokeRadius, this.strokeShape);
     const locks = terrainLocks(this.lockedLayersState());
+    const changed: number[] | undefined = defersStrokeCoastline(this.project.columns, this.project.rows) ? [] : undefined;
     if (!locks.land && !locks.water) {
-      this.emit(this.recorder.paint(this.strokeBrush, indices));
+      this.emit(this.recorder.paint(this.strokeBrush, indices, changed));
+      if (changed?.length) this.strokeCellsSubject.next(changed);
       return;
     }
     // L2: skip every cell whose current or resulting area is locked, so the patch records only real changes.
@@ -2863,7 +2880,8 @@ export class EditorStore
     for (const idx of indices) {
       if (idx >= 0 && idx < terrain.length && isCellPaintAllowed(brush, terrain[idx], biome[idx], locks)) allowed.push(idx);
     }
-    this.emit(this.recorder.paint(brush, allowed));
+    this.emit(this.recorder.paint(brush, allowed, changed));
+    if (changed?.length) this.strokeCellsSubject.next(changed);
   }
 
   private emit(rect: CellRect | null): void {
