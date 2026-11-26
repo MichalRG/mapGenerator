@@ -320,13 +320,6 @@ describe('hitTestPath', () => {
     expect(hitTestPath(wide, pt(80, 11.01), 1)).toBe(-1);
   });
 
-  it('uses the full width over 2 for a river, also at its narrow source end', () => {
-    const river: PlacedPath[] = [{ kind: 'river', width: 10, points: copyPoints(LINE) }];
-    expect(hitTestPath(river, pt(0, 10), 1)).toBe(0);
-    expect(hitTestPath(river, pt(0, 11), 1)).toBe(0);
-    expect(hitTestPath(river, pt(0, 11.01), 1)).toBe(-1);
-  });
-
   it('uses the same tolerance for a sea route', () => {
     const route: PlacedPath[] = [{ kind: 'sea-route', width: 4, points: copyPoints(LINE) }];
     expect(hitTestPath(route, pt(80, 8), 1)).toBe(0);

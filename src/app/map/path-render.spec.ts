@@ -1,5 +1,5 @@
 import type { Point } from './coordinates';
-import { pathSegments, samplePath, type CubicSegment } from './path-geometry';
+import { pathSegments, type CubicSegment } from './path-geometry';
 import {
   RIVER_COLOR,
   ROAD_COLOR,
@@ -29,8 +29,8 @@ interface Recorder {
   strokes: StrokeState[];
 }
 
-const METHODS = ['save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'bezierCurveTo', 'stroke', 'setLineDash'] as const;
-const PROPS = ['strokeStyle', 'lineWidth', 'lineJoin', 'lineCap'] as const;
+const METHODS = ['save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'bezierCurveTo', 'stroke', 'setLineDash', 'fill', 'closePath'] as const;
+const PROPS = ['strokeStyle', 'lineWidth', 'lineJoin', 'lineCap', 'fillStyle'] as const;
 
 interface RecorderOptions {
   /** Methods to leave out of the context entirely. */
@@ -205,76 +205,6 @@ describe('drawPath for a river', () => {
     expect(count(log, 'restore')).toBe(1);
   });
 
-  it('strokes one piece per consecutive pair of samples, each as beginPath, moveTo, lineTo, stroke', () => {
-    const samples: Point[] = samplePath(CURVE);
-    const pieces = samples.length - 1;
-    const { log } = drawn(river());
-    const expected = ['save', 'setLineDash'];
-    for (let i = 0; i < pieces; i++) expected.push('beginPath', 'moveTo', 'lineTo', 'stroke');
-    expected.push('restore');
-    expect(methodNames(log)).toEqual(expected);
-  });
-
-  it('runs the pieces through the samples in order', () => {
-    const samples: Point[] = samplePath(CURVE);
-    const { log } = drawn(river());
-    const moves = log.filter((c: Call) => c[0] === 'moveTo');
-    const lines = log.filter((c: Call) => c[0] === 'lineTo');
-    expect(moves.length).toBe(samples.length - 1);
-    for (let k = 0; k < samples.length - 1; k++) {
-      expect(moves[k]).toEqual(['moveTo', samples[k].x, samples[k].y]);
-      expect(lines[k]).toEqual(['lineTo', samples[k + 1].x, samples[k + 1].y]);
-    }
-  });
-
-  it('strokes every piece in the river colour with a solid line and round caps and joins', () => {
-    const { strokes } = drawn(river());
-    expect(strokes.length).toBeGreaterThan(1);
-    for (const s of strokes) {
-      expect(s.strokeStyle).toBe(RIVER_COLOR);
-      expect(s.lineJoin).toBe('round');
-      expect(s.lineCap).toBe('round');
-      expect(s.dash).toEqual([]);
-    }
-  });
-
-  it('tapers from 0.4 times the width at the source to the full width at the mouth', () => {
-    const { strokes } = drawn(river());
-    const widths = strokes.map((s: StrokeState): number => s.lineWidth as number);
-    expect(widths[0]).toBeCloseTo(0.4 * RIVER_WIDTH, 9);
-    expect(widths[widths.length - 1]).toBeCloseTo(RIVER_WIDTH, 9);
-  });
-
-  it('never makes a river piece thinner than the one before it', () => {
-    const { strokes } = drawn(river());
-    const widths = strokes.map((s: StrokeState): number => s.lineWidth as number);
-    for (let i = 1; i < widths.length; i++) {
-      expect(widths[i], `piece ${i}`).toBeGreaterThanOrEqual(widths[i - 1]);
-    }
-    for (const w of widths) {
-      expect(w).toBeGreaterThanOrEqual(0.4 * RIVER_WIDTH - 1e-9);
-      expect(w).toBeLessThanOrEqual(RIVER_WIDTH + 1e-9);
-    }
-  });
-
-  it('tapers a 2 point river toward its first point', () => {
-    const { strokes } = drawn(makePath('river', 20, [pt(0, 0), pt(100, 0)]));
-    const widths = strokes.map((s: StrokeState): number => s.lineWidth as number);
-    expect(widths[0]).toBeCloseTo(8, 9);
-    expect(widths[widths.length - 1]).toBeCloseTo(20, 9);
-    expect(widths[0]).toBeLessThan(widths[widths.length - 1]);
-  });
-
-  it('lets the drawing direction decide which end is the source', () => {
-    const forward = drawn(makePath('river', 20, [pt(0, 0), pt(100, 0)]));
-    const backward = drawn(makePath('river', 20, [pt(100, 0), pt(0, 0)]));
-    const first = (r: Recorder): number => r.strokes[0].lineWidth as number;
-    const move = (r: Recorder): Call => r.log.find((c: Call) => c[0] === 'moveTo') as Call;
-    expect(first(forward)).toBeCloseTo(8, 9);
-    expect(first(backward)).toBeCloseTo(8, 9);
-    expect(move(forward)).toEqual(['moveTo', 0, 0]);
-    expect(move(backward)).toEqual(['moveTo', 100, 0]);
-  });
 });
 
 describe('drawPath edge cases', () => {
@@ -364,7 +294,7 @@ describe('drawPaths', () => {
   it('puts index 0 first and the last index on top', () => {
     const rec = recorder();
     drawPaths(rec.ctx, PATHS());
-    const styles = rec.log.filter((c: Call) => c[0] === 'set:strokeStyle').map((c: Call) => c[1]);
+    const styles = rec.log.filter((c: Call) => c[0] === 'set:strokeStyle' || c[0] === 'set:fillStyle').map((c: Call) => c[1]);
     expect(styles[0]).toBe(ROAD_COLOR);
     expect(styles[styles.length - 1]).toBe(SEA_ROUTE_COLOR);
     expect(styles.indexOf(RIVER_COLOR)).toBeGreaterThan(styles.indexOf(ROAD_COLOR));

@@ -562,7 +562,7 @@ describe('SvgEncoder', () => {
       expect(paths.some((el: Element) => el.getAttribute('fill-rule') === 'evenodd')).toBe(true);
       expect(strokes(palette.ink).some((el: Element) => Math.abs(num(el, 'stroke-width') - 1.5) < 0.01)).toBe(true);
       // The three paths: a river, a road of width 3 and a dashed sea route.
-      expect(strokes(palette.river).length).toBeGreaterThan(0);
+      expect(paths.some((el: Element) => norm(el.getAttribute('fill')) === palette.river || norm(el.getAttribute('stroke')) === palette.river)).toBe(true);
       expect(strokes(palette.road).some((el: Element) => Math.abs(num(el, 'stroke-width') - 3) < 0.01)).toBe(true);
       const dashed = strokes(palette.seaRoute).filter(isDashed);
       expect(dashed.length).toBeGreaterThan(0);
@@ -1169,7 +1169,7 @@ describe('SvgEncoder', () => {
       const small = addItems(island('coloured'));
       expect(await failure(small)).toBe('');
 
-      // Rivers are stroked piece by piece, so many long rivers write far more than 16 MiB.
+      // Dense river geometry must still exercise the real 16 MiB document limit.
       const heavy = island('coloured');
       for (let r = 0; r < 300; r++) {
         const points: { x: number; y: number }[] = [];

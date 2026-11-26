@@ -1,5 +1,10 @@
 import { distanceToSegment, type Point } from './coordinates';
-import { PATH_HANDLE_RADIUS_PX, PATH_HIT_TOLERANCE_PX, type PlacedPath } from './paths';
+import {
+  PATH_HANDLE_RADIUS_PX,
+  PATH_HIT_TOLERANCE_PX,
+  RIVER_SOURCE_WIDTH_RATIO,
+  type PlacedPath,
+} from './paths';
 
 /**
  * Curve geometry for paths: uniform Catmull-Rom through the control points, as cubic Bezier
@@ -13,10 +18,83 @@ export interface CubicSegment {
   to: Point;
 }
 
+/** Same-winding polygon components, filled together with the nonzero rule. */
+export interface RiverBand {
+  readonly outer: readonly (readonly Point[])[];
+  readonly water: readonly (readonly Point[])[];
+}
+
+/** Builds the distance-tapered footprint without changing the saved centreline. */
+export function buildRiverBand(path: PlacedPath): RiverBand | null {
+  const controls = distinctPoints(path.points);
+  const samples = distinctPoints(
+    path.geometry === 'linear' ? controls : samplePath(controls),
+  );
+  if (samples.length < 2) return null;
+  const distances = [0];
+  for (let i = 1; i < samples.length; i++) {
+    distances.push(
+      distances[i - 1] +
+        Math.hypot(
+          samples[i].x - samples[i - 1].x,
+          samples[i].y - samples[i - 1].y,
+        ),
+    );
+  }
+  const total = distances[distances.length - 1];
+  const points = [samples[0]];
+  const along = [0];
+  let knot = 1;
+  for (let i = 1; i < samples.length; i++) {
+    while (knot < 16 && (total * knot) / 16 < distances[i]) {
+      const distance = (total * knot++) / 16;
+      if (distance <= distances[i - 1]) continue;
+      const t =
+        (distance - distances[i - 1]) / (distances[i] - distances[i - 1]);
+      const point = {
+        x: samples[i - 1].x + (samples[i].x - samples[i - 1].x) * t,
+        y: samples[i - 1].y + (samples[i].y - samples[i - 1].y) * t,
+      };
+      const previous = points[points.length - 1];
+      // Subdivision can round onto an endpoint on sub-pixel reaches.
+      if (
+        (point.x === previous.x && point.y === previous.y) ||
+        (point.x === samples[i].x && point.y === samples[i].y)
+      )
+        continue;
+      points.push(point);
+      along.push(distance);
+    }
+    points.push(samples[i]);
+    along.push(distances[i]);
+  }
+  const radii = along.map(
+    (distance) =>
+      (path.width *
+        (1 - (1 - RIVER_SOURCE_WIDTH_RATIO) * (1 - distance / total) ** 2)) /
+      2,
+  );
+  const normals = points.slice(1).map((b, i) => {
+    const a = points[i];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    return { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
+  });
+  return {
+    outer: riverFootprint(points, normals, radii),
+    water: riverFootprint(
+      points,
+      normals,
+      radii.map((r) => r - Math.min(1, r * 0.24)),
+    ),
+  };
+}
+
 export const PATH_SAMPLES_PER_SEGMENT = 16;
 
 export function samplePlacedPath(path: PlacedPath): Point[] {
-  return path.geometry === 'linear' ? path.points.map((p) => ({ ...p })) : samplePath(path.points);
+  return path.geometry === 'linear'
+    ? path.points.map((p) => ({ ...p }))
+    : samplePath(path.points);
 }
 
 /** One Bezier segment per pair of consecutive points; the end points are duplicated. */
@@ -43,7 +121,10 @@ export function pathSegments(points: readonly Point[]): CubicSegment[] {
  * Points along the curve: the first point, then samplesPerSegment points per segment, the last of
  * which is exactly the segment's end. Control point i is at index i * samplesPerSegment.
  */
-export function samplePath(points: readonly Point[], samplesPerSegment = PATH_SAMPLES_PER_SEGMENT): Point[] {
+export function samplePath(
+  points: readonly Point[],
+  samplesPerSegment = PATH_SAMPLES_PER_SEGMENT,
+): Point[] {
   if (points.length === 0) return [];
   const s = Number.isFinite(samplesPerSegment)
     ? Math.max(1, Math.floor(samplesPerSegment))
@@ -71,7 +152,8 @@ export function samplePath(points: readonly Point[], samplesPerSegment = PATH_SA
 export function distanceToPath(points: readonly Point[], p: Point): number {
   const samples = samplePath(points);
   if (samples.length === 0) return Infinity;
-  if (samples.length === 1) return Math.hypot(p.x - samples[0].x, p.y - samples[0].y);
+  if (samples.length === 1)
+    return Math.hypot(p.x - samples[0].x, p.y - samples[0].y);
   let best = Infinity;
   for (let k = 0; k < samples.length - 1; k++) {
     best = Math.min(best, distanceToSegment(p, samples[k], samples[k + 1]));
@@ -80,30 +162,64 @@ export function distanceToPath(points: readonly Point[], p: Point): number {
 }
 
 function validQuery(point: Point, viewScale: number): boolean {
-  return Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(viewScale) && viewScale > 0;
+  return (
+    Number.isFinite(point.x) &&
+    Number.isFinite(point.y) &&
+    Number.isFinite(viewScale) &&
+    viewScale > 0
+  );
 }
 
 /**
- * The topmost (highest-index) path within its full width / 2 plus PATH_HIT_TOLERANCE_PX screen
- * pixels of `point`, or -1.
+ * The topmost path within its visible footprint plus PATH_HIT_TOLERANCE_PX screen pixels, or -1.
  */
-export function hitTestPath(paths: readonly PlacedPath[], point: Point, viewScale: number): number {
+export function hitTestPath(
+  paths: readonly PlacedPath[],
+  point: Point,
+  viewScale: number,
+): number {
   if (!validQuery(point, viewScale)) return -1;
   const tolerance = PATH_HIT_TOLERANCE_PX / viewScale;
   for (let i = paths.length - 1; i >= 0; i--) {
     const path = paths[i];
+    if (path.kind === 'river') {
+      const band = buildRiverBand(path);
+      if (
+        band
+          ? band.outer.some((ring) => hitsRing(ring, point, tolerance))
+          : path.points.length > 0 &&
+            Math.hypot(
+              point.x - path.points[0].x,
+              point.y - path.points[0].y,
+            ) <= tolerance
+      )
+        return i;
+      continue;
+    }
     const samples = samplePlacedPath(path);
-    if (samples.length === 1 &&
-        Math.hypot(point.x - samples[0].x, point.y - samples[0].y) <= path.width / 2 + tolerance) return i;
+    if (
+      samples.length === 1 &&
+      Math.hypot(point.x - samples[0].x, point.y - samples[0].y) <=
+        path.width / 2 + tolerance
+    )
+      return i;
     for (let j = 1; j < samples.length; j++) {
-      if (distanceToSegment(point, samples[j - 1], samples[j]) <= path.width / 2 + tolerance) return i;
+      if (
+        distanceToSegment(point, samples[j - 1], samples[j]) <=
+        path.width / 2 + tolerance
+      )
+        return i;
     }
   }
   return -1;
 }
 
 /** The control point nearest to `point` within PATH_HANDLE_RADIUS_PX screen pixels, or -1; ties go to the later handle. */
-export function hitTestHandle(points: readonly Point[], point: Point, viewScale: number): number {
+export function hitTestHandle(
+  points: readonly Point[],
+  point: Point,
+  viewScale: number,
+): number {
   if (!validQuery(point, viewScale)) return -1;
   const radius = PATH_HANDLE_RADIUS_PX / viewScale;
   let best = -1;
@@ -116,4 +232,75 @@ export function hitTestHandle(points: readonly Point[], point: Point, viewScale:
     }
   }
   return best;
+}
+
+function distinctPoints(points: readonly Point[]): Point[] {
+  return points.filter(
+    (p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y,
+  );
+}
+
+function riverFootprint(
+  points: readonly Point[],
+  normals: readonly Point[],
+  radii: readonly number[],
+): Point[][] {
+  const rings: Point[][] = [];
+  const offset = (p: Point, n: Point, r: number): Point => ({
+    x: p.x + n.x * r,
+    y: p.y + n.y * r,
+  });
+  for (let i = 0; i < normals.length; i++) {
+    const n = normals[i],
+      a = points[i],
+      b = points[i + 1];
+    rings.push([
+      offset(a, n, radii[i]),
+      offset(a, n, -radii[i]),
+      offset(b, n, -radii[i + 1]),
+      offset(b, n, radii[i + 1]),
+    ]);
+    if (i === 0) continue;
+    const previous = normals[i - 1];
+    const turn = Math.atan2(
+      previous.x * n.y - previous.y * n.x,
+      previous.x * n.x + previous.y * n.y,
+    );
+    if (turn === 0) continue;
+    // Only the outside of a turn needs a sector; the inside quadrilaterals already overlap.
+    const side = turn > 0 ? -1 : 1;
+    const steps = Math.ceil(Math.abs(turn) / (Math.PI / 8));
+    const angle = Math.atan2(previous.y * side, previous.x * side);
+    const sector = [a, offset(a, previous, radii[i] * side)];
+    for (let k = 1; k < steps; k++) {
+      const theta = angle + (turn * k) / steps;
+      sector.push({
+        x: a.x + Math.cos(theta) * radii[i],
+        y: a.y + Math.sin(theta) * radii[i],
+      });
+    }
+    sector.push(offset(a, n, radii[i] * side));
+    if (turn < 0) sector.reverse();
+    rings.push(sector);
+  }
+  return rings;
+}
+
+function hitsRing(
+  ring: readonly Point[],
+  point: Point,
+  tolerance: number,
+): boolean {
+  let inside = false;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      b = ring[(i + 1) % ring.length];
+    if (distanceToSegment(point, a, b) <= tolerance) return true;
+    if (
+      a.y > point.y !== b.y > point.y &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x
+    )
+      inside = !inside;
+  }
+  return inside;
 }

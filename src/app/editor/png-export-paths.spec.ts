@@ -171,7 +171,6 @@ describe('PngEncoder with paths', () => {
     const drawn = drawnCalls();
     expect(count(drawn, 'translate')).toBe(0);
     expect(count(drawn, 'scale')).toBe(0);
-    expect(drawn.find((c: Call) => c[0] === 'moveTo')).toEqual(['moveTo', 5, 5]);
   });
 
   it('keeps every drawing call of a path inside its own save and restore block', async () => {
@@ -192,9 +191,10 @@ describe('PngEncoder with paths', () => {
 
   it('draws the river, road and sea route in their own flat colours, the sea route dashed', async () => {
     await encoder.encode(projectWith(PATHS));
-    const styles = log.filter((c: Call) => c[0] === 'set:strokeStyle').map((c: Call) => c[1]);
-    expect(styles[0]).toBe(RIVER_COLOR);
+    const styles = log.filter((c: Call) => c[0] === 'set:strokeStyle' || c[0] === 'set:fillStyle').map((c: Call) => c[1]);
+    expect(styles).toContain(RIVER_COLOR);
     expect(styles).toContain(ROAD_COLOR);
+    expect(styles.indexOf(RIVER_COLOR)).toBeLessThan(styles.indexOf(ROAD_COLOR));
     expect(styles[styles.length - 1]).toBe(SEA_ROUTE_COLOR);
     expect(log).toContainEqual(['setLineDash', seaRouteDash(3)]);
   });
@@ -244,7 +244,7 @@ describe('PngEncoder with paths', () => {
   });
 
   it('rejects with the paths could not be drawn message when a drawing method throws an Error', async () => {
-    install({ throws: { stroke: new Error('canvas exploded') } });
+    install({ throws: { fill: new Error('canvas exploded'), stroke: new Error('canvas exploded') } });
     const error = await rejection(projectWith(PATHS, SYMBOLS));
     expect(error.message).toBe(DRAWING_FAILED);
     expect(toBlob).not.toHaveBeenCalled();

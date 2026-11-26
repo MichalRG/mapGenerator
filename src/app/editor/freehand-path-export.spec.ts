@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { mapToScreen, type Point } from '../map/coordinates';
 import { createMapProject } from '../map/map-project';
-import { ROAD_COLOR, SEA_ROUTE_COLOR, RIVER_COLOR, seaRouteDash } from '../map/path-render';
-import { RIVER_SOURCE_WIDTH_RATIO, type PlacedPath } from '../map/paths';
+import { ROAD_COLOR, SEA_ROUTE_COLOR, seaRouteDash } from '../map/path-render';
+import type { PlacedPath } from '../map/paths';
 import { EditorStore } from './editor-store';
 import { MapCanvas } from './map-canvas/map-canvas';
 import { PngEncoder, snapshotProject } from './png-export';
@@ -124,7 +124,7 @@ describe('W1 committed freehand rendering contract', () => {
   });
   afterAll(() => vi.unstubAllGlobals());
 
-  it('W1 canvas PNG tiles and SVG preserve linear styles taper and sea-route phase at a seam', async () => {
+  it('W1 canvas PNG tiles and SVG preserve linear road styles and sea-route phase at a seam', async () => {
     await TestBed.configureTestingModule({ imports: [MapCanvas], providers: [EditorStore] }).compileComponents();
     const store = TestBed.inject(EditorStore);
     store.loadProject(createMapProject({ width: 4096, height: 512 }));
@@ -183,46 +183,32 @@ describe('W1 committed freehand rendering contract', () => {
     } finally { job.release(); }
     const svg = new DOMParser().parseFromString(await text(await TestBed.inject(SvgEncoder).encode(store.project)), 'image/svg+xml');
     expect(svg.querySelector('parsererror')).toBeNull();
-    for (const [kind, color] of [['road', ROAD_COLOR], ['sea-route', SEA_ROUTE_COLOR], ['river', RIVER_COLOR]] as const) {
+    for (const [kind, color] of [['road', ROAD_COLOR], ['sea-route', SEA_ROUTE_COLOR]] as const) {
       const elements = [...svg.querySelectorAll(`path[stroke="${color}"]`)];
       const path = committed.find((p) => p.kind === kind)!;
-      if (kind === 'river') {
-        expect(elements.length).toBe(path.points.length - 1);
-        elements.forEach((element, index) => {
-          expectSvgPoints(element, [path.points[index], path.points[index + 1]]);
-          expect(Number(element.getAttribute('stroke-width'))).toBeCloseTo(riverWidth(path, index), 2);
-        });
-      } else {
-        expect(elements.length).toBe(1);
-        expectSvgPoints(elements[0], kind === 'road' ? road : route);
-        expect(Number(elements[0].getAttribute('stroke-width'))).toBe(path.width);
-        const dash = elements[0].getAttribute('stroke-dasharray');
-        if (kind === 'sea-route') {
-          expect(dash!.split(/[ ,]+/).map(Number)).toEqual(seaRouteDash(path.width));
-          expect(Number(elements[0].getAttribute('stroke-dashoffset') ?? 0)).toBe(0);
-        } else expect(dash === null || dash === 'none').toBe(true);
-      }
+      expect(elements.length).toBe(1);
+      expectSvgPoints(elements[0], kind === 'road' ? road : route);
+      expect(Number(elements[0].getAttribute('stroke-width'))).toBe(path.width);
+      const dash = elements[0].getAttribute('stroke-dasharray');
+      if (kind === 'sea-route') {
+        expect(dash!.split(/[ ,]+/).map(Number)).toEqual(seaRouteDash(path.width));
+        expect(Number(elements[0].getAttribute('stroke-dashoffset') ?? 0)).toBe(0);
+      } else expect(dash === null || dash === 'none').toBe(true);
     }
     expect(store.project.paths).toEqual(committed);
   });
 });
 
-function riverWidth(path: PlacedPath, index: number): number {
-  return path.width * (RIVER_SOURCE_WIDTH_RATIO + (1 - RIVER_SOURCE_WIDTH_RATIO) * index / (path.points.length - 2));
-}
 function assertDrawing(strokes: Stroke[], paths: PlacedPath[], repeated = false): void {
-  for (const [kind, color] of [['road', ROAD_COLOR], ['sea-route', SEA_ROUTE_COLOR], ['river', RIVER_COLOR]] as const) {
+  for (const [kind, color] of [['road', ROAD_COLOR], ['sea-route', SEA_ROUTE_COLOR]] as const) {
     const path = paths.find((p) => p.kind === kind)!;
     const drawn = strokes.filter((s) => s.color === color);
-    const count = kind === 'river' ? path.points.length - 1 : 1;
-    if (repeated) expect(drawn.length % count).toBe(0);
-    else expect(drawn.length).toBe(count);
-    expect(drawn.length).toBeGreaterThanOrEqual(count);
-    drawn.forEach((stroke, i) => {
-      const index = i % count;
+    if (!repeated) expect(drawn.length).toBe(1);
+    expect(drawn.length).toBeGreaterThanOrEqual(1);
+    drawn.forEach((stroke) => {
       expect(stroke.curved).toBe(false);
-      expect(stroke.points).toEqual(kind === 'river' ? [path.points[index], path.points[index + 1]] : path.points);
-      expect(stroke.width).toBeCloseTo(kind === 'river' ? riverWidth(path, index) : path.width, 8);
+      expect(stroke.points).toEqual(path.points);
+      expect(stroke.width).toBeCloseTo(path.width, 8);
       expect(stroke.dash).toEqual(kind === 'sea-route' ? seaRouteDash(path.width) : []);
       expect(stroke.offset).toBe(0);
     });

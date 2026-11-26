@@ -33,8 +33,8 @@ import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } fr
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
 import type { CellRect, MapProject } from '../../map/map-project';
 import { isBundledLabelFont, labelFontMetrics, prepareLabelFonts } from '../label-fonts';
-import { samplePlacedPath } from '../../map/path-geometry';
-import { drawPaths } from '../../map/path-render';
+import { buildRiverBand, samplePlacedPath } from '../../map/path-geometry';
+import { drawPaths, traceRiverRings } from '../../map/path-render';
 import { buildRegionOutline, buildPlacedRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
 import { takeDetailRender, type DetailRenderData } from '../detail-render-data';
 import { drawRegion } from '../../map/region-render';
@@ -667,6 +667,22 @@ export class MapCanvas {
 
   /** The on-screen-only marks above everything: selection outlines, draft markers, path handles. */
   private drawOverlayLayer(ctx: CanvasRenderingContext2D): void {
+    const selected = this.store.project.paths[this.store.selectedPathIndex()];
+    const band = selected?.kind === 'river' ? buildRiverBand(selected) : null;
+    if (band) {
+      ctx.save();
+      ctx.strokeStyle = '#ffd34d';
+      ctx.lineWidth = 2 / (this.store.view().scale || 1);
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([]);
+      traceRiverRings(ctx, band.outer);
+      ctx.stroke();
+      // Mask shared component edges before drawing any other overlay marks.
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000000';
+      ctx.fill();
+      ctx.restore();
+    }
     this.drawSymbolOutline(ctx);
     this.drawPathMarks(ctx);
     this.drawLabelOutline(ctx);
@@ -927,10 +943,12 @@ export class MapCanvas {
     ctx.strokeStyle = '#ffd34d';
     ctx.lineWidth = 2 / s;
     ctx.setLineDash([]);
-    const line = samplePlacedPath(selected);
-    ctx.beginPath();
-    line.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
-    ctx.stroke();
+    if (selected.kind !== 'river') {
+      const line = samplePlacedPath(selected);
+      ctx.beginPath();
+      line.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+      ctx.stroke();
+    }
     ctx.fillStyle = '#ffffff';
     ctx.lineWidth = 1.5 / s;
     for (const q of selected.points) {

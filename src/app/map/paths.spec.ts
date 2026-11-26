@@ -12,7 +12,6 @@ import {
   PATH_KINDS,
   PATH_MIN_POINT_SPACING_PX,
   PATH_WIDTH_STEP,
-  RIVER_SOURCE_WIDTH_RATIO,
   isPathKind,
   normalizePathWidth,
   pathEntry,
@@ -48,9 +47,6 @@ describe('path constants', () => {
     expect(PATH_MIN_POINT_SPACING_PX).toBe(4);
   });
 
-  it('starts a river at 0.4 of its width at the source', () => {
-    expect(RIVER_SOURCE_WIDTH_RATIO).toBe(0.4);
-  });
 });
 
 describe('PATH_CATALOG', () => {

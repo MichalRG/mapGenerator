@@ -1,5 +1,6 @@
-import { pathSegments, samplePlacedPath } from './path-geometry';
-import { RIVER_SOURCE_WIDTH_RATIO, isPathKind, type PlacedPath } from './paths';
+import type { Point } from './coordinates';
+import { buildRiverBand, pathSegments } from './path-geometry';
+import { isPathKind, type PlacedPath } from './paths';
 import { mapThemePalette, type MapTheme } from './themes';
 
 /**
@@ -17,6 +18,9 @@ export type PathContext = Pick<
   | 'lineTo'
   | 'bezierCurveTo'
   | 'stroke'
+  | 'fill'
+  | 'fillStyle'
+  | 'closePath'
   | 'setLineDash'
   | 'strokeStyle'
   | 'lineWidth'
@@ -30,6 +34,20 @@ export { RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
 export function seaRouteDash(width: number): number[] {
   const w = Number.isFinite(width) ? Math.max(1, width) : 1;
   return [3 * w, 2 * w];
+}
+
+/** Traces a compound footprint for a nonzero fill or an editor outline. */
+export function traceRiverRings(
+  ctx: Pick<PathContext, 'beginPath' | 'moveTo' | 'lineTo' | 'closePath'>,
+  rings: readonly (readonly Point[])[],
+): void {
+  ctx.beginPath();
+  for (const ring of rings) {
+    if (ring.length === 0) continue;
+    ctx.moveTo(ring[0].x, ring[0].y);
+    for (let i = 1; i < ring.length; i++) ctx.lineTo(ring[i].x, ring[i].y);
+    ctx.closePath();
+  }
 }
 
 function drawCurve(ctx: PathContext, path: PlacedPath): void {
@@ -47,22 +65,12 @@ function drawCurve(ctx: PathContext, path: PlacedPath): void {
   ctx.stroke();
 }
 
-// A river is stroked piece by piece so it can widen from its source (first point) to its mouth.
-function drawRiver(ctx: PathContext, path: PlacedPath): void {
-  const samples = samplePlacedPath(path);
-  const pieces = samples.length - 1;
-  for (let k = 0; k < pieces; k++) {
-    const f = pieces === 1 ? 1 : k / (pieces - 1);
-    ctx.lineWidth = path.width * (RIVER_SOURCE_WIDTH_RATIO + (1 - RIVER_SOURCE_WIDTH_RATIO) * f);
-    ctx.beginPath();
-    ctx.moveTo(samples[k].x, samples[k].y);
-    ctx.lineTo(samples[k + 1].x, samples[k + 1].y);
-    ctx.stroke();
-  }
-}
-
 /** Draws one path in the theme colours (default Coloured: ROAD_COLOR, SEA_ROUTE_COLOR, RIVER_COLOR). */
-export function drawPath(ctx: PathContext, path: PlacedPath, theme?: MapTheme): void {
+export function drawPath(
+  ctx: PathContext,
+  path: PlacedPath,
+  theme?: MapTheme,
+): void {
   if (!isPathKind(path.kind)) throw new Error('unknown path kind');
   if (path.points.length < 2) return;
   // An omitted theme gives the Coloured palette, whose colours are the path-colors constants.
@@ -84,11 +92,17 @@ export function drawPath(ctx: PathContext, path: PlacedPath, theme?: MapTheme): 
         ctx.lineWidth = path.width;
         drawCurve(ctx, path);
         break;
-      case 'river':
-        ctx.setLineDash([]);
-        ctx.strokeStyle = palette.river;
-        drawRiver(ctx, path);
+      case 'river': {
+        const band = buildRiverBand(path);
+        if (!band) break;
+        ctx.fillStyle = palette.ink;
+        traceRiverRings(ctx, band.outer);
+        ctx.fill();
+        ctx.fillStyle = palette.river;
+        traceRiverRings(ctx, band.water);
+        ctx.fill();
         break;
+      }
     }
   } finally {
     ctx.restore();
@@ -96,6 +110,10 @@ export function drawPath(ctx: PathContext, path: PlacedPath, theme?: MapTheme): 
 }
 
 /** Draws in array order, so the last path ends up on top. */
-export function drawPaths(ctx: PathContext, paths: readonly PlacedPath[], theme?: MapTheme): void {
+export function drawPaths(
+  ctx: PathContext,
+  paths: readonly PlacedPath[],
+  theme?: MapTheme,
+): void {
   for (const path of paths) drawPath(ctx, path, theme);
 }

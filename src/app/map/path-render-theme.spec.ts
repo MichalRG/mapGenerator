@@ -6,7 +6,7 @@ import { MAP_THEMES, themeSymbolColor, type MapTheme } from './themes';
 /**
  * Path colours per theme (owner Q1): Parchment road in the Parchment ink, river and sea route in
  * distinct muted blue-grey tones; Monochrome greys with luminance road < sea route < river. Dash,
- * widths and the river taper do not change. The theme argument goes through a local cast.
+ * widths and river geometry are consistent across themes. The theme argument goes through a local cast.
  */
 
 const drawPathsT = drawPaths as unknown as (ctx: PathContext, paths: readonly PlacedPath[], theme?: MapTheme) => void;
@@ -39,11 +39,12 @@ function logOf(path: PlacedPath, theme?: MapTheme): Call[] {
   return rec.log;
 }
 
-/** The distinct stroke colours written while drawing one path (lower case). */
+/** The water colour for rivers, or distinct stroke colours for the other paths. */
 function strokeColors(path: PlacedPath, theme?: MapTheme): string[] {
   const values = logOf(path, theme)
-    .filter((c: Call) => c[0] === 'set:strokeStyle')
+    .filter((c: Call) => c[0] === 'set:strokeStyle' || (path.kind === 'river' && c[0] === 'set:fillStyle'))
     .map((c: Call) => String(c[1]).toLowerCase());
+  if (path.kind === 'river') return values.slice(-1);
   return Array.from(new Set(values));
 }
 
@@ -106,7 +107,7 @@ describe('path colours per theme', () => {
   });
 
   it('keeps the dash, widths, curve calls and order unchanged in every theme', () => {
-    const colourWrites = (c: Call): boolean => c[0] !== 'set:strokeStyle';
+    const colourWrites = (c: Call): boolean => c[0] !== 'set:strokeStyle' && c[0] !== 'set:fillStyle';
     for (const path of [ROAD, RIVER, SEA_ROUTE]) {
       const base = logOf(path, 'coloured').filter(colourWrites);
       for (const theme of MAP_THEMES) {
@@ -119,7 +120,7 @@ describe('path colours per theme', () => {
     }
   });
 
-  it('dashes the sea route as before in every theme and leaves roads and rivers solid', () => {
+  it('dashes the sea route as before in every theme and leaves roads solid', () => {
     for (const theme of MAP_THEMES) {
       const dash = (path: PlacedPath): unknown[][] =>
         logOf(path, theme)
@@ -127,7 +128,6 @@ describe('path colours per theme', () => {
           .map((c: Call) => c.slice(1) as unknown[]);
       expect(dash(SEA_ROUTE), theme).toEqual([[seaRouteDash(SEA_ROUTE.width)]]);
       expect(dash(ROAD), theme).toEqual([[[]]]);
-      expect(dash(RIVER), theme).toEqual([[[]]]);
     }
   });
 

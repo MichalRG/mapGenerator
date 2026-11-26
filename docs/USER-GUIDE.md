@@ -174,8 +174,16 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ### Rivers, roads and sea routes
 
 - **Draw path**: choose River, Road or Sea route and a width (1–32), click points, then finish with a
-  double-click or Enter (Escape cancels). Rivers taper towards their source; sea routes are dashed.
-- **Select path**: drag control points to reshape a path; **Erase path** removes one.
+  double-click or Enter (Escape cancels). Sea routes are dashed.
+- Draw rivers **from source to mouth**: the first point starts at 12.5% of Path width and the last
+  reaches the full width, including the thin theme-ink banks. Widening follows travelled distance,
+  not point spacing, with eased growth concentrated in the upper course. The continuous interior
+  uses the theme's water-blue colour (grey in Monochrome). The mouth is flat, perpendicular to the
+  final direction, with no ink crossbar or round end cap, even when it ends on land.
+- **Select path**: drag control points to reshape a path; **Erase path** removes one. Both hit the
+  river's visible band plus 6 screen pixels at any zoom, rather than its nominal mouth width.
+  A selected river's highlight follows its outer perimeter; handles remain at the saved points.
+  Roads and sea routes keep their existing hit areas and centreline highlights.
 - **Drawing** in Draw path Properties defaults to **Click points**. Choose **Freehand** to press and
   drag a River, Road or Sea route, then release to add one editable path and one Undo step.
   The stroke captures the kind and width at press. Move more than 4 screen pixels; smaller gestures
@@ -189,7 +197,12 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Drawing mode, opening a dialog, locking Paths, Undo/Redo or replacing the map cancels it.
   Enter and double-click finish only click drafts. Hidden Paths can still be drawn; locked Paths cannot.
 - Committed freehand paths use the usual selection handles, eraser, Undo/Redo and shared canvas,
-  PNG, tile and SVG rendering. Existing files need no migration. Ordinary maps containing linear
+  PNG, tile and SVG rendering. Click drafts, freehand previews and committed rivers share the same
+  band treatment; exports omit previews, highlights and handles. Tiled exports do not restart the
+  taper at tile boundaries. Independently saved detail-map fragments taper over their own
+  first-to-last length. Existing smooth and linear river files reopen with the new look without
+  migration: saved points, order, width and drawing mode stay unchanged, with no new file fields.
+  Ordinary maps containing linear
   freehand paths save as version 4 and require a W1-capable reader; maps without linear paths retain
   their existing save format.
 

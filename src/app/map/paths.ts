@@ -35,14 +35,14 @@ export const MIN_PATH_POINTS = 2;
 export const MAX_PATH_POINTS = 500;
 /** Most paths one project may hold. */
 export const MAX_PATHS = 2000;
-/** Screen pixels beyond a path's half-width that still hit it. */
+/** Screen pixels beyond a path's visible boundary that still hit it. */
 export const PATH_HIT_TOLERANCE_PX = 6;
 /** Screen-pixel radius of a control-point handle. */
 export const PATH_HANDLE_RADIUS_PX = 8;
 /** A draft press closer than this many screen pixels to the previous point adds no point. */
 export const PATH_MIN_POINT_SPACING_PX = 4;
 /** A river is this fraction of its width at its first point (the source). */
-export const RIVER_SOURCE_WIDTH_RATIO = 0.4;
+export const RIVER_SOURCE_WIDTH_RATIO = 0.125;
 
 export interface PathCatalogEntry {
   readonly kind: PathKind;
