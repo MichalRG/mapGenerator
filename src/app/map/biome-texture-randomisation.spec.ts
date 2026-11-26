@@ -10,11 +10,7 @@ import {
 import { BiomeCode } from './catalog';
 import { MAX_TEXTURE_DIMENSION } from './textures';
 
-type RandomisedTile = BiomeTextureTile & {
-  readonly repeatWidth: number;
-  readonly repeatHeight: number;
-};
-type Randomise = (source: BiomeTextureTile, seed: number) => RandomisedTile;
+type Randomise = (source: BiomeTextureTile, seed: number) => BiomeTextureTile;
 
 function randomiser(): Randomise {
   const entry = resolve('src/app/map/biome-texture-randomisation.ts');
@@ -75,26 +71,26 @@ describe('T3 pure deterministic randomisation', () => {
       const original = source.data.slice();
       const tile = randomise(source, 1729);
       const again = randomise(source, 1729);
-      expect(tile.data).toEqual(again.data);
-      expect(source.data).toEqual(original);
+      expect(tile.data.length).toBe(again.data.length);
+      expect(
+        tile.data.every((byte, index) => byte === again.data[index]),
+        'repeated preparation produces identical bytes',
+      ).toBe(true);
+      expect(source.data.length).toBe(original.length);
+      expect(
+        source.data.every((byte, index) => byte === original[index]),
+        'preparation leaves every source byte unchanged',
+      ).toBe(true);
       expect(tile.width).toBeGreaterThan(0);
       expect(tile.height).toBeGreaterThan(0);
-      expect(tile.width).toBeLessThanOrEqual(512);
-      expect(tile.height).toBeLessThanOrEqual(512);
+      expect(tile.width).toBeLessThanOrEqual(source.width * 2);
+      expect(tile.height).toBeLessThanOrEqual(source.height * 2);
       expect(tile.data.length).toBe(tile.width * tile.height * 4);
-      expect(tile.repeatWidth).toBeGreaterThan(source.width);
-      expect(tile.repeatHeight).toBeGreaterThan(source.height);
+      expect(tile.width).toBeGreaterThan(source.width);
+      expect(tile.height).toBeGreaterThan(source.height);
       const sample = (x: number, y: number) => {
-        const col = Math.floor(
-          ((((x % tile.repeatWidth) + tile.repeatWidth) % tile.repeatWidth) *
-            tile.width) /
-            tile.repeatWidth,
-        );
-        const row = Math.floor(
-          ((((y % tile.repeatHeight) + tile.repeatHeight) % tile.repeatHeight) *
-            tile.height) /
-            tile.repeatHeight,
-        );
+        const col = Math.floor(((x % tile.width) + tile.width) % tile.width);
+        const row = Math.floor(((y % tile.height) + tile.height) % tile.height);
         return tile.data
           .slice((row * tile.width + col) * 4, (row * tile.width + col) * 4 + 4)
           .join(',');
@@ -102,13 +98,13 @@ describe('T3 pure deterministic randomisation', () => {
       let varies = false;
       for (
         let y = 0;
-        y < tile.repeatHeight - source.height;
-        y += tile.repeatHeight / 13
+        y < tile.height - source.height;
+        y += tile.height / 13
       )
         for (
           let x = 0;
-          x < tile.repeatWidth - source.width;
-          x += tile.repeatWidth / 17
+          x < tile.width - source.width;
+          x += tile.width / 17
         )
           varies ||=
             sample(x, y) !== sample(x + source.width, y + source.height);

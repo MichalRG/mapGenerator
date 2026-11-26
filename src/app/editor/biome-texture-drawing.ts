@@ -1,7 +1,4 @@
-import {
-  BiomeTextureCoverage,
-  biomeTextureRepeatSizes,
-} from '../map/biome-texture-render';
+import { BiomeTextureCoverage } from '../map/biome-texture-render';
 import { loadBiomeTextureTiles } from './biome-texture-tiles';
 import { hasLandArea } from '../map/land-area-path';
 import { projectBiomeTextures, type MapProject } from '../map/map-project';
@@ -97,13 +94,11 @@ export async function loadBiomeLooks(
       const target = canvas.getContext('2d');
       if (!target)
         throw new Error('the randomised biome texture could not be prepared');
-      const pixels = target.createImageData(tile.width, tile.height);
-      pixels.data.set(tile.data);
-      target.putImageData(pixels, 0, 0);
-      biomeTextureRepeatSizes.set(canvas, {
-        width: tile.repeatWidth,
-        height: tile.repeatHeight,
-      });
+      target.putImageData(
+        new ImageData(tile.data, tile.width, tile.height),
+        0,
+        0,
+      );
     }
     tiles.set(biome, canvas);
     if (choice.mode === 'png') explicit.set(biome, canvas);

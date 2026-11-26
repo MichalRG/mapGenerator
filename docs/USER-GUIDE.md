@@ -325,8 +325,9 @@ Tab to a swatch and use arrow keys to change the selection; the check marks the 
 
 Enable **Randomise texture** to reduce visible short repeats in a built-in texture or imported PNG.
 It is off by default and unavailable for Manual colour. The variation stays anchored to map
-coordinates across pan, zoom, Save/Open and exports, and PNG transparency is retained. The source
-still repeats over a longer distance; very fine imported details can soften in the bounded preview.
+coordinates across pan, zoom, Save/Open and exports, and PNG transparency is retained. Whole copies
+keep their original orientation and native pixel spacing, with blending only at narrow joins:
+details are not stretched or downsampled. The result still repeats over a longer distance.
 Each biome remembers its built-in variant and checkbox through mode switches, PNG replacement or
 removal, and the map-wide toggle. You can set these preferences with Biome textures off; turn it on
 to see them. Each effective variant or checkbox edit is one Undo step.

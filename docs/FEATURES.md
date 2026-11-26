@@ -148,9 +148,11 @@ tools have no look picker. Built-in 1 is the unchanged T1 texture and the defaul
 The other two choices use distinct procedural motifs for all eight land classes, without image assets.
 
 **Randomise texture**, off by default, reduces short repeating patterns for built-in and imported PNG
-looks using deterministic, smoothly varied map-space phase. It is unavailable for Manual colour.
-The bounded prepared source preserves PNG alpha and theme conversion and is shared by canvas, PNG,
-joined tiles and SVG. Texture generators remain lazy. Variant and randomisation can be set with
+looks using deterministic, map-anchored, staggered copies at native pixel spacing. Copies keep their
+orientation and blend only in narrow joins, without stretching, shearing or downsampling their detail.
+The result still repeats, preserves PNG transparency and theme conversion, and is shared by canvas,
+PNG, joined tiles and SVG. It is unavailable for Manual colour. Texture generators remain lazy.
+Variant and randomisation can be set with
 Biome textures off; switching modes, replacing or removing PNGs, and toggling textures retain both.
 
 One PNG is retained per biome when switching away; importing replaces it, and Remove deletes it.
