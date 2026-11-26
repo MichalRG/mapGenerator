@@ -162,8 +162,8 @@ describe('save then open round trips', () => {
   it('round trips every shipped kind in order', () => {
     const all: PlacedSymbol[] = SYMBOL_CATALOG.map((entry, i) => ({
       kind: entry.kind,
-      x: 10 + i * 37.25,
-      y: 500 - i * 11.5,
+      x: (10 + i * 37.25) % WIDTH,
+      y: ((500 - i * 11.5) % HEIGHT + HEIGHT) % HEIGHT,
       scale: MIN_SYMBOL_SCALE + (i % (MAX_SYMBOL_SCALE / MIN_SYMBOL_SCALE)) * MIN_SYMBOL_SCALE,
     }));
     expect(all.length).toBeGreaterThanOrEqual(16);

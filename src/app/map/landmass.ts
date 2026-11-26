@@ -1,6 +1,6 @@
 import { BiomeCode, TerrainCode } from './catalog';
 import { validateGenerationOptions, type GenerationOptions, type LandmassStyle } from './generation-options';
-import { hasOpenSeaClearance, selectLandDecorationKind } from './landmass-decoration-policy';
+import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from './landmass-decoration-policy';
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
 import { createPrng, hash2, type Prng } from './prng';
@@ -529,6 +529,8 @@ function placeDecorations(
   // Bucket side equals the spacing, so any too-close pair lies in the 3 x 3 neighbourhood.
   const buckets = new Map<number, number[]>();
   const symbols: PlacedSymbol[] = [];
+  const sand: { x: number; y: number; scale: number; bush: boolean; oasis: boolean }[] = [];
+  const grid = { width, height, columns, rows, terrain, biome };
   const minSquared = DECORATION_MIN_SPACING * DECORATION_MIN_SPACING;
 
   const isCrowded = (x: number, y: number): boolean => {
@@ -565,7 +567,15 @@ function placeDecorations(
       let symbol: PlacedSymbol;
       const x = (col + 0.5) * CELL_SIZE;
       const y = (row + 0.5) * CELL_SIZE;
-      if (!isInsideMap(map, { x, y }) || isCrowded(x, y)) continue;
+      if (!isInsideMap(map, { x, y })) continue;
+      // Sand is accepted after the legacy scan, so it cannot displace existing decorations.
+      if (terrain[i] === TerrainCode.Land && b === BiomeCode.Sand) {
+        const bush = selectLandDecorationKind(b, chance, variant) !== null;
+        const oasis = qualifiesForOasis(grid, col, row, variant, squaresX * squaresY);
+        if (bush || oasis) sand.push({ x, y, scale: stepScale(14 + Math.floor(variant * 3)), bush, oasis });
+        continue;
+      }
+      if (isCrowded(x, y)) continue;
       const sea = terrain[i] === TerrainCode.Sea;
       if (sea) {
         if (seaCount >= MAX_SEA_DECORATIONS || chance >= seaChance) continue;
@@ -589,6 +599,20 @@ function placeDecorations(
       symbols.push(symbol);
       if (sea) seaCount++;
     }
+  }
+  let oases = 0;
+  for (const candidate of sand) {
+    if (symbols.length >= MAX_DECORATIONS) break;
+    const { x, y, scale } = candidate;
+    if (isCrowded(x, y)) continue;
+    const oasis = candidate.oasis && oases < 2;
+    if (!oasis && !candidate.bush) continue;
+    const key = Math.floor(y / DECORATION_MIN_SPACING) * (squaresX + 2) + Math.floor(x / DECORATION_MIN_SPACING);
+    const list = buckets.get(key);
+    if (list) list.push(symbols.length);
+    else buckets.set(key, [symbols.length]);
+    symbols.push({ kind: oasis ? 'oasis' : 'desert-bush', x, y, scale });
+    if (oasis) oases++;
   }
   return symbols;
 }

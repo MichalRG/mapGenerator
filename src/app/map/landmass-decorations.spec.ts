@@ -27,6 +27,7 @@ const LAND_KINDS: Readonly<Record<number, readonly string[]>> = {
   [BiomeCode.Hills]: ['hill', 'mountain'],
   [BiomeCode.Forest]: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'],
   [BiomeCode.Swamp]: ['dead-tree'],
+  [BiomeCode.Sand]: ['desert-bush', 'oasis'],
 };
 
 const cache = new Map<string, GeneratedLandmass>();

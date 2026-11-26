@@ -59,11 +59,12 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
   const categories = [
     { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'] },
-    { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'] },
+    { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush'] },
     { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town'] },
     { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower'] },
-    { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge'] },
+    { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'] },
     { label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
+    { label: 'Weather', kinds: ['fog', 'cloud'] },
   ];
   async function openCategory(label: string): Promise<void> {
     const group = palette();

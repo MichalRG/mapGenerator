@@ -25,12 +25,23 @@ interface Recording {
 /** A fake 2D context that records every method call and every property write as 'set:<name>'. */
 function recording(): Recording {
   const log: CallRecord[] = [];
-  const ctx = new Proxy({} as Record<PropertyKey, unknown>, {
-    get: (_target, key) => (...args: unknown[]) => {
-      log.push([String(key), ...args]);
+  const state: Record<PropertyKey, unknown> = { globalAlpha: 1 };
+  const stack: number[] = [];
+  const ctx = new Proxy(state, {
+    get: (target, key) => {
+      if (key in target) return target[key];
+      return (...args: unknown[]) => {
+        log.push([String(key), ...args]);
+        if (key === 'save') stack.push(Number(target['globalAlpha']));
+        if (key === 'restore') {
+          if (!stack.length) throw new Error('Unbalanced restore');
+          target['globalAlpha'] = stack.pop()!;
+        }
+      };
     },
-    set: (_target, key, value) => {
+    set: (target, key, value) => {
       log.push([`set:${String(key)}`, value]);
+      target[key] = value;
       return true;
     },
   });

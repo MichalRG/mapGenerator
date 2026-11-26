@@ -29,6 +29,7 @@ export type SymbolContext = Pick<
   | 'lineJoin'
   | 'lineCap'
   | 'drawImage'
+  | 'globalAlpha'
 >;
 
 /**
@@ -150,7 +151,9 @@ export function drawSymbol(
       ctx.translate(symbol.x - half, symbol.y - half);
       ctx.scale(symbol.scale, symbol.scale);
     }
+    const alpha = ctx.globalAlpha;
     for (const shape of entry.art) {
+      if (shape.opacity !== undefined) ctx.globalAlpha = alpha * shape.opacity;
       ctx.beginPath();
       for (const command of shape.path) replay(ctx, command);
       if (shape.fill !== null) {
@@ -164,6 +167,7 @@ export function drawSymbol(
         ctx.lineCap = 'round';
         ctx.stroke();
       }
+      if (shape.opacity !== undefined) ctx.globalAlpha = alpha;
     }
   } finally {
     ctx.restore();
@@ -188,6 +192,7 @@ export interface SymbolThumbnailPath {
   fill: string;
   stroke: string;
   width: number;
+  opacity?: number;
 }
 
 function formatNumber(n: number): string {
@@ -206,5 +211,6 @@ export function symbolThumbnail(entry: SymbolCatalogEntry): SymbolThumbnailPath[
     fill: shape.fill ?? 'none',
     stroke: shape.stroke ?? 'none',
     width: shape.width ?? DEFAULT_STROKE_WIDTH,
+    ...(shape.opacity === undefined ? {} : { opacity: shape.opacity }),
   }));
 }

@@ -343,7 +343,7 @@ describe('R2 editor placement acceptance', () => {
         options: all,
         single: [
           {
-            kind: 'dead-tree',
+            kind: 'desert-bush',
             x: 64,
             y: 64,
             scale: 1.519178889244795,
@@ -351,14 +351,14 @@ describe('R2 editor placement acceptance', () => {
             mirror: true,
           },
           {
-            kind: 'dead-tree',
+            kind: 'bush',
             x: 80,
             y: 64,
             scale: 1.1821640516642946,
             rotation: -2.9960480630397797,
           },
           {
-            kind: 'conifer-group',
+            kind: 'jungle-tree',
             x: 96,
             y: 64,
             scale: 1.1897355219873136,
@@ -367,7 +367,7 @@ describe('R2 editor placement acceptance', () => {
         ],
         scatter: [
           {
-            kind: 'deciduous-group',
+            kind: 'palm-tree',
             x: 126.41407510589262,
             y: 130.38813363727905,
             scale: 1.365061650822172,
@@ -375,7 +375,7 @@ describe('R2 editor placement acceptance', () => {
             mirror: true,
           },
           {
-            kind: 'conifer',
+            kind: 'deciduous',
             x: 386.3703504582375,
             y: 385.3259039563951,
             scale: 1.354338340794202,

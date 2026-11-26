@@ -89,6 +89,7 @@ describe('S2 expanded symbol palette public behavior', () => {
     expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual([
       ...category.legacy,
       ...category.variants.map(([, label]) => label),
+      ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush'] : []),
     ]);
     for (const [id, label] of category.variants) {
       const radio = button(label);
@@ -138,15 +139,16 @@ describe('S2 expanded symbol palette public behavior', () => {
     const expected = [
       ...categories[1].legacy,
       ...categories[1].variants.map(([, label]) => label),
+      'Jungle tree', 'Palm tree', 'Bush', 'Desert bush',
     ];
     expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual(
       expected,
     );
     radios()[0].focus();
     for (const [key, label] of [
-      ['ArrowLeft', 'Dead tree'],
+      ['ArrowLeft', 'Desert bush'],
       ['ArrowRight', 'Conifer tree'],
-      ['ArrowUp', 'Dead tree'],
+      ['ArrowUp', 'Desert bush'],
       ['ArrowDown', 'Conifer tree'],
     ]) {
       document.activeElement!.dispatchEvent(

@@ -169,7 +169,7 @@ import {
 import type { GenerationClient } from './generation-client';
 import { labelFontMetrics } from './label-fonts';
 import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './place-navigation';
-import { checkGenerationResult, type CheckedGenerationResult } from './generation-result';
+import { checkGenerationResult, selectGenerationSymbols, type CheckedGenerationResult } from './generation-result';
 import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
 import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, toolLockLayers, type ToolDef, type ToolId } from './tools';
@@ -2745,9 +2745,10 @@ export class EditorStore
     }
     target.terrain = checked.terrain.slice();
     target.biome = checked.biome.slice();
-    target.symbols = checked.symbols.slice(0, MAX_SYMBOLS);
+    const { accepted, clipped } = selectGenerationSymbols(checked.symbols, MAX_SYMBOLS, []);
+    target.symbols = accepted;
     this.replaceProject(target, true);
-    this.generationMessageState.set(checked.symbols.length > MAX_SYMBOLS ? GENERATION_LIMIT_MESSAGE : '');
+    this.generationMessageState.set(clipped ? GENERATION_LIMIT_MESSAGE : '');
     this.dialogGenerationAppliedState.set(true);
     return 'applied';
   }
@@ -2818,8 +2819,8 @@ export class EditorStore
     this.prepareHistoryStep();
     const removing = clearItems && hasPlacedItems(project);
     const room = Math.max(0, MAX_SYMBOLS - (removing ? 0 : project.symbols.length));
-    const accepted: PlacedSymbol[] = checked.symbols.slice(0, room);
-    const message = checked.symbols.length > room ? GENERATION_LIMIT_MESSAGE : '';
+    const { accepted, clipped } = selectGenerationSymbols(checked.symbols, room, removing ? [] : project.symbols);
+    const message = clipped ? GENERATION_LIMIT_MESSAGE : '';
     const before = packCells(project.terrain, project.biome);
     const after = packCells(checked.terrain, checked.biome);
     const biomeLooks = copyBiomeLooks(project.settings.biomeLooks);

@@ -35,8 +35,12 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   map's exact dimensions every time.
 - Snow gets mostly Snowy peak and some Mountain; Hills mostly Hill and some Mountain. Rocks mixes
   Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group,
-  Deciduous group and occasional Dead tree; Swamp gets occasional Dead tree. Other Land biomes receive
-  no decorations. Open Sea may get up to five Ship, Sailing ship, Big fish or Whirlpool symbols,
+  Deciduous group and occasional Dead tree; Swamp gets occasional Dead tree. Sand/Desert gets sparse
+  Desert bush (5% of candidates) and rare Oasis, only within a complete 17 x 17-cell Land/Sand square.
+  Generate adds at most two oases; with Keep existing on, every retained oasis counts toward that
+  limit, and none is removed if you already have more than two. Manual placement has no oasis limit.
+  Other Land biomes receive no decorations. Existing generated artwork takes priority over these
+  Sand additions for spacing and capacity. Open Sea may get up to five Ship, Sailing ship, Big fish or Whirlpool symbols,
   at least 48 map units from Land cell centres, never on inland Water lakes. All generated centres
   stay at least 24 units apart. Generate adds at most **3000 decorations** per run, distinct from the
   **10000 symbols per project** limit; with Keep existing on, only the remaining capacity is available.
@@ -92,10 +96,16 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
-  Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree),
+  Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree,
+  Jungle tree, Palm tree, Bush, Desert bush),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town), **Fortifications** (castle, bastion, tower),
-  **Landmarks** (ruins, temple, cave, bridge), **Sea** (Ship, Sailing ship, Big fish, Whirlpool).
+  **Landmarks** (Ancient ruins, Temple, Cave entrance, Bridge, Oasis),
+  **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud).
   **Symbol scale** goes from 0.25 to 4.
+- The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
+  palm, a low round shrub, spiky desert scrub and a pool ringed by palms. Weather offers drifting
+  translucent Fog wisps and an opaque puffy Cloud. Fog alone uses partial transparency, including
+  its thumbnail; all artwork follows the theme colours and the same centre-based symbol depth.
 - **Random size**, **Random rotation**, **Random mirror** and **Random variant** are independent
   checkboxes, all unchecked by default, for both Single and Scatter.
   Random size varies **Symbol scale** by up to 15% (limited to 0.25–4, without rounding to the control step).
@@ -117,7 +127,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   adjust as you extend it, while release and Redo keep its exact records.
   Size-aware minimum spacing applies against all symbols, while allowing dense artwork overlap.
   **Only on land** is checked by default: it skips Sea and Water regardless of biome or visibility.
-  Uncheck **Only on land** to scatter Sea symbols over Sea or Water; selecting Sea artwork does not
+  Uncheck **Only on land** to scatter Sea or Weather symbols over Sea or Water; selecting that artwork does not
   change this checkbox. On a blank Sea map, paint land first or uncheck it. Symbol anchors stay
   inside the map, but artwork may cross its edges. The four randomisation checkboxes apply
   independently using the rules above.
@@ -151,6 +161,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
   is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
   Files without S2 kinds acquire no new fields and have no new compatibility restriction.
+- **S4 file compatibility**: this editor opens valid older v1-v4 files without migration. A file
+  containing Jungle tree, Palm tree, Bush, Desert bush, Oasis, Fog or Cloud needs an S4-capable reader:
+  older readers reject those unknown symbol kinds. No new symbol fields are saved. Ordinary Save
+  remains v3; detail provenance or any linear path selects v4.
 - **S3 file compatibility**: pre-S3 editors reject files containing Sailing ship, Big fish or Whirlpool
   as unknown symbol kinds. These are ordinary built-ins with the same theme colours, automatic depth,
   randomisation and canvas/PNG/tile/SVG rendering as Ship. S3 adds no fields or file version and

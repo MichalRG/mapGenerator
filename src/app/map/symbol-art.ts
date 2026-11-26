@@ -22,6 +22,8 @@ export interface SymbolShape {
   readonly stroke: string | null;
   /** Stroke width in design units; 2 when absent. */
   readonly width?: number;
+  /** Multiplier for each fill and stroke; only fog uses translucent paint. */
+  readonly opacity?: number;
 }
 
 export type SymbolArt = readonly SymbolShape[];
@@ -346,6 +348,47 @@ const whirlpool: SymbolArt = [
   shape([M(3, 19), Q(9, 15, 15, 17), M(48, 56), Q(56, 55, 61, 49), M(6, 54), Q(10, 58, 17, 58)], null, WATER, 1.5),
 ];
 
+const jungleTree: SymbolArt = [
+  shape([M(25, 58), Q(31, 43, 28, 27), L(36, 27), Q(33, 45, 42, 58), L(33, 55), L(29, 59), Z], TRUNK, INK, 1.5),
+  shape([M(5, 28), Q(3, 14, 19, 16), Q(24, 2, 36, 12), Q(53, 6, 59, 24), Q(47, 19, 42, 29), Q(35, 18, 30, 30), Q(18, 20, 5, 28), Z], FOLIAGE, INK, 1.8),
+  shape([M(8, 24), Q(17, 24, 13, 43), Q(25, 35, 25, 23), M(35, 22), Q(34, 41, 43, 44), Q(38, 29, 47, 24)], CONIFER, INK, 1.3),
+  shape([M(30, 35), Q(35, 41, 31, 50), M(18, 58), L(46, 58)], null, INK, 1.2),
+];
+
+const palmTree: SymbolArt = [
+  shape([M(23, 58), Q(36, 42, 31, 20), L(36, 20), Q(42, 41, 32, 58), Z], TRUNK, INK, 1.6),
+  shape([M(33, 21), Q(13, 8, 5, 30), Q(18, 21, 29, 24), Q(15, 26, 17, 43), Q(26, 30, 34, 24), Q(43, 30, 52, 40), Q(53, 25, 37, 22), Q(50, 20, 60, 26), Q(55, 9, 36, 18), Q(35, 6, 23, 5), Q(33, 13, 33, 21), Z], CONIFER_TOP, INK, 1.6),
+  shape([M(32, 34), L(37, 35), M(31, 43), L(36, 44), M(28, 51), L(33, 53), M(18, 59), L(40, 59)], null, INK, 1.1),
+];
+
+const bush: SymbolArt = [
+  shape([M(9, 50), Q(2, 35, 16, 33), Q(18, 20, 30, 28), Q(42, 18, 48, 32), Q(64, 32, 57, 48), Q(48, 59, 33, 54), Q(17, 59, 9, 50), Z], FOLIAGE, INK, 1.8),
+  shape([M(16, 44), Q(23, 37, 29, 44), M(36, 36), Q(44, 32, 48, 40), M(31, 52), L(33, 45), M(7, 57), L(57, 57)], null, INK, 1.2),
+];
+
+const desertBush: SymbolArt = [
+  shape([M(20, 55), L(10, 39), L(23, 46), L(18, 24), L(29, 42), L(32, 17), L(36, 42), L(48, 26), L(42, 48), L(57, 39), L(46, 56), Z], THATCH, INK, 1.6),
+  shape([M(31, 57), L(32, 35), M(32, 52), L(23, 39), M(34, 52), L(45, 41), M(12, 59), Q(31, 56, 53, 59)], null, INK, 1.2),
+];
+
+const oasis: SymbolArt = [
+  shape([M(5, 47), Q(10, 34, 32, 36), Q(57, 33, 60, 47), Q(58, 60, 31, 59), Q(7, 59, 5, 47), Z], CANVAS, INK, 1.5),
+  shape([M(13, 47), Q(21, 39, 39, 42), Q(57, 43, 49, 51), Q(27, 59, 13, 47), Z], WATER, INK, 1.2),
+  shape([M(15, 45), Q(22, 30, 18, 16), L(22, 16), Q(27, 33, 20, 46), Z, M(45, 43), Q(41, 31, 46, 23), L(49, 23), Q(45, 33, 50, 43), Z], TRUNK, INK, 1.2),
+  shape([M(20, 18), Q(5, 7, 3, 25), Q(11, 18, 18, 21), L(12, 32), Q(23, 28, 22, 20), Q(31, 20, 37, 27), Q(35, 10, 22, 16), L(25, 7), Q(17, 9, 20, 18), Z, M(47, 24), Q(35, 15, 33, 31), L(44, 27), L(40, 36), Q(50, 31, 49, 26), L(61, 31), Q(59, 18, 49, 22), L(51, 15), Z], CONIFER_TOP, INK, 1.3),
+];
+
+const fog: SymbolArt = [
+  { ...shape([M(3, 27), Q(13, 17, 27, 23), Q(44, 30, 61, 19), Q(54, 35, 34, 31), Q(16, 25, 3, 32), Z], SAIL, INK, 1), opacity: 0.18 },
+  { ...shape([M(5, 39), Q(21, 28, 35, 37), Q(47, 43, 59, 34), Q(58, 48, 38, 45), Q(18, 36, 5, 44), Z], SNOW, INK, 0.8), opacity: 0.3 },
+  { ...shape([M(10, 52), Q(27, 42, 40, 50), Q(49, 54, 58, 48), Q(48, 60, 32, 54), Q(19, 49, 10, 55), Z], SAIL, INK, 0.6), opacity: 0.2 },
+];
+
+const cloud: SymbolArt = [
+  shape([M(12, 47), Q(1, 44, 5, 33), Q(7, 25, 17, 27), Q(14, 12, 28, 12), Q(39, 7, 44, 23), Q(57, 19, 58, 32), Q(63, 42, 54, 47), Q(35, 53, 12, 47), Z], SNOW, INK, 1.8),
+  shape([M(12, 40), Q(20, 46, 28, 41), Q(40, 48, 52, 40), M(18, 27), Q(24, 27, 25, 33), M(38, 24), Q(43, 22, 46, 28)], null, INK, 1.2),
+];
+
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   mountain,
@@ -375,4 +418,11 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   'sailing-ship': sailingShip,
   'big-fish': bigFish,
   whirlpool,
+  'jungle-tree': jungleTree,
+  'palm-tree': palmTree,
+  bush,
+  'desert-bush': desertBush,
+  oasis,
+  fog,
+  cloud,
 };

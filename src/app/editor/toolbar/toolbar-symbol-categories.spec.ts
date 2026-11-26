@@ -24,6 +24,7 @@ const labels = [
   'Fortifications',
   'Landmarks',
   'Sea',
+  'Weather',
 ];
 const ready: SymbolIcon = {
   image: document.createElement('img'),
@@ -211,7 +212,7 @@ describe('S1 category-first symbol palette public contracts', () => {
     expect(before.undo && before.redo).toBe(true);
     expect(before.dirty).toBe(false);
     await click('Trees');
-    expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree']);
+    expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush']);
     expect(checked()).toEqual([]);
     await back();
     await click('Mountains');
@@ -277,8 +278,8 @@ describe('S1 category-first symbol palette public contracts', () => {
     );
     await settle(fixture);
     expect(document.activeElement).toBe(radios().at(-1));
-    expect(checked()).toEqual(['Dead tree']);
-    expect(store.activeSymbolKind()).toBe('dead-tree');
+    expect(checked()).toEqual(['Desert bush']);
+    expect(store.activeSymbolKind()).toBe('desert-bush');
     radios().at(-1)!.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: 'ArrowRight',
@@ -293,7 +294,7 @@ describe('S1 category-first symbol palette public contracts', () => {
       radios()[0],
     ]);
     for (const [key, index, label] of [
-      ['ArrowUp', radios().length - 1, 'Dead tree'],
+      ['ArrowUp', radios().length - 1, 'Desert bush'],
       ['ArrowDown', 0, 'Conifer tree'],
     ] as const) {
       document.activeElement!.dispatchEvent(
@@ -342,7 +343,7 @@ describe('S1 category-first symbol palette public contracts', () => {
     const before = state();
     for (const files of [null, [], [badFile]]) {
       await pick(files);
-      expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree']);
+      expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush']);
       expect(checked()).toEqual(['Deciduous tree']);
       expect(state()).toEqual(before);
     }

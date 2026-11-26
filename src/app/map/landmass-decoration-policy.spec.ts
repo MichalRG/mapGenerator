@@ -118,9 +118,11 @@ describe('G1 weighted decoration policy', () => {
         expect(select(BiomeCode.Swamp, chance, variant)).toBe('dead-tree');
       for (const chance of [0.05, 0.5, below(1)])
         expect(select(BiomeCode.Swamp, chance, variant)).toBeNull();
-      for (const biome of [BiomeCode.None, BiomeCode.Grass, BiomeCode.Sand]) {
+      for (const biome of [BiomeCode.None, BiomeCode.Grass]) {
         expect(select(biome, 0, variant)).toBeNull();
       }
+      expect(select(BiomeCode.Sand, below(0.05), variant)).toBe('desert-bush');
+      expect(select(BiomeCode.Sand, 0.05, variant)).toBeNull();
     }
   });
 

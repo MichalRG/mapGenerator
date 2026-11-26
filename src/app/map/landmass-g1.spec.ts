@@ -22,6 +22,7 @@ const ROSTERS: Readonly<Record<number, readonly string[]>> = {
     'dead-tree',
   ],
   [BiomeCode.Swamp]: ['dead-tree'],
+  [BiomeCode.Sand]: ['desert-bush', 'oasis'],
 };
 
 function nearestLandSquared(
@@ -64,7 +65,7 @@ describe('G1 generated decorations', () => {
         }
       }
     }
-    for (const kind of new Set(Object.values(ROSTERS).flat()))
+    for (const kind of new Set(Object.entries(ROSTERS).filter(([biome]) => Number(biome) !== BiomeCode.Sand).flatMap(([, kinds]) => kinds)))
       expect(reached).toContain(kind);
   }, 120000);
 

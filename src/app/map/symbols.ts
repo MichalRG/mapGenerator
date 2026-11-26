@@ -45,6 +45,13 @@ const SYMBOL_KINDS = [
   'sailing-ship',
   'big-fish',
   'whirlpool',
+  'jungle-tree',
+  'palm-tree',
+  'bush',
+  'desert-bush',
+  'oasis',
+  'fog',
+  'cloud',
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -105,6 +112,13 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'sailing-ship': 'Sailing ship',
   'big-fish': 'Big fish',
   whirlpool: 'Whirlpool',
+  'jungle-tree': 'Jungle tree',
+  'palm-tree': 'Palm tree',
+  bush: 'Bush',
+  'desert-bush': 'Desert bush',
+  oasis: 'Oasis',
+  fog: 'Fog',
+  cloud: 'Cloud',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(

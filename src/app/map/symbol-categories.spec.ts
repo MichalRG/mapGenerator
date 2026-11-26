@@ -38,7 +38,7 @@ describe('S1 pure symbol category catalogue', () => {
         label: 'Mountains',
         kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'],
       },
-      { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'] },
+      { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush'] },
       {
         id: 'settlements',
         label: 'Settlements',
@@ -52,9 +52,10 @@ describe('S1 pure symbol category catalogue', () => {
       {
         id: 'landmarks',
         label: 'Landmarks',
-        kinds: ['ruins', 'temple', 'cave', 'bridge'],
+        kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'],
       },
       { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
+      { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud'] },
     ]);
     const members = categories!.flatMap((category) =>
       Array.from(category.kinds),

@@ -343,7 +343,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Generate: Style | **Style** select in the dialog: Continents (default), Islands, Archipelago, Pangaea, in `LANDMASS_STYLE_CATALOG` order. Kept while the editor is open (also across Close, New and Open); not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationStyle`, `setGenerationStyle`), `src/app/map/generation-options.ts` |
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
 | Generate: Seed | **Seed** number field (an integer 0–4294967295, step 1) and the **New seed** button. Every opening of the dialog shows a fresh random seed, also while a generation is pending; **New seed** picks another. Typed values are rounded and clamped through `normalizeSeed` on change and at the Generate press; blank or non-numeric entries revert. After a generation the field still shows the seed that was used. The seed is not saved in the project file (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`seed`, `newSeed`), `src/app/editor/seed-source.ts` (`SeedSource`, `randomSeed`), `src/app/map/generation-options.ts` (`normalizeSeed`) |
-| Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place biome decorations and a few symbols in open seas*. Snow uses mostly Snowy peak with some Mountain; Hills mostly Hill with some Mountain; Rocks uses Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group, Deciduous group and occasional Dead tree; Swamp has occasional Dead tree. Other Land biomes stay undecorated. Open Sea may receive up to five Ship, Sailing ship, Big fish or Whirlpool symbols, at least 48 map units from Land cell centres, never on Water lakes. All centres are at least 24 units apart; at most **3000 decorations per generation**, subject to the separate **10000 project-symbol limit** and remaining capacity when Keep existing is on. Off adds no decorations. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts`, `src/app/map/landmass-decoration-policy.ts` |
+| Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place biome decorations and a few symbols in open seas*. Snow uses mostly Snowy peak with some Mountain; Hills mostly Hill with some Mountain; Rocks uses Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group, Deciduous group and occasional Dead tree; Swamp has occasional Dead tree. Sand/Desert adds sparse Desert bush and rare Oasis (S4, policy below); other Land biomes stay undecorated. Open Sea may receive up to five Ship, Sailing ship, Big fish or Whirlpool symbols, at least 48 map units from Land cell centres, never on Water lakes. All centres are at least 24 units apart; at most **3000 decorations per generation**, subject to the separate **10000 project-symbol limit** and remaining capacity when Keep existing is on. Off adds no decorations. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts`, `src/app/map/landmass-decoration-policy.ts` |
 | Generate: Keep existing symbols, paths, labels and regions | **Keep existing symbols, paths, labels and regions** (`#generate-keep`) after Decorations, **off by default**. Remembered across Close, New, Open, Undo and Redo, not saved; disabled during generation/confirmation. Generate or Replace terrain captures the choice once, so later changes do not affect that request or confirmation | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.ts` (`onKeepExisting`), `src/app/editor/editor-store.ts` (`GenerateKeepChoice`) |
 | Generate: Generate button | **Generate** runs the Web Worker and replaces terrain/biomes in one undo step. Keep existing off removes all symbols, paths, labels and regions present at apply time, then adds decorations; Undo restores exact values/order and Redo removes them again. Keep existing on retains items and appends decorations. During **Generating…**, generation controls are disabled and focus moves to Close. The dialog stays open after completion with controls re-enabled | `src/app/editor/generate-dialog/generate-dialog.ts` (`generate`), `src/app/editor/editor-store.ts` (`generateMapFromDialog`, `generating`) |
 | Generate: confirmation | **Replace terrain** runs with the captured options/keep choice; **Back** changes nothing and focuses Generate; Escape closes without generating. Keep off asks for painted terrain or any item, including a region alone: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.* Keep on asks for painted terrain: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are kept. Undo restores the previous terrain.* Keep-off skips only immediately after its own keep-off generation; keep-on skips after any dialog generation. Other edits, Undo, Redo, New and Open reset the skip markers. No window confirmation or alert is used | `src/app/editor/generate-dialog/generate-dialog.ts` (`pendingConfirm`, `confirmText`, `confirmReplace`, `back`), `src/app/map/map-content.ts`, `src/app/editor/editor-store.ts` (`dialogGenerationOnTop`, `dialogGenerationClearedOnTop`) |
@@ -758,9 +758,11 @@ editors reject records containing either transform key**, even with an identity 
 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill), **Trees** (conifer, deciduous,
-conifer-group, deciduous-group, dead-tree), **Settlements** (city, village, camp, port, hamlet, town),
-**Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge),
-**Sea** (ship, sailing-ship, big-fish, whirlpool). Adding a registered kind to a category requires no palette UI change.
+conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush),
+**Settlements** (city, village, camp, port, hamlet, town),
+**Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge, oasis),
+**Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud).
+Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
 variant; returning focuses the originating category. Preview radios have one tab stop (the checked
@@ -801,6 +803,13 @@ not category palette order):
 | `sailing-ship` | Sailing ship |
 | `big-fish` | Big fish |
 | `whirlpool` | Whirlpool |
+| `jungle-tree` | Jungle tree |
+| `palm-tree` | Palm tree |
+| `bush` | Bush |
+| `desert-bush` | Desert bush |
+| `oasis` | Oasis |
+| `fog` | Fog |
+| `cloud` | Cloud |
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
@@ -821,11 +830,34 @@ uncheck **Only on land**; selecting Sea artwork does not change the filter.
 fields, file version or migration and does not change which version Save writes. Files without S3
 kinds have no new compatibility restriction; this editor still opens valid v1 through v4 projects.
 
+S4 adds original vector art for a broad-leaved jungle tree with hanging fronds, a spreading palm,
+a low round bush, spiky desert scrub and a pool ringed by palms. **Weather**, immediately after Sea,
+contains drifting Fog wisps and a puffy Cloud. Only Fog has partial transparency, applied separately
+to its fills and soft ink strokes, including in the unthemed palette thumbnail. All seven kinds use
+the existing theme mapping, centre depth, hit rules, four independent randomisation controls and
+canvas/PNG/tiles/vector-SVG pipeline. Weather is not another layer. Bushes and jungle trees support
+Scatter; Fog and Cloud scatter over Sea with **Only on land** off. Choosing Weather never changes
+that filter; on still skips both Sea and Water. Random variant samples the full selected category.
+
+Generate gives each Land/Sand candidate a 5% Desert bush chance. Oasis candidates require every
+cell of the centred 17 x 17-cell square to be Land/Sand and the entire square to fit inside the map.
+Their chance is `min(0.005, 0.5 / total candidate squares)`, counting the entire decoration grid.
+Sand additions are deterministic and appended only after existing decorations, preserving legacy
+records, rasters, spacing and priority at both symbol caps. Generate adds at most two oases on a
+fresh, resized or cleared map. With Keep existing, it adds at most `max(0, 2 - retained oasis count)`,
+counted when the result is applied, including pending placements. Retained oases are never removed
+to meet the quota; manual placements are unrestricted.
+
+**S4 compatibility is one-way**: valid older v1-v4 files open without migration, but any file with
+an S4 kind requires an S4-capable reader because older readers reject unknown symbol kinds. The
+record schema and validation are unchanged, with no per-symbol opacity field. Save remains v3
+unless detail provenance or a linear path selects v4.
+
 ### Imported icons (A1)
 
 - **Where**: choose **Place symbol** in the Tools strip; the Properties panel shows Symbol scale, the
   Symbol palette, **Import icons…** and (with icons) **Remove icon**. Nothing was added to the menu bar.
-- **Custom category**: appears last after the six built-in categories only when the project has
+- **Custom category**: appears last after the seven built-in categories only when the project has
   icons. Opening it shows icons in project order, with their thumbnails and file names (without the
   extension) as accessible names and tooltips. One placement choice is active at a time; it need not
   belong to the currently open category. Accepted imports open Custom and select the first added icon

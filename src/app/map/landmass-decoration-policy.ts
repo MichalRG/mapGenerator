@@ -1,5 +1,5 @@
 import { BiomeCode, TerrainCode } from './catalog';
-import { CELL_SIZE } from './map-project';
+import { CELL_SIZE, type MapProject } from './map-project';
 import type { SymbolKind } from './symbols';
 
 export function selectLandDecorationKind(
@@ -27,9 +27,42 @@ export function selectLandDecorationKind(
       return variant < 0.95 ? 'deciduous-group' : 'dead-tree';
     case BiomeCode.Swamp:
       return chance < 0.05 ? 'dead-tree' : null;
+    case BiomeCode.Sand:
+      return chance < 0.05 ? 'desert-bush' : null;
     default:
       return null;
   }
+}
+
+export function qualifiesForOasis(
+  grid: Pick<
+    MapProject,
+    'width' | 'height' | 'columns' | 'rows' | 'terrain' | 'biome'
+  >,
+  column: number,
+  row: number,
+  sample: number,
+  totalSquares: number,
+): boolean {
+  if (
+    sample >= Math.min(0.005, 0.5 / totalSquares) ||
+    column < 8 ||
+    row < 8 ||
+    (column + 9) * CELL_SIZE > grid.width ||
+    (row + 9) * CELL_SIZE > grid.height
+  )
+    return false;
+  for (let y = row - 8; y <= row + 8; y++) {
+    for (let x = column - 8; x <= column + 8; x++) {
+      const i = y * grid.columns + x;
+      if (
+        grid.terrain[i] !== TerrainCode.Land ||
+        grid.biome[i] !== BiomeCode.Sand
+      )
+        return false;
+    }
+  }
+  return true;
 }
 
 export function hasOpenSeaClearance(

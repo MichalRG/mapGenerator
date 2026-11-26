@@ -17,14 +17,23 @@ type Call = [string, ...unknown[]];
 
 function recording(): { log: Call[]; context: SymbolContext } {
   const log: Call[] = [];
-  const context = new Proxy({} as Record<string, unknown>, {
-    get(_target, key): unknown {
+  const state: Record<PropertyKey, unknown> = { globalAlpha: 1 };
+  const stack: number[] = [];
+  const context = new Proxy(state, {
+    get(target, key): unknown {
+      if (key in target) return target[key];
       return (...args: unknown[]): void => {
         log.push([String(key), ...args]);
+        if (key === 'save') stack.push(Number(target['globalAlpha']));
+        if (key === 'restore') {
+          if (!stack.length) throw new Error('Unbalanced restore');
+          target['globalAlpha'] = stack.pop()!;
+        }
       };
     },
-    set(_target, key, value): boolean {
+    set(target, key, value): boolean {
       log.push([`set:${String(key)}`, value]);
+      target[key] = value;
       return true;
     },
   });

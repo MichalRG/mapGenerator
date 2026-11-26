@@ -13,6 +13,26 @@ export interface CheckedGenerationResult {
   symbols: PlacedSymbol[];
 }
 
+/** Applies the oasis quota before capacity, retaining the generator's legacy-first order. */
+export function selectGenerationSymbols(
+  symbols: readonly PlacedSymbol[],
+  room: number,
+  retained: readonly PlacedSymbol[],
+): { accepted: PlacedSymbol[]; clipped: boolean } {
+  let oases = retained.filter((symbol) => symbol.kind === 'oasis').length;
+  const accepted: PlacedSymbol[] = [];
+  let clipped = false;
+  for (const symbol of symbols) {
+    if (symbol.kind === 'oasis') {
+      if (oases >= 2) continue;
+      oases++;
+    }
+    if (accepted.length < room) accepted.push(symbol);
+    else clipped = true;
+  }
+  return { accepted, clipped };
+}
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }

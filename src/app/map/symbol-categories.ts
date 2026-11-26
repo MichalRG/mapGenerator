@@ -12,7 +12,7 @@ export const SYMBOL_CATEGORIES = [
     label: 'Mountains',
     kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'],
   },
-  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree'] },
+  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush'] },
   {
     id: 'settlements',
     label: 'Settlements',
@@ -26,9 +26,10 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'landmarks',
     label: 'Landmarks',
-    kinds: ['ruins', 'temple', 'cave', 'bridge'],
+    kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'],
   },
   { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
+  { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud'] },
 ] as const satisfies readonly SymbolCategory[];
 
 export type SymbolCategoryId = (typeof SYMBOL_CATEGORIES)[number]['id'];
