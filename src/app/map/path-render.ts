@@ -1,7 +1,16 @@
 import type { Point } from './coordinates';
-import { buildRiverBand, pathSegments } from './path-geometry';
-import { isPathKind, type PlacedPath } from './paths';
-import { mapThemePalette, type MapTheme } from './themes';
+import {
+  buildRiverBand,
+  pathSegments,
+  sampleStyledPath,
+} from './path-geometry';
+import { defaultPathLineStyle, isPathKind, type PlacedPath } from './paths';
+import {
+  greyscaleColor,
+  mapThemePalette,
+  pathThemeColor,
+  type MapTheme,
+} from './themes';
 
 /**
  * Flat-colour path drawing shared by the canvas and the PNG export.
@@ -72,25 +81,45 @@ export function drawPath(
   theme?: MapTheme,
 ): void {
   if (!isPathKind(path.kind)) throw new Error('unknown path kind');
+  if (path.kind !== 'river') {
+    path = {
+      ...path,
+      points: path.points.filter(
+        (p, i, points) =>
+          i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y,
+      ),
+    };
+  }
   if (path.points.length < 2) return;
   // An omitted theme gives the Coloured palette, whose colours are the path-colors constants.
   const palette = mapThemePalette(theme);
+  const color = path.color
+    ? theme === 'monochrome'
+      ? greyscaleColor(path.color)
+      : path.color
+    : pathThemeColor(path.kind, theme);
   ctx.save();
   try {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     switch (path.kind) {
       case 'road':
-        ctx.setLineDash([]);
-        ctx.strokeStyle = palette.road;
-        ctx.lineWidth = path.width;
-        drawCurve(ctx, path);
-        break;
       case 'sea-route':
-        ctx.setLineDash(seaRouteDash(path.width));
-        ctx.strokeStyle = palette.seaRoute;
+        ctx.strokeStyle = color;
         ctx.lineWidth = path.width;
-        drawCurve(ctx, path);
+        {
+          const style = path.lineStyle ?? defaultPathLineStyle(path.kind);
+          ctx.setLineDash(
+            style === 'dashed'
+              ? seaRouteDash(path.width)
+              : style === 'dotted'
+                ? [0, 2 * path.width]
+                : [],
+          );
+          if (style === 'slashes' || style === 'double')
+            drawDecorated(ctx, path, style);
+          else drawCurve(ctx, path);
+        }
         break;
       case 'river': {
         const band = buildRiverBand(path);
@@ -98,7 +127,7 @@ export function drawPath(
         ctx.fillStyle = palette.ink;
         traceRiverRings(ctx, band.outer);
         ctx.fill();
-        ctx.fillStyle = palette.river;
+        ctx.fillStyle = color;
         traceRiverRings(ctx, band.water);
         ctx.fill();
         break;
@@ -116,4 +145,55 @@ export function drawPaths(
   theme?: MapTheme,
 ): void {
   for (const path of paths) drawPath(ctx, path, theme);
+}
+
+function drawDecorated(
+  ctx: PathContext,
+  path: PlacedPath,
+  style: 'slashes' | 'double',
+): void {
+  const points = sampleStyledPath(path);
+  if (points.length < 2) return;
+  const segments = points.slice(1).map((b, i) => {
+    const a = points[i],
+      length = Math.hypot(b.x - a.x, b.y - a.y);
+    return { a, b, length, x: (b.x - a.x) / length, y: (b.y - a.y) / length };
+  });
+  const total = segments.reduce((sum, s) => sum + s.length, 0);
+  const width = path.width;
+  ctx.lineWidth = width * (style === 'double' ? 0.25 : 0.15);
+  ctx.beginPath();
+  if (style === 'slashes') {
+    const interval = Math.max(width * 2, total / 2047);
+    let target = Math.min(width, total / 2),
+      traveled = 0;
+    for (const s of segments) {
+      while (target <= traveled + s.length) {
+        const t = (target - traveled) / s.length;
+        const x = s.a.x + (s.b.x - s.a.x) * t,
+          y = s.a.y + (s.b.y - s.a.y) * t;
+        const dx = width * (s.x * 0.2 - s.y * 0.375);
+        const dy = width * (s.y * 0.2 + s.x * 0.375);
+        ctx.moveTo(x - dx, y - dy);
+        ctx.lineTo(x + dx, y + dy);
+        target += interval;
+      }
+      traveled += s.length;
+    }
+  } else {
+    for (const side of [-1, 1]) {
+      let previous: (typeof segments)[number] | undefined;
+      for (const s of segments) {
+        const offset = side * width * 0.375;
+        const x = s.a.x - s.y * offset,
+          y = s.a.y + s.x * offset;
+        if (!previous || previous.x * s.x + previous.y * s.y < -0.95)
+          ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+        ctx.lineTo(s.b.x - s.y * offset, s.b.y + s.x * offset);
+        previous = s;
+      }
+    }
+  }
+  ctx.stroke();
 }

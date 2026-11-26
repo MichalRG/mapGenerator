@@ -97,6 +97,39 @@ export function samplePlacedPath(path: PlacedPath): Point[] {
     : samplePath(path.points);
 }
 
+/** Bounded cubic flattening for narrow styled strokes and their centreline hits. */
+export function sampleStyledPath(path: PlacedPath): Point[] {
+  const points = distinctPoints(path.points);
+  if (path.geometry === 'linear' || points.length < 2) return points;
+  const samples = [points[0]];
+  const flatten = (s: CubicSegment, depth: number): void => {
+    if (
+      depth === 10 ||
+      Math.max(
+        distanceToSegment(s.c1, s.from, s.to),
+        distanceToSegment(s.c2, s.from, s.to),
+      ) <= 0.02
+    ) {
+      samples.push(s.to);
+      return;
+    }
+    const midpoint = (a: Point, b: Point): Point => ({
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+    });
+    const a = midpoint(s.from, s.c1),
+      b = midpoint(s.c1, s.c2),
+      c = midpoint(s.c2, s.to);
+    const d = midpoint(a, b),
+      e = midpoint(b, c),
+      middle = midpoint(d, e);
+    flatten({ from: s.from, c1: a, c2: d, to: middle }, depth + 1);
+    flatten({ from: middle, c1: e, c2: c, to: s.to }, depth + 1);
+  };
+  for (const segment of pathSegments(points)) flatten(segment, 0);
+  return distinctPoints(samples);
+}
+
 /** One Bezier segment per pair of consecutive points; the end points are duplicated. */
 export function pathSegments(points: readonly Point[]): CubicSegment[] {
   const n = points.length;
@@ -196,7 +229,10 @@ export function hitTestPath(
         return i;
       continue;
     }
-    const samples = samplePlacedPath(path);
+    const samples =
+      path.lineStyle || viewScale > 1
+        ? sampleStyledPath(path)
+        : samplePlacedPath(path);
     if (
       samples.length === 1 &&
       Math.hypot(point.x - samples[0].x, point.y - samples[0].y) <=

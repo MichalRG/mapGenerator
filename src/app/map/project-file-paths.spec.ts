@@ -313,8 +313,8 @@ describe('parseProjectFile path structure errors', () => {
   });
 
   it('rejects an unknown key on a path and quotes it', () => {
-    expect(rejected(fileWithPath((p: Record<string, unknown>) => (p['color'] = 'red')))).toBe(
-      'paths[0] has an unknown key "color"',
+    expect(rejected(fileWithPath((p: Record<string, unknown>) => (p['unsupported'] = 'red')))).toBe(
+      'paths[0] has an unknown key "unsupported"',
     );
   });
 

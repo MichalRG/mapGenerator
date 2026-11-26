@@ -42,6 +42,9 @@ import {
   MIN_PATH_POINTS,
   MIN_PATH_WIDTH,
   isPathKind,
+  isPathLineStyle,
+  isPathColor,
+  defaultPathLineStyle,
   type PlacedPath,
 } from './paths';
 import {
@@ -63,7 +66,7 @@ import {
   type MapTexture,
   type ProjectTextures,
 } from './textures';
-import { MAP_THEMES, isMapTheme, projectTheme, type MapTheme } from './themes';
+import { MAP_THEMES, isMapTheme, projectTheme, pathThemeColor, type MapTheme } from './themes';
 
 /**
  * Versioned JSON project files. Pure TypeScript: no DOM, Angular or Konva.
@@ -105,7 +108,7 @@ const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 // A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
 const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror']);
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
-const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points']);
+const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
 const REGION_KEY_SET = new Set(['kind', 'color', 'borderStyle', 'points', 'name', 'description']);
 // letterSpacing is optional when reading (absent means 0) and always written. curve (C1) is optional
@@ -231,6 +234,8 @@ export function serializeProject(project: MapProject): string {
       width: p.width,
       points: p.points.map((q) => ({ x: q.x, y: q.y })),
       ...(p.geometry ? { geometry: p.geometry } : {}),
+      ...(p.kind !== 'river' && p.lineStyle && p.lineStyle !== defaultPathLineStyle(p.kind) ? { lineStyle: p.lineStyle } : {}),
+      ...(p.color && p.color.toLowerCase() !== pathThemeColor(p.kind, projectTheme(project)).toLowerCase() ? { color: p.color } : {}),
     })),
     // The ten fields in their fixed order, then curve only for a curved label.
     labels: project.labels.map((l) => copyPlacedLabel(l)),
@@ -548,6 +553,12 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number,
     }
     const kind = own(item, 'kind');
     if (!isPathKind(kind)) reject(`${at}.kind must be a known path kind`);
+    const lineStyle = own(item, 'lineStyle');
+    if (Object.hasOwn(item, 'lineStyle') && (kind === 'river' || !isPathLineStyle(lineStyle))) {
+      reject(`${at}.lineStyle must be a known road or sea-route line style`);
+    }
+    const color = own(item, 'color');
+    if (Object.hasOwn(item, 'color') && !isPathColor(color)) reject(`${at}.color must be a six-digit #RRGGBB colour`);
     const pathWidth = own(item, 'width');
     if (!inRange(pathWidth, MIN_PATH_WIDTH, MAX_PATH_WIDTH)) {
       reject(`${at}.width must be a number from ${MIN_PATH_WIDTH} to ${MAX_PATH_WIDTH}`);
@@ -573,7 +584,10 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number,
     }
     const geometry = own(item, 'geometry');
     if (geometry !== undefined && geometry !== 'linear') reject(`${at}.geometry must be linear`);
-    paths.push({ kind, width: pathWidth, points, ...(geometry === 'linear' ? { geometry } : {}) });
+    paths.push({ kind, width: pathWidth, points, ...(geometry === 'linear' ? { geometry } : {}),
+      ...(isPathLineStyle(lineStyle) && lineStyle !== defaultPathLineStyle(kind) ? { lineStyle } : {}),
+      ...(isPathColor(color) ? { color } : {}),
+    });
   }
   return paths;
 }
@@ -764,6 +778,9 @@ function parseOrReject(text: string): MapProject {
   if (rawTheme !== undefined) {
     if (!isMapTheme(rawTheme)) reject(`settings.theme must be one of ${MAP_THEMES.join(', ')}`);
     theme = rawTheme;
+  }
+  for (const path of paths) {
+    if (path.color?.toLowerCase() === pathThemeColor(path.kind, theme).toLowerCase()) delete path.color;
   }
   const description = own(settings, 'description');
   if (description !== undefined && !isNoteDescription(description)) {

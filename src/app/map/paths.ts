@@ -9,6 +9,35 @@ import { parseNumericInput } from './numeric-input';
 export const PATH_KINDS = ['river', 'road', 'sea-route'] as const;
 
 export type PathKind = (typeof PATH_KINDS)[number];
+export const PATH_LINE_STYLES = [
+  'solid',
+  'dashed',
+  'dotted',
+  'slashes',
+  'double',
+] as const;
+export type PathLineStyle = (typeof PATH_LINE_STYLES)[number];
+export const PATH_LINE_STYLE_CATALOG = PATH_LINE_STYLES.map((style) => ({
+  style,
+  label: style[0].toUpperCase() + style.slice(1),
+}));
+
+export function isPathLineStyle(value: unknown): value is PathLineStyle {
+  return (
+    typeof value === 'string' &&
+    PATH_LINE_STYLES.some((style) => style === value)
+  );
+}
+
+export function isPathColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+}
+
+export function defaultPathLineStyle(
+  kind: PathKind,
+): PathLineStyle | undefined {
+  return kind === 'river' ? undefined : kind === 'road' ? 'solid' : 'dashed';
+}
 
 export const DEFAULT_PATH_KIND: PathKind = 'river';
 
@@ -18,12 +47,18 @@ export interface PlacedPath {
   width: number;
   points: Point[];
   geometry?: 'linear';
+  lineStyle?: PathLineStyle;
+  color?: string;
 }
 
 export function copyPlacedPath(path: PlacedPath): PlacedPath {
   return {
-    kind: path.kind, width: path.width, points: path.points.map(({ x, y }) => ({ x, y })),
+    kind: path.kind,
+    width: path.width,
+    points: path.points.map(({ x, y }) => ({ x, y })),
     ...(path.geometry === 'linear' ? { geometry: 'linear' as const } : {}),
+    ...(path.lineStyle !== undefined ? { lineStyle: path.lineStyle } : {}),
+    ...(path.color !== undefined ? { color: path.color } : {}),
   };
 }
 
@@ -60,7 +95,9 @@ export const PATH_CATALOG: readonly PathCatalogEntry[] = Object.freeze(
 );
 
 // A Map, so lookups never reach Object.prototype names such as 'toString' or '__proto__'.
-const BY_KIND: ReadonlyMap<string, PathCatalogEntry> = new Map(PATH_CATALOG.map((e) => [e.kind, e]));
+const BY_KIND: ReadonlyMap<string, PathCatalogEntry> = new Map(
+  PATH_CATALOG.map((e) => [e.kind, e]),
+);
 
 export function pathEntry(kind: unknown): PathCatalogEntry | undefined {
   return typeof kind === 'string' ? BY_KIND.get(kind) : undefined;

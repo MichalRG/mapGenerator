@@ -2,6 +2,7 @@ import { BIOME_TYPES, TERRAIN_TYPES } from './catalog';
 import type { MapProject, MapSettings } from './map-project';
 import { RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
 import { INK } from './symbol-art';
+import type { PathKind } from './paths';
 
 /**
  * Map themes (P1 THEME T1): three original palettes that recolour the map drawing (terrain raster,
@@ -99,6 +100,11 @@ const PALETTES: ReadonlyMap<MapTheme, MapThemePalette> = new Map<MapTheme, MapTh
 /** The palette of a theme; an unknown theme (or none) gives the Coloured palette. */
 export function mapThemePalette(theme: unknown): MapThemePalette {
   return isMapTheme(theme) ? (PALETTES.get(theme) as MapThemePalette) : COLOURED;
+}
+
+export function pathThemeColor(kind: PathKind, theme?: MapTheme): string {
+  const palette = mapThemePalette(theme);
+  return kind === 'sea-route' ? palette.seaRoute : palette[kind];
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;

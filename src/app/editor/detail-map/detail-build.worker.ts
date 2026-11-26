@@ -18,6 +18,10 @@ addEventListener('message', (event: MessageEvent<DetailBuildRequest>) => {
     const result: DetailBuildResult = { blob };
     const transfer: Transferable[] = [];
     if (request.openNow) {
+      project.paths.forEach((path, index) => {
+        const color = built.paths[index].color;
+        if (color !== undefined) path.color = color;
+      });
       const raster = { width: project.columns, height: project.rows, data: new Uint8ClampedArray(project.columns * project.rows * 4) };
       renderCells(project, raster, undefined, projectTheme(project));
       result.project = project;

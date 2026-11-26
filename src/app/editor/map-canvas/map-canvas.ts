@@ -912,10 +912,8 @@ export class MapCanvas {
       drawPaths(ctx, store.project.paths, store.theme());
       const freehand = store.freehandPathPreview();
       if (freehand) drawPaths(ctx, [freehand], store.theme());
-      const draft = store.draftPath();
-      if (draft && draft.length >= 2) {
-        drawPaths(ctx, [{ kind: store.activePathKind(), width: store.pathWidth(), points: [...draft] }], store.theme());
-      }
+      const draft = store.clickPathPreview();
+      if (draft) drawPaths(ctx, [draft], store.theme());
     } finally {
       if (clipped) ctx.restore();
     }
