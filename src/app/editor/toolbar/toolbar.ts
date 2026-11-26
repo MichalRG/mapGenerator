@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed,
 import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import { isPaintableBiome } from '../../map/biome-looks';
+import { BiomeCode, TerrainCode } from '../../map/catalog';
 import { BiomeLookProperties } from '../biome-look-properties/biome-look-properties';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
@@ -115,6 +116,7 @@ export class Toolbar implements TextureMessageSink {
   });
   readonly activeBiome = computed(() => {
     const brush = this.store.activeTool().brush;
+    if (brush?.kind === 'terrain' && brush.terrain === TerrainCode.Land) return BiomeCode.None;
     return brush?.kind === 'biome' && isPaintableBiome(brush.biome) ? brush.biome : null;
   });
   readonly brushShapes = [

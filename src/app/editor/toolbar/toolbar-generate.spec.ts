@@ -145,6 +145,8 @@ describe('Generate… menu button and dialog', () => {
   /** With the dialog closed, only the named map-setting checkboxes of the menu bar are allowed. */
   function expectOnlyMenuBarSettingBoxes(): void {
     for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
+      if (box.closest('[aria-label="Properties"]') &&
+          (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture') continue;
       expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures'], `unexpected checkbox #${box.id}`).toContain(box.id);
       expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
     }
@@ -371,7 +373,8 @@ describe('Generate… menu button and dialog', () => {
     it('keeps the Properties panel free of buttons and the Tools strip free of dialog controls', async () => {
       await open();
       expect(all('aside.properties button').length).toBe(0);
-      expect(all('aside.properties input[type="checkbox"]').length).toBe(0);
+      for (const box of all<HTMLInputElement>('aside.properties input[type="checkbox"]'))
+        expect(box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()).toBe('Randomise texture');
       expect(all('aside.tools input').length).toBe(0);
     });
 

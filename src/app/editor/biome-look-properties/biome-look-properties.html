@@ -2,47 +2,56 @@
 <fieldset [disabled]="store.generating()">
   <legend>Biome look</legend>
   <div class="swatches">
+    @for (variant of variants; track variant) {
     <label
       class="swatch built-in"
+      [class.variant-two]="variant === 2"
+      [class.variant-three]="variant === 3"
       [style.--color]="builtinColor()"
-      title="Built-in"
+      [title]="'Built-in ' + variant"
     >
-      <input
-        type="radio"
-        name="biome-look"
-        aria-label="Built-in"
-        [checked]="look().mode === 'built-in'"
-        (change)="select('built-in')"
-      />
-      <span class="check" aria-hidden="true">&#10003;</span>
-      <span class="caption">Built-in</span>
+      <span class="preview">
+        <input
+          type="radio"
+          name="biome-look"
+          [value]="variant"
+          [attr.aria-label]="'Built-in ' + variant"
+          [checked]="look().mode === 'built-in' && (look().builtInVariant ?? 1) === variant"
+          (change)="selectBuiltIn(variant, $event)"
+        />
+        <span class="check" aria-hidden="true">&#10003;</span>
+      </span>
+      <span class="caption">Built-in {{ variant }}</span>
     </label>
+    } @if (paintable()) {
     <label class="swatch" [style.--color]="color()" title="Manual colour">
-      <input
-        type="radio"
-        name="biome-look"
-        aria-label="Manual colour"
-        [checked]="look().mode === 'manual'"
-        (change)="select('manual')"
-      />
-      <span class="brush" aria-hidden="true">&#128396;</span>
-      <span class="check" aria-hidden="true">&#10003;</span>
+      <span class="preview">
+        <input
+          type="radio"
+          name="biome-look"
+          aria-label="Manual colour"
+          value="manual"
+          [checked]="look().mode === 'manual'"
+          (change)="select('manual', $event)"
+        />
+        <span class="brush" aria-hidden="true">&#128396;</span>
+        <span class="check" aria-hidden="true">&#10003;</span>
+      </span>
       <span class="caption">Manual colour</span>
     </label>
     @if (look().png; as png) {
-    <label
-      class="swatch"
-      [style.background-image]="'url(' + png.data + ')'"
-      [title]="png.name"
-    >
-      <input
-        type="radio"
-        name="biome-look"
-        [attr.aria-label]="'Imported PNG: ' + png.name"
-        [checked]="look().mode === 'png'"
-        (change)="select('png')"
-      />
-      <span class="check" aria-hidden="true">&#10003;</span>
+    <label class="swatch" [title]="png.name">
+      <span class="preview" [style.background-image]="'url(' + png.data + ')'">
+        <input
+          type="radio"
+          name="biome-look"
+          value="png"
+          [attr.aria-label]="'Imported PNG: ' + png.name"
+          [checked]="look().mode === 'png'"
+          (change)="select('png', $event)"
+        />
+        <span class="check" aria-hidden="true">&#10003;</span>
+      </span>
       <span class="caption">{{ png.name }}</span>
     </label>
     }
@@ -55,8 +64,19 @@
     >
       +
     </button>
+    }
   </div>
-  @if (look().mode === 'manual') {
+  @if (look().mode !== 'manual') {
+  <label class="randomise">
+    <input
+      type="checkbox"
+      aria-label="Randomise texture"
+      [checked]="!!look().randomiseTexture"
+      (change)="randomise($event)"
+    />
+    Randomise texture
+  </label>
+  } @if (look().mode === 'manual') {
   <label for="biome-manual-color">Manual colour</label>
   <input
     id="biome-manual-color"

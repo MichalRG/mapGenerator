@@ -126,7 +126,9 @@ describe('Toolbar Theme control', () => {
     it('shows no alert and adds no Properties button or checkbox after a change', async () => {
       await choose('parchment');
       expect(alerts().length).toBe(0);
-      expect(root.querySelectorAll('aside.properties button, aside.properties input[type="checkbox"]').length).toBe(0);
+      expect(root.querySelectorAll('aside.properties button').length).toBe(0);
+      for (const box of Array.from(root.querySelectorAll<HTMLInputElement>('aside.properties input[type="checkbox"]')))
+        expect(box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()).toBe('Randomise texture');
     });
 
     it('follows a theme set through the store', async () => {

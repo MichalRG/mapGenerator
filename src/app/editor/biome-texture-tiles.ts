@@ -1,15 +1,18 @@
 import type { BiomeCode } from '../map/catalog';
 import type { MapTheme } from '../map/themes';
+import type { BiomeTextureVariant } from '../map/biome-looks';
 
 export function loadBiomeTextureTiles(
   theme: MapTheme,
+  variant: BiomeTextureVariant = 1,
 ): Promise<ReadonlyMap<BiomeCode, HTMLCanvasElement>> {
-  let pending = preparations.get(theme);
+  const key = `${theme}:${variant}`;
+  let pending = preparations.get(key);
   if (!pending) {
     pending = import('../map/biome-textures').then(
       ({ buildBiomeTextureTiles }) => {
         const result = new Map<BiomeCode, HTMLCanvasElement>();
-        for (const [biome, tile] of buildBiomeTextureTiles(theme)) {
+        for (const [biome, tile] of buildBiomeTextureTiles(theme, variant)) {
           const canvas = document.createElement('canvas');
           canvas.width = tile.width;
           canvas.height = tile.height;
@@ -24,12 +27,12 @@ export function loadBiomeTextureTiles(
         return result;
       },
     );
-    preparations.set(theme, pending);
+    preparations.set(key, pending);
   }
   return pending;
 }
 
 const preparations = new Map<
-  MapTheme,
+  string,
   Promise<ReadonlyMap<BiomeCode, HTMLCanvasElement>>
 >();

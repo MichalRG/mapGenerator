@@ -135,17 +135,26 @@ banner without committing partial bytes. Space and middle-button panning remain 
 same committed raster. Existing Soft coast, biome-border, once-per-frame coastline scheduling and
 the separate coastal-cell raster-only fallback remain unchanged. No file migration is needed.
 
-## Per-biome looks (P3 T2)
+## Per-biome looks (P3 T2/T3)
 
-Each Biome brush has rounded **Built-in**, **Manual colour** (brush icon), and **+** PNG-import
+Each Biome brush has rounded **Built-in 1**, **Built-in 2**, **Built-in 3**, **Manual colour** (brush icon), and **+** PNG-import
 swatches in Properties. Native radios show one selected check and support keyboard navigation.
 Manual colour starts from the current theme's flat biome colour; commit the colour picker to update
 all existing and future areas of that biome, even with Biome textures off. Imported PNGs repeat at
 one image pixel per map unit with their original alpha when Biome textures is on. Off uses the
-normal theme flat for PNG and Built-in. None and non-Biome tools have no look picker.
+normal theme flat for PNG and Built-in. Select **Land** to configure None's three built-ins without
+changing how Land paints. None has no Manual colour or PNG controls; other terrain and non-Biome
+tools have no look picker. Built-in 1 is the unchanged T1 texture and the default in every theme.
+The other two choices use distinct procedural motifs for all eight land classes, without image assets.
+
+**Randomise texture**, off by default, reduces short repeating patterns for built-in and imported PNG
+looks using deterministic, smoothly varied map-space phase. It is unavailable for Manual colour.
+The bounded prepared source preserves PNG alpha and theme conversion and is shared by canvas, PNG,
+joined tiles and SVG. Texture generators remain lazy. Variant and randomisation can be set with
+Biome textures off; switching modes, replacing or removing PNGs, and toggling textures retain both.
 
 One PNG is retained per biome when switching away; importing replaces it, and Remove deletes it.
-Removing the selected PNG selects Built-in; removing an inactive PNG preserves the current choice.
+Removing the selected PNG selects the remembered built-in variant; removing an inactive PNG preserves the current choice.
 PNG validation reuses A2's file types, signature, normalized filename, 256 KiB and decoded 1–1024
 pixel dimensions. Failed or cancelled imports do not edit the document. Picker results belong to
 the captured project and biome. Each committed choice, colour, import and removal is one Undo step.
@@ -157,10 +166,12 @@ Canvas, PNG, tiles and self-contained SVG share the same clipped drawing and map
 Exports own snapshots; preparation and pattern failures are reported rather than silently flattened.
 
 Optional sparse `settings.biomeLooks` records save the mode, Manual colour only while selected,
-and any retained PNG. Default-only entries and the empty setting are omitted. Open validates active
+any retained PNG, `builtInVariant` when not 1, and `randomiseTexture` only when true. Each preference
+is omitted independently; default-only entries and the empty setting are omitted. Open validates active
 and inactive assets before replacing the project. Detail maps inherit independent records.
 File versions and the 16 MiB ceiling are unchanged. Files containing this setting can require a
-T2-aware reader; files without it need no migration.
+T2-aware reader; non-default T3 preferences require a T3-aware reader. Old files need no migration.
+Variant and randomisation edits each support one-step Undo/Redo; reselecting a value adds no history.
 
 ## Biome textures (P3 T1)
 

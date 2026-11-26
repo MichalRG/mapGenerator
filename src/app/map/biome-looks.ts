@@ -3,18 +3,34 @@ import type { MapProject } from './map-project';
 import type { MapTexture } from './textures';
 
 export type PaintableBiomeCode = Exclude<BiomeCode, typeof BiomeCode.None>;
-export type BiomeLook =
-  | Readonly<{ mode: 'built-in'; png?: MapTexture }>
-  | Readonly<{ mode: 'manual'; color: string; png?: MapTexture }>
-  | Readonly<{ mode: 'png'; png: MapTexture }>;
-export type BiomeLooks = Readonly<
-  Partial<Record<PaintableBiomeCode, BiomeLook>>
->;
+export type BiomeTextureVariant = 1 | 2 | 3;
+export type BiomeLook = Readonly<{
+  builtInVariant?: BiomeTextureVariant;
+  randomiseTexture?: boolean;
+}> &
+  (
+    | Readonly<{ mode: 'built-in'; png?: MapTexture }>
+    | Readonly<{ mode: 'manual'; color: string; png?: MapTexture }>
+    | Readonly<{ mode: 'png'; png: MapTexture }>
+  );
+export type BiomeLooks = Readonly<Partial<Record<BiomeCode, BiomeLook>>>;
 export type BiomeLookEdit =
+  | { type: 'select-built-in'; variant: BiomeTextureVariant }
+  | { type: 'randomise'; enabled: boolean }
   | { type: 'select'; mode: BiomeLook['mode'] }
   | { type: 'color'; color: string }
   | { type: 'install-png'; png: MapTexture }
   | { type: 'remove-png' };
+
+export function isTextureBiome(value: unknown): value is BiomeCode {
+  return value === BiomeCode.None || isPaintableBiome(value);
+}
+
+export function hasExplicitBiomeLooks(project: MapProject): boolean {
+  return Object.values(project.settings.biomeLooks ?? {}).some(
+    (look) => look.mode !== 'built-in' || !!look.png,
+  );
+}
 
 export function isPaintableBiome(value: unknown): value is PaintableBiomeCode {
   return (
@@ -31,27 +47,40 @@ export function isBiomeColor(value: unknown): value is string {
 
 export function projectBiomeLook(
   project: MapProject,
-  biome: PaintableBiomeCode,
+  biome: BiomeCode,
 ): BiomeLook {
   return project.settings.biomeLooks?.[biome] ?? { mode: 'built-in' };
 }
 
 export function copyBiomeLooks(looks: BiomeLooks | undefined): BiomeLooks {
-  const copy: Partial<Record<PaintableBiomeCode, BiomeLook>> = {};
+  const copy: Partial<Record<BiomeCode, BiomeLook>> = {};
   for (const key of Object.keys(looks ?? {})) {
     const biome = Number(key);
-    if (!isPaintableBiome(biome)) continue;
+    if (!isTextureBiome(biome)) continue;
     const look = looks![biome];
-    if (!look || (look.mode === 'built-in' && !look.png)) continue;
+    if (
+      !look ||
+      (look.mode === 'built-in' &&
+        !look.png &&
+        (!look.builtInVariant || look.builtInVariant === 1) &&
+        !look.randomiseTexture)
+    )
+      continue;
+    const preferences = {
+      ...(look.builtInVariant && look.builtInVariant !== 1
+        ? { builtInVariant: look.builtInVariant }
+        : {}),
+      ...(look.randomiseTexture ? { randomiseTexture: true } : {}),
+    };
     const png = look.png
       ? { png: { name: look.png.name, data: look.png.data } }
       : {};
     copy[biome] =
       look.mode === 'manual'
-        ? { mode: 'manual', color: look.color, ...png }
+        ? { mode: 'manual', color: look.color, ...png, ...preferences }
         : look.mode === 'png'
-          ? { mode: 'png', png: { ...look.png } }
-          : { mode: 'built-in', ...png };
+          ? { mode: 'png', png: { ...look.png }, ...preferences }
+          : { mode: 'built-in', ...png, ...preferences };
   }
   return copy;
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { BiomeCode } from '../map/catalog';
-import { copyBiomeLooks } from '../map/biome-looks';
+import { copyBiomeLooks, hasExplicitBiomeLooks } from '../map/biome-looks';
 import type { BiomeTextureCoverage } from '../map/biome-texture-render';
 import { projectBiomeTextures } from '../map/map-project';
 import { findProjectAsset } from '../map/assets';
@@ -183,7 +183,7 @@ export async function prepareBiomeDrawing(
   drawing: Omit<MapDrawing, 'biomes'>,
   textures?: TextureSource,
 ): Promise<BiomeDrawing | null> {
-  if (!projectBiomeTextures(drawing.project) && !drawing.project.settings.biomeLooks) return null;
+  if (!projectBiomeTextures(drawing.project) && !hasExplicitBiomeLooks(drawing.project)) return null;
   try {
     const { prepareBiomeTextures } = await import('./biome-texture-drawing');
     return await prepareBiomeTextures(drawing, textures);
@@ -290,7 +290,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   let landTexture: TextureFill | null = null;
   let failedArea = null as TextureArea | null;
   const prepared = drawing.biomes;
-  const biomePaint = prepared?.coverage.paint(ctx, prepared.tiles, geometry, false, prepared.selective);
+  const biomePaint = prepared?.coverage.paint(ctx, prepared.tiles, geometry, false, prepared.selective, prepared.above ? undefined : prepared.colors);
   if (biomePaint && prepared?.above) {
     const above = prepared.coverage.paint(ctx, prepared.above, geometry, false, true, prepared.colors);
     Object.assign(biomePaint, { afterPaper: above.draw });

@@ -323,6 +323,8 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
     it('has no checkbox outside the menu bar and no layer or visibility name outside the Layers list', () => {
       // Only the named map-setting checkboxes of the menu bar are allowed.
       for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
+        if (box.closest('[aria-label="Properties"]') &&
+            (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture') continue;
         expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures'], `unexpected checkbox #${box.id}`).toContain(box.id);
         expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
       }

@@ -11,7 +11,7 @@ import {
   type MapAsset,
 } from './assets';
 import { base64Length, decodeBase64, encodeBase64 } from './base64';
-import { copyBiomeLooks, isBiomeColor, isPaintableBiome, type BiomeLook, type PaintableBiomeCode } from './biome-looks';
+import { copyBiomeLooks, isBiomeColor, isTextureBiome, type BiomeLook } from './biome-looks';
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import {
   MAX_LABELS,
@@ -387,16 +387,23 @@ function parseTexture(item: unknown, at: string): MapTexture {
 function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
   if (raw === undefined) return undefined;
   if (!isPlainObject(raw)) reject('settings.biomeLooks must be an object');
-  const looks: Partial<Record<PaintableBiomeCode, BiomeLook>> = {};
+  const looks: Partial<Record<BiomeCode, BiomeLook>> = {};
   for (const key of Object.keys(raw)) {
     const at = `settings.biomeLooks.${key}`, biome = Number(key);
-    if (!isPaintableBiome(biome) || String(biome) !== key) reject(`${at} is not a paintable biome`);
+    if (!isTextureBiome(biome) || String(biome) !== key) reject(`${at} is not a land biome`);
     const item = raw[key];
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const field of Object.keys(item)) {
-      if (!['mode', 'color', 'png'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
+      if (!['mode', 'color', 'png', 'builtInVariant', 'randomiseTexture'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
     }
     const mode = own(item, 'mode'), color = own(item, 'color');
+    const variant = own(item, 'builtInVariant'), randomise = own(item, 'randomiseTexture');
+    if (variant !== undefined && variant !== 1 && variant !== 2 && variant !== 3)
+      reject(`${at}.builtInVariant must be an integer from 1 through 3`);
+    if (randomise !== undefined && typeof randomise !== 'boolean')
+      reject(`${at}.randomiseTexture must be a boolean`);
+    if (biome === BiomeCode.None && mode !== 'built-in') reject(`${at}.mode must be built-in for None`);
+    if (biome === BiomeCode.None && own(item, 'png') !== undefined) reject(`${at}.png is not valid for None`);
     const png = own(item, 'png') === undefined ? undefined : parseTexture(own(item, 'png'), `${at}.png`);
     if (mode === 'manual') {
       if (!isBiomeColor(color)) reject(`${at}.color must be a six-digit RGB colour`);
@@ -407,11 +414,18 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
         if (!png) reject(`${at}.png is required`);
         looks[biome] = { mode, png };
       } else if (mode === 'built-in') {
-        if (png) looks[biome] = { mode, png };
+        looks[biome] = { mode, ...(png ? { png } : {}) };
       } else reject(`${at}.mode must be built-in, manual or png`);
     }
+    const look = looks[biome];
+    if (look) looks[biome] = {
+      ...look,
+      ...(variant === 2 || variant === 3 ? { builtInVariant: variant } : {}),
+      ...(randomise === true ? { randomiseTexture: true } : {}),
+    };
   }
-  return Object.keys(looks).length ? looks : undefined;
+  const copy = copyBiomeLooks(looks);
+  return Object.keys(copy).length ? copy : undefined;
 }
 
 /** Validates the optional untrusted assets slot (A1); absent or [] gives []. Rebuilt from validated primitives. */

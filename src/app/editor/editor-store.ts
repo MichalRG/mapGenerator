@@ -1,6 +1,6 @@
 import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
 import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
-import { copyBiomeLooks, isBiomeColor, isPaintableBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
+import { copyBiomeLooks, isBiomeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
 import { createPrng } from '../map/prng';
 import { randomisePlacedSymbol, type SymbolRandomisation } from '../map/symbol-placement';
@@ -890,17 +890,29 @@ export class EditorStore
   readonly biomeLooksChanged = this.biomeLooksSubject.asObservable();
 
   setBiomeLook(project: MapProject, biome: unknown, edit: BiomeLookEdit): boolean {
-    if (project !== this.project || !isPaintableBiome(biome) || this.generating() ||
+    if (project !== this.project || !isTextureBiome(biome) || this.generating() ||
         this.strokeActive() || this.scatterStrokeActive() || this.freehandPathActive()) return false;
     const before = projectBiomeLook(project, biome);
     const retained = before.png ? { png: before.png } : {};
+    const preferences = {
+      ...(before.builtInVariant ? { builtInVariant: before.builtInVariant } : {}),
+      ...(before.randomiseTexture ? { randomiseTexture: true } : {}),
+    };
     let after: BiomeLook;
     switch (edit.type) {
+      case 'select-built-in':
+        if (![1, 2, 3].includes(edit.variant)) return false;
+        after = { mode: 'built-in', ...retained, ...preferences, builtInVariant: edit.variant };
+        break;
+      case 'randomise':
+        if (before.mode === 'manual' || typeof edit.enabled !== 'boolean') return false;
+        after = { ...before, randomiseTexture: edit.enabled };
+        break;
       case 'select':
         if (edit.mode === before.mode) return false;
-        if (edit.mode === 'manual') after = { mode: 'manual', color: mapThemePalette(this.theme()).biomeColors[biome], ...retained };
-        else if (edit.mode === 'png' && before.png) after = { mode: 'png', png: before.png };
-        else if (edit.mode === 'built-in') after = { mode: 'built-in', ...retained };
+        if (edit.mode === 'manual' && isPaintableBiome(biome)) after = { mode: 'manual', color: mapThemePalette(this.theme()).biomeColors[biome], ...retained, ...preferences };
+        else if (edit.mode === 'png' && isPaintableBiome(biome) && before.png) after = { mode: 'png', png: before.png, ...preferences };
+        else if (edit.mode === 'built-in') after = { mode: 'built-in', ...retained, ...preferences };
         else return false;
         break;
       case 'color':
@@ -908,16 +920,16 @@ export class EditorStore
         after = { ...before, color: edit.color };
         break;
       case 'install-png':
-        if (!isMapTexture(edit.png)) return false;
-        after = { mode: 'png', png: { ...edit.png } };
+        if (!isPaintableBiome(biome) || !isMapTexture(edit.png)) return false;
+        after = { mode: 'png', png: { ...edit.png }, ...preferences };
         break;
       case 'remove-png':
         if (!before.png) return false;
-        after = before.mode === 'manual' ? { mode: 'manual', color: before.color } : { mode: 'built-in' };
+        after = before.mode === 'manual' ? { mode: 'manual', color: before.color, ...preferences } : { mode: 'built-in', ...preferences };
         break;
       default: return false;
     }
-    if (JSON.stringify(before) === JSON.stringify(after)) return false;
+    if (JSON.stringify(copyBiomeLooks({ [biome]: before })) === JSON.stringify(copyBiomeLooks({ [biome]: after }))) return false;
     setProjectBiomeLooks(project, { ...project.settings.biomeLooks, [biome]: after });
     this.pushHistory({ type: 'biome-look', biome, before: copyBiomeLooks({ [biome]: before }), after: copyBiomeLooks({ [biome]: after }) });
     this.publishBiomeLooks();

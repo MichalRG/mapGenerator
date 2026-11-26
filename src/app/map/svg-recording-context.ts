@@ -451,13 +451,18 @@ export class SvgRecordingContext {
   createPattern(image: unknown, repetition: string | null): SvgPatternToken | null {
     if (repetition !== 'repeat') return null;
     const source = this.resolveImage(image);
-    if (!source || !finite(source.width, source.height) || source.width <= 0 || source.height <= 0) return null;
+    return source ? this.createScaledPattern(image, source.width, source.height) : null;
+  }
+
+  createScaledPattern(image: unknown, width: number, height: number): SvgPatternToken | null {
+    const source = this.resolveImage(image);
+    if (!source || !finite(width, height) || width <= 0 || height <= 0) return null;
     const id = this.writer.nextId('p');
     const size: SvgAttribute[] = [
       ['x', 0],
       ['y', 0],
-      ['width', source.width],
-      ['height', source.height],
+      ['width', width],
+      ['height', height],
     ];
     const picture = svgElement('image', [...size, ['preserveAspectRatio', 'none'], ['xlink:href', source.href]]);
     this.writer.addDefinition(svgElement('pattern', [['id', id], ['patternUnits', 'userSpaceOnUse'], ...size], { children: picture }));

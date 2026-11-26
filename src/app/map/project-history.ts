@@ -1,5 +1,6 @@
 import type { Point } from './coordinates';
-import { copyBiomeLooks, setProjectBiomeLooks, type BiomeLooks, type PaintableBiomeCode } from './biome-looks';
+import type { BiomeCode } from './catalog';
+import { copyBiomeLooks, setProjectBiomeLooks, type BiomeLooks } from './biome-looks';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
 import { copyPlacedLabel, effectiveLabelBackground, type PlacedLabel } from './labels';
 import { setProjectDescription, type CellRect, type MapProject } from './map-project';
@@ -14,7 +15,7 @@ import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols'
  */
 
 export type HistoryEntry =
-  | { type: 'biome-look'; biome: PaintableBiomeCode; before: BiomeLooks; after: BiomeLooks }
+  | { type: 'biome-look'; biome: BiomeCode; before: BiomeLooks; after: BiomeLooks }
   | { type: 'stroke'; patch: EditPatch }
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
   | { type: 'symbol-scatter'; index: number; symbols: readonly PlacedSymbol[] }

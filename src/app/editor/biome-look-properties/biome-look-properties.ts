@@ -1,5 +1,12 @@
 import { Component, DestroyRef, computed, inject, input } from '@angular/core';
-import { type BiomeLook, type PaintableBiomeCode } from '../../map/biome-looks';
+import {
+  isPaintableBiome,
+  type BiomeLook,
+  type BiomeLookEdit,
+  type BiomeTextureVariant,
+  type PaintableBiomeCode,
+} from '../../map/biome-looks';
+import { BiomeCode, TerrainCode } from '../../map/catalog';
 import type { MapProject } from '../../map/map-project';
 import { importedTextureReferences } from '../../map/textures';
 import { mapThemePalette } from '../../map/themes';
@@ -15,7 +22,9 @@ import { TEXTURE_MESSAGE_SINK } from '../texture-message';
   providers: [TextureImporter],
 })
 export class BiomeLookProperties {
-  readonly biome = input<PaintableBiomeCode | null>(null);
+  readonly biome = input<BiomeCode | null>(null);
+  readonly variants = [1, 2, 3] as const;
+  readonly paintable = computed(() => isPaintableBiome(this.biome()));
   readonly store = inject(EditorStore);
   readonly look = computed<BiomeLook>(() => {
     const biome = this.biome();
@@ -29,8 +38,10 @@ export class BiomeLookProperties {
       ? look.color
       : mapThemePalette(this.store.theme()).biomeColors[this.biome() ?? 0];
   });
-  readonly builtinColor = computed(
-    () => mapThemePalette(this.store.theme()).biomeColors[this.biome() ?? 0],
+  readonly builtinColor = computed(() =>
+    this.biome() === BiomeCode.None
+      ? mapThemePalette(this.store.theme()).terrainColors[TerrainCode.Land]
+      : mapThemePalette(this.store.theme()).biomeColors[this.biome() ?? 0],
   );
   private readonly importer = inject(TextureImporter);
   private readonly images = inject(TextureImages);
@@ -46,13 +57,39 @@ export class BiomeLookProperties {
     });
   }
 
-  select(mode: BiomeLook['mode']): void {
+  select(mode: BiomeLook['mode'], event?: Event): void {
+    this.commitSelection({ type: 'select', mode }, event);
+  }
+
+  selectBuiltIn(variant: BiomeTextureVariant, event: Event): void {
+    this.commitSelection({ type: 'select-built-in', variant }, event);
+  }
+
+  randomise(event: Event): void {
     const biome = this.biome();
     if (biome !== null)
       this.store.setBiomeLook(this.store.project, biome, {
-        type: 'select',
-        mode,
+        type: 'randomise',
+        enabled: (event.target as HTMLInputElement).checked,
       });
+    (event.target as HTMLInputElement).checked = !!this.look().randomiseTexture;
+  }
+
+  private commitSelection(edit: BiomeLookEdit, event?: Event): void {
+    const biome = this.biome();
+    if (
+      biome !== null &&
+      this.store.setBiomeLook(this.store.project, biome, edit)
+    )
+      return;
+    const input = event?.target as HTMLInputElement | undefined;
+    const look = this.look();
+    const value =
+      look.mode === 'built-in' ? String(look.builtInVariant ?? 1) : look.mode;
+    for (const radio of input
+      ?.closest('fieldset')
+      ?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? [])
+      radio.checked = radio.value === value;
   }
 
   commitColor(event: Event): void {
@@ -66,7 +103,7 @@ export class BiomeLookProperties {
 
   openPicker(): void {
     const biome = this.biome();
-    if (biome === null) return;
+    if (!isPaintableBiome(biome)) return;
     this.picker = { project: this.store.project, biome };
     if (!this.fileInput) {
       this.fileInput = document.createElement('input');

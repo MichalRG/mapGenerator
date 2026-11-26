@@ -20,7 +20,7 @@ import type { CoastlineGeometry } from '../../map/coastline';
 import { buildCoastlineLayers } from '../../map/coastline-cap';
 import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render';
 import type { BiomeTextureCanvas } from '../biome-texture-canvas';
-import type { BiomeLooks } from '../../map/biome-looks';
+import { hasExplicitBiomeLooks, type BiomeLooks } from '../../map/biome-looks';
 import { importedTextureReferences } from '../../map/textures';
 import type { PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
@@ -435,7 +435,7 @@ export class MapCanvas {
   private syncBiomeTextures(): void {
     this.biomeLookSettings = this.store.project.settings.biomeLooks;
     if (this.biomeTextures) this.biomeTextures.sync();
-    else if (!this.destroyed && (this.store.biomeTextures() || this.store.project.settings.biomeLooks) && !this.biomeLoad) {
+    else if (!this.destroyed && (this.store.biomeTextures() || hasExplicitBiomeLooks(this.store.project)) && !this.biomeLoad) {
       this.biomeLoad = import('../biome-texture-drawing').then(({ BiomeTextureCanvas }) => {
         if (this.destroyed) return;
         this.biomeTextures = new BiomeTextureCanvas(this.store, () => !this.destroyed, () => this.coastlineLayer?.batchDraw(), drawVisibleCoastline, this.textureImages);
@@ -778,7 +778,7 @@ export class MapCanvas {
    */
   private hideStaleBiomes(): void {
     const coastline = this.coastline;
-    if (this.biomeless || !coastline || (!coastline.biomes && !this.store.biomeTextures() && !this.store.project.settings.biomeLooks) || !this.coastlineSchedule?.deferred) return;
+    if (this.biomeless || !coastline || (!coastline.biomes && !this.store.biomeTextures() && !hasExplicitBiomeLooks(this.store.project)) || !this.coastlineSchedule?.deferred) return;
     this.biomeless = withoutBiomeBorders(coastline);
     this.coastlineLayer?.batchDraw();
   }

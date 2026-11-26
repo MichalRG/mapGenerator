@@ -307,8 +307,12 @@ of a texture. Nearby unedited textures remain visible; release restores the sett
 
 ### Choosing a biome look
 
-Select a Biome brush to show its **Biome look** swatches in Properties. Choose **Built-in** for the
-procedural treatment, or **Manual colour** (the brush icon) and commit a colour with the picker.
+Select a Biome brush to show its **Biome look** swatches in Properties. Choose **Built-in 1**, **Built-in 2**
+or **Built-in 3** for three distinct procedural treatments, or **Manual colour** (the brush icon) and
+commit a colour with the picker. Built-in 1 is the original texture and remains the default.
+Select **Land** to configure the three built-in looks for plain land (None); this does not change
+Land painting and does not offer Manual colour or PNG controls for None. Water, Sea and other tools
+do not show biome looks.
 Manual colour updates every area of that biome, including areas painted later, and works even with
 Biome textures off. Each biome keeps its own choice.
 
@@ -316,8 +320,16 @@ Use **+** to import a PNG up to 256 KiB and 1–1024 pixels wide and high. The P
 map origin at its natural size, keeping transparency. Turn on **Biome textures** to see it; turning
 the toggle off keeps the image but shows the theme's flat colour. Only one PNG is stored per biome.
 Switching away retains its swatch, importing again replaces it, and **Remove imported PNG** deletes
-it. Removing the active PNG returns to Built-in; removing an inactive one keeps your current choice.
+it. Removing the active PNG returns to the remembered built-in variant; removing an inactive one keeps your current choice.
 Tab to a swatch and use arrow keys to change the selection; the check marks the selected look.
+
+Enable **Randomise texture** to reduce visible short repeats in a built-in texture or imported PNG.
+It is off by default and unavailable for Manual colour. The variation stays anchored to map
+coordinates across pan, zoom, Save/Open and exports, and PNG transparency is retained. The source
+still repeats over a longer distance; very fine imported details can soften in the bounded preview.
+Each biome remembers its built-in variant and checkbox through mode switches, PNG replacement or
+removal, and the map-wide toggle. You can set these preferences with Biome textures off; turn it on
+to see them. Each effective variant or checkbox edit is one Undo step.
 
 Every committed look change, colour, import and removal supports Undo and Redo. New and successful
 Generate start with default looks; Undo restores choices cleared by same-size Generate.
@@ -327,7 +339,9 @@ Canvas, PNG, tiles and SVG use the same appearance. Failed imports leave your ma
 
 Save retains inactive PNGs too, even with Biome textures off. Files containing biome choices or
 retained biome PNGs can require a T2-aware editor. To omit the new setting for an older reader,
-choose Built-in and remove retained PNGs for every edited biome. Existing files need no migration.
+choose Built-in 1, disable Randomise texture and remove retained PNGs for every edited biome,
+including None via Land. Non-default T3 preferences require a T3-aware reader; existing files open
+without migration and file versions are unchanged.
 
 ## Undo and redo
 

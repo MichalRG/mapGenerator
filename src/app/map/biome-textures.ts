@@ -1,5 +1,6 @@
 import { BIOME_TYPES, BiomeCode, TerrainCode } from './catalog';
 import { mapThemePalette, type MapTheme } from './themes';
+import type { BiomeTextureVariant } from './biome-looks';
 
 export interface BiomeTextureTile {
   readonly width: number;
@@ -9,9 +10,13 @@ export interface BiomeTextureTile {
 
 export function buildBiomeTextureTiles(
   theme: MapTheme,
+  variant: BiomeTextureVariant = 1,
 ): ReadonlyMap<BiomeCode, BiomeTextureTile> {
   return new Map(
-    BIOME_TYPES.map(({ code }) => [code as BiomeCode, buildTile(code, theme)]),
+    BIOME_TYPES.map(({ code }) => [
+      code as BiomeCode,
+      buildTile(code, theme, variant),
+    ]),
   );
 }
 
@@ -26,7 +31,11 @@ function noise(x: number, y: number, seed: number): number {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
-function buildTile(code: number, theme: MapTheme): BiomeTextureTile {
+function buildTile(
+  code: number,
+  theme: MapTheme,
+  variant: BiomeTextureVariant,
+): BiomeTextureTile {
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
   const palette = mapThemePalette(theme);
   const color =
@@ -89,6 +98,7 @@ function buildTile(code: number, theme: MapTheme): BiomeTextureTile {
           shade = (grain - 0.5) * 7;
       }
       const i = (y * SIZE + x) * 4;
+      if (variant !== 1) shade = alternativeShade(code, variant, x, y, grain);
       for (let c = 0; c < 3; c++) {
         const blue =
           code === BiomeCode.Snow && theme === 'coloured'
@@ -107,4 +117,76 @@ function buildTile(code: number, theme: MapTheme): BiomeTextureTile {
     }
   }
   return { width: SIZE, height: SIZE, data };
+}
+
+function alternativeShade(
+  code: number,
+  variant: 2 | 3,
+  x: number,
+  y: number,
+  grain: number,
+): number {
+  const u = (x * TAU) / SIZE,
+    v = (y * TAU) / SIZE;
+  const wave = Math.sin(u * 3 + Math.sin(v * 2));
+  const fleck = (grain - 0.5) * 5;
+  switch (code) {
+    case BiomeCode.Grass:
+      return variant === 2
+        ? (Math.abs(Math.sin(u * 8 + Math.sin(v * 4))) < 0.18 &&
+          Math.sin(v * 6) > 0
+            ? -25
+            : 2) + fleck
+        : grain > 0.975
+          ? 30
+          : grain < 0.05
+            ? -23
+            : Math.sin(u * 4) * Math.sin(v * 6) * 5;
+    case BiomeCode.Sand:
+      return variant === 2
+        ? Math.sin(v * 3 + wave * 1.4) * 17 + fleck
+        : Math.sin(u * 13) * Math.cos(v * 11) > 0.75
+          ? -24
+          : grain * 7;
+    case BiomeCode.Rocks: {
+      const stones = Math.sin(u * 5 + Math.cos(v * 3)) * Math.cos(v * 5);
+      return variant === 2
+        ? (stones > 0.1 ? stones * 23 : -15) + fleck
+        : Math.sin(u * 17 + v * 9) > 0.7 && Math.cos(v * 15) > 0
+          ? -27
+          : grain * 12;
+    }
+    case BiomeCode.Forest:
+      return variant === 2
+        ? (Math.abs(Math.sin(u * 13 + v * 9)) < 0.2 && Math.cos(v * 8) > 0
+            ? -29
+            : 3) + fleck
+        : Math.sin(u * 9 + Math.cos(v * 7)) *
+            Math.cos(v * 8 + Math.sin(u * 5)) *
+            22 +
+            fleck;
+    case BiomeCode.Snow:
+      return variant === 2
+        ? (Math.abs(Math.sin(u * 6 + Math.sin(v * 4))) < 0.12 ? -24 : 1) + fleck
+        : Math.sin(v * 13 + wave) * 7 + Math.sin(v * 3 + Math.cos(u)) * 4;
+    case BiomeCode.Swamp:
+      return variant === 2
+        ? (Math.abs(Math.sin(u * 16 + Math.sin(v * 4))) < 0.18 &&
+          Math.sin(v * 4) > -0.5
+            ? -31
+            : 3) + fleck
+        : (Math.sin(u * 3 + Math.cos(v * 2)) * Math.cos(v * 4) > 0.25
+            ? -23
+            : 8) + fleck;
+    case BiomeCode.Hills:
+      return variant === 2
+        ? grain < 0.19
+          ? -20
+          : 3
+        : Math.floor((Math.sin(v * 4 + wave) + 1) * 3) * 5 - 16 + fleck;
+    default:
+      return variant === 2
+        ? (Math.sin(u * 32) + Math.cos(v * 32)) * 4 + fleck
+        : Math.sin(u * 3 + Math.cos(v * 2)) * Math.cos(v * 3) * 11 + fleck;
+  }
 }

@@ -4,6 +4,8 @@ import type { BiomeTexturePaint, CoastlineContext } from './coastline-render';
 import { addLandRings, hasLandArea } from './land-area-path';
 import type { CellRect, MapProject } from './map-project';
 
+export const biomeTextureRepeatSizes = new WeakMap<HTMLCanvasElement, Readonly<{ width: number; height: number }>>();
+
 /** Reuses unchanged raster row batches; geometry and pattern sources have independent lifetimes. */
 export class BiomeTextureCoverage {
   private readonly batches = new Map<number, readonly Run[]>();
@@ -229,7 +231,17 @@ function patternsFor(
   for (const [biome, tile] of tiles) {
     let style: CanvasPattern | null;
     try {
-      style = context.createPattern(tile, 'repeat');
+      const size = biomeTextureRepeatSizes.get(tile);
+      if (size && 'createScaledPattern' in context) {
+        const scaled = context as typeof context & {
+          createScaledPattern(image: HTMLCanvasElement, width: number, height: number): CanvasPattern | null;
+        };
+        style = scaled.createScaledPattern(tile, size.width, size.height);
+      } else {
+        style = context.createPattern(tile, 'repeat');
+        if (style && size && (size.width !== tile.width || size.height !== tile.height))
+          style.setTransform({ a: size.width / tile.width, d: size.height / tile.height });
+      }
     } catch {
       throw new Error('the biome texture pattern could not be created');
     }

@@ -184,7 +184,9 @@ describe('Generate dialog keep existing through the App', () => {
       expect(boxes[0].closest('nav.menu-bar')).toBeNull();
       expect(boxes[0].closest('aside.tools')).toBeNull();
       expect(boxes[0].closest('aside.properties')).toBeNull();
-      expect(all('aside.properties input[type="checkbox"]').length).toBe(0);
+      expect(all('aside.properties #generate-keep').length).toBe(0);
+      for (const box of all<HTMLInputElement>('aside.properties input[type="checkbox"]'))
+        expect(box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()).toBe('Randomise texture');
       expect(all('aside.tools input[type="checkbox"]').length).toBe(0);
     });
 

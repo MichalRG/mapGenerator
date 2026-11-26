@@ -1,4 +1,4 @@
-import { copyBiomeLooks } from '../map/biome-looks';
+import { copyBiomeLooks, hasExplicitBiomeLooks } from '../map/biome-looks';
 import type { CoastlineGeometry } from '../map/coastline';
 import type { drawVisibleCoastline } from '../map/coastline-render';
 import { hasLandArea } from '../map/land-area-path';
@@ -38,7 +38,7 @@ export class BiomeTextureCanvas {
       theme = this.store.theme();
     const enabled = this.store.biomeTextures(),
       looks = project.settings.biomeLooks;
-    if (!this.alive() || (!enabled && !looks)) return;
+    if (!this.alive() || (!enabled && !hasExplicitBiomeLooks(project))) return;
     const current = () =>
       this.alive() &&
       request === this.request &&
@@ -90,7 +90,7 @@ export class BiomeTextureCanvas {
       !ready ||
       !this.alive() ||
       (!this.store.biomeTextures() &&
-        !this.store.project.settings.biomeLooks) ||
+        !hasExplicitBiomeLooks(this.store.project)) ||
       ready.project !== this.store.project ||
       ready.theme !== this.store.theme() ||
       visibility?.land === false
@@ -98,7 +98,7 @@ export class BiomeTextureCanvas {
       return false;
     try {
       const a2 = !!(look && fills?.land && hasLandArea(geometry));
-      if (a2 && !this.store.project.settings.biomeLooks) return false;
+      if (a2 && !hasExplicitBiomeLooks(this.store.project)) return false;
       const prepared = a2 ? ready.above : ready.plain;
       const paint = prepared.coverage.paint(
         ctx,
@@ -106,6 +106,7 @@ export class BiomeTextureCanvas {
         geometry,
         deferred,
         prepared.selective,
+        prepared.above ? undefined : prepared.colors,
       );
       if (prepared.above) {
         const above = prepared.coverage.paint(
