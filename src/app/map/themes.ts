@@ -42,6 +42,8 @@ export interface MapThemePalette {
   /** Indexed by BiomeCode; the None colour is never rendered (Land + None uses the Land colour). */
   readonly biomeColors: readonly string[];
   readonly ink: string;
+  readonly parchment: string;
+  readonly parchmentFold: string;
   readonly river: string;
   readonly road: string;
   readonly seaRoute: string;
@@ -58,6 +60,8 @@ const COLOURED: MapThemePalette = {
   terrainColors: byCode(TERRAIN_TYPES),
   biomeColors: byCode(BIOME_TYPES),
   ink: INK,
+  parchment: '#f4ecd8',
+  parchmentFold: '#c9b68c',
   river: RIVER_COLOR,
   road: ROAD_COLOR,
   seaRoute: SEA_ROUTE_COLOR,
@@ -68,6 +72,8 @@ const PARCHMENT: MapThemePalette = {
   terrainColors: ['#7d8f9c', '#a3b4bd', '#e3d3ad'],
   biomeColors: ['#e3d3ad', '#cbbd8a', '#ead9a6', '#b3a48c', '#9c8f5f', '#f3ece0', '#8f8460', '#c2a77a'],
   ink: '#3b2a1a',
+  parchment: '#ead9b5',
+  parchmentFold: '#b8a17b',
   river: '#5f7f96',
   road: '#3b2a1a',
   seaRoute: '#4a5e70',
@@ -77,6 +83,8 @@ const MONOCHROME: MapThemePalette = {
   terrainColors: ['#5a5a5a', '#8c8c8c', '#d6d6d6'],
   biomeColors: ['#d6d6d6', '#bdbdbd', '#e8e8e8', '#a0a0a0', '#6e6e6e', '#f7f7f7', '#7d7d7d', '#b0b0b0'],
   ink: '#000000',
+  parchment: '#e8e8e8',
+  parchmentFold: '#b0b0b0',
   river: '#808080',
   road: '#000000',
   seaRoute: '#404040',

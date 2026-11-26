@@ -16,6 +16,18 @@ export type LabelFont = (typeof LABEL_FONTS)[number];
 export const LABEL_COLORS = ['ink', 'sepia', 'red', 'blue', 'green', 'white'] as const;
 export type LabelColor = (typeof LABEL_COLORS)[number];
 
+export const LABEL_BACKGROUNDS = ['none', 'halo', 'ribbon', 'scroll', 'plaque'] as const;
+export type LabelBackground = (typeof LABEL_BACKGROUNDS)[number];
+export type LabelBanner = Exclude<LabelBackground, 'none' | 'halo'>;
+
+export function isLabelBackground(value: unknown): value is LabelBackground {
+  return typeof value === 'string' && LABEL_BACKGROUNDS.some((id) => id === value);
+}
+
+export function effectiveLabelBackground(label: Pick<PlacedLabel, 'halo' | 'background'>): LabelBackground {
+  return label.background ?? (label.halo ? 'halo' : 'none');
+}
+
 /** A label on the map; (x, y) is the centre of the text in map units (origin top-left). */
 export interface PlacedLabel extends PlaceNotes {
   text: string;
@@ -29,6 +41,7 @@ export interface PlacedLabel extends PlaceNotes {
   color: LabelColor;
   /** A light (or, for white, dark) outline behind the text for readability over terrain. */
   halo: boolean;
+  background?: LabelBackground;
   /** Extra space after every character, in map units; 0 means none. */
   letterSpacing: number;
   /**
@@ -211,6 +224,9 @@ export function copyPlacedLabel(label: PlacedLabel): PlacedLabel {
   };
   const curve: unknown = label.curve;
   if (typeof curve === 'number' && Number.isFinite(curve) && curve !== 0) copy.curve = curve;
+  if (label.background !== undefined && label.background !== (label.halo ? 'halo' : 'none')) {
+    copy.background = label.background;
+  }
   return { ...copy, ...itemNotes(label) };
 }
 

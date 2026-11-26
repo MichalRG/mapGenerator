@@ -1,5 +1,5 @@
 import { distanceToSegment, type Point } from './coordinates';
-import { LABEL_HIT_TOLERANCE_PX, labelCurve, type PlacedLabel } from './labels';
+import { LABEL_HIT_TOLERANCE_PX, effectiveLabelBackground, labelCurve, type LabelBanner, type PlacedLabel } from './labels';
 
 /**
  * Approximate label boxes for hit-testing and selection outlines, estimated from the text, size,
@@ -37,6 +37,40 @@ export interface LabelLayoutMetrics {
 }
 
 export type LabelMetricsResolver = (label: PlacedLabel) => LabelLayoutMetrics | undefined;
+
+export interface LabelBannerLayout {
+  readonly style: LabelBanner;
+  readonly panel: LabelBounds;
+  readonly bounds: LabelBounds;
+  readonly end: number;
+  readonly bend: number;
+  readonly strokeWidth: number;
+}
+
+export function labelBannerLayout(label: PlacedLabel, metrics?: LabelLayoutMetrics): LabelBannerLayout | null {
+  const style = effectiveLabelBackground(label);
+  if (labelCurve(label) !== 0 || style === 'none' || style === 'halo') return null;
+  const text = baseBounds(label, metrics);
+  const padding = label.size * 0.3;
+  const bend = label.size * 0.12;
+  const strokeWidth = Math.max(1, label.size * 0.035);
+  const end = style === 'ribbon' ? label.size * 0.6 : style === 'scroll' ? label.size * 0.35 : 0;
+  const panel = {
+    left: text.left - padding,
+    top: text.top - padding - bend,
+    width: text.width + padding * 2,
+    height: text.height + padding * 2 + bend * 2,
+  };
+  return {
+    style, panel, end, bend, strokeWidth,
+    bounds: {
+      left: panel.left - end - strokeWidth / 2,
+      top: panel.top - strokeWidth / 2,
+      width: panel.width + end * 2 + strokeWidth,
+      height: panel.height + (style === 'ribbon' ? bend : 0) + strokeWidth,
+    },
+  };
+}
 
 /**
  * The circle of a curved label. The anchor (x, y) is the apex of the arc; a point at the signed
@@ -145,7 +179,7 @@ function arcPoint(arc: LabelArc, angle: number, r: number): Point {
 /** The straight box, or for a curved label the axis-aligned box around its whole annular sector. */
 export function labelBounds(label: PlacedLabel, metrics?: LabelLayoutMetrics): LabelBounds {
   const arc = labelArc(label, metrics);
-  if (!arc) return baseBounds(label, metrics);
+  if (!arc) return labelBannerLayout(label, metrics)?.bounds ?? baseBounds(label, metrics);
   const points: Point[] = [
     arcPoint(arc, -arc.halfAngle, arc.innerRadius),
     arcPoint(arc, arc.halfAngle, arc.innerRadius),
@@ -197,7 +231,7 @@ export function hitTestLabel(labels: readonly PlacedLabel[], point: Point, viewS
       if (distanceToSector(arc, point) <= tolerance) return i;
       continue;
     }
-    const b = baseBounds(labels[i], metrics);
+    const b = labelBounds(labels[i], metrics);
     if (
       point.x >= b.left - tolerance &&
       point.x <= b.left + b.width + tolerance &&
@@ -229,7 +263,7 @@ function offsetAt(arc: LabelArc, angle: number, p: Point, t: number, n: number):
 export function labelOutline(label: PlacedLabel, pad: number, metrics?: LabelLayoutMetrics): Point[] {
   const arc = labelArc(label, metrics);
   if (!arc) {
-    const b = baseBounds(label, metrics);
+    const b = labelBounds(label, metrics);
     return [
       { x: b.left - pad, y: b.top - pad },
       { x: b.left + b.width + pad, y: b.top - pad },

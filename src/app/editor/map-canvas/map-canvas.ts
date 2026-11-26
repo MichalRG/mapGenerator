@@ -809,7 +809,7 @@ export class MapCanvas {
   /** Draws every label in array order. */
   private drawLabelLayer(ctx: CanvasRenderingContext2D): void {
     this.prepareVisibleLabelFonts();
-    drawLabels(ctx, this.store.project.labels, labelFontMetrics);
+    drawLabels(ctx, this.store.project.labels, labelFontMetrics, this.store.theme());
   }
 
   private prepareVisibleLabelFonts(): void {

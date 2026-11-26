@@ -422,7 +422,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
       case 'labels':
         if (showLabels && project.labels.length > 0) {
           try {
-            drawLabels(ctx, project.labels, labelFontMetrics);
+            drawLabels(ctx, project.labels, labelFontMetrics, theme);
           } catch {
             throw new Error('the labels could not be drawn');
           }

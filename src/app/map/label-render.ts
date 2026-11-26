@@ -1,5 +1,7 @@
-import { labelArc, labelCharWidthEstimate, type LabelArc, type LabelLayoutMetrics, type LabelMetricsResolver } from './label-geometry';
-import { labelColorEntry, labelCssFont, labelFontEntry, type LabelColorEntry, type PlacedLabel } from './labels';
+import { labelArc, labelBannerLayout, labelCharWidthEstimate, type LabelArc, type LabelLayoutMetrics, type LabelMetricsResolver } from './label-geometry';
+import { effectiveLabelBackground, labelColorEntry, labelCssFont, labelFontEntry, type LabelColorEntry, type PlacedLabel } from './labels';
+import { drawLabelBanner, type LabelBannerContext } from './label-banner-render';
+import { DEFAULT_MAP_THEME, type MapTheme } from './themes';
 
 /**
  * Label text drawing shared by the canvas and the PNG export.
@@ -25,12 +27,12 @@ export type LabelContext = Pick<
   | 'translate'
   | 'rotate'
   | 'measureText'
->;
+> & LabelBannerContext;
 
 /** Halo stroke width as a fraction of the label size. */
 export const LABEL_HALO_WIDTH_RATIO = 0.16;
 
-export function drawLabel(ctx: LabelContext, label: PlacedLabel, metrics?: LabelLayoutMetrics): void {
+export function drawLabel(ctx: LabelContext, label: PlacedLabel, metrics?: LabelLayoutMetrics, theme: MapTheme = DEFAULT_MAP_THEME): void {
   // Checked before save(), like drawPath, so an invalid label touches no context member.
   if (!labelFontEntry(label.font)) throw new Error('unknown label font');
   const color = labelColorEntry(label.color);
@@ -42,13 +44,15 @@ export function drawLabel(ctx: LabelContext, label: PlacedLabel, metrics?: Label
   }
   ctx.save();
   try {
+    const banner = labelBannerLayout(label, metrics);
+    if (banner) drawLabelBanner(ctx, banner, theme);
     ctx.font = labelCssFont(label);
     ctx.textAlign = 'center';
     ctx.textBaseline = metrics ? 'alphabetic' : 'middle';
     const y = label.y + (metrics?.baselineOffset ?? 0);
     // Browsers without letterSpacing support simply draw unspaced text.
     ctx.letterSpacing = `${label.letterSpacing}px`;
-    if (label.halo) {
+    if (effectiveLabelBackground(label) === 'halo') {
       ctx.strokeStyle = color.halo;
       ctx.lineJoin = 'round';
       ctx.lineWidth = Math.max(1, label.size * LABEL_HALO_WIDTH_RATIO);
@@ -92,7 +96,7 @@ function drawCurvedLabel(ctx: LabelContext, label: PlacedLabel, color: LabelColo
         angle: arc.direction * phi,
       });
     }
-    if (label.halo) {
+    if (effectiveLabelBackground(label) === 'halo') {
       ctx.strokeStyle = color.halo;
       ctx.lineJoin = 'round';
       ctx.lineWidth = Math.max(1, label.size * LABEL_HALO_WIDTH_RATIO);
@@ -131,6 +135,6 @@ function drawGlyph(
 }
 
 /** Draws in array order, so the last label ends up on top. */
-export function drawLabels(ctx: LabelContext, labels: readonly PlacedLabel[], resolve?: LabelMetricsResolver): void {
-  for (const label of labels) drawLabel(ctx, label, resolve?.(label));
+export function drawLabels(ctx: LabelContext, labels: readonly PlacedLabel[], resolve?: LabelMetricsResolver, theme: MapTheme = DEFAULT_MAP_THEME): void {
+  for (const label of labels) drawLabel(ctx, label, resolve?.(label), theme);
 }

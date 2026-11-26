@@ -23,6 +23,7 @@ import {
   MIN_LABEL_LETTER_SPACING,
   MIN_LABEL_SIZE,
   copyPlacedLabel,
+  isLabelBackground,
   isLabelColor,
   isLabelFont,
   isLabelText,
@@ -121,6 +122,7 @@ const LABEL_KEY_SET: ReadonlySet<string> = new Set([
   'halo',
   'letterSpacing',
   'curve',
+  'background',
 ]);
 
 function allowedCodes(entries: readonly { code: number }[]): Uint8Array {
@@ -613,7 +615,15 @@ function parseLabels(obj: Record<string, unknown>, width: number, height: number
     const label: PlacedLabel = { text, x, y, size, font, bold, italic, color, halo, letterSpacing };
     // Absent, 0 and -0 all mean straight, so the key is left out.
     if (curve !== 0) label.curve = curve;
-    labels.push({ ...label, ...parseNotes(item, at) });
+    const background = own(item, 'background');
+    if (Object.hasOwn(item, 'background')) {
+      if (!isLabelBackground(background)) reject(`${at}.background must be a known label background`);
+      if (background !== 'none' && background !== 'halo' && curve !== 0) {
+        reject(`${at}.background banners require a straight label`);
+      }
+      label.background = background;
+    }
+    labels.push(copyPlacedLabel({ ...label, ...parseNotes(item, at) }));
   }
   return labels;
 }
