@@ -61,6 +61,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'] },
     { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush'] },
     { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town'] },
+    { label: 'Markers', kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'] },
     { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower'] },
     { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'] },
     { label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
@@ -336,7 +337,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
 
     it('selects the kind when a palette button is clicked and shows its label in the status text', async () => {
       await openCategory('Fortifications');
-      const target = categories[3].kinds.indexOf('castle');
+      const target = categories.find((category) => category.label === 'Fortifications')!.kinds.indexOf('castle');
       radios()[target].click();
       await settle(fixture);
       expect(store.activeSymbolKind()).toBe('castle');

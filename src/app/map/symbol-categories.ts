@@ -19,6 +19,11 @@ export const SYMBOL_CATEGORIES = [
     kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town'],
   },
   {
+    id: 'markers',
+    label: 'Markers',
+    kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'],
+  },
+  {
     id: 'fortifications',
     label: 'Fortifications',
     kinds: ['castle', 'bastion', 'tower'],

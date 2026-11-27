@@ -19,7 +19,7 @@ import { SYMBOL_CATEGORIES, type SymbolCategoryId } from '../../map/symbol-categ
 import type { SymbolRandomisation } from '../../map/symbol-placement';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
-import { MAP_THEME_CATALOG } from '../../map/themes';
+import { MAP_THEME_CATALOG, themeSymbolColor } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { ExportDialog } from '../export-dialog/export-dialog';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
@@ -130,6 +130,10 @@ export class Toolbar implements TextureMessageSink {
   readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
   /** Theme select options, in MAP_THEMES order. */
   readonly themes = MAP_THEME_CATALOG;
+  markerPreviewColor(color: string): string {
+    return this.openSymbolCategory() === 'markers' && color !== 'none'
+      ? themeSymbolColor(this.store.theme(), color) : color;
+  }
   /** The Textures section shows only where the paper look is drawn (A2). */
   readonly paperTheme = computed(() => this.store.theme() !== 'coloured');
   /** Whether the Textures section is open; for the editor session only. */

@@ -3,6 +3,7 @@ import type { MapProject } from './map-project';
 import { parseNumericInput } from './numeric-input';
 import { itemNotes, type PlaceNotes } from './place-notes';
 import { SYMBOL_ART, type SymbolArt } from './symbol-art';
+import { MARKER_KINDS, markerContainsPoint } from './settlement-markers';
 
 /**
  * Placed map symbols and the built-in symbol catalog. Pure TypeScript: no DOM, Angular or Konva.
@@ -52,6 +53,7 @@ const SYMBOL_KINDS = [
   'oasis',
   'fog',
   'cloud',
+  ...MARKER_KINDS,
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -119,6 +121,12 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   oasis: 'Oasis',
   fog: 'Fog',
   cloud: 'Cloud',
+  dot: 'Dot',
+  'big-dot': 'Big dot',
+  'ringed-dot': 'Ringed dot',
+  'double-ring': 'Double ring',
+  'star-circle': 'Star circle',
+  'square-dot': 'Square dot',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(
@@ -175,7 +183,7 @@ export function compareSymbolDepth(a: PlacedSymbol, b: PlacedSymbol): number {
   return a.y - b.y || a.x - b.x;
 }
 
-/** Original index of the depth-front symbol whose design box contains the point (edges inclusive), or -1. */
+/** Depth-front hit's original index, or -1. Markers use painted footprints; other kinds use design boxes. */
 export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): number {
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return -1;
   let best = -1;
@@ -188,7 +196,10 @@ export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): n
     const x = dx * Math.cos(angle) + dy * Math.sin(angle);
     const y = dy * Math.cos(angle) - dx * Math.sin(angle);
     const tolerance = Number.EPSILON * 8 * Math.max(1, Math.abs(point.x), Math.abs(point.y), Math.abs(s.x), Math.abs(s.y), half);
-    if (Math.abs(x) <= half + tolerance && Math.abs(y) <= half + tolerance) {
+    const markerHit = markerContainsPoint(
+      s.kind, (s.mirror ? -x : x) / s.scale, y / s.scale, tolerance / s.scale,
+    );
+    if (markerHit ?? (Math.abs(x) <= half + tolerance && Math.abs(y) <= half + tolerance)) {
       if (best < 0 || compareSymbolDepth(s, symbols[best]) > 0) best = i;
     }
   }

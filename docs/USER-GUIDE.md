@@ -98,7 +98,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
   Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree,
   Jungle tree, Palm tree, Bush, Desert bush),
-  **Settlements** (City, Village, Camp, Port, Hamlet, Town), **Fortifications** (castle, bastion, tower),
+  **Settlements** (City, Village, Camp, Port, Hamlet, Town),
+  **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),
+  **Fortifications** (castle, bastion, tower),
   **Landmarks** (Ancient ruins, Temple, Cave entrance, Bridge, Oasis),
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud).
   **Symbol scale** goes from 0.25 to 4.
@@ -106,6 +108,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   palm, a low round shrub, spiky desert scrub and a pool ringed by palms. Weather offers drifting
   translucent Fog wisps and an opaque puffy Cloud. Fog alone uses partial transparency, including
   its thumbnail; all artwork follows the theme colours and the same centre-based symbol depth.
+- **Settlement markers** are crisp geometric alternatives to pictures: Dot for a hamlet or village,
+  Big dot for a town, Ringed dot for a city, Double ring for a fortress or port town, Star circle
+  for a capital, and Square dot for a castle or keep. At scale 1 their overall widths are respectively
+  9, 14, 17.5, 20.5, 22.5 and 10 map units, centred on the placement point. Ink follows the theme;
+  only Star circle has a light backing. Ring gaps and the Double ring centre are transparent.
+  Previews alone are magnified. Symbol scale scales artwork and strokes together.
+  Single, Scatter, all four randomisation controls, depth, Undo/Redo, names, notes and Places work
+  as for other symbols; Random variant stays within Markers. Generate never creates markers:
+  Keep existing retains manual markers, while replacement removes them.
 - **Random size**, **Random rotation**, **Random mirror** and **Random variant** are independent
   checkboxes, all unchecked by default, for both Single and Scatter.
   Random size varies **Symbol scale** by up to 15% (limited to 0.25–4, without rounding to the control step).
@@ -154,6 +165,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - **Select symbol**: click to select the depth-front symbol whose design box contains the pointer,
   including its edges. The square box and screen-only selection outline rotate with the symbol,
   rather than using a larger axis-aligned box. Drag to move, Delete or Backspace to remove.
+  Markers instead use only their painted footprint, including stroke edges: empty corners, ring
+  gaps and the Double ring centre let selection, erasure and hover names reach symbols behind.
+  Their screen-only selection outline still shows the full design box and does not expand hits.
   Empty space clears selection.
 - **Erase symbol**: click to remove only that depth-front matching symbol. Undo restores its original
   saved position in the symbol array and its automatic depth.
@@ -161,6 +175,11 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
   is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
   Files without S2 kinds acquire no new fields and have no new compatibility restriction.
+- **S5 file compatibility**: pre-S5 readers reject files containing `dot`, `big-dot`, `ringed-dot`,
+  `double-ring`, `star-circle` or `square-dot` as unknown kinds. Files without those IDs gain no
+  S5-specific compatibility restriction. Valid older v1-v4 files still open without migration;
+  no new symbol fields or file version are introduced. Ordinary Save stays v3; detail provenance
+  or a linear path requires v4. Canvas, PNG, tiled PNG and vector SVG use the same marker artwork.
 - **S4 file compatibility**: this editor opens valid older v1-v4 files without migration. A file
   containing Jungle tree, Palm tree, Bush, Desert bush, Oasis, Fog or Cloud needs an S4-capable reader:
   older readers reject those unknown symbol kinds. No new symbol fields are saved. Ordinary Save

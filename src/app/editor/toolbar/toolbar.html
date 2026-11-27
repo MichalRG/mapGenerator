@@ -209,8 +209,9 @@
                 @for (path of item.paths; track $index) {
                   <path
                     [attr.d]="path.d"
-                    [attr.fill]="path.fill"
-                    [attr.stroke]="path.stroke"
+                    [attr.transform]="openSymbolCategory() === 'markers' ? 'translate(32 32) scale(2.25) translate(-32 -32)' : null"
+                    [attr.fill]="markerPreviewColor(path.fill)"
+                    [attr.stroke]="markerPreviewColor(path.stroke)"
                     [attr.stroke-width]="path.width"
                     [attr.fill-opacity]="path.opacity"
                     [attr.stroke-opacity]="path.opacity"

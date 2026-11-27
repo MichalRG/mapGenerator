@@ -47,7 +47,8 @@ describe('M1 store metadata through the app-provided store', () => {
   function select(target: 'symbol' | 'label'): void {
     if (target === 'symbol') {
       store.selectTool('select-symbol');
-      store.selectSymbolAt(ANCHOR);
+      store.selectSymbolAt((store.project.symbols[0]?.kind as string) === 'double-ring'
+        ? { x: ANCHOR.x + 5, y: ANCHOR.y } : ANCHOR);
       store.endSymbolDrag();
       expect(store.selectedSymbolIndex()).toBe(0);
     } else {

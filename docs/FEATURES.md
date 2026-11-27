@@ -307,7 +307,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Status bar | Always visible at the bottom, below the map; shows the active tool, terrain/biome and brush size (for example `Terrain brush: Land · Size 32`); for the symbol tools `Place symbol: Mountain · Scale 1`, `Select symbol` or `Erase symbol`; for the path tools `Draw path: River · Width 4`, `Select path` or `Erase path`; for the label tools `Add label: Serif · Size 32` (font and size), `Select label` or `Erase label` | `src/app/editor/map-editor/map-editor.ts`, `src/app/editor/map-editor/map-editor.html`, `src/app/editor/map-editor/map-editor.scss`, `src/app/editor/editor-store.ts` (`statusText`) |
 | Place symbol | **Place symbol** button (Tools strip, Symbols group), then choose **Single** (default) or **Scatter** in Properties. Single places one symbol per press; Scatter paints a group along a drag, one undo step per stroke. Both use the selected artwork and scale and respect the Symbols lock and 10000-symbol cap | `src/app/editor/tools.ts` (`SYMBOL_TOOLS`), `src/app/editor/editor-store.ts`, `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbol-scatter.ts` |
 | Select symbol | **Select symbol** button (Tools strip, Symbols group), then press on a symbol to select the topmost one there (a dashed outline marks it on screen only); press on empty map to deselect. Drag to move it: it keeps the grab offset and its centre is clamped to the map. A move is one undo step, and only if the position changed. Switching tools, undo, redo, New and Open clear the selection | `src/app/editor/editor-store.ts` (`selectSymbolAt`, `dragSymbol`, `endSymbolDrag`, `selectedSymbolIndex`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/map/symbols.ts` (`hitTestSymbol`, `clampToMap`) |
-| Erase symbol | **Erase symbol** button (Tools strip, Symbols group), then press on a symbol: removes the depth-front matching design box, one per press, one undo step each (undo restores its original project-array position and automatic depth) | `src/app/editor/editor-store.ts` (`eraseSymbolAt`), `src/app/editor/map-canvas/map-canvas.ts` |
+| Erase symbol | **Erase symbol** button (Tools strip, Symbols group), then press on a symbol: removes the depth-front matching design box (painted footprint for S5 markers), one per press, one undo step each (undo restores its original project-array position and automatic depth) | `src/app/editor/editor-store.ts` (`eraseSymbolAt`), `src/app/editor/map-canvas/map-canvas.ts` |
 | Symbol layer | The map canvas draws built-in symbols and custom icons in automatic depth order: increasing stored centre y, then x, then placement order for identical centres. Lower symbols cover higher ones, independent of scale or icon dimensions. Follows pan and zoom; redrawn on every symbol change and New/Open. Space+drag and middle-drag still pan with every symbol tool | `src/app/editor/map-canvas/map-canvas.ts` (symbols group in the Konva items layer), `src/app/map/symbol-render.ts` (`drawSymbols`) |
 | Symbol palette (S1) | Properties panel only while Place symbol is active: a named **Symbol palette** group starts with category buttons. Opening one shows its named variant radiogroup of existing artwork previews; clicking a preview chooses the kind (default Mountain). **Back to categories** returns to the list. Category navigation never edits the map or changes placement choice, scale or history. Re-entry and project replacement reset navigation, not remembered built-in kind or scale | `src/app/map/symbol-categories.ts` (`SYMBOL_CATEGORIES`), `src/app/editor/toolbar/toolbar.ts`, `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.scss`, `src/app/editor/editor-store.ts` (`selectSymbolKind`, `activeSymbolKind`), `src/app/map/symbol-render.ts` (`symbolThumbnail`) |
 | Symbol scale | Properties panel while Place symbol is active: the **Symbol scale** slider and the **Symbol scale value** number box (0.25–4, step 0.05, default 1; invalid values are rejected). It applies to new placements only; placed symbols keep their scale. The kind and scale are kept across New and Open and are not saved in files | `src/app/editor/toolbar/toolbar.ts` (`onSymbolScale`), `src/app/editor/toolbar/toolbar.html`, `src/app/editor/editor-store.ts` (`setSymbolScale`, `symbolScale`), `src/app/map/symbols.ts` (`normalizeSymbolScale`) |
@@ -715,7 +715,8 @@ add history. Only valid Single placements with applicable checked effects advanc
 Active effects draw in size, rotation, mirror, variant order; custom icons take no variant draw.
 Single and Scatter use separate sequences. Each Single result is one undo step;
 Redo, copies, detail maps and exports retain the sampled result without rerolling. Selection uses
-the rotated, edge-inclusive square design box; its matching outline is screen-only. Automatic
+the rotated, edge-inclusive square design box, except S5 markers use their painted footprint;
+the design-box outline remains screen-only. Automatic
 depth still uses the stored centre, independent of orientation or size.
 
 ### Scatter placement (P1)
@@ -760,6 +761,7 @@ The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill), **Trees** (conifer, deciduous,
 conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush),
 **Settlements** (city, village, camp, port, hamlet, town),
+**Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
 **Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge, oasis),
 **Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud).
 Adding a registered kind to a category requires no palette UI change.
@@ -810,6 +812,12 @@ not category palette order):
 | `oasis` | Oasis |
 | `fog` | Fog |
 | `cloud` | Cloud |
+| `dot` | Dot |
+| `big-dot` | Big dot |
+| `ringed-dot` | Ringed dot |
+| `double-ring` | Double ring |
+| `star-circle` | Star circle |
+| `square-dot` | Square dot |
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
@@ -853,11 +861,37 @@ an S4 kind requires an S4-capable reader because older readers reject unknown sy
 record schema and validation are unchanged, with no per-symbol opacity field. Save remains v3
 unless detail provenance or a linear path selects v4.
 
+S5 adds **Markers** immediately after Settlements. These compact geometric symbols have no
+hand-drawn wobble and are centred at (32,32) inside the existing design box. Dot (hamlet/village)
+is a filled diameter-9 circle; Big dot (town) is diameter 14. Ringed dot (city) combines a
+diameter-8 core with a radius-8 outer outline. Double ring (fortress/port town) has outlines at
+radii 5 and 9.5 with a transparent centre and gap. Star circle (capital) has a radius-10.5 light
+parchment disk, an ink outline and a filled five-pointed star of alternating radii 7 and 3.25.
+Square dot (castle/keep) is a filled 10-unit square. Every outline is 1.5 units wide; the overall
+widths at scale 1 are 9, 14, 17.5, 20.5, 22.5 and 10 units. Theme ink colours all ink paints;
+the capital backing follows the existing light-colour treatment. Only palette previews are
+magnified (2.25x); Symbol scale scales the complete on-map artwork and strokes proportionally.
+
+Single, Scatter, independent R2 controls, land filtering, locks, history, depth and Places names
+and notes use the ordinary symbol contracts. Random variant chooses only within Markers,
+including the chosen kind. Selection, erasure and hover test the painted footprint after scale,
+rotation and mirror, including painted edges but excluding transparent corners, centres and gaps.
+A transparent front marker lets the depth-front eligible symbol behind receive the hit.
+Pictorial/custom hit boxes are unchanged; marker selection outlines still show the full design
+box but do not enlarge hits. Canvas, PNG, tiled PNG and vector SVG share artwork and depth.
+Generate is unchanged and never adds markers; Keep existing retains manual markers and replacement
+removes them.
+
+**S5 compatibility is one-way**: pre-S5 readers reject files containing `dot`, `big-dot`,
+`ringed-dot`, `double-ring`, `star-circle` or `square-dot` as unknown kinds. Files without those IDs
+gain no S5-specific restriction. Valid older v1-v4 files open without migration. No fields or file
+version are added; ordinary Save remains v3 unless detail provenance or a linear path requires v4.
+
 ### Imported icons (A1)
 
 - **Where**: choose **Place symbol** in the Tools strip; the Properties panel shows Symbol scale, the
   Symbol palette, **Import icons…** and (with icons) **Remove icon**. Nothing was added to the menu bar.
-- **Custom category**: appears last after the seven built-in categories only when the project has
+- **Custom category**: appears last after the eight built-in categories only when the project has
   icons. Opening it shows icons in project order, with their thumbnails and file names (without the
   extension) as accessible names and tooltips. One placement choice is active at a time; it need not
   belong to the currently open category. Accepted imports open Custom and select the first added icon

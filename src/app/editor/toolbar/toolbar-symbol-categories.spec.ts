@@ -21,6 +21,7 @@ const labels = [
   'Mountains',
   'Trees',
   'Settlements',
+  'Markers',
   'Fortifications',
   'Landmarks',
   'Sea',

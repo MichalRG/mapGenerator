@@ -1,4 +1,5 @@
 import type { SymbolKind } from './symbols';
+import { createSettlementMarkerArt } from './settlement-markers';
 
 /**
  * Built-in symbol artwork as pure vector data. Pure TypeScript: no DOM, Angular or Konva.
@@ -425,4 +426,5 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   oasis,
   fog,
   cloud,
+  ...createSettlementMarkerArt(INK, SAIL),
 };

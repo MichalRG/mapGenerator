@@ -53,6 +53,12 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['oasis', 'Oasis'],
   ['fog', 'Fog'],
   ['cloud', 'Cloud'],
+  ['dot', 'Dot'],
+  ['big-dot', 'Big dot'],
+  ['ringed-dot', 'Ringed dot'],
+  ['double-ring', 'Double ring'],
+  ['star-circle', 'Star circle'],
+  ['square-dot', 'Square dot'],
 ];
 const KINDS = EXPECTED_CATALOG.map(([kind]) => kind);
 
@@ -198,8 +204,14 @@ describe('symbol art invariants', () => {
       const art = entry.art;
       expect(Array.isArray(art), entry.kind).toBe(true);
       expect(art.length, `${entry.kind} has shapes`).toBeGreaterThan(0);
-      expect(art.some((s) => s.fill !== null), `${entry.kind} has a filled shape`).toBe(true);
-      expect(art.some((s) => s.stroke === INK), `${entry.kind} has an INK stroke`).toBe(true);
+      if (['dot', 'big-dot', 'square-dot'].includes(entry.kind)) {
+        expect(art.every((s) => s.fill === INK && s.stroke === null), entry.kind).toBe(true);
+      } else if (['double-ring'].includes(entry.kind)) {
+        expect(art.every((s) => s.fill === null && s.stroke === INK), entry.kind).toBe(true);
+      } else {
+        expect(art.some((s) => s.fill !== null), `${entry.kind} has a filled shape`).toBe(true);
+        expect(art.some((s) => s.stroke === INK), `${entry.kind} has an INK stroke`).toBe(true);
+      }
       for (const shape of art) {
         expect(shape.path.length, `${entry.kind} path`).toBeGreaterThan(0);
         expect(shape.path[0][0], `${entry.kind} path starts with M`).toBe('M');
