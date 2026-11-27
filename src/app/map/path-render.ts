@@ -1,6 +1,7 @@
 import type { Point } from './coordinates';
 import {
   buildRiverBand,
+  compactConsecutivePoints,
   pathSegments,
   sampleStyledPath,
 } from './path-geometry';
@@ -84,10 +85,7 @@ export function drawPath(
   if (path.kind !== 'river') {
     path = {
       ...path,
-      points: path.points.filter(
-        (p, i, points) =>
-          i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y,
-      ),
+      points: compactConsecutivePoints(path.points),
     };
   }
   if (path.points.length < 2) return;

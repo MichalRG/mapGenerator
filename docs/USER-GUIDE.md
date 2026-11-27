@@ -105,7 +105,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud).
   **Symbol scale** goes from 0.25 to 4.
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
-  palm, a low round shrub, spiky desert scrub and a pool ringed by palms. Weather offers drifting
+  palm, a low rounded green shrub with overlapping leafy lobes, ink leaf strokes and a short ground
+  shadow, spiky desert scrub and a pool ringed by palms. Weather offers drifting
   translucent Fog wisps and an opaque puffy Cloud. Fog alone uses partial transparency, including
   its thumbnail; all artwork follows the theme colours and the same centre-based symbol depth.
 - **Settlement markers** are crisp geometric alternatives to pictures: Dot for a hamlet or village,
@@ -233,7 +234,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - **Select path**: drag control points to reshape a path; **Erase path** removes one. Both hit the
   river's visible band plus 6 screen pixels at any zoom, rather than its nominal mouth width.
   A selected river's highlight follows its outer perimeter; handles remain at the saved points.
-  Roads and sea routes keep their existing hit areas and centreline highlights.
+  Roads and sea routes keep their existing hit areas and centreline highlights. Selection, erasure
+  and highlights follow the rendered geometry even when consecutive saved control points coincide;
+  all saved handles stay in place, and later revisits to the same point remain part of the path.
 - **Drawing** in Draw path Properties defaults to **Click points**. Choose **Freehand** to press and
   drag a River, Road or Sea route, then release to add one editable path and one Undo step.
   The stroke captures the kind and width at press. Move more than 4 screen pixels; smaller gestures
@@ -389,8 +392,9 @@ Tab to a swatch and use arrow keys to change the selection; the check marks the 
 Enable **Randomise texture** to reduce visible short repeats in a built-in texture or imported PNG.
 It is off by default and unavailable for Manual colour. The variation stays anchored to map
 coordinates across pan, zoom, Save/Open and exports, and PNG transparency is retained. Whole copies
-keep their original orientation and native pixel spacing, with blending only at narrow joins:
-details are not stretched or downsampled. The result still repeats over a longer distance.
+keep their original orientation and native pixel spacing, with blending at narrow internal and outer
+repeat joins: details are not stretched or downsampled. Short axes keep row phases continuous where
+there is too little room for two joins. The result still repeats over a longer distance.
 Each biome remembers its built-in variant and checkbox through mode switches, PNG replacement or
 removal, and the map-wide toggle. You can set these preferences with Biome textures off; turn it on
 to see them. Each effective variant or checkbox edit is one Undo step.

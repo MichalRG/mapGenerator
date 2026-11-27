@@ -26,8 +26,8 @@ export interface RiverBand {
 
 /** Builds the distance-tapered footprint without changing the saved centreline. */
 export function buildRiverBand(path: PlacedPath): RiverBand | null {
-  const controls = distinctPoints(path.points);
-  const samples = distinctPoints(
+  const controls = compactConsecutivePoints(path.points);
+  const samples = compactConsecutivePoints(
     path.geometry === 'linear' ? controls : samplePath(controls),
   );
   if (samples.length < 2) return null;
@@ -91,15 +91,22 @@ export function buildRiverBand(path: PlacedPath): RiverBand | null {
 
 export const PATH_SAMPLES_PER_SEGMENT = 16;
 
+export function compactConsecutivePoints(points: readonly Point[]): Point[] {
+  return points.filter(
+    (p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y,
+  );
+}
+
 export function samplePlacedPath(path: PlacedPath): Point[] {
+  const points = compactConsecutivePoints(path.points);
   return path.geometry === 'linear'
-    ? path.points.map((p) => ({ ...p }))
-    : samplePath(path.points);
+    ? points.map((p) => ({ ...p }))
+    : samplePath(points);
 }
 
 /** Bounded cubic flattening for narrow styled strokes and their centreline hits. */
 export function sampleStyledPath(path: PlacedPath): Point[] {
-  const points = distinctPoints(path.points);
+  const points = compactConsecutivePoints(path.points);
   if (path.geometry === 'linear' || points.length < 2) return points;
   const samples = [points[0]];
   const flatten = (s: CubicSegment, depth: number): void => {
@@ -127,7 +134,7 @@ export function sampleStyledPath(path: PlacedPath): Point[] {
     flatten({ from: middle, c1: e, c2: c, to: s.to }, depth + 1);
   };
   for (const segment of pathSegments(points)) flatten(segment, 0);
-  return distinctPoints(samples);
+  return compactConsecutivePoints(samples);
 }
 
 /** One Bezier segment per pair of consecutive points; the end points are duplicated. */
@@ -268,12 +275,6 @@ export function hitTestHandle(
     }
   }
   return best;
-}
-
-function distinctPoints(points: readonly Point[]): Point[] {
-  return points.filter(
-    (p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y,
-  );
 }
 
 function riverFootprint(
