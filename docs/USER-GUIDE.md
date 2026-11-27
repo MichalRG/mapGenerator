@@ -125,11 +125,31 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   of a horizontal flip. Random variant picks artwork from the selected symbol's category, including
   the selected kind. Browsing another category does not change this pool.
   Only Random variant is disabled for custom icons: they have no variants. Its checked state is
-  remembered when you return to built-in artwork. Custom icons keep their asset and colours;
+  remembered when you return to built-in artwork. R2 keeps custom icons' asset and colours;
   the other three controls still work independently.
   With all four off, symbols keep the chosen artwork and scale, without rotation or mirroring.
   Tab reaches each enabled checkbox and Space toggles only that checkbox.
   In Single, one press places one symbol, even if dragged; the chosen preview and Symbol scale stay unchanged.
+- **Shade**: with **Random shade** unchecked (the default), the Shade slider applies one value to
+  every new symbol. Zero keeps the original colours; negative darkens and positive lightens.
+  Check **Random shade** beside the four R2 checkboxes to show **Shade range** instead:
+  **Darkest** defaults to -0.4 and **Lightest** to +0.4. Each Single or Scatter placement gets its
+  own seeded sample; equal endpoints give a constant shade. The four R2 choices remain independent.
+  Values accept fractions from -1 to +1 without rounding; blank, invalid, out-of-range or crossed
+  endpoint edits keep the last valid value. Switching modes remembers both sets of values.
+  These are editor preferences, not saved settings or history: they survive New, Open and Generate
+  in this session but do not change existing symbols or generated decorations. Scatter captures
+  them at press; Undo/Redo restores the original sampled shades without rerolling.
+  Built-in fills shift up to 28% toward black or white after theme colouring, leaving ink strokes
+  unchanged. Monochrome stays grey. Custom icons use whole-image brightness, including any painted
+  outlines, without changing transparency or the source asset; themes still do not recolour icons.
+- **Edit an existing shade**: choose **Select symbol**, click a symbol or custom icon, then change
+  its **Shade** slider. Release commits one undoable change to that symbol only, not a placement
+  preference. Unchanged values add no history. Hidden or locked symbols cannot be edited.
+  Undo/Redo deselects; reselect to see the restored value. Shade is retained in copies, detail maps,
+  canvas, PNG, tiled PNG and SVG. Save stores nonzero shade per symbol, omitting neutral shade;
+  old shade-free files stay unchanged. **Files with nonzero shade require an R3-capable reader**,
+  even though the usual file-version rules have not changed.
 - **Scatter**: choose **Scatter** in the keyboard-operable **Placement mode** select, then drag to
   paint symbols. **Scatter radius** is independent of the terrain brush: 4-256 map units, default 32.
   **Density** is a target of 1-16 symbols per 4,096 square map units, default 4. Each circle targets

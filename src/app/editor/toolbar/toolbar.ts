@@ -618,4 +618,20 @@ export class Toolbar implements TextureMessageSink {
     const input = event.target as HTMLInputElement;
     this.store.setSymbolRandomisation(effect, input.checked);
   }
+
+  onRandomSymbolShade(event: Event): void {
+    this.store.setRandomSymbolShade((event.target as HTMLInputElement).checked);
+  }
+
+  onSymbolShadePreference(field: 'fixed' | 'darkest' | 'lightest', event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setSymbolShadePreference(field, input.value);
+    input.value = String(this.store.symbolShadePreferences()[field]);
+  }
+
+  onSelectedSymbolShade(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setSelectedSymbolShade(input.value);
+    input.value = String(this.store.selectedSymbolShade() ?? 0);
+  }
 }

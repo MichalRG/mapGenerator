@@ -700,13 +700,14 @@ Properties panel, the symbol layer on the map canvas, the Delete/Backspace key a
 in the shared history. R1 adds opt-in randomised placement; there are no manual controls to rotate,
 flip or rescale placed symbols.
 
-Place symbol Properties has four independent keyboard-operable checkboxes, all unchecked by default.
+Place symbol Properties has four independent R2 keyboard-operable checkboxes, all unchecked by default.
 **Random size** varies Symbol scale by up to 15%, clamped to 0.25–4 without UI-step snapping.
 **Random rotation** rotates up to 8 degrees clockwise or anticlockwise about the unchanged centre.
 **Random mirror** gives each symbol a 50% chance of horizontal mirroring before rotation.
 **Random variant** samples the selected kind's category, including that kind, not the browsed category.
 Only Random variant is disabled for custom icons, with a visible explanation that custom icons have no
-variants; its checked state is remembered. Custom icons keep their asset, aspect fit and colours.
+variants; its checked state is remembered. R2 effects keep custom icons' asset, aspect fit and colours;
+the separate Shade controls below can adjust brightness.
 Each checkbox applies only its own effect in both Single and Scatter. With all four off, placements
 keep the chosen artwork and Symbol scale and omit rotation and mirror. In Single mode a press places
 once, not on drag. Placement never changes the chosen preview or Symbol scale.
@@ -720,6 +721,39 @@ Redo, copies, detail maps and exports retain the sampled result without rerollin
 the rotated, edge-inclusive square design box, except S5 markers use their painted footprint;
 the design-box outline remains screen-only. Automatic
 depth still uses the stored centre, independent of orientation or size.
+
+### Symbol shade (R3)
+
+The independent **Random shade** checkbox beside the R2 controls starts unchecked. With it off,
+the native **Shade** slider (default 0) applies a fixed shade to each new Single or Scatter symbol.
+With it on, **Shade range** shows native **Darkest** and **Lightest** number inputs, initially
+-0.4 and +0.4. Every placement samples uniformly from that range after the enabled R2 effects.
+Equal endpoints are allowed. All shade values are finite numbers from -1 to +1, with fractions
+retained without snapping; blank, invalid, out-of-bounds or reversed endpoint edits keep the last
+valid value. Switching modes retains both modes' values. Shade works for built-ins and custom icons.
+
+These settings are editor-only preferences, not project data or history: New, Open and Generate
+retain them in the same editor session. They do not modify existing artwork or generated decorations.
+Fixed shade consumes no random draws, preserving R2 results and Scatter positions. Random shade
+uses the existing independent seeded Single and Scatter streams; a stroke captures preferences at
+press and Undo/Redo restores its exact records without resampling.
+
+**Select symbol** shows a native **Shade** slider for an editable selection. A committed change
+updates only that symbol, marks the document dirty and adds one Undo step; intermediate movement,
+invalid values and unchanged effective values add none. Hidden or locked symbols cannot be edited.
+Undo/Redo clears selection as usual; reselect to see the restored shade.
+
+After theme mapping, shade moves built-in fill RGB channels up to 28% toward black (-1) or white
+(+1). Ink-coloured fills change too; ink strokes, opacity, geometry and depth do not. Monochrome
+fills stay grey. For a custom icon, shade adjusts the whole image's brightness (including its painted
+outline), preserving transparency, aspect ratio, transforms and the unchanged source asset.
+Theme changes still do not recolour icons. Canvas, PNG, tiled PNG and SVG share these effects.
+
+Save writes an optional numeric `shade` on built-in and custom symbol records only when nonzero;
+Open validates it at `symbols[index].shade` without rounding. Copies, detail maps, history and export
+snapshots retain shade. Old shade-free v1-v4 files keep their artwork and do not gain this field.
+Version-selection rules are unchanged, but files with nonzero shade require an **R3-capable reader**;
+an older reader may reject the field even when it recognises the file version.
 
 ### Scatter placement (P1)
 

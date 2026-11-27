@@ -3,7 +3,8 @@ import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
 import { copyBiomeLooks, isBiomeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
 import { createPrng } from '../map/prng';
-import { randomisePlacedSymbol, type SymbolRandomisation } from '../map/symbol-placement';
+import { randomisePlacedSymbol, type SymbolRandomisation, type SymbolPlacementShade } from '../map/symbol-placement';
+import { parseNumericInput } from '../map/numeric-input';
 import { ScatterRandomCursor, SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
 import { randomSeed } from './seed-source';
 import { defersStrokeCoastline } from './coastline-schedule';
@@ -163,6 +164,7 @@ import {
   hitTestSymbol,
   isInsideMap,
   isSymbolKind,
+  isSymbolShade,
   normalizeSymbolScale,
   symbolEntry,
   symbolUsesAsset,
@@ -1180,6 +1182,10 @@ export class EditorStore
     size: false, rotation: false, mirror: false, variant: false,
   });
   readonly symbolRandomisation = this.symbolRandomisationState.asReadonly();
+  private readonly symbolShadePreferencesState = signal<Readonly<{
+    random: boolean; fixed: number; darkest: number; lightest: number;
+  }>>({ random: false, fixed: 0, darkest: -0.4, lightest: 0.4 });
+  readonly symbolShadePreferences = this.symbolShadePreferencesState.asReadonly();
   private readonly symbolPlacementModeState = signal<SymbolPlacementMode>('single');
   readonly symbolPlacementMode = this.symbolPlacementModeState.asReadonly();
   private readonly scatterRadiusState = signal(DEFAULT_BRUSH_RADIUS);
@@ -1202,6 +1208,13 @@ export class EditorStore
   /** Index into project.symbols of the selected symbol, or -1 for none. */
   private readonly selectedSymbolIndexState = signal(-1);
   readonly selectedSymbolIndex = this.selectedSymbolIndexState.asReadonly();
+  readonly selectedSymbolShade = computed(() => {
+    this.documentRevision();
+    if (this.activeToolId() !== 'select-symbol' ||
+        this.isLayerHidden('symbols') || this.isLayerLocked('symbols')) return null;
+    const symbol = this.project.symbols[this.selectedSymbolIndex()];
+    return symbol ? symbol.shade ?? 0 : null;
+  });
   private symbolDrag: SymbolDrag | null = null;
 
   private readonly pathsSubject = new Subject<void>();
@@ -2304,6 +2317,44 @@ export class EditorStore
     this.symbolRandomisationState.update((options) => ({ ...options, [effect]: enabled }));
   }
 
+  setRandomSymbolShade(enabled: boolean): void {
+    this.symbolShadePreferencesState.update((preferences) => ({ ...preferences, random: enabled }));
+  }
+
+  setSymbolShadePreference(field: 'fixed' | 'darkest' | 'lightest', input: unknown): boolean {
+    const value = parseNumericInput(input);
+    if (!isSymbolShade(value)) return false;
+    const previous = this.symbolShadePreferences();
+    if (previous[field] === value ||
+        (field === 'darkest' && value > previous.lightest) ||
+        (field === 'lightest' && value < previous.darkest)) return false;
+    this.symbolShadePreferencesState.set({ ...previous, [field]: value });
+    return true;
+  }
+
+  private placementShade(): SymbolPlacementShade {
+    const preferences = this.symbolShadePreferences();
+    return preferences.random
+      ? { mode: 'random', darkest: preferences.darkest, lightest: preferences.lightest }
+      : { mode: 'fixed', value: preferences.fixed };
+  }
+
+  setSelectedSymbolShade(input: unknown): boolean {
+    const value = parseNumericInput(input);
+    if (!isSymbolShade(value) || this.selectedSymbolShade() === null) return false;
+    const index = this.selectedSymbolIndex(), symbol = this.project.symbols[index];
+    if (!symbol || (symbol.shade ?? 0) === value) return false;
+    this.endSymbolDrag();
+    const after = value === 0 ? undefined : value;
+    this.project.symbols[index] = { ...symbol };
+    if (after === undefined) delete this.project.symbols[index].shade;
+    else this.project.symbols[index].shade = after;
+    this.pushHistory({ type: 'symbol-shade', index, before: symbol.shade, after });
+    this.syncHistory();
+    this.symbolsSubject.next();
+    return true;
+  }
+
   setSymbolPlacementMode(mode: unknown): void {
     if ((mode !== 'single' && mode !== 'scatter') || mode === this.symbolPlacementMode()) return;
     this.endScatterStroke();
@@ -2334,6 +2385,7 @@ export class EditorStore
       ...(asset ? { asset } : {}),
       scale: this.symbolScale(),
       ...this.symbolRandomisation(),
+      placementShade: this.placementShade(),
       radius: this.scatterRadius(),
       density: this.scatterDensity(),
       onlyOnLand: this.scatterOnlyOnLand(),
@@ -2362,7 +2414,7 @@ export class EditorStore
       const next = batch[index];
       return symbol.x !== next.x || symbol.y !== next.y || symbol.kind !== next.kind ||
         symbol.asset !== next.asset || symbol.scale !== next.scale ||
-        symbol.rotation !== next.rotation || symbol.mirror !== next.mirror;
+        symbol.rotation !== next.rotation || symbol.mirror !== next.mirror || symbol.shade !== next.shade;
     });
     if (changed) {
       this.project.symbols.length = stroke.index + replaceFrom;
@@ -2409,7 +2461,7 @@ export class EditorStore
       iconId !== null && findProjectAsset(this.project, iconId)
         ? { kind: CUSTOM_SYMBOL_KIND, asset: iconId, x: p.x, y: p.y, scale: this.symbolScale() }
         : { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
-    const symbol = randomisePlacedSymbol(base, this.symbolRandomisation(), this.placementPrng.next);
+    const symbol = randomisePlacedSymbol(base, this.symbolRandomisation(), this.placementPrng.next, this.placementShade());
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();

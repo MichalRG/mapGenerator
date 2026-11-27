@@ -20,6 +20,7 @@ export type HistoryEntry =
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
   | { type: 'symbol-scatter'; index: number; symbols: readonly PlacedSymbol[] }
   | { type: 'symbol-move'; index: number; from: Point; to: Point }
+  | { type: 'symbol-shade'; index: number; before: number | undefined; after: number | undefined }
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
   | { type: 'path-add'; index: number; path: PlacedPath }
   | { type: 'path-delete'; index: number; path: PlacedPath }
@@ -121,6 +122,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       return { ...entry, before: copyPlacedRegion(entry.before), after: copyPlacedRegion(entry.after) };
     case 'details-edit':
     case 'note-edit':
+    case 'symbol-shade':
       return { ...entry };
     case 'stroke':
       return { type: 'stroke', patch: entry.patch };
@@ -234,6 +236,15 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       if (direction === 'undo') project.symbols.splice(entry.index, 0, copySymbol(entry.symbol));
       else project.symbols.splice(entry.index, 1);
       return { type: 'symbols' };
+    case 'symbol-shade': {
+      const target = project.symbols[entry.index];
+      const shade = direction === 'undo' ? entry.before : entry.after;
+      if (target) {
+        if (shade === undefined) delete target.shade;
+        else target.shade = shade;
+      }
+      return { type: 'symbols' };
+    }
     case 'symbol-move': {
       const target = project.symbols[entry.index];
       const p = direction === 'undo' ? entry.from : entry.to;
@@ -424,6 +435,9 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       break;
     case 'symbol-move':
       total += MOVE_BYTES;
+      break;
+    case 'symbol-shade':
+      total += 16;
       break;
     case 'path-add':
     case 'path-delete':

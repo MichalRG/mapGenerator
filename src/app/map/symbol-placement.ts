@@ -15,10 +15,15 @@ export interface SymbolRandomisation {
   variant: boolean;
 }
 
+export type SymbolPlacementShade =
+  | { mode: 'fixed'; value: number }
+  | { mode: 'random'; darkest: number; lightest: number };
+
 export function randomisePlacedSymbol(
   base: PlacedSymbol,
   options: Readonly<SymbolRandomisation>,
   next: Prng['next'],
+  shade?: Readonly<SymbolPlacementShade>,
 ): PlacedSymbol {
   const symbol = copyPlacedSymbol(base);
   if (options.size) {
@@ -43,6 +48,13 @@ export function randomisePlacedSymbol(
     );
     if (category)
       symbol.kind = category.kinds[Math.floor(next() * category.kinds.length)];
+  }
+  if (shade) {
+    const value = shade.mode === 'fixed'
+      ? shade.value
+      : shade.darkest + next() * (shade.lightest - shade.darkest);
+    delete symbol.shade;
+    if (value !== 0) symbol.shade = value;
   }
   return symbol;
 }

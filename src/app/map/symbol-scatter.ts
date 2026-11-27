@@ -4,6 +4,7 @@ import type { MapProject } from './map-project';
 import {
   randomisePlacedSymbol,
   type SymbolRandomisation,
+  type SymbolPlacementShade,
 } from './symbol-placement';
 import {
   isInsideMap,
@@ -19,6 +20,7 @@ export interface SymbolScatterSettings extends SymbolRandomisation {
   radius: number;
   density: number;
   onlyOnLand: boolean;
+  placementShade?: Readonly<SymbolPlacementShade>;
 }
 
 /** Retains unread speculative draws across run and stroke boundaries. */
@@ -82,7 +84,7 @@ export class SymbolScatterStroke {
   ) {
     this.random =
       typeof next === 'function' ? new ScatterRandomCursor(next) : next;
-    this.settings = { ...settings };
+    this.settings = { ...settings, ...(settings.placementShade ? { placementShade: { ...settings.placementShade } } : {}) };
     this.count = existingSymbols.length;
     for (const symbol of existingSymbols) this.index(symbol);
   }
@@ -243,7 +245,7 @@ export class SymbolScatterStroke {
           TerrainCode.Land
       )
         continue;
-      const symbol = randomisePlacedSymbol(base, settings, this.random.next);
+      const symbol = randomisePlacedSymbol(base, settings, this.random.next, settings.placementShade);
       if (this.crowded(symbol)) continue;
       this.index(symbol);
       this.symbols.push(symbol);
