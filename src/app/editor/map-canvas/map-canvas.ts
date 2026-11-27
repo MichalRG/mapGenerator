@@ -38,7 +38,6 @@ import { drawPaths, traceRiverRings } from '../../map/path-render';
 import { buildRegionOutline, buildPlacedRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
 import { takeDetailRender, type DetailRenderData } from '../detail-render-data';
 import { drawRegion } from '../../map/region-render';
-import { DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND, type PlacedRegion } from '../../map/regions';
 import { rasterDisplay } from '../../map/raster-display';
 import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
@@ -709,10 +708,9 @@ export class MapCanvas {
         const region = i === store.selectedRegionIndex() ? store.regionDragPreview() ?? store.project.regions[i] : store.project.regions[i];
         drawRegion(ctx, region, region.ringStarts ? buildPlacedRegionOutline(region) : this.regionOutline(region.points), store.theme());
       }
-      const draft = store.draftRegion();
-      if (draft && draft.length >= 3) {
-        const region: PlacedRegion = { kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR, borderStyle: 'solid', points: [...draft] };
-        drawRegion(ctx, region, this.regionOutline(draft), store.theme());
+      const draft = store.draftRegionPreview();
+      if (draft) {
+        drawRegion(ctx, draft, this.regionOutline(store.draftRegion()!), store.theme());
       }
     } catch {
       store.reportCanvasProblem('The regions could not be drawn.');
@@ -750,7 +748,7 @@ export class MapCanvas {
       } else {
         points.forEach((q, i) => i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y));
       }
-      ctx.stroke();
+      if (!draft || points.length < 3) ctx.stroke();
       if (!draft && store.isLayerLocked('regions')) return;
       ctx.fillStyle = draft ? '#ffd34d' : '#ffffff';
       for (const q of points) {

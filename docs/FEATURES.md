@@ -1895,20 +1895,36 @@ Drafts, point previews and handles are on-screen only: Save and exports capture 
 Releasing a changed point, closing a draft, deletion and each changed property or note commit are
 individual undo steps. Undo/Redo clear selection; reselect before reading or editing properties.
 
-The selected region's right Properties panel offers **Kind** (Kingdom, Province, Region),
-fixed **Colour** swatches and **Border style** (Solid, Dashed), followed by the reused **Place notes**.
+The right Properties panel offers the same style controls in **Draw region**, before the first point,
+and **Select region**. Selection additionally offers **Kind** (Kingdom, Province, Region)
+and the reused **Place notes**. The eight **Colour** swatches remain available in both tools.
+**Border style** offers Solid, Dashed, Dotted, Dash-dot and None. **Border colour** selects
+Theme default or Custom; **Fill colour** selects Palette colour or Custom. Custom modes reveal
+native colour pickers; merely revealing a picker does not edit the document.
+**Border width** accepts fractional values from 1 to 32 map units (default 2).
+**Fill opacity** accepts fractional percentages from 0 to 100 (default 20).
+Invalid numeric commits retain the last valid value without history.
 New regions start as Region, Violet, Solid. Changing Kind applies its default border in that same
 undo step: solid for Region, dashed [10, 6] for Kingdom, round-capped short dashes [1, 5] for Province.
 A later border override is independent. The stable swatches are Violet `#602D80`, Berry `#873065`,
 Rose `#B54058`, Copper `#C4613A`, Gold `#D19E35`, Indigo `#375796`, Petrol `#287C83`, Slate `#5B6375`.
-Coloured and Parchment share them; Monochrome converts them to greyscale.
+Coloured and Parchment share them; Monochrome converts them and both custom colours to Rec. 601
+greyscale for display only, preserving the original RGB for other themes.
+Drawing preferences survive tool switches independently of selected styles and reset on New/Open.
+They do not dirty the map or add history; a renderable draft previews them, and finishing adds
+one undoable region. Selected style commits each add one undo step.
 
 Name and Description use M1's 200/20000-character limits and validation. Enter or blur commits;
 Shift+Enter inserts a description line break without committing; Escape reverts a draft.
 Empty values remove their keys, invalid input keeps the old value, and unchanged edits add no history.
 Names and descriptions never draw automatically: use Labels for text on the map.
 
-Regions fill at 20% opacity with a 2-map-unit border blended from 65% theme ink and 35% swatch.
+By default, regions fill at 20% opacity with a fully opaque 2-map-unit border blended from
+65% theme ink and 35% themed palette swatch. Custom fill does not change the default border;
+custom border does not change the fill. Returning either colour mode to its default removes
+only that override. At 0% opacity there is no fill; None disables the border; together they paint
+nothing but retain the region's selection and containment geometry.
+Round-capped dash lengths and gaps scale with map-unit width, not viewport zoom.
 Both fill and border follow the same curve and are clipped to the **map rectangle, not Land**.
 They remain visible over Water/Sea and when coastline rendering is capped. Stored points do not
 change when terrain is regenerated. Regions uses a group in the existing items Konva layer;
@@ -1927,6 +1943,13 @@ but allows keep-on. Programmatic generation keeps regions. New clears them.
 
 Save writes a required top-level `regions` array in **version 3**, after labels and before settings.
 Each entry stores kind, colour ID, border style, ordered x/y points and nonempty optional notes.
+RG1 optionally stores `borderColor` and `fillColor` as six-digit RGB, `borderWidth` in map units
+and `fillOpacity` in percentage points. Save omits default width/opacity and colours equal
+(case-insensitively) to their derived defaults, but preserves zero opacity and distinct RGB.
+Legacy regions save unchanged. Open validates these fields and the five border IDs in versions
+3 and 4, rejecting invalid values or unknown keys without replacing the active map or history.
+There is no file-version bump or migration; files using RG1 fields or new border IDs require
+an RG1-capable reader even when that reader already supports versions 3 and 4.
 Version 1 and 2 files open with no regions; ordinary Save upgrades them. Keep originals for older
 builds, which reject v3. No downgrade writer or backend migration is included. Open and Save retain
 the aggregate 16 MiB limit. PNG/JPEG at every scale, tiles and SVG share the region drawing; SVG

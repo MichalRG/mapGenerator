@@ -313,6 +313,30 @@ preserves its ID and bold/italic settings, but an older editor can reject that n
 - Each region has a **Kind** (Kingdom, Province or Region), a **Colour** and a **Border style**. Regions
   are drawn as a light tint with a border, on their own **Regions** layer.
 
+Set styles in Properties with **Draw region**, even before placing points, or select an existing
+region with **Select region**. New drawing preferences start at Region, Violet, Solid, survive tool
+switches independently of selection, and reset on New/Open. Preferences do not mark the map unsaved;
+finishing a draft adds one undoable region. Each selected style edit is one Undo step; reselect
+after Undo/Redo to see the restored controls. Kind is selection-only and resets the border to its
+legacy default (Solid for Region, Dashed for Kingdom/Province), keeping other styles.
+
+**Border style** offers Solid, Dashed, Dotted, Dash-dot and None. **Border colour** defaults to
+Theme default (a fully opaque blend of 65% theme ink and 35% palette colour), or choose Custom.
+**Border width** defaults to 2 map units and accepts 1–32, including fractions.
+**Fill colour** defaults to Palette colour, or choose Custom. The palette stays available because
+it also determines the default border. The two custom colours are independent; switch either mode
+back to restore only its default. Revealing a colour picker alone does not edit the map.
+**Fill opacity** defaults to 20% and accepts 0–100%, including fractions. Zero paints only the border;
+None paints only the fill; together they paint nothing, but the region is still selectable and
+still contains Places. Invalid numeric changes keep the previous value.
+
+Canvas, PNG, tiles and vector SVG use the same style, including ring holes and map-edge clipping.
+Monochrome displays custom colours as greyscale without changing their saved RGB; switching back
+restores colour. Save includes only non-default style overrides and excludes unfinished drafts and
+handles. Old projects still open without migration, and unedited legacy regions save unchanged.
+Files using new styles require an RG1-capable editor despite keeping the existing file version.
+Invalid style fields on Open leave your current map and Undo history intact.
+
 ## Describing the world
 
 - **Map details…** edits the map **Title** and a multi-line **Description**.

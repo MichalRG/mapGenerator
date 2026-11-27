@@ -111,9 +111,12 @@ import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import { hitTestRegion } from '../map/region-geometry';
 import {
   copyPlacedRegion, defaultRegionBorder, DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND,
+  DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, regionPaletteColor,
+  isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, type RegionStyle,
   isRegionKind, isRegionColor, isRegionBorderStyle, MAX_REGIONS, MAX_REGION_POINTS, MIN_REGION_POINTS,
   type PlacedRegion,
 } from '../map/regions';
+import { regionThemeBorderColor } from '../map/region-render';
 import {
   DEFAULT_PATH_KIND,
   DEFAULT_PATH_WIDTH,
@@ -659,6 +662,8 @@ export interface PlaceNavigation {
 
 export interface RegionEditing {
   readonly draftRegion: Signal<readonly Point[] | null>;
+  readonly drawRegionStyle: Signal<Readonly<RegionStyle>>;
+  readonly draftRegionPreview: Signal<PlacedRegion | null>;
   readonly selectedRegionIndex: Signal<number>;
   readonly selectedRegion: Signal<PlacedRegion | null>;
   readonly regionDragPreview: Signal<PlacedRegion | null>;
@@ -674,6 +679,10 @@ export interface RegionEditing {
   setRegionKind(input: unknown): boolean;
   setRegionColor(input: unknown): boolean;
   setRegionBorderStyle(input: unknown): boolean;
+  setRegionBorderColor(input: unknown): boolean;
+  setRegionFillColor(input: unknown): boolean;
+  setRegionBorderWidth(input: unknown): boolean;
+  setRegionFillOpacity(input: unknown): boolean;
 }
 
 interface RegionDrag {
@@ -1438,6 +1447,15 @@ export class EditorStore
 
   private readonly draftRegionState = signal<readonly Point[] | null>(null);
   readonly draftRegion = this.draftRegionState.asReadonly();
+  private readonly drawRegionStyleState = signal<Readonly<RegionStyle>>({
+    kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR, borderStyle: defaultRegionBorder(DEFAULT_REGION_KIND),
+  });
+  readonly drawRegionStyle = this.drawRegionStyleState.asReadonly();
+  readonly draftRegionPreview = computed<PlacedRegion | null>(() => {
+    const points = this.draftRegion();
+    return points && points.length >= MIN_REGION_POINTS
+      ? { ...this.drawRegionStyle(), points: [...points] } : null;
+  });
   private readonly selectedRegionIndexState = signal(-1);
   readonly selectedRegionIndex = this.selectedRegionIndexState.asReadonly();
   private readonly regionsRevision = signal(0);
@@ -1483,8 +1501,7 @@ export class EditorStore
     this.draftRegionState.set(null);
     if (draft.length >= MIN_REGION_POINTS && this.regionEditable() && this.project.regions.length < MAX_REGIONS) {
       const region: PlacedRegion = {
-        kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR,
-        borderStyle: defaultRegionBorder(DEFAULT_REGION_KIND), points: copyPoints(draft),
+        ...this.drawRegionStyle(), points: copyPoints(draft),
       };
       this.project.regions.push(region);
       this.pushHistory({ type: 'region-add', index: this.project.regions.length - 1, region });
@@ -1561,7 +1578,8 @@ export class EditorStore
   }
 
   setRegionKind(input: unknown): boolean {
-    return isRegionKind(input) && this.editRegionStyle({ kind: input, borderStyle: defaultRegionBorder(input) });
+    return this.activeToolId() === 'select-region' && isRegionKind(input) &&
+      this.editRegionStyle({ kind: input, borderStyle: defaultRegionBorder(input) });
   }
 
   setRegionColor(input: unknown): boolean {
@@ -1572,18 +1590,61 @@ export class EditorStore
     return isRegionBorderStyle(input) && this.editRegionStyle({ borderStyle: input });
   }
 
-  private editRegionStyle(style: Partial<Pick<PlacedRegion, 'kind' | 'color' | 'borderStyle'>>): boolean {
+  setRegionBorderColor(input: unknown): boolean {
+    return (input === undefined || isRegionCustomColor(input)) && this.editRegionStyle({ borderColor: input });
+  }
+
+  setRegionFillColor(input: unknown): boolean {
+    return (input === undefined || isRegionCustomColor(input)) && this.editRegionStyle({ fillColor: input });
+  }
+
+  setRegionBorderWidth(input: unknown): boolean {
+    return isRegionBorderWidth(input) && this.editRegionStyle({ borderWidth: input });
+  }
+
+  setRegionFillOpacity(input: unknown): boolean {
+    return isRegionFillOpacity(input) && this.editRegionStyle({ fillOpacity: input });
+  }
+
+  private editRegionStyle(style: Partial<RegionStyle>): boolean {
+    if (!this.regionEditable()) return false;
+    if (this.activeToolId() === 'draw-region') {
+      const before = this.drawRegionStyle(), after = this.updatedRegionStyle(before, style);
+      if (this.sameRegionStyle(before, after)) return false;
+      this.drawRegionStyleState.set(after);
+      if (this.draftRegionPreview()) this.emitRegions();
+      return true;
+    }
     if (this.activeToolId() !== 'select-region' || !this.regionEditable()) return false;
     this.endRegionDrag();
     const index = this.selectedRegionIndex(), before = this.project.regions[index];
     if (!before || (style.kind !== undefined && style.kind === before.kind)) return false;
-    const after = { ...copyPlacedRegion(before), ...style };
-    if (before.kind === after.kind && before.color === after.color && before.borderStyle === after.borderStyle) return false;
+    const after = this.updatedRegionStyle(copyPlacedRegion(before), style);
+    if (this.sameRegionStyle(before, after)) return false;
     this.project.regions[index] = after;
     this.pushHistory({ type: 'region-edit', index, before, after });
     this.syncHistory();
     this.emitRegions();
     return true;
+  }
+
+  private updatedRegionStyle<T extends RegionStyle>(before: T, style: Partial<RegionStyle>): T {
+    const after = { ...before, ...style };
+    if (after.borderColor === undefined) delete after.borderColor;
+    if (after.fillColor === undefined) delete after.fillColor;
+    return after;
+  }
+
+  private sameRegionStyle(a: RegionStyle, b: RegionStyle): boolean {
+    if ((a.fillColor !== undefined && b.fillColor === undefined) ||
+        (a.borderColor !== undefined && b.borderColor === undefined)) return false;
+    return a.kind === b.kind && a.color === b.color && a.borderStyle === b.borderStyle &&
+      (a.borderWidth ?? DEFAULT_REGION_BORDER_WIDTH) === (b.borderWidth ?? DEFAULT_REGION_BORDER_WIDTH) &&
+      (a.fillOpacity ?? DEFAULT_REGION_FILL_OPACITY) === (b.fillOpacity ?? DEFAULT_REGION_FILL_OPACITY) &&
+      (a.fillColor ?? regionPaletteColor(a.color)).toLowerCase() ===
+        (b.fillColor ?? regionPaletteColor(b.color)).toLowerCase() &&
+      (a.borderColor ?? regionThemeBorderColor(a.color, this.theme())).toLowerCase() ===
+        (b.borderColor ?? regionThemeBorderColor(b.color, this.theme())).toLowerCase();
   }
 
   private regionEditable(): boolean {
@@ -2894,6 +2955,9 @@ export class EditorStore
   }
 
   private replaceProject(project: MapProject, dirty = false): void {
+    this.drawRegionStyleState.set({
+      kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR, borderStyle: defaultRegionBorder(DEFAULT_REGION_KIND),
+    });
     this.freehand = null;
     this.scatterStroke = null;
     this.scatterStrokeActiveState.set(false);

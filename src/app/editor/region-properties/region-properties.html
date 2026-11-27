@@ -1,4 +1,5 @@
-@if (store.selectedRegion(); as region) {
+@if (style(); as region) {
+  @if (store.activeToolId() === 'select-region') {
   <div class="field">
     <label for="region-kind">Kind</label>
     <select id="region-kind" [disabled]="store.selectedItemNotesReadOnly()" [value]="region.kind" (change)="onKind($event)">
@@ -7,11 +8,12 @@
       }
     </select>
   </div>
+  }
   <fieldset class="colors">
     <legend>Colour</legend>
     @for (color of colors; track color.id) {
       <input type="radio" name="region-color" [value]="color.id"
-        [disabled]="store.selectedItemNotesReadOnly()"
+        [disabled]="readOnly()"
         [attr.aria-label]="color.label" [title]="color.label"
         [checked]="region.color === color.id" [style.--swatch]="swatch(color.fill)"
         (change)="onColor($event)" />
@@ -19,10 +21,50 @@
   </fieldset>
   <div class="field">
     <label for="region-border">Border style</label>
-    <select id="region-border" [disabled]="store.selectedItemNotesReadOnly()" [value]="region.borderStyle" (change)="onBorder($event)">
+    <select id="region-border" [disabled]="readOnly()" [value]="region.borderStyle" (change)="onBorder($event)">
       @for (border of borders; track border) {
-        <option [value]="border" [selected]="region.borderStyle === border">{{ border === 'solid' ? 'Solid' : 'Dashed' }}</option>
+        <option [value]="border" [selected]="region.borderStyle === border">{{ borderLabels[border] }}</option>
       }
     </select>
+  </div>
+  <div class="field">
+    <label for="region-border-color-mode">Border colour</label>
+    <select id="region-border-color-mode" [disabled]="readOnly()"
+      [value]="pickerModes().border ? 'custom' : 'theme'" (change)="onMode($event, 'border')">
+      <option value="theme" [selected]="!pickerModes().border">Theme default</option>
+      <option value="custom" [selected]="pickerModes().border">Custom</option>
+    </select>
+  </div>
+  @if (pickerModes().border) {
+    <div class="field">
+      <label for="region-border-color">Custom border colour</label>
+      <input id="region-border-color" type="color" [disabled]="readOnly()"
+        [value]="colorValue('border')" (change)="onCustomColor($event, 'border')" />
+    </div>
+  }
+  <div class="field">
+    <label for="region-border-width">Border width (map units)</label>
+    <input id="region-border-width" type="number" step="any" [min]="minWidth" [max]="maxWidth"
+      [disabled]="readOnly()" [value]="width()" (change)="onNumber($event, 'width')" />
+  </div>
+  <div class="field">
+    <label for="region-fill-color-mode">Fill colour</label>
+    <select id="region-fill-color-mode" [disabled]="readOnly()"
+      [value]="pickerModes().fill ? 'custom' : 'palette'" (change)="onMode($event, 'fill')">
+      <option value="palette" [selected]="!pickerModes().fill">Palette colour</option>
+      <option value="custom" [selected]="pickerModes().fill">Custom</option>
+    </select>
+  </div>
+  @if (pickerModes().fill) {
+    <div class="field">
+      <label for="region-fill-color">Custom fill colour</label>
+      <input id="region-fill-color" type="color" [disabled]="readOnly()"
+        [value]="colorValue('fill')" (change)="onCustomColor($event, 'fill')" />
+    </div>
+  }
+  <div class="field">
+    <label for="region-fill-opacity">Fill opacity (%)</label>
+    <input id="region-fill-opacity" type="number" step="any" [min]="minOpacity" [max]="maxOpacity"
+      [disabled]="readOnly()" [value]="opacity()" (change)="onNumber($event, 'opacity')" />
   </div>
 }

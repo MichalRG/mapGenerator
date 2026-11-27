@@ -266,7 +266,7 @@
       <app-label-properties />
     }
   }
-  @if (store.activeToolId() === 'select-region' && store.selectedRegion() !== null) {
+  @if (store.activeToolId() === 'draw-region' || (store.activeToolId() === 'select-region' && store.selectedRegion() !== null)) {
     @defer (on immediate) {
       <app-region-properties />
     }
