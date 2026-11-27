@@ -933,6 +933,91 @@ describe('T2 observable biome drawing and output contracts', () => {
       );
   }, 60000);
 
+  it('CL3 A3 translucent imported PNG blends once on inward Forest fringe and does not leak into a neighboring smoothed biome', async () => {
+    const project = land(64, 64);
+    for (let row = 0; row < project.rows; row++)
+      for (let col = 0; col < project.columns; col++)
+        if (col >= 8 || row >= 8)
+          project.biome[row * project.columns + col] = BiomeCode.Grass;
+    const col = 7,
+      row = 7,
+      index = row * project.columns + col;
+    project.terrain[index] = TerrainCode.Water;
+    project.biome[index] = BiomeCode.None;
+    expect(project.terrain[index - project.columns]).toBe(TerrainCode.Land);
+    expect(project.biome[index - project.columns]).toBe(BiomeCode.Forest);
+
+    // A transparent Grass look leaves a Forest fringe leak visible instead of painting over it.
+    drawables.set(other.data, harness.image([90, 30, 210, 0]));
+    looks(project, {
+      [BiomeCode.Forest]: { mode: 'png', png },
+      [BiomeCode.Grass]: { mode: 'png', png: other },
+    });
+    const geometry = buildCoastline(project);
+    const polygons = (rings: readonly Float64Array[]): Polygon[] =>
+      rings.map((ring) => {
+        const points: Polygon = [];
+        for (let i = 0; i < ring.length; i += 2)
+          points.push([ring[i], ring[i + 1]]);
+        return points;
+      });
+    const landRings = polygons(geometry.fillRings),
+      regions = (geometry.biomes?.regions ?? []).map((region) => ({
+        biome: region.biome,
+        rings: polygons(region.rings),
+      }));
+    const candidates: { point: PointPair; owner: number }[] = [];
+    for (let y = row * CELL_SIZE + 0.5; y < (row + 1) * CELL_SIZE; y++)
+      for (let x = col * CELL_SIZE + 0.5; x < (col + 1) * CELL_SIZE; x++) {
+        const point: PointPair = [x, y];
+        if (!inside(landRings, point)) continue;
+        const owners = regions.filter((region) => inside(region.rings, point));
+        expect(owners).toHaveLength(1);
+        candidates.push({ point, owner: owners[0].biome });
+      }
+    const forest = candidates.find(({ owner }) => owner === BiomeCode.Forest);
+    expect(forest, 'raw non-Land, smoothed Land owned by Forest').toBeDefined();
+    if (!forest) throw new Error('The fixture has no inward Forest sample');
+    const neighbor = candidates.find(
+      ({ point, owner }) =>
+        owner === BiomeCode.Grass &&
+        Math.hypot(point[0] - forest.point[0], point[1] - forest.point[1]) ===
+          1,
+    );
+    expect(
+      neighbor,
+      'adjacent Grass ownership within the same candidate Forest fringe cell',
+    ).toBeDefined();
+    if (!neighbor) throw new Error('The fixture has no adjacent Grass sample');
+    for (const { point } of [forest, neighbor]) {
+      const rawIndex =
+        Math.floor(point[1] / CELL_SIZE) * project.columns +
+        Math.floor(point[0] / CELL_SIZE);
+      expect(rawIndex).toBe(index);
+      expect(project.terrain[rawIndex]).not.toBe(TerrainCode.Land);
+      expect(inside(landRings, point)).toBe(true);
+    }
+
+    const palette = mapThemePalette('coloured');
+    const source: Rgba =
+      Math.floor(forest.point[0]) % 3 === 1
+        ? [40, 180, 90, 128]
+        : [210, 30, 70, 128];
+    const expectedForest = blend(
+      rgba(palette.biomeColors[BiomeCode.Forest]),
+      source,
+    );
+    const expectedGrass = rgba(palette.biomeColors[BiomeCode.Grass]);
+    const check = (sample: Sample): void => {
+      closeColor(sample(forest.point), expectedForest);
+      closeColor(sample(neighbor.point), expectedGrass);
+    };
+    await mount(project);
+    await vi.waitFor(() => check(live()));
+    for (const kind of ['png', 'tile', 'svg'] as const)
+      check(await output(project, kind));
+  });
+
   it('T2 PNG tile and SVG exports keep captured looks when live replacement removal and Undo race required preparation', async () => {
     for (const kind of ['png', 'tile', 'svg'] as const) {
       images.retain({});

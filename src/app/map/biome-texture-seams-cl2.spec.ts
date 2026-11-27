@@ -1,7 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BiomeTextureCanvas } from '../editor/biome-texture-canvas';
 import { loadBiomeLooks } from '../editor/biome-texture-drawing';
 import { EditorStore } from '../editor/editor-store';
+import { IconDecoder } from '../editor/icon-decoder';
+import { MapCanvas } from '../editor/map-canvas/map-canvas';
 import type { TextureSource } from '../editor/texture-images';
 import { buildRandomisedBiomeTile } from './biome-texture-randomisation';
 import { BiomeTextureCoverage } from './biome-texture-render';
@@ -323,6 +325,444 @@ function paintedPatternAt(
     .draw(ctx);
   return sample;
 }
+
+type SeamMatrix = readonly [number, number, number, number, number, number];
+type SeamSample = (point: Point) => number[];
+const seamIdentity: SeamMatrix = [1, 0, 0, 1, 0, 0];
+
+function seamMultiply(a: SeamMatrix, b: readonly number[]): SeamMatrix {
+  return [
+    a[0] * b[0] + a[2] * b[1],
+    a[1] * b[0] + a[3] * b[1],
+    a[0] * b[2] + a[2] * b[3],
+    a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4],
+    a[1] * b[4] + a[3] * b[5] + a[5],
+  ];
+}
+
+function seamInverse(point: Point, m: SeamMatrix): Point {
+  const determinant = m[0] * m[3] - m[1] * m[2];
+  return {
+    x: (m[3] * (point.x - m[4]) - m[2] * (point.y - m[5])) / determinant,
+    y: (-m[1] * (point.x - m[4]) + m[0] * (point.y - m[5])) / determinant,
+  };
+}
+
+function seamOver(base: number[], top: number[], opacity = 1): number[] {
+  const alpha = (top[3] / 255) * opacity;
+  const remaining = (base[3] / 255) * (1 - alpha);
+  const total = alpha + remaining;
+  return total
+    ? [
+        ...[0, 1, 2].map((i) => (top[i] * alpha + base[i] * remaining) / total),
+        total * 255,
+      ]
+    : [0, 0, 0, 0];
+}
+
+// Records the mounted canvas commands, not the store's expected view transform.
+class SeamSurface {
+  private operations: ((point: Point, previous: number[]) => number[])[] = [];
+  private rings: Point[][] = [];
+  private state = {
+    matrix: seamIdentity,
+    style: '#000000' as unknown,
+    alpha: 1,
+    clips: [] as ((point: Point) => boolean)[],
+  };
+  private stack: (typeof this.state)[] = [];
+  readonly patternMatrices: SeamMatrix[] = [];
+  readonly context: CanvasRenderingContext2D;
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly surface: (canvas: HTMLCanvasElement) => SeamSurface,
+  ) {
+    const properties: Record<string, unknown> = { canvas };
+    this.context = new Proxy(properties, {
+      get: (target, key) => {
+        if (key === 'globalAlpha') return this.state.alpha;
+        if (key === 'fillStyle') return this.state.style;
+        return key in target
+          ? target[String(key)]
+          : (...args: unknown[]) => this.call(String(key), args);
+      },
+      set: (target, key, value) => {
+        target[String(key)] = value;
+        if (key === 'globalAlpha') this.state.alpha = Number(value);
+        if (key === 'fillStyle') this.state.style = value;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+  }
+
+  freeze(): SeamSample {
+    const operations = this.operations.slice();
+    const { width, height } = this.canvas;
+    return (point) =>
+      point.x < 0 || point.y < 0 || point.x >= width || point.y >= height
+        ? [0, 0, 0, 0]
+        : operations.reduce(
+            (color, operation) => operation(point, color),
+            [0, 0, 0, 0],
+          );
+  }
+
+  private inside(rings: Point[][], point: Point): boolean {
+    return rings.reduce(
+      (inside, ring) => inside !== contains(ring, point),
+      false,
+    );
+  }
+
+  private call(name: string, args: unknown[]): unknown {
+    const n = args as number[];
+    const rectangle = (x: number, y: number, w: number, h: number): Point[] => [
+      { x, y },
+      { x: x + w, y },
+      { x: x + w, y: y + h },
+      { x, y: y + h },
+    ];
+    if (name === 'save')
+      this.stack.push({ ...this.state, clips: this.state.clips.slice() });
+    else if (name === 'restore') this.state = this.stack.pop() ?? this.state;
+    else if (name === 'setTransform')
+      this.state.matrix = n.slice(0, 6) as unknown as SeamMatrix;
+    else if (name === 'resetTransform') this.state.matrix = seamIdentity;
+    else if (name === 'transform')
+      this.state.matrix = seamMultiply(this.state.matrix, n);
+    else if (name === 'translate')
+      this.state.matrix = seamMultiply(this.state.matrix, [
+        1,
+        0,
+        0,
+        1,
+        n[0],
+        n[1],
+      ]);
+    else if (name === 'scale')
+      this.state.matrix = seamMultiply(this.state.matrix, [
+        n[0],
+        0,
+        0,
+        n[1],
+        0,
+        0,
+      ]);
+    else if (name === 'beginPath') this.rings = [];
+    else if (name === 'moveTo') this.rings.push([{ x: n[0], y: n[1] }]);
+    else if (name === 'lineTo') this.rings.at(-1)?.push({ x: n[0], y: n[1] });
+    else if (name === 'rect')
+      this.rings.push(rectangle(n[0], n[1], n[2], n[3]));
+    else if (name === 'clip') {
+      const rings = this.rings.map((ring) => ring.slice()),
+        matrix = this.state.matrix;
+      this.state.clips.push((point) =>
+        this.inside(rings, seamInverse(point, matrix)),
+      );
+    } else if (name === 'createImageData' || name === 'getImageData') {
+      const [width, height] = name === 'createImageData' ? n : n.slice(2);
+      const sample = this.freeze();
+      return new RecordedImageData(
+        pixels(width, height, (x, y) =>
+          name === 'createImageData'
+            ? [0, 0, 0, 0]
+            : sample({ x: x + n[0], y: y + n[1] }),
+        ).data.slice(),
+        width,
+        height,
+      );
+    } else if (name === 'putImageData') {
+      const image = args[0] as ImageData,
+        bytes = image.data.slice();
+      this.operations.push((point, previous) => {
+        const x = Math.floor(point.x - n[1]),
+          y = Math.floor(point.y - n[2]);
+        if (x < 0 || y < 0 || x >= image.width || y >= image.height)
+          return previous;
+        return Array.from(
+          bytes.slice((y * image.width + x) * 4, (y * image.width + x + 1) * 4),
+        );
+      });
+    } else if (name === 'createPattern') {
+      const source = args[0] as HTMLCanvasElement;
+      const sample = this.surface(source).freeze();
+      const width = source.width,
+        height = source.height;
+      let matrix = seamIdentity;
+      return {
+        sample: (point: Point) => {
+          const local = seamInverse(point, matrix);
+          return sample({
+            x: ((local.x % width) + width) % width,
+            y: ((local.y % height) + height) % height,
+          });
+        },
+        setTransform: (m: DOMMatrix2DInit) => {
+          matrix = [m.a ?? 1, m.b ?? 0, m.c ?? 0, m.d ?? 1, m.e ?? 0, m.f ?? 0];
+        },
+      };
+    } else if (name === 'drawImage') {
+      const source = args[0] as HTMLCanvasElement,
+        sample = this.surface(source).freeze();
+      const [sx, sy, sw, sh, dx, dy, dw, dh] =
+        args.length === 9
+          ? n.slice(1)
+          : [
+              0,
+              0,
+              source.width,
+              source.height,
+              n[1],
+              n[2],
+              ...(args.length >= 5
+                ? n.slice(3, 5)
+                : [source.width, source.height]),
+            ];
+      this.paint([rectangle(dx, dy, dw, dh)], (point) =>
+        sample({
+          x: sx + ((point.x - dx) * sw) / dw,
+          y: sy + ((point.y - dy) * sh) / dh,
+        }),
+      );
+    } else if (name === 'fill' || name === 'fillRect' || name === 'clearRect') {
+      const style = this.state.style as { sample?: SeamSample };
+      const clear = name === 'clearRect';
+      if (style?.sample && !clear) this.patternMatrices.push(this.state.matrix);
+      const color = /^#[0-9a-f]{6}$/i.test(String(style))
+        ? [1, 3, 5]
+            .map((offset) =>
+              parseInt(String(style).slice(offset, offset + 2), 16),
+            )
+            .concat(255)
+        : [0, 0, 0, 0];
+      this.paint(
+        name === 'fill'
+          ? this.rings.map((ring) => ring.slice())
+          : [rectangle(n[0], n[1], n[2], n[3])],
+        clear ? () => [0, 0, 0, 0] : (style?.sample ?? (() => color)),
+        clear,
+      );
+    } else if (name === 'getLineDash') return [];
+    else if (name === 'measureText')
+      return { width: String(args[0]).length * 8 };
+    return undefined;
+  }
+
+  private paint(rings: Point[][], sample: SeamSample, clear = false): void {
+    const state = { ...this.state, clips: this.state.clips.slice() };
+    this.operations.push((point, previous) => {
+      const local = seamInverse(point, state.matrix);
+      if (
+        !this.inside(rings, local) ||
+        !state.clips.every((clip) => clip(point))
+      )
+        return previous;
+      return clear
+        ? [0, 0, 0, 0]
+        : seamOver(previous, sample(local), state.alpha);
+    });
+  }
+}
+
+describe('CL3 A5 scheduled mounted randomised PNG anchoring', () => {
+  let fixture: ComponentFixture<MapCanvas> | undefined;
+  let pending: Map<number, FrameRequestCallback>;
+
+  function drain(): void {
+    for (let pass = 0; pass < 30 && pending.size; pass++)
+      for (const [id, callback] of [...pending])
+        if (pending.delete(id)) callback(0);
+    expect(pending.size, 'scheduled mounted canvas frames settle').toBe(0);
+  }
+
+  afterEach(() => {
+    fixture?.destroy();
+    fixture = undefined;
+    TestBed.resetTestingModule();
+    drain();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('CL3 A5 mounted randomised PNG pixels stay map-anchored through scheduled pan and non-unit zoom', async () => {
+    vi.resetModules();
+    pending = new Map();
+    let frame = 0;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pending.set(++frame, callback);
+      return frame;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => pending.delete(id));
+    vi.stubGlobal('ImageData', RecordedImageData);
+    vi.stubGlobal('Path2D', undefined);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(480);
+    const surfaces = new Map<HTMLCanvasElement, SeamSurface>();
+    const surface = (canvas: HTMLCanvasElement): SeamSurface => {
+      let result = surfaces.get(canvas);
+      if (!result) {
+        result = new SeamSurface(canvas, surface);
+        surfaces.set(canvas, result);
+      }
+      return result;
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      function (this: HTMLCanvasElement) {
+        return surface(this).context;
+      },
+    );
+    const imported = document.createElement('canvas');
+    const native = periodicSources()[2];
+    imported.width = native.width;
+    imported.height = native.height;
+    surface(imported).context.putImageData(
+      new RecordedImageData(native.data.slice(), native.width),
+      0,
+      0,
+    );
+    const decoded = {
+      image: imported,
+      width: imported.width,
+      height: imported.height,
+    };
+    const project = texturedProject();
+    const prepared = (
+      await loadBiomeLooks(project, 'coloured', { load: async () => decoded })
+    ).tiles.get(BiomeCode.Grass)!;
+    const expected = surface(prepared).context.getImageData(
+      0,
+      0,
+      prepared.width,
+      prepared.height,
+    );
+    const expectedAt = (point: Point): number[] => {
+      const x =
+        ((Math.floor(point.x) % expected.width) + expected.width) %
+        expected.width;
+      const y =
+        ((Math.floor(point.y) % expected.height) + expected.height) %
+        expected.height;
+      const index = (y * expected.width + x) * 4;
+      return Array.from(expected.data.slice(index, index + 4));
+    };
+    await TestBed.configureTestingModule({
+      imports: [MapCanvas],
+      providers: [
+        EditorStore,
+        { provide: IconDecoder, useValue: { decode: async () => decoded } },
+      ],
+    }).compileComponents();
+    const store = TestBed.inject(EditorStore);
+    store.loadProject(project);
+    fixture = TestBed.createComponent(MapCanvas);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const points = [
+      { x: 420.5, y: 430.5 },
+      { x: 550.5, y: 570.5 },
+      { x: 640.5, y: 490.5 },
+    ];
+    const matrices: SeamMatrix[] = [];
+    for (const change of [
+      () => {},
+      () => store.panBy(37, -19),
+      () => store.zoomAt({ x: 320, y: 240 }, 1.7),
+    ]) {
+      change();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await vi.waitFor(
+        () => {
+          drain();
+          const canvases = Array.from(
+            (
+              fixture!.nativeElement as HTMLElement
+            ).querySelectorAll<HTMLCanvasElement>('.konvajs-content canvas'),
+          );
+          expect(canvases.length).toBeGreaterThan(0);
+          const view = store.view();
+          for (const point of points) {
+            const screen = mapToScreen(view, point);
+            expect(screen.x).toBeGreaterThan(0);
+            expect(screen.x).toBeLessThan(640);
+            expect(screen.y).toBeGreaterThan(0);
+            expect(screen.y).toBeLessThan(480);
+            const observed = canvases.reduce(
+              (color, canvas) =>
+                seamOver(
+                  color,
+                  surface(canvas).freeze()({
+                    x: (screen.x * canvas.width) / 640,
+                    y: (screen.y * canvas.height) / 480,
+                  }),
+                ),
+              [0, 0, 0, 0],
+            );
+            expect(
+              observed,
+              `mounted screen pixel for map point ${point.x},${point.y}`,
+            ).toEqual(expectedAt(point));
+          }
+          const painted = canvases.flatMap(
+            (canvas) => surface(canvas).patternMatrices,
+          );
+          expect(
+            painted.length,
+            'real scheduled draw paints a prepared pattern',
+          ).toBeGreaterThan(0);
+          matrices.push(painted.at(-1)!);
+        },
+        { timeout: 5000 },
+      );
+      expect(
+        points.some((point) => {
+          const screen = mapToScreen(store.view(), point);
+          return expectedAt(screen).join() !== expectedAt(point).join();
+        }),
+        'selected texels distinguish a screen-anchored repeat',
+      ).toBe(true);
+      expect(
+        points.some(
+          (point) =>
+            expectedAt({
+              x: point.x / store.view().scale,
+              y: point.y / store.view().scale,
+            }).join() !== expectedAt(point).join(),
+        ),
+        'selected texels distinguish an extra inverse scale',
+      ).toBe(true);
+      for (const offset of [
+        { x: 37, y: 0 },
+        { x: 0, y: -19 },
+      ])
+        expect(
+          points.some(
+            (point) =>
+              expectedAt({
+                x: point.x + offset.x,
+                y: point.y + offset.y,
+              }).join() !== expectedAt(point).join(),
+          ),
+          `selected texels distinguish wrong phase ${offset.x},${offset.y}`,
+        ).toBe(true);
+    }
+    expect(matrices[1]).not.toEqual(matrices[0]);
+    expect(matrices[2][0]).not.toBe(matrices[1][0]);
+    expect(store.view().scale).not.toBe(1);
+    expect(store.canvasMessage()).toBe('');
+  });
+});
 
 describe('CL2 prepared PNG persistence and failures', () => {
   let buffers: Map<HTMLCanvasElement, BiomeTextureTile>;
