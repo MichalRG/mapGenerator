@@ -10,7 +10,7 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',
     label: 'Mountains',
-    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'],
+    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak'],
   },
   { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush'] },
   {

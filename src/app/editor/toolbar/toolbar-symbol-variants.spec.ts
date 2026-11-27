@@ -85,14 +85,19 @@ describe('S2 expanded symbol palette public behavior', () => {
   }
   async function previewCategory(index: number): Promise<void> {
     const category = categories[index];
+    const additions = category.label === 'Mountains' ? [
+      ['blended-peak', 'Blended peak'], ['blended-range', 'Blended range'],
+      ['foothills', 'Foothills'], ['shaded-peak', 'Shaded peak'],
+    ] : [];
     await click(category.label);
     expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual([
       ...category.legacy,
       ...category.variants.map(([, label]) => label),
+      ...additions.map(([, label]) => label),
       ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush'] : []),
       ...(category.label === 'Settlements' ? ['Walled town', 'Castle town', 'Cathedral city', 'Market town', 'Manor', 'Harbour town'] : []),
     ]);
-    for (const [id, label] of category.variants) {
+    for (const [id, label] of [...category.variants, ...additions]) {
       const radio = button(label);
       const entry = symbolEntry(id);
       expect(entry, `registered art for ${id}`).toBeDefined();
@@ -105,8 +110,13 @@ describe('S2 expanded symbol palette public behavior', () => {
           fill: path.getAttribute('fill'),
           stroke: path.getAttribute('stroke'),
           width: Number(path.getAttribute('stroke-width')),
+          ...(path.hasAttribute('fill-opacity') ? { opacity: Number(path.getAttribute('fill-opacity')) } : {}),
         })),
       ).toEqual(symbolThumbnail(entry));
+      for (const [index, path] of Array.from(preview!.querySelectorAll('path')).entries()) {
+        expect(path.getAttribute('fill-opacity')).toBe(entry.art[index].opacity === undefined ? null : String(entry.art[index].opacity));
+        expect(path.getAttribute('stroke-opacity')).toBe(entry.art[index].opacity === undefined ? null : String(entry.art[index].opacity));
+      }
       await click(label);
       expect(store.activeSymbolKind()).toBe(id);
       expect(radio.getAttribute('aria-checked')).toBe('true');

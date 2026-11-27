@@ -60,6 +60,10 @@ const SYMBOL_KINDS = [
   'market-town',
   'manor',
   'harbour-town',
+  'blended-peak',
+  'blended-range',
+  'foothills',
+  'shaded-peak',
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -144,6 +148,10 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'market-town': 'Market town',
   manor: 'Manor',
   'harbour-town': 'Harbour town',
+  'blended-peak': 'Blended peak',
+  'blended-range': 'Blended range',
+  foothills: 'Foothills',
+  'shaded-peak': 'Shaded peak',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(

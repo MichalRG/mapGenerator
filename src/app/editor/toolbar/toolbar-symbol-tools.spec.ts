@@ -58,7 +58,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     properties().querySelector<HTMLElement>('[role="group"][aria-label="Symbol palette"]');
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
   const categories = [
-    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill'] },
+    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak'] },
     { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush'] },
     { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town'] },
     { label: 'Markers', kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'] },
@@ -270,6 +270,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         expect(radioGroup.length).toBe(1);
         expect(radioGroup[0].getAttribute('aria-label') || radioGroup[0].getAttribute('aria-labelledby')).toBeTruthy();
         const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
+        expect(entries.every((entry) => entry !== undefined), 'every palette variant is registered').toBe(true);
         expect(radios().map((b) => b.getAttribute('aria-label'))).toEqual(entries.map((entry) => entry.label));
         radios().forEach((b) => {
           expect(b.tagName).toBe('BUTTON');
@@ -351,6 +352,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       for (const category of categories) {
         await openCategory(category.label);
         const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
+        expect(radios().length).toBe(entries.length);
         for (let i = 0; i < entries.length; i++) {
           radios()[i].click();
           await settle(fixture);

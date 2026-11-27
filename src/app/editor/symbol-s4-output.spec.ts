@@ -303,6 +303,10 @@ describe('S4 opacity depth and output contracts', () => {
         expect(actual.length).toBeGreaterThan(0);
         if (['fog'].includes(entry.kind)) {
           expect(actual.every((paint) => paint.alpha > 0 && paint.alpha < incoming)).toBe(true);
+        } else if (['blended-peak', 'blended-range', 'foothills', 'shaded-peak'].includes(entry.kind)) {
+          expect(actual.map((paint) => paint.alpha)).toEqual(entry.art.flatMap((shape) =>
+            [shape.fill, shape.stroke].filter((color) => color !== null).map(() => incoming * (shape.opacity ?? 1)),
+          ));
         } else expect(actual.every((paint) => Math.abs(paint.alpha - incoming) < 0.0001)).toBe(true);
         same(actual, expected([placed(entry.kind)], theme, 1, { x: 0, y: 0 }, incoming));
       }
