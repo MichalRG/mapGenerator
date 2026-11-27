@@ -1,4 +1,4 @@
-import { INK } from './symbol-art';
+import { INK, type SymbolShape } from './symbol-art';
 import { drawSymbol, drawSymbols, type SymbolContext } from './symbol-render';
 import { SYMBOL_CATALOG, type PlacedSymbol } from './symbols';
 import { MAP_THEMES, greyscaleColor, themeSymbolColor, type MapTheme } from './themes';
@@ -14,26 +14,45 @@ const drawSymbolT = drawSymbol as unknown as (ctx: SymbolContext, symbol: Placed
 const drawSymbolsT = drawSymbols as unknown as (ctx: SymbolContext, symbols: readonly PlacedSymbol[], theme?: MapTheme) => void;
 
 type Call = [string, ...unknown[]];
+interface GradientPaint {
+  axis: number[];
+  stops: { offset: number; color: string; alpha: number }[];
+}
 
 function recording(): { log: Call[]; context: SymbolContext } {
   const log: Call[] = [];
-  const state: Record<PropertyKey, unknown> = { globalAlpha: 1 };
-  const stack: number[] = [];
-  const context = new Proxy(state, {
-    get(target, key): unknown {
-      if (key in target) return target[key];
+  let state: Record<PropertyKey, unknown> = { globalAlpha: 1 };
+  const stack: Record<PropertyKey, unknown>[] = [];
+  const context = new Proxy({}, {
+    get(_target, key): unknown {
+      if (key in state) return state[key];
+      if (key === 'createLinearGradient') return (...axis: number[]) => {
+        const gradient: GradientPaint = { axis: [axis[1], axis[3]], stops: [] };
+        Object.defineProperty(gradient, 'addColorStop', {
+          value: (offset: number, color: string) => {
+            const parts = /^rgba?\(([^)]+)\)$/.exec(color)?.[1].split(',').map(Number);
+            gradient.stops.push({
+              offset,
+              color: parts ? '#' + parts.slice(0, 3).map((value) => value.toString(16).padStart(2, '0')).join('') : color,
+              alpha: parts?.[3] ?? 1,
+            });
+          },
+        });
+        log.push(['createLinearGradient', ...axis]);
+        return gradient;
+      };
       return (...args: unknown[]): void => {
         log.push([String(key), ...args]);
-        if (key === 'save') stack.push(Number(target['globalAlpha']));
+        if (key === 'save') stack.push({ ...state });
         if (key === 'restore') {
           if (!stack.length) throw new Error('Unbalanced restore');
-          target['globalAlpha'] = stack.pop()!;
+          state = stack.pop()!;
         }
       };
     },
-    set(target, key, value): boolean {
+    set(_target, key, value): boolean {
       log.push([`set:${String(key)}`, value]);
-      target[key] = value;
+      state[key] = value;
       return true;
     },
   });
@@ -70,7 +89,14 @@ describe('symbol colours per theme', () => {
       const written = logOf(entry.kind, 'coloured').filter(isColour);
       const expected: Call[] = [];
       for (const shape of entry.art) {
-        if (shape.fill !== null) expected.push(['set:fillStyle', shape.fill]);
+        const fade = (shape as SymbolShape & { fade?: { from: number; to: number } }).fade;
+        if (shape.fill !== null) expected.push(['set:fillStyle', fade ? {
+          axis: [fade.from, fade.to],
+          stops: [
+            { offset: 0, color: shape.fill, alpha: 1 },
+            { offset: 1, color: shape.fill, alpha: 0 },
+          ],
+        } : shape.fill]);
         if (shape.stroke !== null) expected.push(['set:strokeStyle', shape.stroke]);
       }
       expect(written, entry.kind).toEqual(expected);
@@ -126,11 +152,23 @@ describe('symbol colours per theme', () => {
       expect(themed.length, entry.kind).toBe(base.length);
       base.forEach((call: Call, i: number) => {
         if (!isColour(call)) return;
-        const value = String(themed[i][1]).toLowerCase();
-        const [r, g, b] = rgb(value);
-        expect(r === g && g === b, `${entry.kind} call ${i}: ${value}`).toBe(true);
-        const expected = isInk(call[1]) ? ink : greyscaleColor(String(call[1])).toLowerCase();
-        expect(value, `${entry.kind} call ${i}`).toBe(expected);
+        const basePaint = call[1], themedPaint = themed[i][1];
+        const pairs = typeof basePaint === 'string'
+          ? [[basePaint, String(themedPaint)]]
+          : (basePaint as GradientPaint).stops.map((stop, j) => {
+            const actual = (themedPaint as GradientPaint).stops[j];
+            expect(actual.offset).toBe(stop.offset);
+            expect(actual.alpha).toBe(stop.alpha);
+            expect((themedPaint as GradientPaint).axis).toEqual((basePaint as GradientPaint).axis);
+            return [stop.color, actual.color];
+          });
+        for (const [source, color] of pairs) {
+          const value = color.toLowerCase();
+          const [r, g, b] = rgb(value);
+          expect(r === g && g === b, `${entry.kind} call ${i}: ${value}`).toBe(true);
+          const expected = isInk(source) ? ink : greyscaleColor(source).toLowerCase();
+          expect(value, `${entry.kind} call ${i}`).toBe(expected);
+        }
       });
     }
   });

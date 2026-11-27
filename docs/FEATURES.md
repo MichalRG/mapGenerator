@@ -960,10 +960,14 @@ Save remains v3 unless detail provenance or a linear path selects v4.
 S7 appends four original **Mountains** designs after the five existing choices. **Blended peak**
 has one summit with short foothill hatches; **Blended range** has three overlapping summits;
 **Foothills** has low rounded humps with fading hatching; **Shaded peak** contrasts a lit face with
-a hatched shadow face. Open ink slopes stop above the base without a baseline. Fill-only bands
-decrease in opacity toward the bottom, leaving the underlying map visible. Each translucent
-paint multiplies incoming alpha through the same shape-opacity mechanism as Fog; shade changes
-fills, not strokes or opacity. Existing artwork is unchanged.
+a hatched shadow face. S8 gives these four designs slightly translucent bodies (about 85% opacity)
+and a continuous fill fade to full transparency over roughly the lower 40% of the silhouette.
+Short shadow-side hatches become progressively fainter down the slopes, without a bottom ink line
+or horizontal fill bands. The fade follows the symbol's local vertical axis through scale, rotation
+and mirroring. Each translucent paint multiplies incoming alpha through the same shape-opacity
+mechanism as Fog; shade changes fill colours, not strokes or opacity. All other artwork is unchanged.
+Existing S7 placements adopt this new look without changing saved placement fields or file versions;
+fade metadata belongs only to artwork and is not accepted on saved placements.
 
 Single, Scatter, independent R2 controls, R3 shade, stable stored-y/x depth, Places and history
 retain their normal contracts. Random variant samples all nine Mountains kinds from any Mountains

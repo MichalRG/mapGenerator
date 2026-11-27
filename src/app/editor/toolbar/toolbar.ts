@@ -57,6 +57,7 @@ function swatch(brush: Brush | null): string | null {
 const OPEN_PREFIX = 'Could not open file: ';
 const NEW_PREFIX = 'Could not start a new map: ';
 const OVERSIZED_MESSAGE = `${OPEN_PREFIX}${PROJECT_FILE_TOO_LARGE_REASON}.`;
+let nextSymbolPreviewId = 0;
 
 function group(label: string, kind: ToolDef['group']): { label: string; tools: ToolButton[] } {
   return {
@@ -88,11 +89,18 @@ export class Toolbar implements TextureMessageSink {
   ];
   /** Path kind and Path width show for all three path tools. */
   readonly pathToolActive = computed(() => this.store.activeTool().group === 'path');
+  readonly symbolPreviewId = `symbol-preview-${nextSymbolPreviewId++}`;
   readonly symbolCategories = SYMBOL_CATEGORIES.map((category) => ({
     ...category,
     variants: category.kinds.map((kind) => {
       const entry = symbolEntry(kind)!;
-      return { kind, label: entry.label, paths: symbolThumbnail(entry) };
+      return {
+        kind, label: entry.label,
+        paths: symbolThumbnail(entry).map((path, index) => ({
+          ...path,
+          gradientId: path.fade ? `${this.symbolPreviewId}-${kind}-${index}` : null,
+        })),
+      };
     }),
   }));
   readonly openSymbolCategory = signal<SymbolCategoryId | 'custom' | null>(null);

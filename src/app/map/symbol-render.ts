@@ -1,4 +1,4 @@
-import type { PathCommand } from './symbol-art';
+import type { PathCommand, SymbolShape } from './symbol-art';
 import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, symbolRotationRadians, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
@@ -30,6 +30,7 @@ export type SymbolContext = Pick<
   | 'lineCap'
   | 'drawImage'
   | 'globalAlpha'
+  | 'createLinearGradient'
 > & {
   filter?: string;
   drawShadedImage?(
@@ -181,7 +182,18 @@ export function drawSymbol(
       for (const command of shape.path) replay(ctx, command);
       if (shape.fill !== null) {
         const fill = colour ? colour(shape.fill) : shape.fill;
-        ctx.fillStyle = symbol.shade ? shadedFill(fill, symbol.shade) : fill;
+        const shaded = symbol.shade ? shadedFill(fill, symbol.shade) : fill;
+        if (shape.fade) {
+          const gradient = ctx.createLinearGradient(0, shape.fade.from, 0, shape.fade.to);
+          const channels = shaded.startsWith('#')
+            ? [1, 3, 5].map((start) => parseInt(shaded.slice(start, start + 2), 16)).join(', ')
+            : shaded.slice(4, -1);
+          gradient.addColorStop(0, `rgba(${channels}, 1)`);
+          gradient.addColorStop(1, `rgba(${channels}, 0)`);
+          ctx.fillStyle = gradient;
+        } else {
+          ctx.fillStyle = shaded;
+        }
         ctx.fill();
       }
       if (shape.stroke !== null) {
@@ -225,6 +237,7 @@ export interface SymbolThumbnailPath {
   stroke: string;
   width: number;
   opacity?: number;
+  fade?: SymbolShape['fade'];
 }
 
 function formatNumber(n: number): string {
@@ -244,5 +257,6 @@ export function symbolThumbnail(entry: SymbolCatalogEntry): SymbolThumbnailPath[
     stroke: shape.stroke ?? 'none',
     width: shape.width ?? DEFAULT_STROKE_WIDTH,
     ...(shape.opacity === undefined ? {} : { opacity: shape.opacity }),
+    ...(shape.fade === undefined ? {} : { fade: shape.fade }),
   }));
 }

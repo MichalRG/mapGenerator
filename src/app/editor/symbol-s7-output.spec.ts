@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EXPORT_TILE_SIZES } from '../map/export-tile-choices';
 import { createMapProject } from '../map/map-project';
-import { INK } from '../map/symbol-art';
+import { INK, type SymbolShape } from '../map/symbol-art';
 import { drawSymbol, drawSymbols } from '../map/symbol-render';
 import {
   isSymbolKind,
@@ -41,6 +41,24 @@ interface MountainPaint {
   color: string;
   width: number;
   alpha: number;
+  gradient?: GradientPaint;
+}
+interface GradientPaint {
+  axis: (string | number)[];
+  stops: { offset: number; color: string; alpha: number }[];
+}
+class RecordedGradient implements CanvasGradient {
+  readonly stops: GradientPaint['stops'] = [];
+  constructor(readonly axis: (string | number)[]) {}
+  addColorStop(offset: number, color: string): void {
+    const parts = /^rgba\(([^)]+)\)$/.exec(color)?.[1].split(',').map(Number);
+    this.stops.push({
+      offset, color: `rgb(${rgb(color).join(', ')})`, alpha: parts?.[3] ?? 1,
+    });
+  }
+}
+function fadeOf(shape: SymbolShape) {
+  return (shape as SymbolShape & { fade?: { from: number; to: number } }).fade;
 }
 const kinds = ['blended-peak', 'blended-range', 'foothills', 'shaded-peak'];
 const identity = (): Matrix => [1, 0, 0, 1, 0, 0];
@@ -94,17 +112,22 @@ function recording(canvas = document.createElement('canvas')) {
   };
   const append = (command: string, values: number[]) =>
     path.push(...world([command, ...values], matrix));
-  const paint = (mode: 'fill' | 'stroke') =>
+  const paint = (mode: 'fill' | 'stroke') => {
+    const value = state[`${mode}Style`];
+    const gradient = value instanceof RecordedGradient
+      ? { axis: value.axis.slice(), stops: value.stops.map((stop) => ({ ...stop })) } : undefined;
     paints.push({
       path: path.slice(),
       mode,
-      color: String(state[`${mode}Style`]),
+      color: gradient ? gradient.stops[0].color : String(value),
       width:
         mode === 'fill'
           ? 0
           : Number(state['lineWidth']) * Math.hypot(matrix[0], matrix[1]),
       alpha: Number(state['globalAlpha']),
+      ...(gradient ? { gradient } : {}),
     });
+  };
   const buffer = (width: number, height: number) => ({
     width,
     height,
@@ -167,6 +190,8 @@ function recording(canvas = document.createElement('canvas')) {
       buffer(width, height),
     measureText: () => ({ width: 8 }),
     createPattern: () => null,
+    createLinearGradient: (x0: number, y0: number, x1: number, y1: number) =>
+      new RecordedGradient(world([x0, y0, x1, y1], matrix)),
     getLineDash: () => [],
     setLineDash: () => undefined,
     clip: () => undefined,
@@ -194,11 +219,11 @@ function rgb(color: string): number[] {
     return [1, 3, 5].map((start) =>
       parseInt(color.slice(start, start + 2), 16),
     );
-  const parts = /^rgb\(([^)]+)\)$/
+  const parts = /^rgba?\(([^)]+)\)$/
     .exec(color)?.[1]
     .split(/[\s,]+/)
     .filter(Boolean)
-    .map(Number);
+    .map(Number).slice(0, 3);
   if (
     !parts ||
     parts.length !== 3 ||
@@ -256,6 +281,7 @@ function expected(
             ? value * (1 + 0.28 * shade)
             : value + (255 - value) * 0.28 * shade,
         );
+        const fade = mode === 'fill' ? fadeOf(shape) : undefined;
         return [
           {
             path: world(shape.path.flat(), matrix),
@@ -263,6 +289,13 @@ function expected(
             color: `rgb(${channels.join(', ')})`,
             width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
             alpha: incoming * (shape.opacity ?? 1),
+            ...(fade ? { gradient: {
+              axis: world([0, fade.from, 0, fade.to], matrix),
+              stops: [
+                { offset: 0, color: `rgb(${channels.join(', ')})`, alpha: 1 },
+                { offset: 1, color: `rgb(${channels.join(', ')})`, alpha: 0 },
+              ],
+            } } : {}),
           },
         ];
       }),
@@ -278,6 +311,23 @@ function same(actual: MountainPaint[], wanted: MountainPaint[]) {
       expect(value).toBeCloseTo(rgb(target.color)[channel], 2),
     );
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
+    expect(Boolean(paint.gradient)).toBe(Boolean(target.gradient));
+    if (paint.gradient && target.gradient) {
+      expect(paint.gradient.stops).toHaveLength(target.gradient.stops.length);
+      expect(paint.gradient.axis).toHaveLength(target.gradient.axis.length);
+      const actualAxis = paint.gradient.axis.map(Number), wantedAxis = target.gradient.axis.map(Number);
+      const dx = wantedAxis[2] - wantedAxis[0], dy = wantedAxis[3] - wantedAxis[1];
+      expect(Math.abs(actualAxis[2] - actualAxis[0] - dx)).toBeLessThan(0.15);
+      expect(Math.abs(actualAxis[3] - actualAxis[1] - dy)).toBeLessThan(0.15);
+      expect(Math.abs(((actualAxis[0] - wantedAxis[0]) * dx + (actualAxis[1] - wantedAxis[1]) * dy) /
+        Math.hypot(dx, dy))).toBeLessThan(0.15);
+      paint.gradient.stops.forEach((stop, j) => {
+        const wantedStop = target.gradient!.stops[j];
+        expect(stop.offset).toBeCloseTo(wantedStop.offset, 8);
+        expect(stop.alpha).toBeCloseTo(wantedStop.alpha, 8);
+        rgb(stop.color).forEach((value, channel) => expect(value).toBeCloseTo(rgb(wantedStop.color)[channel], 2));
+      });
+    }
     expect(paint.width).toBeCloseTo(target.width, 2);
     expect(paint.path).toHaveLength(target.path.length);
     paint.path.forEach((token, j) => {
@@ -310,13 +360,33 @@ function xmlPaints(xml: Document): MountainPaint[] {
       );
       return ['fill', 'stroke'].flatMap((mode) => {
         const color = element.getAttribute(mode);
+        const reference = /^url\(#([^)]+)\)$/.exec(color ?? '');
+        let gradient: GradientPaint | undefined;
+        if (reference) {
+          const definition = xml.getElementById(reference[1]);
+          expect(definition?.localName).toBe('linearGradient');
+          expect(definition!.getAttribute('gradientUnits')).toBe('userSpaceOnUse');
+          const relative = definition!.getAttribute('gradientTransform')
+            ?.match(/[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi)?.map(Number) as Matrix | undefined;
+          if (relative) expect(relative).toHaveLength(6);
+          const axis = ['x1', 'y1', 'x2', 'y2'].map((key) => Number(definition!.getAttribute(key)));
+          gradient = {
+            axis: world(world(axis, relative ?? identity()), matrix),
+            stops: [...definition!.querySelectorAll('stop')].map((stop) => ({
+              offset: parseFloat(stop.getAttribute('offset')!) / (stop.getAttribute('offset')!.endsWith('%') ? 100 : 1),
+              color: stop.getAttribute('stop-color')!,
+              alpha: Number(stop.getAttribute('stop-opacity') ?? 1),
+            })),
+          };
+        }
         return !color || color === 'none'
           ? []
           : [
               {
                 path,
                 mode,
-                color,
+                color: gradient ? gradient.stops[0].color : color,
+                ...(gradient ? { gradient } : {}),
                 width:
                   mode === 'fill'
                     ? 0
@@ -337,6 +407,15 @@ function text(blob: Blob): Promise<string> {
     reader.onerror = () => reject(new Error('Cannot read S7 SVG'));
     reader.readAsText(blob);
   });
+}
+function withoutColour({ color: _color, gradient, ...paint }: MountainPaint) {
+  return {
+    ...paint,
+    ...(gradient ? { gradient: {
+      axis: gradient.axis,
+      stops: gradient.stops.map(({ color: _stopColor, ...stop }) => stop),
+    } } : {}),
+  };
 }
 afterAll(() => vi.unstubAllGlobals());
 
@@ -373,8 +452,8 @@ describe('S7 paint and depth contracts', () => {
             rec.paints().filter((paint) => paint.mode === 'stroke'),
           ).toEqual(paints.filter((paint) => paint.mode === 'stroke'));
           expect(
-            rec.paints().map(({ color: _color, ...paint }) => paint),
-          ).toEqual(paints.map(({ color: _color, ...paint }) => paint));
+            rec.paints().map(withoutColour),
+          ).toEqual(paints.map(withoutColour));
           expect(rec.ctx.globalAlpha).toBe(0.6);
           const count = rec.paints().length;
           drawSymbol(
@@ -532,6 +611,10 @@ describe('S7 mounted canvas and export paint parity', () => {
                 ...paint,
                 path: world(paint.path, [1 / ratio, 0, 0, 1 / ratio, 0, 0]),
                 width: paint.width / ratio,
+                ...(paint.gradient ? { gradient: {
+                  ...paint.gradient,
+                  axis: world(paint.gradient.axis, [1 / ratio, 0, 0, 1 / ratio, 0, 0]),
+                } } : {}),
               }));
           });
           const view = store.view();

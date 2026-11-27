@@ -25,23 +25,32 @@ interface Recording {
 /** A fake 2D context that records every method call and every property write as 'set:<name>'. */
 function recording(): Recording {
   const log: CallRecord[] = [];
-  const state: Record<PropertyKey, unknown> = { globalAlpha: 1 };
-  const stack: number[] = [];
-  const ctx = new Proxy(state, {
-    get: (target, key) => {
-      if (key in target) return target[key];
+  let state: Record<PropertyKey, unknown> = { globalAlpha: 1 };
+  const stack: Record<PropertyKey, unknown>[] = [];
+  const ctx = new Proxy({}, {
+    get: (_target, key) => {
+      if (key in state) return state[key];
+      if (key === 'createLinearGradient') return (...axis: number[]) => {
+        const stops: { offset: number; color: string }[] = [];
+        const gradient = { axis, stops };
+        Object.defineProperty(gradient, 'addColorStop', {
+          value: (offset: number, color: string) => stops.push({ offset, color }),
+        });
+        log.push(['createLinearGradient', ...axis]);
+        return gradient;
+      };
       return (...args: unknown[]) => {
         log.push([String(key), ...args]);
-        if (key === 'save') stack.push(Number(target['globalAlpha']));
+        if (key === 'save') stack.push({ ...state });
         if (key === 'restore') {
           if (!stack.length) throw new Error('Unbalanced restore');
-          target['globalAlpha'] = stack.pop()!;
+          state = stack.pop()!;
         }
       };
     },
-    set: (target, key, value) => {
+    set: (_target, key, value) => {
       log.push([`set:${String(key)}`, value]);
-      target[key] = value;
+      state[key] = value;
       return true;
     },
   });

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { mapToScreen } from '../../map/coordinates';
 import { createMapProject } from '../../map/map-project';
 import { SYMBOL_DESIGN_SIZE, type PlacedSymbol } from '../../map/symbols';
-import { EditorStore } from '../editor-store';
+import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from '../editor-store';
 import { MapCanvas } from './map-canvas';
 
 const frames = vi.hoisted(() => {
@@ -28,11 +28,20 @@ interface CanvasDrawing {
 }
 
 function initContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  let state: Record<PropertyKey, unknown> = { canvas, globalAlpha: 1 };
+  const stack: Record<PropertyKey, unknown>[] = [];
   return new Proxy(
-    { canvas },
+    {},
     {
-      get: (target, key) => {
-        if (key === 'canvas') return target.canvas;
+      get: (_target, key) => {
+        if (key in state) return state[key];
+        if (key === 'save') return () => stack.push({ ...state });
+        if (key === 'restore') return () => {
+          const previous = stack.pop();
+          if (!previous) throw new Error('Unbalanced R1 canvas restore');
+          state = previous;
+        };
+        if (key === 'createLinearGradient') return () => ({ addColorStop: () => undefined });
         if (key === 'createImageData' || key === 'getImageData')
           return (...args: number[]) => {
             const [width, height] = args.slice(-2);
@@ -42,7 +51,7 @@ function initContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
         if (key === 'getLineDash') return () => [];
         return () => undefined;
       },
-      set: () => true,
+      set: (_target, key, value) => { state[key] = value; return true; },
     },
   ) as unknown as CanvasRenderingContext2D;
 }
@@ -158,7 +167,7 @@ describe('R1 mounted canvas placement and selection', () => {
     );
     await TestBed.configureTestingModule({
       imports: [MapCanvas],
-      providers: [EditorStore],
+      providers: [EditorStore, { provide: SYMBOL_PLACEMENT_SEED_SOURCE, useValue: () => 42 }],
     }).compileComponents();
     store = TestBed.inject(EditorStore);
     store.loadProject(createMapProject({ width: 256, height: 256 }));

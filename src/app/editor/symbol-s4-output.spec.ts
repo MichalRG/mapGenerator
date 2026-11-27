@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EXPORT_TILE_SIZES } from '../map/export-tile-choices';
 import { createMapProject } from '../map/map-project';
+import type { SymbolShape } from '../map/symbol-art';
 import { drawSymbol, drawSymbols } from '../map/symbol-render';
 import { isSymbolKind, SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry, type PlacedSymbol } from '../map/symbols';
 import { MAP_THEMES, themeSymbolColor, type MapTheme } from '../map/themes';
@@ -35,6 +36,18 @@ interface Paint {
   color: string;
   width: number;
   alpha: number;
+  gradient?: { axis: (string | number)[]; stops: { offset: number; rgb: number[]; alpha: number }[] };
+}
+class RecordedGradient implements CanvasGradient {
+  readonly stops: NonNullable<Paint['gradient']>['stops'] = [];
+  constructor(readonly axis: (string | number)[]) {}
+  addColorStop(offset: number, color: string): void {
+    const channels = /^#[0-9a-f]{6}$/i.test(color)
+      ? [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).concat(1)
+      : /^rgba?\(([^)]+)\)$/.exec(color)?.[1].split(',').map(Number);
+    if (!channels) throw new Error(`Unsupported S4 gradient stop ${color}`);
+    this.stops.push({ offset, rgb: channels.slice(0, 3), alpha: channels[3] ?? 1 });
+  }
 }
 const kinds = ['jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'oasis', 'fog', 'cloud'];
 const identity = (): Matrix => [1, 0, 0, 1, 0, 0];
@@ -81,12 +94,22 @@ function expected(symbols: readonly PlacedSymbol[], theme: MapTheme, scale = 1, 
     const matrix: Matrix = [a, b, c, d, symbol.x * scale - origin.x - half * (a + c), symbol.y * scale - origin.y - half * (b + d)];
     return entry.art.flatMap((shape): Paint[] => {
       const opacity = (shape as typeof shape & { opacity?: number }).opacity ?? 1;
-      return (['fill', 'stroke'] as const).flatMap((mode) => shape[mode] === null ? [] : [{
+      return (['fill', 'stroke'] as const).flatMap((mode) => {
+        const fade = mode === 'fill' ? (shape as SymbolShape & { fade?: { from: number; to: number } }).fade : undefined;
+        return shape[mode] === null ? [] : [{
         path: world(shape.path.flat(), matrix), mode,
         color: themeSymbolColor(theme, shape[mode]!),
         width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
         alpha: alpha * opacity,
-      }]);
+        ...(fade ? { gradient: {
+          axis: world([0, fade.from, 0, fade.to], matrix),
+          stops: [0, 1].map((offset) => ({
+            offset, rgb: [1, 3, 5].map((i) => parseInt(themeSymbolColor(theme, shape.fill!).slice(i, i + 2), 16)),
+            alpha: 1 - offset,
+          })),
+        } } : {}),
+      }];
+      });
     });
   });
 }
@@ -96,6 +119,17 @@ function same(actual: Paint[], wanted: Paint[]): void {
     const target = wanted[i];
     expect([paint.mode, paint.color]).toEqual([target.mode, target.color]);
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
+    expect(Boolean(paint.gradient)).toBe(Boolean(target.gradient));
+    if (paint.gradient && target.gradient) {
+      expect(paint.gradient.axis).toHaveLength(target.gradient.axis.length);
+      const actualAxis = paint.gradient.axis.map(Number), wantedAxis = target.gradient.axis.map(Number);
+      const dx = wantedAxis[2] - wantedAxis[0], dy = wantedAxis[3] - wantedAxis[1];
+      expect(actualAxis[2] - actualAxis[0]).toBeCloseTo(dx, 5);
+      expect(actualAxis[3] - actualAxis[1]).toBeCloseTo(dy, 5);
+      expect(((actualAxis[0] - wantedAxis[0]) * dx + (actualAxis[1] - wantedAxis[1]) * dy) /
+        Math.hypot(dx, dy)).toBeCloseTo(0, 5);
+      expect(paint.gradient.stops).toEqual(target.gradient.stops);
+    }
     expect(paint.width).toBeCloseTo(target.width, 2);
     expect(paint.path).toHaveLength(target.path.length);
     paint.path.forEach((token, j) => {
@@ -122,11 +156,20 @@ function recording(canvas?: HTMLCanvasElement) {
     ];
   };
   const append = (command: string, values: number[]) => path.push(...world([command, ...values], matrix));
-  const paint = (mode: 'fill' | 'stroke') => recorded.push({
-    path: path.slice(), mode, color: String(state[`${mode}Style`]),
+  const paint = (mode: 'fill' | 'stroke') => {
+    const value = state[`${mode}Style`];
+    const gradient = value instanceof RecordedGradient
+      ? { axis: value.axis.slice(), stops: value.stops.map((stop) => ({ ...stop, rgb: stop.rgb.slice() })) } : undefined;
+    const color = gradient
+      ? '#' + gradient.stops[0].rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')
+      : String(value);
+    recorded.push({
+    path: path.slice(), mode, color,
     width: mode === 'fill' ? 0 : Number(state['lineWidth']) * Math.hypot(matrix[0], matrix[1]),
     alpha: Number(state['globalAlpha']),
+    ...(gradient ? { gradient } : {}),
   });
+  };
   const buffer = (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
   const methods: Record<string, unknown> = {
     save: () => stack.push({ matrix: [...matrix], state: { ...state } }),
@@ -161,6 +204,8 @@ function recording(canvas?: HTMLCanvasElement) {
     getImageData: (_x: number, _y: number, width: number, height: number) => buffer(width, height),
     measureText: () => ({ width: 8 }),
     createPattern: () => null,
+    createLinearGradient: (x0: number, y0: number, x1: number, y1: number) =>
+      new RecordedGradient(world([x0, y0, x1, y1], matrix)),
     getLineDash: () => [],
     setLineDash: () => undefined,
     clip: () => undefined,

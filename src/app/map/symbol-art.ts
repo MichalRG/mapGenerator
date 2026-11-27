@@ -25,6 +25,8 @@ export interface SymbolShape {
   readonly width?: number;
   /** Multiplier for each fill and stroke, including fog and fading mountain bases. */
   readonly opacity?: number;
+  /** Fill alpha fades from full to zero along the local design-space Y axis. */
+  readonly fade?: { readonly from: number; readonly to: number };
 }
 
 export type SymbolArt = readonly SymbolShape[];
@@ -490,50 +492,42 @@ const harbourTown: SymbolArt = [
 ];
 
 const blendedPeak: SymbolArt = [
-  shape([M(13, 40), L(23, 24), L(31, 8), L(42, 26), L(51, 40), Z], STONE, null),
-  shape([M(31, 8), L(42, 26), L(51, 40), L(34, 40), L(36, 28), Z], ROCK_SHADOW, null),
-  { ...shape([M(13, 40), L(51, 40), L(55, 47), L(9, 47), Z], STONE, null), opacity: 0.72 },
-  { ...shape([M(9, 47), L(55, 47), L(59, 53), L(5, 53), Z], STONE, null), opacity: 0.4 },
-  { ...shape([M(5, 53), L(59, 53), Q(62, 58, 60, 59), Q(32, 57, 3, 59), Z], STONE, null), opacity: 0.15 },
+  { ...shape([M(3, 60), L(23, 24), L(31, 8), L(36, 28), Q(34, 44, 32, 60), Z], STONE, null), opacity: 0.85, fade: { from: 39, to: 60 } },
+  { ...shape([M(31, 8), L(42, 26), L(61, 60), L(32, 60), Q(34, 44, 36, 28), Z], ROCK_SHADOW, null), opacity: 0.85, fade: { from: 39, to: 60 } },
   shape([M(15, 37), L(23, 24), L(31, 8), L(42, 26), L(49, 37), M(31, 8), L(36, 28), L(34, 37)], null, INK, 1.6),
-  { ...shape([M(13, 43), L(17, 39), M(43, 40), L(47, 44), M(24, 44), L(21, 47)], null, INK, 1), opacity: 0.6 },
-  { ...shape([M(9, 51), L(13, 48), M(48, 49), L(52, 52), M(29, 52), L(31, 50)], null, INK, 0.8), opacity: 0.25 },
+  shape([M(34, 18), L(37, 23), M(37, 27), L(41, 32), M(36, 33), L(42, 38)], null, INK, 1),
+  { ...shape([M(14, 42), L(17, 38), M(38, 40), L(43, 44), M(44, 41), L(48, 45)], null, INK, 1), opacity: 0.6 },
+  { ...shape([M(10, 50), L(13, 47), M(37, 48), L(41, 51), M(49, 49), L(53, 52)], null, INK, 0.8), opacity: 0.28 },
+  { ...shape([M(7, 56), L(9, 54), M(39, 55), L(42, 57), M(54, 55), L(56, 57)], null, INK, 0.8), opacity: 0.1 },
 ];
 
 const blendedRange: SymbolArt = [
-  shape([M(4, 43), L(17, 16), L(32, 43), Z], STONE_LIGHT, null),
-  shape([M(33, 43), L(47, 13), L(60, 43), Z], STONE_LIGHT, null),
-  shape([M(14, 43), L(31, 7), L(50, 43), Z], STONE, null),
-  shape([M(31, 7), L(50, 43), L(33, 43), L(36, 29), Z], ROCK_SHADOW, null),
-  { ...shape([M(4, 43), L(60, 43), L(62, 48), L(2, 48), Z], STONE, null), opacity: 0.72 },
-  { ...shape([M(2, 48), L(62, 48), L(63, 53), L(1, 53), Z], STONE, null), opacity: 0.4 },
-  { ...shape([M(1, 53), L(63, 53), Q(62, 59, 58, 59), Q(31, 57, 4, 60), Z], STONE, null), opacity: 0.15 },
+  { ...shape([M(1, 60), L(4, 43), L(17, 16), L(23, 27), L(31, 7), L(36, 29), Q(34, 45, 32, 60), Z], STONE, null), opacity: 0.85, fade: { from: 39, to: 60 } },
+  { ...shape([M(31, 7), L(40, 25), L(47, 13), L(60, 43), L(63, 60), L(32, 60), Q(34, 45, 36, 29), Z], ROCK_SHADOW, null), opacity: 0.85, fade: { from: 39, to: 60 } },
   shape([M(6, 37), L(17, 16), L(23, 27), M(40, 27), L(47, 13), L(59, 37), M(17, 37), L(31, 7), L(47, 37), M(31, 7), L(36, 29), L(34, 38)], null, INK, 1.5),
-  { ...shape([M(9, 44), L(13, 40), M(24, 43), L(21, 47), M(45, 42), L(49, 46), M(54, 43), L(57, 46)], null, INK, 1), opacity: 0.55 },
-  { ...shape([M(6, 52), L(10, 49), M(32, 51), L(34, 48), M(53, 50), L(57, 53)], null, INK, 0.8), opacity: 0.22 },
+  shape([M(18, 23), L(21, 28), M(34, 18), L(38, 24), M(37, 30), L(42, 35), M(49, 24), L(52, 29), M(51, 32), L(55, 37)], null, INK, 1),
+  { ...shape([M(9, 44), L(13, 40), M(24, 43), L(21, 47), M(39, 42), L(44, 46), M(54, 43), L(57, 46)], null, INK, 1), opacity: 0.55 },
+  { ...shape([M(6, 52), L(10, 49), M(37, 49), L(41, 52), M(53, 50), L(57, 53)], null, INK, 0.8), opacity: 0.25 },
+  { ...shape([M(4, 57), L(7, 55), M(36, 55), L(39, 57), M(57, 55), L(60, 57)], null, INK, 0.8), opacity: 0.08 },
 ];
 
 const foothills: SymbolArt = [
-  shape([M(4, 46), Q(13, 22, 26, 40), Q(39, 18, 59, 46), Z], STONE, null),
-  { ...shape([M(4, 46), L(59, 46), Q(62, 49, 62, 51), L(2, 51), Z], STONE, null), opacity: 0.6 },
-  { ...shape([M(2, 51), L(62, 51), L(63, 55), L(1, 55), Z], STONE, null), opacity: 0.3 },
-  { ...shape([M(1, 55), L(63, 55), Q(58, 59, 51, 58), Q(27, 57, 3, 60), Z], STONE, null), opacity: 0.12 },
+  { ...shape([M(1, 60), L(4, 46), Q(13, 22, 26, 40), Q(39, 18, 59, 46), L(63, 60), Z], STONE, null), opacity: 0.85, fade: { from: 48, to: 60 } },
   shape([M(7, 40), Q(15, 27, 26, 40), M(24, 42), Q(39, 21, 55, 41)], null, INK, 1.4),
-  { ...shape([M(16, 39), L(12, 45), M(39, 37), L(35, 44), M(46, 40), L(43, 46)], null, INK, 1), opacity: 0.65 },
-  { ...shape([M(10, 49), L(8, 52), M(30, 48), L(27, 52), M(49, 49), L(51, 52)], null, INK, 0.9), opacity: 0.3 },
-  { ...shape([M(18, 55), L(16, 57), M(40, 54), L(38, 57)], null, INK, 0.8), opacity: 0.12 },
+  { ...shape([M(18, 36), L(21, 40), M(41, 33), L(45, 38), M(45, 39), L(49, 44)], null, INK, 1), opacity: 0.85 },
+  { ...shape([M(21, 43), L(24, 47), M(43, 44), L(47, 48), M(51, 44), L(54, 48)], null, INK, 1), opacity: 0.6 },
+  { ...shape([M(10, 50), L(8, 53), M(28, 50), L(31, 53), M(49, 50), L(52, 53)], null, INK, 0.9), opacity: 0.3 },
+  { ...shape([M(18, 56), L(20, 58), M(40, 55), L(43, 58)], null, INK, 0.8), opacity: 0.1 },
 ];
 
 const shadedPeak: SymbolArt = [
-  shape([M(12, 42), L(30, 6), L(53, 42), Z], SAIL, null),
-  shape([M(30, 6), L(53, 42), L(31, 42), L(35, 27), Z], ROCK_SHADOW, null),
-  { ...shape([M(12, 42), L(53, 42), L(57, 48), L(8, 48), Z], STONE, null), opacity: 0.72 },
-  { ...shape([M(8, 48), L(57, 48), L(61, 54), L(4, 54), Z], STONE, null), opacity: 0.4 },
-  { ...shape([M(4, 54), L(61, 54), Q(63, 59, 58, 59), Q(34, 57, 2, 60), Z], STONE, null), opacity: 0.15 },
+  { ...shape([M(2, 60), L(12, 42), L(30, 6), L(35, 27), Q(32, 44, 30, 60), Z], SAIL, null), opacity: 0.85, fade: { from: 38, to: 60 } },
+  { ...shape([M(30, 6), L(53, 42), L(62, 60), L(30, 60), Q(32, 44, 35, 27), Z], ROCK_SHADOW, null), opacity: 0.85, fade: { from: 38, to: 60 } },
   shape([M(15, 36), L(30, 6), L(49, 36), M(30, 6), L(35, 27), L(32, 39)], null, INK, 1.7),
   shape([M(34, 16), L(36, 20), M(35, 23), L(40, 28), M(36, 30), L(44, 37), M(35, 36), L(41, 41)], null, INK, 1),
   { ...shape([M(14, 43), L(18, 39), M(35, 44), L(39, 47), M(44, 43), L(48, 47)], null, INK, 1), opacity: 0.55 },
-  { ...shape([M(11, 51), L(15, 48), M(46, 50), L(50, 53)], null, INK, 0.8), opacity: 0.22 },
+  { ...shape([M(11, 51), L(15, 48), M(34, 50), L(38, 53), M(46, 50), L(50, 53)], null, INK, 0.8), opacity: 0.25 },
+  { ...shape([M(7, 56), L(9, 54), M(36, 55), L(39, 57), M(53, 55), L(56, 58)], null, INK, 0.8), opacity: 0.08 },
 ];
 
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */

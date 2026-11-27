@@ -45,14 +45,29 @@ type Matrix = [number, number, number, number, number, number];
 type Paint = string | SvgPatternToken | SvgLinearGradientToken;
 
 class SvgLinearGradientToken implements CanvasGradient {
-  readonly stops: { offset: number; color: string }[] = [];
+  readonly stops: { offset: number; color: string; opacity?: number }[] = [];
 
   constructor(readonly axis: readonly number[], readonly matrix: Matrix) {}
 
   addColorStop(offset: number, color: string): void {
     if (!Number.isFinite(offset) || offset < 0 || offset > 1) throw new RangeError('invalid gradient offset');
-    if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('SVG gradients require six-digit RGB colours');
-    this.stops.push({ offset, color });
+    if (/^#[0-9a-f]{6}$/i.test(color)) {
+      this.stops.push({ offset, color });
+      return;
+    }
+    const match = /^rgba\(([^)]+)\)$/.exec(color);
+    const parts = match?.[1].split(',').map((part) => part.trim());
+    const components = parts?.map(Number);
+    if (!parts || parts.length !== 4 ||
+      parts.some((part) => !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(part)) ||
+      !components || components.some((value, i) =>
+      !Number.isFinite(value) || value < 0 || value > (i === 3 ? 1 : 255)))
+      throw new Error('SVG gradients require six-digit RGB or bounded numeric RGBA colours');
+    this.stops.push({
+      offset,
+      color: `rgb(${components.slice(0, 3).join(', ')})`,
+      opacity: components[3],
+    });
   }
 }
 
@@ -595,7 +610,10 @@ export class SvgRecordingContext {
       const id = this.writer.nextId('g');
       const [x1, y1, x2, y2] = value.axis;
       const children = [...value.stops].sort((a, b) => a.offset - b.offset)
-        .map((stop) => svgElement('stop', [['offset', stop.offset], ['stop-color', stop.color]])).join('');
+        .map((stop) => svgElement('stop', [
+          ['offset', stop.offset], ['stop-color', stop.color],
+          ...(stop.opacity === undefined ? [] : [['stop-opacity', stop.opacity] satisfies SvgAttribute]),
+        ])).join('');
       const attrs: SvgAttribute[] = [
         ['id', id], ['gradientUnits', 'userSpaceOnUse'], ['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2],
       ];

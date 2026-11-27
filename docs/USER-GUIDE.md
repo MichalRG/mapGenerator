@@ -123,7 +123,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - **Blending mountains** add four original vector designs: **Blended peak** has one peak and short
   foothill hatches; **Blended range** has three overlapping peaks; **Foothills** has low rounded humps
   and fading hatching; **Shaded peak** has a lit face and a hatched shadow face. Their ink slopes
-  stop above the base, with no bottom ink line, and translucent fill bands fade into the map.
+  give way to progressively fainter short hatches, with no bottom ink line. Slightly translucent
+  bodies let terrain show faintly through, and the lower roughly 40% fades smoothly to full
+  transparency without bands. Existing saved blending mountains adopt this look when opened,
+  without changing their placements or the project format.
   They support Single, Scatter, independent randomisation, Shade, depth, names and notes.
   Random variant samples all nine Mountains choices from any Mountains selection, independent of
   Generate's Mountain style. Canvas, PNG, joined tiles and SVG share artwork, fades and transforms.

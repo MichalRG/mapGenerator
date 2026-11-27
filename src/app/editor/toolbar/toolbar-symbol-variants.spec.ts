@@ -40,6 +40,33 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   fixture.detectChanges();
   await fixture.whenStable();
 }
+function previewPaint(path: Element) {
+  const value = path.getAttribute('fill');
+  const id = /^url\(#([^)]+)\)$/.exec(value ?? '')?.[1];
+  if (!id) return { fill: value };
+  const svg = path.closest('svg')!;
+  const definition = [...svg.querySelectorAll('linearGradient')].find((gradient) => gradient.id === id)!;
+  expect(definition, 'preview gradient resolves locally').toBeDefined();
+  const stops = [...definition.querySelectorAll('stop')];
+  const paints = stops.map((stop) => {
+    const colour = stop.getAttribute('stop-color')!;
+    const rgba = /^rgba?\(([^)]+)\)$/.exec(colour)?.[1].split(',').map(Number);
+    return {
+      colour: rgba ? '#' + rgba.slice(0, 3).map((channel) => channel.toString(16).padStart(2, '0')).join('') : colour,
+      alpha: (rgba?.[3] ?? 1) * Number(stop.getAttribute('stop-opacity') ?? 1),
+    };
+  });
+  expect(stops.map((stop) => parseFloat(stop.getAttribute('offset')!) /
+    (stop.getAttribute('offset')!.endsWith('%') ? 100 : 1))).toEqual([0, 1]);
+  expect(paints.map((paint) => paint.alpha)).toEqual([1, 0]);
+  expect(paints[1].colour).toBe(paints[0].colour);
+  expect(definition.getAttribute('gradientUnits')).toBe('userSpaceOnUse');
+  expect(Number(definition.getAttribute('x1'))).toBe(Number(definition.getAttribute('x2')));
+  return {
+    fill: paints[0].colour,
+    fade: { from: Number(definition.getAttribute('y1')), to: Number(definition.getAttribute('y2')) },
+  };
+}
 
 describe('S2 expanded symbol palette public behavior', () => {
   let fixture: ComponentFixture<Toolbar>;
@@ -107,7 +134,7 @@ describe('S2 expanded symbol palette public behavior', () => {
       expect(
         Array.from(preview!.querySelectorAll('path')).map((path) => ({
           d: path.getAttribute('d'),
-          fill: path.getAttribute('fill'),
+          ...previewPaint(path),
           stroke: path.getAttribute('stroke'),
           width: Number(path.getAttribute('stroke-width')),
           ...(path.hasAttribute('fill-opacity') ? { opacity: Number(path.getAttribute('fill-opacity')) } : {}),

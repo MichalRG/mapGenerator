@@ -24,7 +24,7 @@ const METHODS = [
   'fill',
   'stroke',
 ] as const;
-const PROPS = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineJoin', 'lineCap'] as const;
+const PROPS = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineJoin', 'lineCap', 'globalAlpha'] as const;
 
 const METHOD_FOR: Record<string, string> = {
   M: 'moveTo',
@@ -54,11 +54,18 @@ function recorder(throwOn?: string): Recorder {
   const log: Call[] = [];
   const fills: unknown[] = [];
   const strokes: StrokeState[] = [];
-  const state: Record<string, unknown> = {};
+  let state: Record<string, unknown> = { globalAlpha: 1 };
+  const stack: Record<string, unknown>[] = [];
   const target: Record<string, unknown> = {};
   for (const name of METHODS) {
     target[name] = (...args: unknown[]) => {
       log.push([name, ...args]);
+      if (name === 'save') stack.push({ ...state });
+      if (name === 'restore') {
+        const previous = stack.pop();
+        if (!previous) throw new Error('Unbalanced symbol restore');
+        state = previous;
+      }
       if (name === 'fill') fills.push(state['fillStyle']);
       if (name === 'stroke') {
         strokes.push({
@@ -68,6 +75,15 @@ function recorder(throwOn?: string): Recorder {
           lineCap: state['lineCap'],
         });
       }
+      target['createLinearGradient'] = (...axis: number[]) => {
+        const stops: { offset: number; color: string }[] = [];
+        const gradient = { axis, stops };
+        Object.defineProperty(gradient, 'addColorStop', {
+          value: (offset: number, color: string) => stops.push({ offset, color }),
+        });
+        log.push(['createLinearGradient', ...axis]);
+        return gradient;
+      };
       if (name === throwOn) throw new Error('boom');
     };
   }

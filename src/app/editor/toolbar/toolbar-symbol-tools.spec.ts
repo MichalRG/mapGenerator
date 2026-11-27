@@ -325,7 +325,30 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
           expect(paths.length, entries[i].kind).toBe(expected.length);
           paths.forEach((p, j) => {
             expect(p.getAttribute('d'), `${entries[i].kind} #${j} d`).toBe(expected[j].d);
-            expect(p.getAttribute('fill'), `${entries[i].kind} #${j} fill`).toBe(expected[j].fill);
+            const fill = p.getAttribute('fill');
+            const id = /^url\(#([^)]+)\)$/.exec(fill ?? '')?.[1];
+            if (id) {
+              const definition = all<SVGLinearGradientElement>('svg linearGradient', b).find((gradient) => gradient.id === id)!;
+              expect(definition, 'thumbnail gradient resolves inside its preview').toBeDefined();
+              const stops = all<SVGStopElement>('stop', definition);
+              const paints = stops.map((stop) => {
+                const colour = stop.getAttribute('stop-color')!;
+                const rgba = /^rgba?\(([^)]+)\)$/.exec(colour)?.[1].split(',').map(Number);
+                return {
+                  colour: rgba ? '#' + rgba.slice(0, 3).map((channel) => channel.toString(16).padStart(2, '0')).join('') : colour,
+                  alpha: (rgba?.[3] ?? 1) * Number(stop.getAttribute('stop-opacity') ?? 1),
+                };
+              });
+              expect(paints.map((paint) => paint.colour)).toEqual([expected[j].fill, expected[j].fill]);
+              expect(stops.map((stop) => parseFloat(stop.getAttribute('offset')!) /
+                (stop.getAttribute('offset')!.endsWith('%') ? 100 : 1))).toEqual([0, 1]);
+              expect(paints.map((paint) => paint.alpha)).toEqual([1, 0]);
+              const fade = (expected[j] as typeof expected[number] & { fade?: { from: number; to: number } }).fade;
+              expect(fade).toBeDefined();
+              expect(['y1', 'y2'].map((key) => Number(definition.getAttribute(key))))
+                .toEqual([fade!.from, fade!.to]);
+              expect(Number(definition.getAttribute('x1'))).toBe(Number(definition.getAttribute('x2')));
+            } else expect(fill, `${entries[i].kind} #${j} fill`).toBe(expected[j].fill);
             expect(p.getAttribute('stroke'), `${entries[i].kind} #${j} stroke`).toBe(expected[j].stroke);
             expect(p.getAttribute('stroke-width'), `${entries[i].kind} #${j} stroke-width`).toBe(
               String(expected[j].width),
