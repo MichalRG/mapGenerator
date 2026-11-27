@@ -54,6 +54,12 @@ const SYMBOL_KINDS = [
   'fog',
   'cloud',
   ...MARKER_KINDS,
+  'walled-town',
+  'castle-town',
+  'cathedral-city',
+  'market-town',
+  'manor',
+  'harbour-town',
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -132,6 +138,12 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'double-ring': 'Double ring',
   'star-circle': 'Star circle',
   'square-dot': 'Square dot',
+  'walled-town': 'Walled town',
+  'castle-town': 'Castle town',
+  'cathedral-city': 'Cathedral city',
+  'market-town': 'Market town',
+  manor: 'Manor',
+  'harbour-town': 'Harbour town',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(

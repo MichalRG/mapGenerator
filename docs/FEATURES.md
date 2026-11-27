@@ -796,7 +796,8 @@ editors reject records containing either transform key**, even with an identity 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill), **Trees** (conifer, deciduous,
 conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush),
-**Settlements** (city, village, camp, port, hamlet, town),
+**Settlements** (city, village, camp, port, hamlet, town, walled-town, castle-town,
+cathedral-city, market-town, manor, harbour-town),
 **Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
 **Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge, oasis),
 **Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud).
@@ -854,6 +855,12 @@ not category palette order):
 | `double-ring` | Double ring |
 | `star-circle` | Star circle |
 | `square-dot` | Square dot |
+| `walled-town` | Walled town |
+| `castle-town` | Castle town |
+| `cathedral-city` | Cathedral city |
+| `market-town` | Market town |
+| `manor` | Manor |
+| `harbour-town` | Harbour town |
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
@@ -923,6 +930,26 @@ removes them.
 `ringed-dot`, `double-ring`, `star-circle` or `square-dot` as unknown kinds. Files without those IDs
 gain no S5-specific restriction. Valid older v1-v4 files open without migration. No fields or file
 version are added; ordinary Save remains v3 unless detail provenance or a linear path requires v4.
+
+S6 appends six original illustrated **Settlements**, drawn in three-quarter view with pitched red
+roofs, cream wall faces, stone greys and ink outlines at the native 64-unit design size:
+**Walled town** encloses houses in a curved stone wall with a gate tower; **Castle town** gathers
+houses below a hilltop keep and towers; **Cathedral city** has a tall spire, several towers and many
+red roofs; **Market town** surrounds a visible square with dense houses and a small tower;
+**Manor** has one dominant house, outbuildings and a fence; **Harbour town** combines quay houses,
+a lighthouse and a moored boat. They inherit Single, Scatter, independent randomisation, R3 Shade
+and Random shade, undoable shade edits, automatic depth and transformed pictorial hit boxes.
+Random variant now samples all twelve Settlements choices, including the selected kind; browsing
+another category does not change that pool. Existing records are never rerolled. Theme mapping,
+shade and geometry are shared by canvas, PNG, tiled PNG and vector SVG.
+
+Generate is unchanged and never creates an S6 kind. Same-size Keep existing retains manual S6
+records unchanged; replacement and resized generation do not carry them over.
+**S6 compatibility is one-way**: valid older v1-v4 files open without migration, but pre-S6 readers
+reject files containing `walled-town`, `castle-town`, `cathedral-city`, `market-town`, `manor` or
+`harbour-town` as unknown kinds, even at a recognized file version. Files without these IDs gain
+no S6-specific restriction. No artwork is embedded and no fields or versions are added; ordinary
+Save remains v3 unless detail provenance or a linear path selects v4.
 
 ### Imported icons (A1)
 

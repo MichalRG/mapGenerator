@@ -98,7 +98,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
   Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree,
   Jungle tree, Palm tree, Bush, Desert bush),
-  **Settlements** (City, Village, Camp, Port, Hamlet, Town),
+  **Settlements** (City, Village, Camp, Port, Hamlet, Town, Walled town, Castle town, Cathedral city,
+  Market town, Manor, Harbour town),
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),
   **Fortifications** (castle, bastion, tower),
   **Landmarks** (Ancient ruins, Temple, Cave entrance, Bridge, Oasis),
@@ -109,6 +110,17 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   shadow, spiky desert scrub and a pool ringed by palms. Weather offers drifting
   translucent Fog wisps and an opaque puffy Cloud. Fog alone uses partial transparency, including
   its thumbnail; all artwork follows the theme colours and the same centre-based symbol depth.
+- **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,
+  cream walls, stone greys and ink outlines: **Walled town** has houses inside a curved wall and
+  gate tower; **Castle town** has a hilltop keep and towers above houses; **Cathedral city** has a
+  tall spire, several towers and many roofs; **Market town** has dense houses around a square and
+  small tower; **Manor** has a dominant house, outbuildings and a fence; **Harbour town** has quay
+  houses, a lighthouse and a moored boat. They support Single, Scatter, all four independent
+  randomisation controls, Shade and Random shade, undoable shade edits, depth and Places.
+  Random variant includes all twelve Settlements, even when you browse another category.
+  Canvas, PNG, tiled PNG and vector SVG share their theme colours, shade and artwork.
+  Generate is unchanged and never creates these six kinds. Same-size **Keep existing** preserves
+  manual placements unchanged; replacement and resized generation do not retain them.
 - **Settlement markers** are crisp geometric alternatives to pictures: Dot for a hamlet or village,
   Big dot for a town, Ringed dot for a city, Double ring for a fortress or port town, Star circle
   for a capital, and Square dot for a castle or keep. At scale 1 their overall widths are respectively
@@ -196,6 +208,11 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
   is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
   Files without S2 kinds acquire no new fields and have no new compatibility restriction.
+- **S6 file compatibility is one-way**: this editor opens valid older v1-v4 files without migration.
+  Pre-S6 readers reject files containing `walled-town`, `castle-town`, `cathedral-city`, `market-town`,
+  `manor` or `harbour-town`, even at a recognized file version. Files without those IDs gain no
+  S6-specific restriction. No artwork, new fields or new versions are stored; ordinary Save remains
+  v3 unless detail provenance or a linear path requires v4. Open and Undo/Redo never reroll artwork.
 - **S5 file compatibility**: pre-S5 readers reject files containing `dot`, `big-dot`, `ringed-dot`,
   `double-ring`, `star-circle` or `square-dot` as unknown kinds. Files without those IDs gain no
   S5-specific compatibility restriction. Valid older v1-v4 files still open without migration;

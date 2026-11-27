@@ -392,6 +392,103 @@ const cloud: SymbolArt = [
   shape([M(12, 40), Q(20, 46, 28, 41), Q(40, 48, 52, 40), M(18, 27), Q(24, 27, 25, 33), M(38, 24), Q(43, 22, 46, 28)], null, INK, 1.2),
 ];
 
+function settlementBuilding(x: number, y: number, w: number, h = 8, pitch = 5): SymbolArt {
+  const front = Math.round(w * 0.6);
+  const depth = Math.round(w * 0.35);
+  const back = depth * 0.5;
+  const eave = y - h;
+  const ridge = eave - pitch;
+  return [
+    shape([M(x, y), L(x, eave), L(x + front, eave), L(x + front, y), Z], WALL, INK, 0.9),
+    shape([M(x + front, y), L(x + front + depth, y - back), L(x + front + depth, eave - back), L(x + front, eave), Z], WALL_SHADE, INK, 0.9),
+    shape([M(x - 1, eave), L(x + front / 2, ridge), L(x + front + 1, eave), Z], ROOF, INK, 1),
+    shape([M(x + front / 2, ridge), L(x + front / 2 + depth, ridge - back), L(x + front + depth + 1, eave - back), L(x + front + 1, eave), Z], ROOF, INK, 1),
+    shape([M(x + front * 0.35, y), L(x + front * 0.35, y - 4), L(x + front * 0.65, y - 4), L(x + front * 0.65, y), M(x + front + depth / 2, eave + 2), L(x + front + depth / 2, eave + 4)], null, INK, 1),
+  ];
+}
+
+const walledTown: SymbolArt = [
+  shape([M(5, 39), Q(4, 25, 30, 25), Q(58, 25, 59, 39), L(56, 45), Q(33, 33, 8, 46), Z], STONE, INK, 1.2),
+  ...settlementBuilding(12, 39, 13),
+  ...settlementBuilding(29, 34, 12, 10),
+  ...settlementBuilding(42, 42, 12),
+  ...settlementBuilding(22, 46, 13),
+  shape([M(4, 41), Q(31, 55, 60, 41), L(60, 50), Q(32, 64, 4, 50), Z], STONE, INK, 1.4),
+  shape([M(5, 44), Q(31, 58, 59, 44), M(10, 48), L(14, 50), M(20, 52), L(24, 53), M(43, 52), L(48, 50), M(53, 47), L(56, 46)], null, INK, 0.8),
+  ...settlementBuilding(27, 59, 12, 16, 7),
+  shape([M(29, 59), L(29, 53), Q(31, 49, 33, 53), L(33, 59), Z], DARK, INK, 0.8),
+];
+
+const castleTown: SymbolArt = [
+  shape([M(4, 54), Q(12, 35, 29, 29), Q(44, 27, 59, 51), L(60, 57), Q(30, 62, 4, 54), Z], STONE, INK, 1.2),
+  shape([M(12, 46), Q(23, 41, 28, 37), M(42, 39), L(50, 47), M(28, 43), Q(36, 45, 37, 53)], null, INK, 0.8),
+  ...settlementBuilding(23, 34, 22, 18, 7),
+  ...settlementBuilding(13, 37, 10, 19, 9),
+  ...settlementBuilding(43, 37, 10, 19, 9),
+  shape([M(28, 26), L(28, 29), M(34, 25), L(34, 28), M(31, 12), L(31, 3), L(39, 5), L(31, 7)], null, INK, 1),
+  ...settlementBuilding(5, 53, 14),
+  ...settlementBuilding(21, 58, 15, 9),
+  ...settlementBuilding(43, 56, 15),
+];
+
+const cathedralCity: SymbolArt = [
+  ...settlementBuilding(4, 39, 11),
+  ...settlementBuilding(47, 37, 12),
+  ...settlementBuilding(13, 30, 10, 12, 7),
+  ...settlementBuilding(42, 29, 9, 13, 7),
+  ...settlementBuilding(22, 44, 24, 17, 10),
+  ...settlementBuilding(27, 32, 10, 17, 12),
+  shape([M(31, 5), L(31, 1), M(29, 3), L(33, 3), M(28, 27), L(28, 30)], null, INK, 0.9),
+  shape([M(25, 44), L(25, 37), Q(29, 31, 33, 37), L(33, 44), Z], STONE, INK, 1),
+  shape([M(29, 36), L(29, 43), M(26, 38), L(32, 38)], null, INK, 0.8),
+  ...settlementBuilding(2, 52, 13),
+  ...settlementBuilding(15, 57, 13),
+  ...settlementBuilding(32, 60, 13),
+  ...settlementBuilding(48, 54, 13, 9),
+];
+
+const marketTown: SymbolArt = [
+  shape([M(8, 44), L(31, 28), L(58, 43), L(34, 59), Z], STONE, INK, 1),
+  ...settlementBuilding(7, 33, 13),
+  ...settlementBuilding(22, 29, 13),
+  ...settlementBuilding(40, 35, 14),
+  ...settlementBuilding(49, 47, 12),
+  ...settlementBuilding(4, 47, 12),
+  shape([M(20, 44), L(31, 37), L(45, 44), L(33, 52), Z], WALL, INK, 0.8),
+  shape([M(23, 44), L(40, 44), M(28, 41), L(37, 48), M(28, 48), L(37, 41)], null, STONE_LIGHT, 0.8),
+  ...settlementBuilding(30, 37, 9, 17, 7),
+  ...settlementBuilding(14, 58, 14),
+  ...settlementBuilding(41, 59, 15),
+  shape([M(8, 37), L(18, 37), L(18, 41), L(8, 41), Z, M(45, 48), L(55, 48), L(55, 51), L(45, 51), Z], CANVAS, INK, 0.8),
+];
+
+const manor: SymbolArt = [
+  shape([M(5, 48), L(30, 35), L(60, 48), L(38, 60), Z], STONE, INK, 0.9),
+  ...settlementBuilding(4, 43, 15, 9),
+  ...settlementBuilding(44, 44, 15, 8),
+  ...settlementBuilding(17, 48, 32, 19, 9),
+  shape([M(23, 20), L(23, 12), L(27, 12), L(27, 19), M(40, 17), L(40, 11), L(43, 11), L(43, 19)], STONE, INK, 1),
+  shape([M(20, 33), L(24, 33), L(24, 37), L(20, 37), Z, M(29, 32), L(33, 32), L(33, 36), L(29, 36), Z, M(40, 30), L(43, 29), L(43, 33), L(40, 34), Z], STONE, INK, 0.8),
+  shape([M(25, 48), L(25, 41), Q(28, 37, 31, 41), L(31, 48), Z], DARK, INK, 0.9),
+  shape([M(4, 49), L(23, 58), M(4, 53), L(23, 62), M(37, 60), L(60, 49), M(37, 56), L(60, 45), M(5, 48), L(5, 55), M(13, 52), L(13, 59), M(22, 56), L(22, 63), M(38, 55), L(38, 62), M(49, 50), L(49, 57), M(59, 45), L(59, 52)], null, INK, 1),
+];
+
+const harbourTown: SymbolArt = [
+  shape([M(3, 43), L(36, 29), L(60, 39), L(27, 55), Z], STONE, INK, 1),
+  shape([M(3, 43), L(27, 53), L(60, 38), L(60, 43), L(27, 59), L(3, 48), Z], STONE_LIGHT, INK, 1),
+  ...settlementBuilding(5, 38, 14),
+  ...settlementBuilding(20, 34, 14, 10),
+  ...settlementBuilding(32, 41, 14),
+  shape([M(48, 39), L(50, 16), L(56, 16), L(58, 39), Z], WALL, INK, 1.2),
+  shape([M(54, 18), L(56, 17), L(58, 39), L(54, 40), Z], WALL_SHADE, INK, 0.8),
+  shape([M(48, 18), L(48, 12), L(57, 12), L(57, 18), Z], CANVAS, INK, 1),
+  shape([M(47, 12), L(52, 5), L(59, 12), Z], ROOF, INK, 1),
+  shape([M(50, 14), L(55, 14), M(53, 13), L(53, 17), M(51, 24), L(54, 24), M(50, 31), L(55, 31), M(42, 47), L(46, 53)], null, INK, 1),
+  shape([M(34, 53), Q(45, 57, 59, 49), L(55, 57), Q(43, 63, 37, 58), Z], HULL, INK, 1),
+  shape([M(45, 55), L(45, 43), L(53, 51), Z], SAIL, INK, 0.9),
+  shape([M(5, 57), Q(13, 53, 22, 58), M(28, 62), Q(34, 59, 39, 62), M(51, 62), L(60, 59)], null, WATER, 1),
+];
+
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   mountain,
@@ -429,4 +526,10 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   fog,
   cloud,
   ...createSettlementMarkerArt(INK, SAIL),
+  'walled-town': walledTown,
+  'castle-town': castleTown,
+  'cathedral-city': cathedralCity,
+  'market-town': marketTown,
+  manor,
+  'harbour-town': harbourTown,
 };

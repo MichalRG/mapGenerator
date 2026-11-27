@@ -90,6 +90,7 @@ describe('S2 expanded symbol palette public behavior', () => {
       ...category.legacy,
       ...category.variants.map(([, label]) => label),
       ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush'] : []),
+      ...(category.label === 'Settlements' ? ['Walled town', 'Castle town', 'Cathedral city', 'Market town', 'Manor', 'Harbour town'] : []),
     ]);
     for (const [id, label] of category.variants) {
       const radio = button(label);

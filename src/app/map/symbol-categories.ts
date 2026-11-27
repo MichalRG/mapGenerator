@@ -16,7 +16,7 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'settlements',
     label: 'Settlements',
-    kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town'],
+    kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town'],
   },
   {
     id: 'markers',
