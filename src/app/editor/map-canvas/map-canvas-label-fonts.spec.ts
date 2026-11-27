@@ -552,6 +552,102 @@ describe('N1 mounted label font readiness and measured selection', () => {
     }
   });
 
+  it('CL3 curved fantasy glyph corners select the label and lie inside its selection polygon for both curve signs', async () => {
+    await mount(map([label('almendra', { curve: 90 })]));
+    await readyFace('Almendra-Regular.ttf');
+    const contains = (
+      points: Outline['points'],
+      point: { x: number; y: number },
+    ) => {
+      let inside = false;
+      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+        const a = points[i],
+          b = points[j];
+        if (
+          a.y > point.y !== b.y > point.y &&
+          point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x
+        )
+          inside = !inside;
+      }
+      return inside;
+    };
+    const host = root!.querySelector<HTMLElement>('.stage')!;
+    const click = (point: { x: number; y: number }) => {
+      const view = store.view(),
+        bounds = host.getBoundingClientRect();
+      for (const type of ['pointerdown', 'pointerup']) {
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          button: 0,
+          buttons: type === 'pointerdown' ? 1 : 0,
+          clientX: bounds.left + point.x * view.scale + view.x,
+          clientY: bounds.top + point.y * view.scale + view.y,
+        });
+        Object.defineProperties(event, {
+          pointerId: { value: 1 },
+          isPrimary: { value: true },
+        });
+        host.dispatchEvent(event);
+      }
+    };
+    for (const curve of [90, -90]) {
+      const current = label('almendra', { curve });
+      draws.length = 0;
+      store.loadProject(map([current]));
+      store.selectTool('select-label');
+      await pump();
+      const glyph = draws
+        .filter((draw) => draw.method === 'fillText' && draw.text === 'W')
+        .at(-1)!;
+      expect(glyph.ready).toBe(true);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = glyph.font;
+      context.textBaseline = 'middle';
+      context.letterSpacing = '0px';
+      const ink = context.measureText('W');
+      const localY =
+        curve > 0 ? -ink.actualBoundingBoxAscent : ink.actualBoundingBoxDescent;
+      const radius =
+        Array.from(current.text).reduce(
+          (sum, ch) => sum + advance(ch) + current.letterSpacing,
+          0,
+        ) /
+        ((Math.abs(curve) * Math.PI) / 180);
+      for (const localX of [
+        -ink.actualBoundingBoxLeft,
+        ink.actualBoundingBoxRight,
+      ]) {
+        const corner = {
+          x:
+            glyph.x +
+            localX * Math.cos(glyph.angle) -
+            localY * Math.sin(glyph.angle),
+          y:
+            glyph.y +
+            localX * Math.sin(glyph.angle) +
+            localY * Math.cos(glyph.angle),
+        };
+        const unexpandedOuter = radius + Math.abs(localY);
+        const distance = Math.hypot(
+          corner.x - current.x,
+          corner.y - (current.y + Math.sign(curve) * radius),
+        );
+        expect(
+          (distance - unexpandedOuter) * store.view().scale,
+        ).toBeGreaterThan(LABEL_HIT_TOLERANCE_PX);
+        click({ x: 20, y: 20 });
+        expect(store.selectedLabelIndex()).toBe(-1);
+        outlines.length = 0;
+        click(corner);
+        expect(store.selectedLabelIndex()).toBe(0);
+        await pump();
+        expect(outlines.some(({ points }) => contains(points, corner))).toBe(
+          true,
+        );
+      }
+    }
+  });
+
   it('N1 ready curved glyphs use measured advances for drawing selection and aligned optional halo', async () => {
     const current = label('almendra', { curve: 90 });
     await mount(map([current]));

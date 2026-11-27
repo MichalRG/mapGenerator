@@ -46,6 +46,33 @@ describe('S4 visible palette and rejected Open', () => {
     vi.restoreAllMocks();
   });
 
+  it('CL3 Open rejects version 5 with valid S4 symbols without changing the active document or history', async () => {
+    store.placeSymbol({ x: 80, y: 90 });
+    store.placeSymbol({ x: 120, y: 130 });
+    store.undo();
+    expect(store.canUndo()).toBe(true);
+    expect(store.canRedo()).toBe(true);
+    const project = store.project;
+    const before = serializeProject(project);
+    const state = [store.canUndo(), store.canRedo(), store.documentRevision()];
+    const payload = JSON.parse(before);
+    payload.version = 5;
+    payload.symbols = ['jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'oasis', 'fog', 'cloud']
+      .map((kind, index) => ({ kind, x: 30 + index * 40, y: 100, scale: 1 }));
+    const text = JSON.stringify(payload);
+    const file = new Blob([text], { type: 'application/json' });
+    Object.defineProperty(file, 'text', { value: async () => text });
+    await fixture.componentInstance.openFile(file);
+    await settle();
+    const alert = root.querySelector<HTMLElement>('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert!.hidden).toBe(false);
+    expect(alert!.textContent).toMatch(/unsupported project version 5/i);
+    expect(store.project).toBe(project);
+    expect(serializeProject(project)).toBe(before);
+    expect([store.canUndo(), store.canRedo(), store.documentRevision()]).toEqual(state);
+  });
+
   it('S4 palette supports pointer and keyboard selection while invalid nature files leave the active document intact', async () => {
     const palette = root.querySelector('[aria-label="Symbol palette"]');
     expect(palette).not.toBeNull();

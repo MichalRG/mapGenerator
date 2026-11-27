@@ -124,11 +124,19 @@ describe('R1 placement properties controls', () => {
   it('R1 browsing another palette category never changes the random variant pool or chosen preview', async () => {
     store.selectSymbolKind('conifer');
     store.setSymbolScale(1.35);
-    await toggle('Random variant');
-    await click('Mountains');
-    expect(root.querySelector('[aria-label="Properties"]')?.textContent).toContain('Mountain');
     const selected = store.activeSymbolKind(),
       scale = store.symbolScale();
+    await toggle('Random variant');
+    await click('Mountains');
+    const group = root.querySelector('[role="radiogroup"][aria-label="Mountains"]');
+    expect(group).not.toBeNull();
+    const mountain = group!.querySelector('[role="radio"][aria-label="Mountain"]');
+    expect(mountain).not.toBeNull();
+    expect(mountain!.getAttribute('aria-checked')).toBe('false');
+    expect(selected).toBe('conifer');
+    expect(scale).toBe(1.35);
+    expect(store.activeSymbolKind()).toBe(selected);
+    expect(store.symbolScale()).toBe(scale);
     for (let i = 0; i < 160; i++) store.placeSymbol({ x: 64, y: 64 });
     const treeKinds = SYMBOL_CATEGORIES.find((category) => category.id === 'trees')!.kinds;
     expect([...new Set(store.project.symbols.map((symbol) => symbol.kind))].sort()).toEqual(

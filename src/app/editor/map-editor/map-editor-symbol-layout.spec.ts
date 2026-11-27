@@ -168,8 +168,20 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
       expect(text(one('[data-testid="status"]'))).toBe('Place symbol: Tower · Scale 2.5');
     });
 
-    it('shows no buttons in the Properties panel for brush tools', () => {
-      expect(all('button', properties())).toEqual([]);
+    it('does not duplicate Tools or Menu bar commands in brush Properties', async () => {
+      const name = (el: Element) => el.getAttribute('aria-label') ?? text(el);
+      const commands = (scope: ParentNode) =>
+        all('button, a[href], [role="button"], [role="menuitem"]', scope);
+      const menu = one('[aria-label="Menu bar"]');
+      const commandNames = [...commands(tools()), ...commands(menu)].map(name);
+      expect(commandNames).toContain('Land');
+      expect(commandNames).toContain('Undo');
+      for (const tool of TOOLS.filter((tool) => tool.group === 'terrain' || tool.group === 'biome')) {
+        await useTool(tool.id);
+        const panel = properties();
+        expect(panel.querySelector('#brush-size')).not.toBeNull();
+        for (const control of commands(panel)) expect(commandNames).not.toContain(name(control));
+      }
     });
   });
 });

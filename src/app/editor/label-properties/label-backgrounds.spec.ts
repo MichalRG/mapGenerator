@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { buildDetailProject } from '../../map/detail-project';
 import { labelCurve, type PlacedLabel } from '../../map/labels';
 import { createMapProject } from '../../map/map-project';
-import { serializeProject } from '../../map/project-file';
+import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { EditorStore } from '../editor-store';
 import { LabelProperties } from './label-properties';
 
@@ -181,6 +181,48 @@ describe('K1 mounted Background editing', () => {
         expect(store.project.labels[0]).toEqual(before);
         expect(store.canUndo()).toBe(false);
       }
+    }
+  });
+
+  it('CL3 straightening an opened fractional curve enables banners without reselecting the label', async () => {
+    for (const storedCurve of [0.1, -0.1]) {
+      const project = createMapProject({ width: 512, height: 512 });
+      project.labels.push(label({ curve: storedCurve }));
+      const opened = parseProjectFile(serializeProject(project));
+      expect(opened.ok).toBe(true);
+      if (!opened.ok) throw new Error(opened.error);
+      expect(labelCurve(opened.project.labels[0])).toBe(storedCurve);
+      store.loadProject(opened.project);
+      await select();
+      expect(root.querySelector<HTMLInputElement>('#label-curve')!.value).toBe(
+        '0',
+      );
+      const banners = () =>
+        Array.from(background().options).filter((option) =>
+          ['ribbon', 'scroll', 'plaque'].includes(option.value),
+        );
+      expect(
+        banners().map((option) => [option.value, option.disabled]),
+      ).toEqual([
+        ['ribbon', true],
+        ['scroll', true],
+        ['plaque', true],
+      ]);
+      const before = { ...store.project.labels[0] };
+      await curve(0);
+      expect(store.selectedLabelIndex()).toBe(0);
+      expect({ ...store.project.labels[0], curve: 0 }).toEqual({
+        ...before,
+        curve: 0,
+      });
+      expect(labelCurve(store.project.labels[0])).toBe(0);
+      expect(
+        banners().map((option) => [option.value, option.disabled]),
+      ).toEqual([
+        ['ribbon', false],
+        ['scroll', false],
+        ['plaque', false],
+      ]);
     }
   });
 

@@ -12,7 +12,6 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
 }
 
 const MENU_LABELS = ['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view'];
-const FORBIDDEN_LABELS = ['Menu', 'Import', 'Theme', 'Assets', 'Help'];
 
 describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
   let fixture: ComponentFixture<App>;
@@ -33,6 +32,15 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
   });
 
   const text = (el: Element): string => el.textContent?.trim() ?? '';
+  const name = (el: Element): string =>
+    el.getAttribute('aria-label') ??
+    (el.getAttribute('aria-labelledby')?.split(/\s+/).map((id) =>
+      root.querySelector(`[id="${id}"]`)?.textContent?.trim() ?? '').join(' ')) ??
+    ('labels' in el && (el as HTMLInputElement).labels?.length
+      ? Array.from((el as HTMLInputElement).labels ?? []).map(text).join(' ')
+      : text(el));
+  const commands = (scope: ParentNode): Element[] =>
+    all('button, a[href], [role="button"], [role="menuitem"]', scope);
   const all = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root): T[] =>
     Array.from(scope.querySelectorAll<T>(selector));
   const buttonsByText = (label: string): HTMLButtonElement[] =>
@@ -58,10 +66,17 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
   }
 
   describe('menu bar', () => {
-    it('is one nav.menu-bar inside app-toolbar', () => {
-      const bar = menuBar();
-      expect(bar.matches('nav.menu-bar')).toBe(true);
-      expect(bar.closest('app-toolbar')).toBeTruthy();
+    it('exposes one navigation landmark named Menu bar and its accessible controls', () => {
+      const bars = all('nav:not([role]), [role="navigation"]').filter((el) => name(el) === 'Menu bar');
+      expect(bars.length).toBe(1);
+      const bar = bars[0];
+      for (const label of ['New', 'Open', 'Save', 'Export PNG', 'Export…', 'Generate…', 'Map details…', 'Places…', 'Detail map…', ...MENU_LABELS]) {
+        expect(commands(bar).filter((el) => name(el) === label).length, label).toBe(1);
+      }
+      expect(all('select, [role="combobox"]', bar).filter((el) => name(el) === 'Theme').length).toBe(1);
+      for (const label of ['Border frame', 'Compass rose', 'Soft coast', 'Biome textures']) {
+        expect(all('input[type="checkbox"], [role="checkbox"]', bar).filter((el) => name(el) === label).length, label).toBe(1);
+      }
     });
 
     it('ends with Undo, Redo, Zoom out, Zoom in, Reset view in this DOM order', () => {
@@ -260,8 +275,13 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       expect(el.value).toBe('32');
     });
 
-    it('has no tool buttons and no menu buttons', () => {
-      expect(all('button', properties())).toEqual([]);
+    it('does not duplicate Tools or Menu bar commands in Properties', () => {
+      const panel = properties();
+      expect(panel.querySelector('#brush-size')).not.toBeNull();
+      const commandNames = [...commands(tools()), ...commands(menuBar())].map(name);
+      expect(commandNames).toContain('Land');
+      expect(commandNames).toContain('Undo');
+      for (const control of commands(panel)) expect(commandNames).not.toContain(name(control));
     });
 
     it('applies a valid value and shows it in the status bar', async () => {
@@ -311,13 +331,25 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       expect(all('app-map-canvas').length).toBe(1);
     });
 
-    it('has no Menu, Import, Theme, Assets or Help control', () => {
-      const interactive = all('button, a, [role="button"], [role="menuitem"], [role="tab"]');
-      const labels = interactive.map(text);
-      for (const forbidden of FORBIDDEN_LABELS) {
-        expect(labels, `${forbidden} must not exist yet`).not.toContain(forbidden);
+    it('keeps Theme unique in Menu bar and Import icons in the Place symbol flow', async () => {
+      const theme = all('button, input, select, a, [role="button"], [role="combobox"], [role="menuitem"]')
+        .filter((el) => name(el) === 'Theme');
+      expect(theme.length).toBe(1);
+      expect(menuBar().contains(theme[0])).toBe(true);
+      const isImport = (el: Element) => /^Import icons(?:…|\.\.\.)?$/.test(name(el));
+      const imports = () => commands(root).filter(isImport);
+      for (const tool of ['land', 'forest', 'pan', 'select-symbol', 'erase-symbol', 'place-symbol'] as const) {
+        store.selectTool(tool);
+        await settle(fixture);
+        expect(commands(menuBar()).filter(isImport)).toEqual([]);
+        if (tool === 'place-symbol') {
+          expect(imports().length).toBe(1);
+          expect(properties().contains(imports()[0])).toBe(true);
+        } else {
+          expect(properties()).toBeTruthy();
+          expect(imports()).toEqual([]);
+        }
       }
-      expect(all('[role="menu"], [role="menuitem"]')).toEqual([]);
     });
 
     it('has no checkbox outside the menu bar and no layer or visibility name outside the Layers list', () => {
