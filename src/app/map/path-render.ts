@@ -147,29 +147,13 @@ function paintPath(
         }
         break;
       case 'river': {
-        const cell = terrain
-          ? riverMouthCell(terrain, path.points[path.points.length - 1])
-          : -1;
-        const receiving = terrain?.terrain[cell];
-        if (receiving === TerrainCode.Sea || receiving === TerrainCode.Water) {
+        if (receivingTerrain(path, terrain) !== undefined) {
           requireGradientContext(ctx);
-          drawRiverMouth(
-            ctx,
-            path,
-            color,
-            palette.ink,
-            palette.terrainColors[receiving],
-          );
-          break;
         }
-        const band = buildRiverBand(path);
-        if (!band) break;
-        ctx.fillStyle = palette.ink;
-        traceRiverRings(ctx, band.outer);
-        ctx.fill();
-        ctx.fillStyle = color;
-        traceRiverRings(ctx, band.water);
-        ctx.fill();
+        const river = prepareRiver(path, theme, terrain);
+        if (!river) break;
+        drawRiverBanks(ctx, river, palette.ink);
+        drawRiverWater(ctx, river.water);
         break;
       }
     }
@@ -178,7 +162,7 @@ function paintPath(
   }
 }
 
-/** Draws in array order, so the last path ends up on top. */
+/** Draws river banks before the first drawable river, then water and strokes in array order. */
 export function drawPaths(
   ctx: PathContext,
   paths: readonly PlacedPath[],
@@ -196,7 +180,141 @@ export function drawPaths(
   theme?: MapTheme,
   terrain?: RiverMouthTerrain,
 ): void {
-  for (const path of paths) paintPath(ctx, path, theme, terrain);
+  const water = new Map<number, RiverWater | null>();
+  let banksPainted = false;
+  const ink = mapThemePalette(theme).ink;
+  for (let i = 0; i < paths.length; i++) {
+    const path = paths[i];
+    if (path.kind !== 'river') {
+      paintPath(ctx, path, theme, terrain);
+      continue;
+    }
+    if (banksPainted) {
+      const fill = water.has(i)
+        ? water.get(i)
+        : prepareRiver(path, theme, terrain)?.water;
+      water.delete(i);
+      if (fill) paintRiverWater(ctx, fill);
+      continue;
+    }
+    const first = prepareRiver(path, theme, terrain);
+    if (!first) continue;
+    banksPainted = true;
+    let cachedVertices = 0;
+    ctx.save();
+    try {
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      drawRiverBanks(ctx, first, ink);
+      for (let j = i + 1; j < paths.length; j++) {
+        if (paths[j].kind !== 'river') continue;
+        const river = prepareRiver(paths[j], theme, terrain);
+        if (!river) {
+          water.set(j, null);
+          continue;
+        }
+        ctx.save();
+        try {
+          drawRiverBanks(ctx, river, ink);
+        } finally {
+          ctx.restore();
+        }
+        const vertices = waterVertices(river.water);
+        if (cachedVertices + vertices <= RIVER_WATER_VERTEX_BUDGET) {
+          water.set(j, river.water);
+          cachedVertices += vertices;
+        }
+      }
+      // Keeping the first river in one scope preserves standalone and single-river traces.
+      drawRiverWater(ctx, first.water);
+    } finally {
+      ctx.restore();
+    }
+  }
+}
+
+const RIVER_WATER_VERTEX_BUDGET = 65_536;
+
+interface RiverWater {
+  readonly color: string;
+  readonly rings: readonly (readonly Point[])[];
+  readonly mouth?: {
+    readonly rings: readonly (readonly Point[])[];
+    readonly start: Point;
+    readonly end: Point;
+    readonly receiving: string;
+  };
+}
+
+interface PreparedRiver {
+  readonly outer: readonly (readonly Point[])[];
+  readonly water: RiverWater;
+  readonly terminalBanks?: {
+    readonly outer: readonly (readonly Point[])[];
+    readonly centreline: readonly Point[];
+    readonly width: number;
+  };
+}
+
+function receivingTerrain(
+  path: PlacedPath,
+  terrain?: RiverMouthTerrain,
+): typeof TerrainCode.Sea | typeof TerrainCode.Water | undefined {
+  const cell = terrain
+    ? riverMouthCell(terrain, path.points[path.points.length - 1])
+    : -1;
+  const receiving = terrain?.terrain[cell];
+  return receiving === TerrainCode.Sea || receiving === TerrainCode.Water
+    ? receiving
+    : undefined;
+}
+
+function prepareRiver(
+  path: PlacedPath,
+  theme?: MapTheme,
+  terrain?: RiverMouthTerrain,
+): PreparedRiver | null {
+  if (path.points.length < 2) return null;
+  const color = path.color
+    ? theme === 'monochrome'
+      ? greyscaleColor(path.color)
+      : path.color
+    : pathThemeColor('river', theme);
+  const receiving = receivingTerrain(path, terrain);
+  if (receiving !== undefined) {
+    const band = buildRiverMouthBand(path, 2 * path.width);
+    return band
+      ? {
+          outer: band.body.outer,
+          water: {
+            color,
+            rings: band.body.water,
+            mouth: {
+              rings: band.terminal.water,
+              start: band.start,
+              end: band.end,
+              receiving: mapThemePalette(theme).terrainColors[receiving],
+            },
+          },
+          terminalBanks: {
+            outer: band.terminal.outer,
+            centreline: band.centreline,
+            width: path.width * 2,
+          },
+        }
+      : null;
+  }
+  const band = buildRiverBand(path);
+  return band
+    ? { outer: band.outer, water: { color, rings: band.water } }
+    : null;
+}
+
+function waterVertices(water: RiverWater): number {
+  return (
+    water.rings.reduce((count, ring) => count + ring.length, 0) +
+    (water.mouth?.rings.reduce((count, ring) => count + ring.length, 0) ?? 0)
+  );
 }
 
 function requireGradientContext(
@@ -210,51 +328,73 @@ function requireGradientContext(
   }
 }
 
-function drawRiverMouth(
+function riverGradient(
   ctx: GradientPathContext,
-  path: PlacedPath,
-  color: string,
+  mouth: NonNullable<RiverWater['mouth']>,
+  from: string,
+): CanvasGradient {
+  const paint = ctx.createLinearGradient(
+    mouth.start.x,
+    mouth.start.y,
+    mouth.end.x,
+    mouth.end.y,
+  );
+  paint.addColorStop(0, from);
+  paint.addColorStop(1, mouth.receiving);
+  return paint;
+}
+
+function drawRiverBanks(
+  ctx: PathContext,
+  river: PreparedRiver,
   ink: string,
-  receiving: string,
 ): void {
-  const band = buildRiverMouthBand(path, 2 * path.width);
-  if (!band) return;
-  const gradient = (from: string) => {
-    const paint = ctx.createLinearGradient(
-      band.start.x,
-      band.start.y,
-      band.end.x,
-      band.end.y,
-    );
-    paint.addColorStop(0, from);
-    paint.addColorStop(1, receiving);
-    return paint;
-  };
+  const terminal = river.terminalBanks;
+  const mouth = river.water.mouth;
+  if (mouth) requireGradientContext(ctx);
   ctx.fillStyle = ink;
-  traceRiverRings(ctx, band.body.outer);
+  traceRiverRings(ctx, river.outer);
   ctx.fill();
+  if (!terminal || !mouth) return;
+  requireGradientContext(ctx);
   ctx.save();
   try {
-    traceRiverRings(ctx, band.terminal.outer);
+    traceRiverRings(ctx, terminal.outer);
     ctx.clip();
-    ctx.strokeStyle = gradient(ink);
+    ctx.strokeStyle = riverGradient(ctx, mouth, ink);
     ctx.setLineDash([]);
-    ctx.lineWidth = path.width * 2;
+    ctx.lineWidth = terminal.width;
     ctx.beginPath();
-    ctx.moveTo(band.centreline[0].x, band.centreline[0].y);
-    for (let i = 1; i < band.centreline.length; i++) {
-      ctx.lineTo(band.centreline[i].x, band.centreline[i].y);
+    ctx.moveTo(terminal.centreline[0].x, terminal.centreline[0].y);
+    for (let i = 1; i < terminal.centreline.length; i++) {
+      ctx.lineTo(terminal.centreline[i].x, terminal.centreline[i].y);
     }
     ctx.stroke();
   } finally {
     ctx.restore();
   }
-  ctx.fillStyle = color;
-  traceRiverRings(ctx, band.body.water);
+}
+
+function drawRiverWater(ctx: PathContext, water: RiverWater): void {
+  ctx.fillStyle = water.color;
+  traceRiverRings(ctx, water.rings);
   ctx.fill();
-  ctx.fillStyle = gradient(color);
-  traceRiverRings(ctx, band.terminal.water);
+  if (!water.mouth) return;
+  requireGradientContext(ctx);
+  ctx.fillStyle = riverGradient(ctx, water.mouth, water.color);
+  traceRiverRings(ctx, water.mouth.rings);
   ctx.fill();
+}
+
+function paintRiverWater(ctx: PathContext, water: RiverWater): void {
+  ctx.save();
+  try {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    drawRiverWater(ctx, water);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawDecorated(

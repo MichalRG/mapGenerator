@@ -167,17 +167,20 @@ describe('PngEncoder with paths', () => {
     expect(all[2]).toBe('save');
     expect(all[all.length - 1]).toBe('toBlob');
     expect(all[all.length - 2]).toBe('restore');
-    let depth = 0, scopes = 0;
+    let depth = 0;
     for (const [name] of log) {
-      if (name === 'save' && depth++ === 0) scopes++;
-      if (name === 'restore') depth--;
+      if (name === 'save') depth++;
+      if (name === 'restore') {
+        depth--;
+        expect(depth).toBeGreaterThanOrEqual(0);
+      }
     }
-    expect(scopes).toBe(PATHS.length);
+    expect(count(log, 'save')).toBeGreaterThan(0);
     expect(count(log, 'restore')).toBe(count(log, 'save'));
     expect(depth).toBe(0);
   });
 
-  it('draws exactly what drawPaths draws, in array order', async () => {
+  it('draws exactly the shared drawPaths paint order', async () => {
     await encoder.encode(projectWith(PATHS));
     const drawn = drawnCalls();
     expect(drawn.length).toBeGreaterThan(0);
@@ -191,24 +194,27 @@ describe('PngEncoder with paths', () => {
     expect(count(drawn, 'scale')).toBe(0);
   });
 
-  it('keeps every drawing call of a path inside its own save and restore block', async () => {
+  it('scopes every path paint and confines the wet mouth clip to its bank stroke', async () => {
     await encoder.encode(projectWith(PATHS));
-    let depth = 0, pathIndex = -1;
+    let depth = 0, clippedAt = -1, clippedStrokes = 0;
     for (const call of drawnCalls()) {
       if (call[0] === 'save') {
         expect(depth).toBeGreaterThanOrEqual(0);
-        if (depth === 0) pathIndex++;
-        else expect(PATHS[pathIndex].kind, 'only the wet river bank clip nests a path scope').toBe('river');
         depth++;
       } else if (call[0] === 'restore') {
+        if (depth === clippedAt) clippedAt = -1;
         depth--;
         expect(depth).toBeGreaterThanOrEqual(0);
       } else {
         expect(depth, `${call[0]} outside a save/restore block`).toBeGreaterThanOrEqual(1);
+        if (call[0] === 'clip') clippedAt = depth;
+        if (call[0] === 'stroke' && clippedAt >= 0) clippedStrokes++;
+        if (call[0] === 'fill') expect(clippedAt, 'water and subsequent paints are not terminal-clipped').toBe(-1);
       }
     }
     expect(depth).toBe(0);
-    expect(pathIndex + 1).toBe(PATHS.length);
+    expect(clippedAt).toBe(-1);
+    expect(clippedStrokes).toBe(1);
   });
 
   it('draws the river, road and sea route in their own flat colours, the sea route dashed', async () => {

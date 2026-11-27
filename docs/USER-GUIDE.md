@@ -299,9 +299,21 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   colours blend too. Land mouths keep their flat end unchanged. Canvas, PNG, stitched PNG tiles
   and vector SVG share this appearance; tile joins do not restart the fade. No new setting,
   saved field or file migration is needed, and terrain edits update existing mouths automatically.
+- **Confluences**: touching or overlapping river water merges visually, without an ink bank across
+  another river's water. Exposed banks still outline the combined footprint. This does not join
+  saved paths or bridge gaps where only their banks touch. Each river keeps its colour and mouth
+  fade; later river water wins where water overlaps. Canvas, PNG, stitched tiles and vector SVG
+  use the same order: all drawable river banks paint immediately before the first drawable river's
+  water, then water and roads/sea routes paint in saved order. A road or route before that river
+  stays below the banks; one between rivers covers the banks and earlier water but stays below
+  later water; one after the rivers stays above them. Non-river paths keep their relative order.
 - **Select path**: drag control points to reshape a path; **Erase path** removes one. Both hit the
   river's visible band plus 6 screen pixels at any zoom, rather than its nominal mouth width.
   A selected river's highlight follows its outer perimeter; handles remain at the saved points.
+  At an overlap, the later saved path wins selection or erasure, but an already selected path's
+  handles take priority. Moving or erasing one river leaves the others unchanged and redraws their
+  exposed banks. Hiding Paths hides both bank and water passes and blocks editing; locking visible
+  Paths blocks editing without hiding either pass. The item-layer position stays unchanged.
   Roads and sea routes keep their existing hit areas and centreline highlights. Selection, erasure
   and highlights follow the rendered geometry even when consecutive saved control points coincide;
   all saved handles stay in place, and later revisits to the same point remain part of the path.
@@ -319,7 +331,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Enter and double-click finish only click drafts. Hidden Paths can still be drawn; locked Paths cannot.
 - Committed freehand paths use the usual selection handles, eraser, Undo/Redo and shared canvas,
   PNG, tile and SVG rendering. Click drafts, freehand previews and committed rivers share the same
-  band treatment; exports omit previews, highlights and handles. Tiled exports do not restart the
+  band geometry. Previews may show their own banks above committed water; on commitment the river
+  joins the shared bank and water passes. Exports omit previews, highlights and handles. Tiled exports do not restart the
   taper at tile boundaries. Independently saved detail-map fragments taper over their own
   first-to-last length. Existing smooth and linear river files reopen with the new look without
   migration: saved points, order, width and drawing mode stay unchanged, with no new file fields.

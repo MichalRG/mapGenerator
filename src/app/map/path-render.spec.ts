@@ -283,12 +283,15 @@ describe('drawPaths', () => {
     expect(rec.log).toEqual([]);
   });
 
-  it('draws the paths in array order, exactly as drawPath draws each one', () => {
+  it('keeps leading strokes below river banks and water and trailing strokes above them', () => {
     const rec = recorder();
     drawPaths(rec.ctx, PATHS());
-    const expected: Call[] = [];
-    for (const p of PATHS()) expected.push(...drawn(p).log);
-    expect(rec.log).toEqual(expected);
+    const styles = rec.log.filter((c: Call) =>
+      c[0] === 'set:strokeStyle' || c[0] === 'set:fillStyle').map((c: Call) => c[1]);
+    expect(styles[0]).toBe(ROAD_COLOR);
+    expect(styles.indexOf(RIVER_COLOR)).toBeGreaterThan(1);
+    expect(styles[styles.length - 1]).toBe(SEA_ROUTE_COLOR);
+    expect(rec.strokes.map((stroke) => stroke.strokeStyle)).toEqual([ROAD_COLOR, SEA_ROUTE_COLOR]);
   });
 
   it('puts index 0 first and the last index on top', () => {
@@ -301,11 +304,20 @@ describe('drawPaths', () => {
     expect(styles.indexOf(RIVER_COLOR)).toBeLessThan(styles.indexOf(SEA_ROUTE_COLOR));
   });
 
-  it('uses one save and one restore pair per path', () => {
+  it('balances drawing scopes without placing paint outside saved context state', () => {
     const rec = recorder();
     drawPaths(rec.ctx, PATHS());
-    expect(count(rec.log, 'save')).toBe(3);
-    expect(count(rec.log, 'restore')).toBe(3);
+    let depth = 0;
+    for (const [name] of rec.log) {
+      if (name === 'save') depth++;
+      else if (name === 'restore') {
+        depth--;
+        expect(depth).toBeGreaterThanOrEqual(0);
+      } else expect(depth, `${name} is scoped`).toBeGreaterThan(0);
+    }
+    expect(count(rec.log, 'save')).toBeGreaterThan(0);
+    expect(count(rec.log, 'restore')).toBe(count(rec.log, 'save'));
+    expect(depth).toBe(0);
   });
 
   it('throws unknown path kind when any path has an unknown kind', () => {
