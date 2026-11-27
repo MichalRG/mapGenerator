@@ -4,7 +4,7 @@ import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
 import { createPrng, hash2, type Prng } from './prng';
-import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol } from './symbols';
+import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol, type SymbolKind } from './symbols';
 
 /**
  * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
@@ -182,7 +182,7 @@ function checkDimension(name: 'width' | 'height', value: unknown): number {
 export function generateLandmass(options: GenerationOptions, size: { width: number; height: number }): GeneratedLandmass {
   const checked = validateGenerationOptions(options);
   if (!checked.ok) throw new RangeError('Invalid generation options: ' + checked.reason);
-  const { seed, style, landAmount, decorate } = checked.options;
+  const { seed, style, landAmount, decorate, mountainStyle } = checked.options;
   const { width, height } = checkSize(size);
 
   const columns = Math.ceil(width / CELL_SIZE);
@@ -196,6 +196,18 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
   const threshold = classifyTerrain(elevation, terrain, columns, rows, landAmount);
   assignBiomes(seed, elevation, threshold, terrain, biome, columns, rows);
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height) : [];
+  if (mountainStyle === 'blended') {
+    const kinds: Partial<Record<SymbolKind, SymbolKind>> = {
+      mountain: 'blended-peak',
+      'mountain-trio': 'blended-range',
+      'mountain-range': 'blended-range',
+      hill: 'foothills',
+    };
+    for (const symbol of symbols) {
+      const kind = symbol.kind === 'custom' ? undefined : kinds[symbol.kind];
+      if (kind) symbol.kind = kind;
+    }
+  }
   return { columns, rows, terrain, biome, symbols };
 }
 

@@ -33,6 +33,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   symbols and a sparse sprinkling in open seas; turn it off to add none.
   Its size picker has the same presets, units and bounds as New, but starts at the active
   map's exact dimensions every time.
+- **Mountain style** in Generate offers **Classic** (default, unchanged output) and **Blended**.
+  Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and Mountain range,
+  and Foothills for Hill, including in Snow, Hills and Rocks. Snowy peak stays unchanged;
+  Shaded peak is manual-only. Positions, scales, spacing, counts, terrain and biomes stay identical
+  for the same seed and other options. With Decorations off neither style adds symbols.
+  The choice alone does not edit the map. It is remembered across dialog reopening, New and Open
+  for this editor session, not saved. Generate captures it at the press, including during
+  confirmation; the select is disabled during confirmation and generation. Keep existing retains
+  placed symbols with their original kinds rather than converting them.
 - Snow gets mostly Snowy peak and some Mountain; Hills mostly Hill and some Mountain. Rocks mixes
   Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group,
   Deciduous group and occasional Dead tree; Swamp gets occasional Dead tree. Sand/Desert gets sparse
@@ -96,7 +105,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
-  Snowy peak, Hill), **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree,
+  Snowy peak, Hill, Blended peak, Blended range, Foothills, Shaded peak),
+  **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree,
   Jungle tree, Palm tree, Bush, Desert bush),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town, Walled town, Castle town, Cathedral city,
   Market town, Manor, Harbour town),
@@ -108,8 +118,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
   palm, a low rounded green shrub with overlapping leafy lobes, ink leaf strokes and a short ground
   shadow, spiky desert scrub and a pool ringed by palms. Weather offers drifting
-  translucent Fog wisps and an opaque puffy Cloud. Fog alone uses partial transparency, including
-  its thumbnail; all artwork follows the theme colours and the same centre-based symbol depth.
+  translucent Fog wisps and an opaque puffy Cloud. Fog and the blending mountain artwork use partial
+  transparency, including thumbnails; all artwork follows theme colours and centre-based symbol depth.
+- **Blending mountains** add four original vector designs: **Blended peak** has one peak and short
+  foothill hatches; **Blended range** has three overlapping peaks; **Foothills** has low rounded humps
+  and fading hatching; **Shaded peak** has a lit face and a hatched shadow face. Their ink slopes
+  stop above the base, with no bottom ink line, and translucent fill bands fade into the map.
+  They support Single, Scatter, independent randomisation, Shade, depth, names and notes.
+  Random variant samples all nine Mountains choices from any Mountains selection, independent of
+  Generate's Mountain style. Canvas, PNG, joined tiles and SVG share artwork, fades and transforms.
 - **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,
   cream walls, stone greys and ink outlines: **Walled town** has houses inside a curved wall and
   gate tower; **Castle town** has a hilltop keep and towers above houses; **Cathedral city** has a
@@ -208,6 +225,12 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
   is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
   Files without S2 kinds acquire no new fields and have no new compatibility restriction.
+- **S7 file compatibility is one-way**: valid older v1-v4 files still open without migration.
+  Pre-S7 readers reject `blended-peak`, `blended-range`, `foothills` and `shaded-peak` as unknown
+  kinds even when they recognize the file version. Files without these IDs gain no S7 restriction.
+  Save stores kind IDs and ordinary symbol properties, not vector artwork or Mountain style.
+  No new fields or version rules are added: ordinary Save stays v3; detail provenance or a linear
+  path requires v4.
 - **S6 file compatibility is one-way**: this editor opens valid older v1-v4 files without migration.
   Pre-S6 readers reject files containing `walled-town`, `castle-town`, `cathedral-city`, `market-town`,
   `manor` or `harbour-town`, even at a recognized file version. Files without those IDs gain no

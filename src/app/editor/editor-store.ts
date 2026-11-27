@@ -27,9 +27,11 @@ import {
   DEFAULT_LAND_AMOUNT,
   DEFAULT_LANDMASS_STYLE,
   isLandmassStyle,
+  isMountainStyle,
   normalizeLandAmount,
   validateGenerationOptions,
   type LandmassStyle,
+  type MountainStyle,
 } from '../map/generation-options';
 import {
   findProjectAsset,
@@ -367,10 +369,12 @@ export interface GenerateDialogState {
   closeGenerateDialog(): void;
   /** The remembered dialog controls, kept across New, Open and reopening for the store's lifetime. */
   readonly generationStyle: Signal<LandmassStyle>;
+  readonly generationMountainStyle: Signal<MountainStyle>;
   readonly generationLandAmount: Signal<number>;
   readonly generationDecorate: Signal<boolean>;
   /** Accepts only a catalog style id. */
   setGenerationStyle(input: unknown): void;
+  setGenerationMountainStyle(input: unknown): void;
   /** Commits through normalizeLandAmount(input, current). */
   setGenerationLandAmount(input: unknown): void;
   /** Accepts only a boolean. */
@@ -1346,6 +1350,8 @@ export class EditorStore
   readonly exportStatus = this.exportStatusState.asReadonly();
   private readonly generationStyleState = signal<LandmassStyle>(DEFAULT_LANDMASS_STYLE);
   readonly generationStyle = this.generationStyleState.asReadonly();
+  private readonly generationMountainStyleState = signal<MountainStyle>('classic');
+  readonly generationMountainStyle = this.generationMountainStyleState.asReadonly();
   private readonly generationLandAmountState = signal(DEFAULT_LAND_AMOUNT);
   readonly generationLandAmount = this.generationLandAmountState.asReadonly();
   private readonly generationDecorateState = signal(DEFAULT_DECORATE);
@@ -2767,6 +2773,10 @@ export class EditorStore
 
   setGenerationStyle(input: unknown): void {
     if (isLandmassStyle(input)) this.generationStyleState.set(input);
+  }
+
+  setGenerationMountainStyle(input: unknown): void {
+    if (isMountainStyle(input)) this.generationMountainStyleState.set(input);
   }
 
   setGenerationLandAmount(input: unknown): void {

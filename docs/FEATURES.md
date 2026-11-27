@@ -343,6 +343,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Generate… | **Generate…** button in the menu bar, after **Export PNG** and **Export…** (X1) and before **Undo**. Always enabled, also while a generation runs. Opens the **Generate map** dialog; pressing it again while the dialog is open does nothing more (S5b) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onGenerateClosed`), `src/app/editor/editor-store.ts` (`openGenerateDialog`, `generateDialogOpen`) |
 | Generate map dialog | A modal `role="dialog"` (`aria-modal="true"`, labelled by its **Generate map** heading) with a full-viewport backdrop (`data-testid="generate-backdrop"`, fixed positioning, above the map canvas). It is rendered by the Toolbar after the Properties panel, only while it is open, outside the menu bar, the Tools strip, the Properties panel and the map canvas. Clicking the backdrop does not close it. It has no `<form>` and no `<dialog>` element (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.scss`, `src/app/editor/toolbar/toolbar.html` |
 | Generate: Style | **Style** select in the dialog: Continents (default), Islands, Archipelago, Pangaea, in `LANDMASS_STYLE_CATALOG` order. Kept while the editor is open (also across Close, New and Open); not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationStyle`, `setGenerationStyle`), `src/app/map/generation-options.ts` |
+| Generate: Mountain style (S7) | Labelled native select with **Classic** (default) and **Blended**. Selecting alone does not edit the map. Remembered across reopening, New and Open for the editor lifetime; not serialized. Disabled during confirmation and generation; captured at Generate, including after confirmation. Blended changes only generated kinds: Mountain to Blended peak, Mountain trio/range to Blended range, Hill to Foothills. Snowy peak stays unchanged; Shaded peak is manual-only. No change to rasters, positions, scales, order, spacing or limits. Decorations off adds none; Keep existing preserves retained kinds | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts` |
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
 | Generate: Seed | **Seed** number field (an integer 0–4294967295, step 1) and the **New seed** button. Every opening of the dialog shows a fresh random seed, also while a generation is pending; **New seed** picks another. Typed values are rounded and clamped through `normalizeSeed` on change and at the Generate press; blank or non-numeric entries revert. After a generation the field still shows the seed that was used. The seed is not saved in the project file (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`seed`, `newSeed`), `src/app/editor/seed-source.ts` (`SeedSource`, `randomSeed`), `src/app/map/generation-options.ts` (`normalizeSeed`) |
 | Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place biome decorations and a few symbols in open seas*. Snow uses mostly Snowy peak with some Mountain; Hills mostly Hill with some Mountain; Rocks uses Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group, Deciduous group and occasional Dead tree; Swamp has occasional Dead tree. Sand/Desert adds sparse Desert bush and rare Oasis (S4, policy below); other Land biomes stay undecorated. Open Sea may receive up to five Ship, Sailing ship, Big fish or Whirlpool symbols, at least 48 map units from Land cell centres, never on Water lakes. All centres are at least 24 units apart; at most **3000 decorations per generation**, subject to the separate **10000 project-symbol limit** and remaining capacity when Keep existing is on. Off adds no decorations. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts`, `src/app/map/landmass-decoration-policy.ts` |
@@ -794,7 +795,8 @@ Ordinary files remain v3 and detail files v4; R1 opens old files without migrati
 editors reject records containing either transform key**, even with an identity value.
 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
-**Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill), **Trees** (conifer, deciduous,
+**Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill, blended-peak, blended-range,
+foothills, shaded-peak), **Trees** (conifer, deciduous,
 conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush),
 **Settlements** (city, village, camp, port, hamlet, town, walled-town, castle-town,
 cathedral-city, market-town, manor, harbour-town),
@@ -861,6 +863,10 @@ not category palette order):
 | `market-town` | Market town |
 | `manor` | Manor |
 | `harbour-town` | Harbour town |
+| `blended-peak` | Blended peak |
+| `blended-range` | Blended range |
+| `foothills` | Foothills |
+| `shaded-peak` | Shaded peak |
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
@@ -884,7 +890,7 @@ kinds have no new compatibility restriction; this editor still opens valid v1 th
 S4 adds original vector art for a broad-leaved jungle tree with hanging fronds, a spreading palm,
 a low rounded bush with overlapping green leafy lobes, ink leaf strokes and a short ground shadow,
 spiky desert scrub and a pool ringed by palms. **Weather**, immediately after Sea,
-contains drifting Fog wisps and a puffy Cloud. Only Fog has partial transparency, applied separately
+contains drifting Fog wisps and a puffy Cloud. Among the S4 additions, only Fog has partial transparency, applied separately
 to its fills and soft ink strokes, including in the unthemed palette thumbnail. All seven kinds use
 the existing theme mapping, centre depth, hit rules, four independent randomisation controls and
 canvas/PNG/tiles/vector-SVG pipeline. Weather is not another layer. Bushes and jungle trees support
@@ -950,6 +956,32 @@ reject files containing `walled-town`, `castle-town`, `cathedral-city`, `market-
 `harbour-town` as unknown kinds, even at a recognized file version. Files without these IDs gain
 no S6-specific restriction. No artwork is embedded and no fields or versions are added; ordinary
 Save remains v3 unless detail provenance or a linear path selects v4.
+
+S7 appends four original **Mountains** designs after the five existing choices. **Blended peak**
+has one summit with short foothill hatches; **Blended range** has three overlapping summits;
+**Foothills** has low rounded humps with fading hatching; **Shaded peak** contrasts a lit face with
+a hatched shadow face. Open ink slopes stop above the base without a baseline. Fill-only bands
+decrease in opacity toward the bottom, leaving the underlying map visible. Each translucent
+paint multiplies incoming alpha through the same shape-opacity mechanism as Fog; shade changes
+fills, not strokes or opacity. Existing artwork is unchanged.
+
+Single, Scatter, independent R2 controls, R3 shade, stable stored-y/x depth, Places and history
+retain their normal contracts. Random variant samples all nine Mountains kinds from any Mountains
+selection, independent of Generate's Mountain style. Canvas, PNG, adjacent PNG tiles and vector
+SVG share art, theme colours, shade, transforms, fades and Symbols visibility.
+
+The optional own generation key `mountainStyle` accepts only `classic` or `blended`. Omitted,
+inherited and explicit Classic normalize to the existing four-field options shape; only Blended
+is forwarded. Invalid own values (including undefined) and unknown keys are rejected at existing
+editor, worker and direct-generation boundaries. Kind substitution occurs after decoration
+placement, including the Mountain and Hill choices in Snow, Hills and Rocks, without consuming
+random draws or changing Classic output.
+
+**S7 compatibility is one-way**: valid older v1-v4 files open without migration, but pre-S7 readers
+reject `blended-peak`, `blended-range`, `foothills` and `shaded-peak` as unknown kinds even when they
+recognize the format version. Files without these IDs gain no S7-specific restriction. Save stores
+kind IDs and supported symbol properties, never vector art or Mountain style. No fields or file
+versions are added; ordinary Save remains v3 unless detail provenance or a linear path requires v4.
 
 ### Imported icons (A1)
 

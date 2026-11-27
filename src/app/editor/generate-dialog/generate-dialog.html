@@ -14,6 +14,14 @@
     </select>
   </div>
 
+  <div class="field">
+    <label for="generate-mountain-style">Mountain style</label>
+    <select id="generate-mountain-style" [disabled]="locked()" (change)="onMountainStyle($event)">
+      <option value="classic" [selected]="store.generationMountainStyle() === 'classic'">Classic</option>
+      <option value="blended" [selected]="store.generationMountainStyle() === 'blended'">Blended</option>
+    </select>
+  </div>
+
   <app-map-size-picker [initialSize]="initialSize()" [disabled]="locked()" />
   @if (changedSize()) {
     <p class="hint">Generate a fresh map: no existing items or settings carry over. Keep existing does not apply.</p>

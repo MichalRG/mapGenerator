@@ -138,6 +138,12 @@ export class GenerateDialog {
     select.value = this.store.generationStyle();
   }
 
+  onMountainStyle(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationMountainStyle(select.value);
+    select.value = this.store.generationMountainStyle();
+  }
+
   onLandAmount(event: Event): void {
     this.commitLandAmount((event.target as HTMLInputElement).value);
   }
@@ -178,6 +184,7 @@ export class GenerateDialog {
       landAmount: this.store.generationLandAmount(),
       decorate: this.store.generationDecorate(),
     };
+    if (this.store.generationMountainStyle() === 'blended') options.mountainStyle = 'blended';
     const keepExisting = this.store.generationKeepExisting();
     const project = this.store.project;
     const revision = this.store.documentRevision();

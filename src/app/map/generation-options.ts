@@ -9,6 +9,12 @@ import { parseNumericInput } from './numeric-input';
 export const LANDMASS_STYLES = ['continents', 'islands', 'archipelago', 'pangaea'] as const;
 export type LandmassStyle = (typeof LANDMASS_STYLES)[number];
 
+export type MountainStyle = 'classic' | 'blended';
+
+export function isMountainStyle(value: unknown): value is MountainStyle {
+  return value === 'classic' || value === 'blended';
+}
+
 export interface LandmassStyleEntry {
   readonly id: LandmassStyle;
   readonly label: string;
@@ -51,6 +57,7 @@ export interface GenerationOptions {
   style: LandmassStyle;
   landAmount: number;
   decorate: boolean;
+  mountainStyle?: MountainStyle;
 }
 
 export type GenerationOptionsResult = { ok: true; options: GenerationOptions } | { ok: false; reason: string };
@@ -76,7 +83,7 @@ export function normalizeSeed(input: unknown, previous: number): number {
   return Math.min(MAX_SEED, Math.max(MIN_SEED, Math.round(n)));
 }
 
-const OPTION_KEYS: ReadonlySet<string> = new Set(['seed', 'style', 'landAmount', 'decorate']);
+const OPTION_KEYS: ReadonlySet<string> = new Set(['seed', 'style', 'landAmount', 'decorate', 'mountainStyle']);
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
 
@@ -129,5 +136,11 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     decorate = value;
   }
 
-  return { ok: true, options: { seed, style, landAmount, decorate } };
+  const options: GenerationOptions = { seed, style, landAmount, decorate };
+  if (hasOwn(obj, 'mountainStyle')) {
+    const value = obj['mountainStyle'];
+    if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic or blended' };
+    if (value === 'blended') options.mountainStyle = value;
+  }
+  return { ok: true, options };
 }
