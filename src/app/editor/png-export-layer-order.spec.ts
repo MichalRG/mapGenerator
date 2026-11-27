@@ -43,9 +43,19 @@ interface FakeRecording {
 
 function recording(throwAt?: number): FakeRecording {
   const log: LoggedOp[] = [];
+  let alpha = 1;
+  const alphas: number[] = [];
   const context = new Proxy({} as Record<string, unknown>, {
     get(_target, key): unknown {
       const name = String(key);
+      if (name === 'globalAlpha') return alpha;
+      if (name === 'createLinearGradient') return (...axis: number[]) => {
+        const stops: [number, string][] = [];
+        const gradient = { axis, stops };
+        Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+        log.push([name, ...axis]);
+        return gradient;
+      };
       if (name === 'createImageData') {
         return (w: number, h: number): FakeImagePixels => {
           log.push(['createImageData', w, h]);
@@ -55,10 +65,13 @@ function recording(throwAt?: number): FakeRecording {
       return (...args: unknown[]): void => {
         const index = log.length;
         log.push([name, ...args]);
+        if (name === 'save') alphas.push(alpha);
+        if (name === 'restore') alpha = alphas.pop() ?? alpha;
         if (throwAt !== undefined && index >= throwAt) throw new Error(`forced failure of ${name} at ${index}`);
       };
     },
     set(_target, key, value): boolean {
+      if (key === 'globalAlpha') alpha = Number(value);
       log.push([`set:${String(key)}`, value]);
       return true;
     },
@@ -168,7 +181,7 @@ function expectedParts(project: MapProject, theme: MapTheme, hidden: readonly Id
   const grain = (look ? { grain: look.grain } : null) as unknown as MarginGrainArg;
   const regions = (project as unknown as { regions: PlacedRegion[] }).regions;
   return {
-    paths: !hidden.includes('paths') && project.paths.length > 0 ? opsOf((c) => drawPaths(c as unknown as PathContext, project.paths, theme)) : [],
+    paths: !hidden.includes('paths') && project.paths.length > 0 ? opsOf((c) => Reflect.apply(drawPaths, undefined, [c as unknown as PathContext, project.paths, theme, project])) : [],
     symbols:
       !hidden.includes('symbols') && project.symbols.length > 0 ? opsOf((c) => drawSymbols(c as unknown as SymbolContext, project.symbols, theme)) : [],
     labels: !hidden.includes('labels') && project.labels.length > 0 ? opsOf((c) => drawLabels(c as unknown as LabelContext, project.labels)) : [],

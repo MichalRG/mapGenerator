@@ -23,6 +23,7 @@ const DRAW_METHODS = [
   'fill',
   'stroke',
   'setLineDash',
+  'clip',
 ] as const;
 const STYLE_PROPS = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineJoin', 'lineCap'] as const;
 
@@ -41,7 +42,16 @@ interface ContextOptions {
 
 function fakeContext(options: ContextOptions = {}): FakeContext {
   const log: Call[] = [];
+  const alphas: number[] = [];
   const context: Record<string, unknown> = {
+    globalAlpha: 1,
+    createLinearGradient: (...axis: number[]) => {
+      const stops: [number, string][] = [];
+      const gradient = { axis, stops };
+      Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+      log.push(['createLinearGradient', ...axis]);
+      return gradient;
+    },
     createImageData: (w: number, h: number): unknown => {
       log.push(['createImageData', w, h]);
       return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h };
@@ -54,6 +64,8 @@ function fakeContext(options: ContextOptions = {}): FakeContext {
     if (options.without?.includes(name)) continue;
     context[name] = (...args: unknown[]): void => {
       log.push([name, ...args]);
+      if (name === 'save') alphas.push(Number(context['globalAlpha']));
+      if (name === 'restore') context['globalAlpha'] = alphas.pop() ?? context['globalAlpha'];
       if (options.throws && name in options.throws) throw options.throws[name];
     };
   }
@@ -107,7 +119,7 @@ describe('PngEncoder with paths', () => {
   /** What drawPaths alone logs for these paths on a fresh fake context. */
   function expectedPathLog(paths: PlacedPath[]): Call[] {
     const expected = fakeContext();
-    drawPaths(expected.context as unknown as PathContext, paths);
+    Reflect.apply(drawPaths, undefined, [expected.context as unknown as PathContext, paths, undefined, projectWith(paths)]);
     return expected.log;
   }
 
@@ -155,8 +167,14 @@ describe('PngEncoder with paths', () => {
     expect(all[2]).toBe('save');
     expect(all[all.length - 1]).toBe('toBlob');
     expect(all[all.length - 2]).toBe('restore');
-    expect(count(log, 'save')).toBe(3);
-    expect(count(log, 'restore')).toBe(3);
+    let depth = 0, scopes = 0;
+    for (const [name] of log) {
+      if (name === 'save' && depth++ === 0) scopes++;
+      if (name === 'restore') depth--;
+    }
+    expect(scopes).toBe(PATHS.length);
+    expect(count(log, 'restore')).toBe(count(log, 'save'));
+    expect(depth).toBe(0);
   });
 
   it('draws exactly what drawPaths draws, in array order', async () => {
@@ -175,18 +193,22 @@ describe('PngEncoder with paths', () => {
 
   it('keeps every drawing call of a path inside its own save and restore block', async () => {
     await encoder.encode(projectWith(PATHS));
-    let depth = 0;
+    let depth = 0, pathIndex = -1;
     for (const call of drawnCalls()) {
       if (call[0] === 'save') {
-        expect(depth).toBe(0);
+        expect(depth).toBeGreaterThanOrEqual(0);
+        if (depth === 0) pathIndex++;
+        else expect(PATHS[pathIndex].kind, 'only the wet river bank clip nests a path scope').toBe('river');
         depth++;
       } else if (call[0] === 'restore') {
         depth--;
+        expect(depth).toBeGreaterThanOrEqual(0);
       } else {
-        expect(depth, `${call[0]} outside a save/restore block`).toBe(1);
+        expect(depth, `${call[0]} outside a save/restore block`).toBeGreaterThanOrEqual(1);
       }
     }
     expect(depth).toBe(0);
+    expect(pathIndex + 1).toBe(PATHS.length);
   });
 
   it('draws the river, road and sea route in their own flat colours, the sea route dashed', async () => {

@@ -33,15 +33,23 @@ const frames = vi.hoisted(() => {
   };
 });
 
+class RiverGradient implements CanvasGradient {
+  readonly stops: [number, string][] = [];
+  constructor(readonly axis: number[]) {}
+  addColorStop(offset: number, colour: string): void { this.stops.push([offset, colour]); }
+}
+
 interface RiverTraceStyle {
-  fill: string;
-  stroke: string;
+  fill: string | RiverGradient;
+  stroke: string | RiverGradient;
   width: number;
   composite: string;
   dash: number[];
   offset: number;
   cap: string;
   join: string;
+  alpha: number;
+  clips: Point[][][];
 }
 interface RiverTraceOp extends RiverTraceStyle {
   kind: 'fill' | 'stroke';
@@ -61,15 +69,18 @@ function recording(canvas: HTMLCanvasElement): RiverCanvasTrace {
   let rings: Point[][] = [], arcs: RiverTraceOp['arcs'] = [], curves: number[][] = [], closed = false;
   let style: RiverTraceStyle = {
     fill: '', stroke: '', width: 1, composite: 'source-over', dash: [], offset: 0, cap: 'butt', join: 'miter',
+    alpha: 1, clips: [],
   };
   const saved: RiverTraceStyle[] = [];
   const paint = (kind: RiverTraceOp['kind']) => {
-    ops.push({ ...style, dash: [...style.dash], kind, rings: structuredClone(rings),
+    ops.push({ ...style, dash: [...style.dash], clips: structuredClone(style.clips), kind, rings: structuredClone(rings),
       arcs: structuredClone(arcs), curves: structuredClone(curves), closed });
   };
   const state: Record<string, unknown> = {
     canvas,
-    save: () => saved.push({ ...style, dash: [...style.dash] }),
+    createLinearGradient: (...axis: number[]) => new RiverGradient(axis),
+    clip: () => style.clips.push(structuredClone(rings)),
+    save: () => saved.push({ ...style, dash: [...style.dash], clips: [...style.clips] }),
     restore: () => { style = saved.pop() ?? style; },
     clearRect: () => { ops.length = 0; transforms.length = 0; },
     beginPath: () => { rings = []; arcs = []; curves = []; closed = false; },
@@ -91,15 +102,16 @@ function recording(canvas: HTMLCanvasElement): RiverCanvasTrace {
     measureText: () => ({ width: 8 }),
   };
   const ctx = new Proxy(state, {
-    get: (target, key) => key in target ? target[String(key)] : () => {},
+    get: (target, key) => key === 'globalAlpha' ? style.alpha : key in target ? target[String(key)] : () => {},
     set(target, key, value) {
-      if (key === 'fillStyle') style.fill = String(value);
-      if (key === 'strokeStyle') style.stroke = String(value);
+      if (key === 'fillStyle') style.fill = value;
+      if (key === 'strokeStyle') style.stroke = value;
       if (key === 'lineWidth') style.width = value;
       if (key === 'globalCompositeOperation') style.composite = String(value);
       if (key === 'lineDashOffset') style.offset = value;
       if (key === 'lineCap') style.cap = String(value);
       if (key === 'lineJoin') style.join = String(value);
+      if (key === 'globalAlpha') style.alpha = Number(value);
       target[String(key)] = value;
       return true;
     },
@@ -121,6 +133,7 @@ function winding(ring: readonly Point[], q: Point): number {
 function paintAt(ops: readonly RiverTraceOp[], point: Point): string | null {
   let color: string | null = null;
   for (const op of ops) {
+    if (!op.clips.every((clip) => clip.reduce((sum, ring) => sum + winding(ring, point), 0) !== 0)) continue;
     const covered = op.kind === 'fill'
       ? op.rings.reduce((sum, ring) => sum + winding(ring, point), 0) !== 0 ||
         op.arcs.some((a) => Math.hypot(point.x - a.x, point.y - a.y) < a.radius)
@@ -128,9 +141,21 @@ function paintAt(ops: readonly RiverTraceOp[], point: Point): string | null {
         const b = ring[i + 1] ?? (op.closed ? ring[0] : undefined);
         return b !== undefined && distanceToSegment(point, a, b) <= op.width / 2;
       })) || op.arcs.some((a) => Math.abs(Math.hypot(point.x - a.x, point.y - a.y) - a.radius) <= op.width / 2);
-    if (covered) color = op.composite === 'destination-out' ? null : op.kind === 'fill' ? op.fill : op.stroke;
+    if (covered) {
+      const value = op.kind === 'fill' ? op.fill : op.stroke;
+      color = op.composite === 'destination-out' ? null : value instanceof RiverGradient ? gradientColour(value, point) : value;
+    }
   }
   return color;
+}
+
+function gradientColour(gradient: RiverGradient, point: Point): string {
+  const [x0, y0, x1, y1] = gradient.axis, dx = x1 - x0, dy = y1 - y0;
+  const t = Math.max(0, Math.min(1, ((point.x - x0) * dx + (point.y - y0) * dy) / (dx * dx + dy * dy)));
+  const rgb = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
+  const first = gradient.stops[0][1], last = gradient.stops.at(-1)![1];
+  const a = rgb(first), b = rgb(last === 'transparent' || /^rgba\(.*,\s*0\)$/.test(last) ? palette.terrainColors[0] : last);
+  return '#' + a.map((channel, i) => Math.round(channel + (b[i] - channel) * t).toString(16).padStart(2, '0')).join('');
 }
 
 function widthAt(width: number, t: number): number {
@@ -162,11 +187,21 @@ function shifted(point: Point, normal: Point, amount: number): Point {
 
 function expectBand(ops: readonly RiverTraceOp[], path: PlacedPath) {
   expect(ops.some((op) => op.kind === 'fill' && op.fill === palette.river), 'water band is visible').toBe(true);
+  const gradient = ops.find((op) => op.kind === 'fill' && op.fill instanceof RiverGradient)?.fill;
+  const samples = samplePlacedPath(path);
+  const length = samples.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - samples[i].x, p.y - samples[i].y), 0);
   for (const t of [0.1, 0.5, 0.9]) {
     const { center, normal } = crossSection(path, t);
     const width = widthAt(path.width, t), bank = Math.min(1, width * 0.12);
-    expect(paintAt(ops, center)).toBe(palette.river);
-    expect(paintAt(ops, shifted(center, normal, width / 2 - bank / 2))).toBe(palette.ink);
+    const wet = gradient instanceof RiverGradient && length * (1 - t) < 2 * path.width;
+    expect(paintAt(ops, center)).toBe(wet ? gradientColour(gradient, center) : palette.river);
+    const bankColour = paintAt(ops, shifted(center, normal, width / 2 - bank / 2));
+    if (wet) {
+      const bankGradient = new RiverGradient(gradient.axis);
+      bankGradient.addColorStop(0, palette.ink);
+      bankGradient.addColorStop(1, palette.terrainColors[0]);
+      expect(bankColour).toBe(gradientColour(bankGradient, shifted(center, normal, width / 2 - bank / 2)));
+    } else expect(bankColour).toBe(palette.ink);
     expect(paintAt(ops, shifted(center, normal, width / 2 + 0.2))).toBeNull();
   }
 }
@@ -465,7 +500,10 @@ describe('W2 public editor and export river contracts', () => {
     store.selectPathAt({ x: 2000, y: 350 });
     store.endPathDrag();
     await mount();
-    const canvas = itemOps().filter((op) => op.kind === 'fill' && [palette.ink, palette.river].includes(op.fill));
+    const canvas = itemOps().filter((op) => {
+      const value = op.kind === 'fill' ? op.fill : op.stroke;
+      return value instanceof RiverGradient || value === palette.ink || value === palette.river;
+    });
     expectBand(canvas, river);
     expect(store.selectedPathIndex()).toBe(0);
     expect([...traces.values()].some((trace) => trace.ops.some((op) => op.stroke === '#ffd34d'))).toBe(true);
@@ -523,21 +561,48 @@ describe('W2 public editor and export river contracts', () => {
     const banks = [...svg.querySelectorAll(`path[fill="${palette.ink}"]`)];
     expect(water.length).toBeGreaterThan(0);
     expect(banks.length).toBeGreaterThan(0);
-    function vectorOps(elements: Element[], fill: string): RiverTraceOp[] {
-      return elements.map((element) => {
-        const data = element.getAttribute('d')!;
-        expect(data).not.toMatch(/[CQAHV]/i);
-        const rings: Point[][] = [];
-        for (const command of data.matchAll(/([MLZ])([^MLZ]*)/gi)) {
-          const values = (command[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []).map(Number);
-          if (command[1].toUpperCase() === 'M') rings.push([]);
-          for (let i = 0; i < values.length; i += 2) rings.at(-1)!.push({ x: values[i], y: values[i + 1] });
-        }
-        return { kind: 'fill', rings, fill, stroke: '', width: 0, composite: 'source-over', dash: [], offset: 0,
-          cap: 'butt', join: 'round', arcs: [], curves: [], closed: true };
-      });
+    function vectorRings(element: Element): Point[][] {
+      const data = element.getAttribute('d')!;
+      expect(data).not.toMatch(/[CQAHV]/i);
+      const rings: Point[][] = [];
+      for (const command of data.matchAll(/([MLZ])([^MLZ]*)/gi)) {
+        const values = (command[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+        if (command[1].toUpperCase() === 'M') rings.push([]);
+        for (let i = 0; i < values.length; i += 2) rings.at(-1)!.push({ x: values[i], y: values[i + 1] });
+      }
+      return rings;
     }
-    const vectors = [...vectorOps(banks, palette.ink), ...vectorOps(water, palette.river)];
+    function vectorPaint(value: string): string | RiverGradient {
+      const id = /^url\(#([^)]+)\)$/.exec(value)?.[1];
+      if (!id) return value;
+      const definition = svg.getElementById(id)!;
+      expect(definition.localName).toBe('linearGradient');
+      const gradient = new RiverGradient(['x1', 'y1', 'x2', 'y2'].map((key) => Number(definition.getAttribute(key))));
+      for (const stop of definition.querySelectorAll('stop')) {
+        const offset = stop.getAttribute('offset')!;
+        gradient.addColorStop(parseFloat(offset) / (offset.endsWith('%') ? 100 : 1), stop.getAttribute('stop-color')!);
+      }
+      return gradient;
+    }
+    const vectors: RiverTraceOp[] = [...svg.querySelectorAll('path')].filter((element) =>
+      !element.closest('defs') && [element.getAttribute('fill'), element.getAttribute('stroke')].some((value) =>
+        value === palette.river || value === palette.ink || value?.startsWith('url(')),
+    ).map((element) => {
+      const stroke = element.getAttribute('stroke') ?? '';
+      const clips: Point[][][] = [];
+      for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
+        const id = /^url\(#([^)]+)\)$/.exec(ancestor.getAttribute('clip-path') ?? '')?.[1];
+        if (id) {
+          const definition = svg.getElementById(id);
+          expect(definition?.querySelector('path')).not.toBeNull();
+          clips.push([...definition!.querySelectorAll('path')].flatMap(vectorRings));
+        }
+      }
+      return { kind: stroke && stroke !== 'none' ? 'stroke' : 'fill', rings: vectorRings(element),
+        fill: vectorPaint(element.getAttribute('fill') ?? ''), stroke: vectorPaint(stroke),
+        width: Number(element.getAttribute('stroke-width') ?? 0), composite: 'source-over', dash: [], offset: 0,
+        cap: 'butt', join: 'round', arcs: [], curves: [], closed: /Z/i.test(element.getAttribute('d') ?? ''), alpha: 1, clips };
+    });
     expectBand(vectors, river);
     for (const x of [200, 1500, 2047.5, 2048.5, 3800, 3899.99, 3900.1]) {
       for (const dy of [0, 2, 8, 15, 17]) {

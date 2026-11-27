@@ -101,6 +101,12 @@ function recording(canvas: HTMLCanvasElement) {
   }[] = [];
   const methods: Record<string, unknown> = {
     canvas,
+    createLinearGradient: (...axis: number[]) => {
+      const stops: [number, string][] = [];
+      const gradient = { axis, stops };
+      Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+      return gradient;
+    },
     save: () => stack.push({ style: { ...style }, matrix: [...matrix] }),
     restore: () => {
       const saved = stack.pop();

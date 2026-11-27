@@ -23,7 +23,7 @@ import { drawCompassRose, drawFrameLines, drawFrameMargin, type DecorationContex
 import type { MapProject } from '../map/map-project';
 import { buildPaperLook, type PaperLook } from '../map/paper-look';
 import { drawPaperGrain, type PaperLookContext } from '../map/paper-look-render';
-import { drawPaths, type PathContext } from '../map/path-render';
+import { drawPaths, type GradientPathContext } from '../map/path-render';
 import { buildPlacedRegionOutline, type RegionOutline } from '../map/region-geometry';
 import { drawRegion, type RegionContext } from '../map/region-render';
 import { copyPlacedRegion } from '../map/regions';
@@ -200,7 +200,7 @@ export type MapLayersContext = CoastlineContext &
   PaperLookContext &
   SymbolContext &
   LabelContext &
-  PathContext &
+  GradientPathContext &
   RegionContext &
   DecorationContext &
   Pick<CanvasRenderingContext2D, 'createPattern'>;
@@ -382,7 +382,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
       case 'paths':
         if (showPaths && project.paths.length > 0) {
           try {
-            drawPaths(ctx, project.paths, theme);
+            drawPaths(ctx, project.paths, theme, project);
           } catch {
             throw new Error('the paths could not be drawn');
           }

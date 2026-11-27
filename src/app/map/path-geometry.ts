@@ -26,6 +26,88 @@ export interface RiverBand {
 
 /** Builds the distance-tapered footprint without changing the saved centreline. */
 export function buildRiverBand(path: PlacedPath): RiverBand | null {
+  const samples = riverBandSamples(path);
+  return samples ? bandFromSamples(samples.points, samples.radii) : null;
+}
+
+export interface RiverMouthBand {
+  readonly body: RiverBand;
+  readonly terminal: RiverBand;
+  readonly centreline: readonly Point[];
+  readonly start: Point;
+  readonly end: Point;
+}
+
+export function buildRiverMouthBand(
+  path: PlacedPath,
+  reach: number,
+): RiverMouthBand | null {
+  const samples = riverBandSamples(path);
+  if (!samples || !Number.isFinite(reach) || reach <= 0) return null;
+  const { points, radii, along } = samples;
+  const waterRadii = radii.map((r) => r - Math.min(1, r * 0.24));
+  const total = along[along.length - 1];
+  const cut = Math.max(0, total - reach);
+  let index = 0;
+  while (along[index] < cut) index++;
+  if (along[index] !== cut) {
+    const t = (cut - along[index - 1]) / (along[index] - along[index - 1]);
+    points.splice(index, 0, {
+      x: points[index - 1].x + (points[index].x - points[index - 1].x) * t,
+      y: points[index - 1].y + (points[index].y - points[index - 1].y) * t,
+    });
+    radii.splice(
+      index,
+      0,
+      radii[index - 1] + (radii[index] - radii[index - 1]) * t,
+    );
+    waterRadii.splice(
+      index,
+      0,
+      waterRadii[index - 1] + (waterRadii[index] - waterRadii[index - 1]) * t,
+    );
+    along.splice(index, 0, cut);
+  }
+  const terminalPoints = points.slice(index);
+  const terminalRadii = radii.slice(index);
+  const previous =
+    index > 0 ? segmentNormal(points[index - 1], points[index]) : undefined;
+  const terminal = bandFromSamples(
+    terminalPoints,
+    terminalRadii,
+    previous,
+    terminalRadii.map((r, i) => {
+      const progress = (along[index + i] - cut) / (total - cut);
+      return waterRadii[index + i] + (r - waterRadii[index + i]) * progress;
+    }),
+  );
+  const end = points[points.length - 1];
+  let start = points[index];
+  if (start.x === end.x && start.y === end.y) {
+    const approach = points[points.length - 2];
+    const length = Math.hypot(end.x - approach.x, end.y - approach.y);
+    start = {
+      x: end.x - ((end.x - approach.x) / length) * (total - cut),
+      y: end.y - ((end.y - approach.y) / length) * (total - cut),
+    };
+  }
+  return {
+    body: bandFromSamples(
+      points.slice(0, index + 1),
+      radii.slice(0, index + 1),
+      undefined,
+      waterRadii.slice(0, index + 1),
+    ),
+    terminal,
+    centreline: terminalPoints,
+    start,
+    end,
+  };
+}
+
+function riverBandSamples(
+  path: PlacedPath,
+): { points: Point[]; radii: number[]; along: number[] } | null {
   const controls = compactConsecutivePoints(path.points);
   const samples = compactConsecutivePoints(
     path.geometry === 'linear' ? controls : samplePath(controls),
@@ -74,18 +156,24 @@ export function buildRiverBand(path: PlacedPath): RiverBand | null {
         (1 - (1 - RIVER_SOURCE_WIDTH_RATIO) * (1 - distance / total) ** 2)) /
       2,
   );
-  const normals = points.slice(1).map((b, i) => {
-    const a = points[i];
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    return { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
-  });
+  return { points, radii, along };
+}
+
+function segmentNormal(a: Point, b: Point): Point {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  return { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
+}
+
+function bandFromSamples(
+  points: readonly Point[],
+  radii: readonly number[],
+  previous?: Point,
+  waterRadii = radii.map((r) => r - Math.min(1, r * 0.24)),
+): RiverBand {
+  const normals = points.slice(1).map((b, i) => segmentNormal(points[i], b));
   return {
-    outer: riverFootprint(points, normals, radii),
-    water: riverFootprint(
-      points,
-      normals,
-      radii.map((r) => r - Math.min(1, r * 0.24)),
-    ),
+    outer: riverFootprint(points, normals, radii, previous),
+    water: riverFootprint(points, normals, waterRadii, previous),
   };
 }
 
@@ -281,6 +369,7 @@ function riverFootprint(
   points: readonly Point[],
   normals: readonly Point[],
   radii: readonly number[],
+  previousNormal?: Point,
 ): Point[][] {
   const rings: Point[][] = [];
   const offset = (p: Point, n: Point, r: number): Point => ({
@@ -297,8 +386,8 @@ function riverFootprint(
       offset(b, n, -radii[i + 1]),
       offset(b, n, radii[i + 1]),
     ]);
-    if (i === 0) continue;
-    const previous = normals[i - 1];
+    const previous = i === 0 ? previousNormal : normals[i - 1];
+    if (!previous) continue;
     const turn = Math.atan2(
       previous.x * n.y - previous.y * n.x,
       previous.x * n.x + previous.y * n.y,

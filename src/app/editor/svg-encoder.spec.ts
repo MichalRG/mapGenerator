@@ -596,11 +596,22 @@ describe('SvgEncoder', () => {
       const svg = await render(project);
 
       const log: LoggedOp[] = [];
+      let alpha = 1;
+      const alphas: number[] = [];
       const context = new Proxy({} as Record<string, unknown>, {
-        get: (_t, key): unknown => (...args: unknown[]): void => {
-          log.push([String(key), ...args]);
+        get: (_t, key): unknown => {
+          if (key === 'globalAlpha') return alpha;
+          if (key === 'createLinearGradient') return () => ({ addColorStop() {} });
+          return (...args: unknown[]): void => {
+            log.push([String(key), ...args]);
+            if (key === 'save') alphas.push(alpha);
+            if (key === 'restore') alpha = alphas.pop() ?? alpha;
+          };
         },
-        set: (): boolean => true,
+        set: (_t, key, value): boolean => {
+          if (key === 'globalAlpha') alpha = Number(value);
+          return true;
+        },
       }) as unknown as CanvasRenderingContext2D;
       const copy = snapshotProject(project);
       const { geometry, look } = buildMapLayers(copy, 'coloured');

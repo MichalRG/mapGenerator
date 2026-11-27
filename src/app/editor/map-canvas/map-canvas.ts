@@ -35,6 +35,7 @@ import type { CellRect, MapProject } from '../../map/map-project';
 import { isBundledLabelFont, labelFontMetrics, prepareLabelFonts } from '../label-fonts';
 import { buildRiverBand, samplePlacedPath } from '../../map/path-geometry';
 import { drawPaths, traceRiverRings } from '../../map/path-render';
+import { riverMouthCell } from '../../map/river-mouth';
 import { buildRegionOutline, buildPlacedRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
 import { takeDetailRender, type DetailRenderData } from '../detail-render-data';
 import { drawRegion } from '../../map/region-render';
@@ -907,11 +908,11 @@ export class MapCanvas {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, store.project.width, store.project.height); ctx.clip();
     }
     try {
-      drawPaths(ctx, store.project.paths, store.theme());
+      drawPaths(ctx, store.project.paths, store.theme(), store.project);
       const freehand = store.freehandPathPreview();
-      if (freehand) drawPaths(ctx, [freehand], store.theme());
+      if (freehand) drawPaths(ctx, [freehand], store.theme(), store.project);
       const draft = store.clickPathPreview();
-      if (draft) drawPaths(ctx, [draft], store.theme());
+      if (draft) drawPaths(ctx, [draft], store.theme(), store.project);
     } finally {
       if (clipped) ctx.restore();
     }
@@ -1161,6 +1162,18 @@ export class MapCanvas {
       this.updateTerrainMasks(rect);
       // Strokes, undo, redo and generation all arrive here: the terrain now, the coastline once per frame.
       this.redraw('region');
+      if (this.itemGroups.paths?.visible()) {
+        const project = this.store.project;
+        const affected = [...project.paths, this.store.freehandPathPreview(), this.store.clickPathPreview()]
+          .some((path) => {
+            if (path?.kind !== 'river' || path.points.length < 2) return false;
+            const cell = riverMouthCell(project, path.points[path.points.length - 1]);
+            if (cell < 0) return false;
+            const col = cell % project.columns, row = Math.floor(cell / project.columns);
+            return col >= rect.minCol && col <= rect.maxCol && row >= rect.minRow && row <= rect.maxRow;
+          });
+        if (affected) this.itemLayer?.batchDraw();
+      }
       this.hideStaleBiomes();
     });
 

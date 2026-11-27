@@ -30,6 +30,7 @@ type ScaleOp = [string, ...unknown[]];
 interface ScaleState {
   smoothing: boolean;
   scale: number;
+  globalAlpha: number;
 }
 
 interface ScaleRecording {
@@ -137,7 +138,7 @@ function textureSource(): TextureSource {
 
 function makeRecording(canvas: HTMLCanvasElement, index: number, options: HarnessOptions): { recording: ScaleRecording; context: Record<string, unknown> } {
   const recording: ScaleRecording = { canvas, size: null, log: [], states: [] };
-  let state: ScaleState = { smoothing: true, scale: 1 };
+  let state: ScaleState = { smoothing: true, scale: 1, globalAlpha: 1 };
   const stack: ScaleState[] = [];
   let patterns = 0;
   const record = (name: string, args: unknown[]): void => {
@@ -148,6 +149,14 @@ function makeRecording(canvas: HTMLCanvasElement, index: number, options: Harnes
   const context = new Proxy({} as Record<string, unknown>, {
     get(_target, key): unknown {
       const name = String(key);
+      if (name === 'globalAlpha') return state.globalAlpha;
+      if (name === 'createLinearGradient') return (...axis: number[]) => {
+        const stops: [number, string][] = [];
+        const gradient = { axis, stops };
+        Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+        record(name, axis);
+        return gradient;
+      };
       if (name === 'createImageData') {
         return (w: number, h: number): unknown => {
           record(name, [w, h]);
@@ -184,6 +193,7 @@ function makeRecording(canvas: HTMLCanvasElement, index: number, options: Harnes
     set(_target, key, value): boolean {
       record(`set:${String(key)}`, [value]);
       if (key === 'imageSmoothingEnabled') state.smoothing = Boolean(value);
+      if (key === 'globalAlpha') state.globalAlpha = Number(value);
       return true;
     },
   });

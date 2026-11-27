@@ -41,9 +41,19 @@ interface FakeRecording {
 function recording(): FakeRecording {
   const log: LoggedOp[] = [];
   const images: FakeImagePixels[] = [];
+  let alpha = 1;
+  const alphas: number[] = [];
   const context = new Proxy({} as Record<string, unknown>, {
     get(_target, key): unknown {
       const name = String(key);
+      if (name === 'globalAlpha') return alpha;
+      if (name === 'createLinearGradient') return (...axis: number[]) => {
+        const stops: [number, string][] = [];
+        const gradient = { axis, stops };
+        Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+        log.push([name, ...axis]);
+        return gradient;
+      };
       if (name === 'createImageData') {
         return (w: number, h: number): FakeImagePixels => {
           log.push(['createImageData', w, h]);
@@ -54,9 +64,12 @@ function recording(): FakeRecording {
       }
       return (...args: unknown[]): void => {
         log.push([name, ...args]);
+        if (name === 'save') alphas.push(alpha);
+        if (name === 'restore') alpha = alphas.pop() ?? alpha;
       };
     },
     set(_target, key, value): boolean {
+      if (key === 'globalAlpha') alpha = Number(value);
       log.push([`set:${String(key)}`, value]);
       return true;
     },

@@ -6,7 +6,7 @@ import { drawLabels, type LabelContext } from '../map/label-render';
 import type { PlacedLabel } from '../map/labels';
 import { createMapProject, type MapProject } from '../map/map-project';
 import { buildPaperLook } from '../map/paper-look';
-import { drawPaths, type PathContext } from '../map/path-render';
+import { drawPaths } from '../map/path-render';
 import type { PlacedPath } from '../map/paths';
 import { cellColor } from '../map/raster-renderer';
 import { INK } from '../map/symbol-art';
@@ -27,7 +27,7 @@ type Rgb = readonly [number, number, number];
 const cellColorT = cellColor as unknown as (t: number, b: number, theme?: MapTheme) => Rgb;
 const buildT = buildCoastline as unknown as (project: MapProject, theme?: MapTheme) => ReturnType<typeof buildCoastline>;
 const coastT = drawCoastline as unknown as (ctx: CoastlineContext, g: ReturnType<typeof buildCoastline>, theme?: MapTheme) => void;
-const pathsT = drawPaths as unknown as (ctx: PathContext, paths: readonly PlacedPath[], theme?: MapTheme) => void;
+const pathsT: (ctx: CanvasRenderingContext2D, paths: readonly PlacedPath[], theme?: MapTheme, terrain?: MapProject) => void = drawPaths;
 const symbolsT = drawSymbols as unknown as (ctx: SymbolContext, symbols: readonly PlacedSymbol[], theme?: MapTheme) => void;
 
 interface FakeImage {
@@ -45,9 +45,19 @@ interface Recording {
 function recording(real = false): Recording {
   const log: Call[] = [];
   const images: FakeImage[] = [];
+  let alpha = 1;
+  const alphas: number[] = [];
   const context = new Proxy({} as Record<string, unknown>, {
     get(_target, key): unknown {
       const name = String(key);
+      if (name === 'globalAlpha') return alpha;
+      if (name === 'createLinearGradient') return (...axis: number[]) => {
+        const stops: [number, string][] = [];
+        const gradient = { axis, stops };
+        Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+        log.push([name, ...axis]);
+        return gradient;
+      };
       if (real && name === 'createImageData') {
         return (w: number, h: number): FakeImage => {
           log.push(['createImageData', w, h]);
@@ -63,9 +73,12 @@ function recording(real = false): Recording {
       }
       return (...args: unknown[]): void => {
         log.push([name, ...args]);
+        if (name === 'save') alphas.push(alpha);
+        if (name === 'restore') alpha = alphas.pop() ?? alpha;
       };
     },
     set(_target, key, value): boolean {
+      if (key === 'globalAlpha') alpha = Number(value);
       log.push([`set:${String(key)}`, value]);
       return true;
     },
@@ -132,7 +145,7 @@ function logOf(draw: (context: Record<string, unknown>) => void): Call[] {
 function expectedDrawn(project: MapProject, theme?: MapTheme): Call[] {
   return [
     ...logOf((c) => coastT(c as unknown as CoastlineContext, buildT(project, theme), theme)),
-    ...logOf((c) => pathsT(c as unknown as PathContext, project.paths, theme)),
+    ...logOf((c) => pathsT(c as unknown as CanvasRenderingContext2D, project.paths, theme, project)),
     ...logOf((c) => symbolsT(c as unknown as SymbolContext, project.symbols, theme)),
     ...logOf((c) => drawLabels(c as unknown as LabelContext, project.labels)),
   ];
@@ -150,7 +163,7 @@ const paperLookT = buildPaperLook as unknown as (project: MapProject, theme?: un
 /** The path, symbol and label calls the encoder draws after the coastline, for this project and theme. */
 function expectedTail(project: MapProject, theme?: MapTheme): Call[] {
   return [
-    ...logOf((c) => pathsT(c as unknown as PathContext, project.paths, theme)),
+    ...logOf((c) => pathsT(c as unknown as CanvasRenderingContext2D, project.paths, theme, project)),
     ...logOf((c) => symbolsT(c as unknown as SymbolContext, project.symbols, theme)),
     ...logOf((c) => drawLabels(c as unknown as LabelContext, project.labels)),
   ];

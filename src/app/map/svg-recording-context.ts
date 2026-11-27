@@ -42,7 +42,19 @@ export class SvgPatternToken {
 }
 
 type Matrix = [number, number, number, number, number, number];
-type Paint = string | SvgPatternToken;
+type Paint = string | SvgPatternToken | SvgLinearGradientToken;
+
+class SvgLinearGradientToken implements CanvasGradient {
+  readonly stops: { offset: number; color: string }[] = [];
+
+  constructor(readonly axis: readonly number[], readonly matrix: Matrix) {}
+
+  addColorStop(offset: number, color: string): void {
+    if (!Number.isFinite(offset) || offset < 0 || offset > 1) throw new RangeError('invalid gradient offset');
+    if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('SVG gradients require six-digit RGB colours');
+    this.stops.push({ offset, color });
+  }
+}
 
 interface PathCommand {
   readonly op: 'M' | 'L' | 'Q' | 'C' | 'Z';
@@ -159,14 +171,14 @@ export class SvgRecordingContext {
     return this.state.fillStyle;
   }
   set fillStyle(value: unknown) {
-    if (typeof value === 'string' || value instanceof SvgPatternToken) this.state.fillStyle = value;
+    if (typeof value === 'string' || value instanceof SvgPatternToken || value instanceof SvgLinearGradientToken) this.state.fillStyle = value;
   }
 
   get strokeStyle(): Paint {
     return this.state.strokeStyle;
   }
   set strokeStyle(value: unknown) {
-    if (typeof value === 'string' || value instanceof SvgPatternToken) this.state.strokeStyle = value;
+    if (typeof value === 'string' || value instanceof SvgPatternToken || value instanceof SvgLinearGradientToken) this.state.strokeStyle = value;
   }
 
   get lineWidth(): number {
@@ -477,6 +489,11 @@ export class SvgRecordingContext {
     this.emit(svgElement('use', attrs));
   }
 
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): CanvasGradient {
+    if (!finite(x0, y0, x1, y1)) throw new Error('invalid linear gradient axis');
+    return new SvgLinearGradientToken([x0, y0, x1, y1], [...this.state.matrix]);
+  }
+
   /** A repeating pattern anchored at the user-space origin; null for other repetitions or unknown images. */
   createPattern(image: unknown, repetition: string | null): SvgPatternToken | null {
     if (repetition !== 'repeat') return null;
@@ -574,6 +591,22 @@ export class SvgRecordingContext {
   }
 
   private paint(value: Paint): string {
+    if (value instanceof SvgLinearGradientToken) {
+      const id = this.writer.nextId('g');
+      const [x1, y1, x2, y2] = value.axis;
+      const children = [...value.stops].sort((a, b) => a.offset - b.offset)
+        .map((stop) => svgElement('stop', [['offset', stop.offset], ['stop-color', stop.color]])).join('');
+      const attrs: SvgAttribute[] = [
+        ['id', id], ['gradientUnits', 'userSpaceOnUse'], ['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2],
+      ];
+      const inverse = invert(this.state.matrix);
+      if (inverse) {
+        const relative = multiply(inverse, value.matrix);
+        if (!isIdentity(relative)) attrs.push(['gradientTransform', matrixText(relative)]);
+      }
+      this.writer.addDefinition(svgElement('linearGradient', attrs, { children }));
+      return `url(#${id})`;
+    }
     return value instanceof SvgPatternToken ? `url(#${value.id})` : value;
   }
 

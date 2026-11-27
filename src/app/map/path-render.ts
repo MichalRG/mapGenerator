@@ -1,6 +1,9 @@
 import type { Point } from './coordinates';
+import { TerrainCode } from './catalog';
+import { riverMouthCell, type RiverMouthTerrain } from './river-mouth';
 import {
   buildRiverBand,
+  buildRiverMouthBand,
   compactConsecutivePoints,
   pathSegments,
   sampleStyledPath,
@@ -14,7 +17,7 @@ import {
 } from './themes';
 
 /**
- * Flat-colour path drawing shared by the canvas and the PNG export.
+ * Path drawing shared by the canvas and the image and SVG exports.
  * Pure TypeScript: no DOM globals, no Path2D and nothing asynchronous.
  */
 
@@ -37,6 +40,9 @@ export type PathContext = Pick<
   | 'lineJoin'
   | 'lineCap'
 >;
+
+export type GradientPathContext = PathContext &
+  Pick<CanvasRenderingContext2D, 'createLinearGradient' | 'clip'>;
 
 export { RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
 
@@ -80,6 +86,27 @@ export function drawPath(
   ctx: PathContext,
   path: PlacedPath,
   theme?: MapTheme,
+): void;
+export function drawPath(
+  ctx: GradientPathContext,
+  path: PlacedPath,
+  theme: MapTheme | undefined,
+  terrain: RiverMouthTerrain,
+): void;
+export function drawPath(
+  ctx: PathContext,
+  path: PlacedPath,
+  theme?: MapTheme,
+  terrain?: RiverMouthTerrain,
+): void {
+  paintPath(ctx, path, theme, terrain);
+}
+
+function paintPath(
+  ctx: PathContext,
+  path: PlacedPath,
+  theme?: MapTheme,
+  terrain?: RiverMouthTerrain,
 ): void {
   if (!isPathKind(path.kind)) throw new Error('unknown path kind');
   if (path.kind !== 'river') {
@@ -120,6 +147,21 @@ export function drawPath(
         }
         break;
       case 'river': {
+        const cell = terrain
+          ? riverMouthCell(terrain, path.points[path.points.length - 1])
+          : -1;
+        const receiving = terrain?.terrain[cell];
+        if (receiving === TerrainCode.Sea || receiving === TerrainCode.Water) {
+          requireGradientContext(ctx);
+          drawRiverMouth(
+            ctx,
+            path,
+            color,
+            palette.ink,
+            palette.terrainColors[receiving],
+          );
+          break;
+        }
         const band = buildRiverBand(path);
         if (!band) break;
         ctx.fillStyle = palette.ink;
@@ -141,8 +183,78 @@ export function drawPaths(
   ctx: PathContext,
   paths: readonly PlacedPath[],
   theme?: MapTheme,
+): void;
+export function drawPaths(
+  ctx: GradientPathContext,
+  paths: readonly PlacedPath[],
+  theme: MapTheme | undefined,
+  terrain: RiverMouthTerrain,
+): void;
+export function drawPaths(
+  ctx: PathContext,
+  paths: readonly PlacedPath[],
+  theme?: MapTheme,
+  terrain?: RiverMouthTerrain,
 ): void {
-  for (const path of paths) drawPath(ctx, path, theme);
+  for (const path of paths) paintPath(ctx, path, theme, terrain);
+}
+
+function requireGradientContext(
+  ctx: PathContext,
+): asserts ctx is GradientPathContext {
+  if (
+    typeof Reflect.get(ctx, 'createLinearGradient') !== 'function' ||
+    typeof Reflect.get(ctx, 'clip') !== 'function'
+  ) {
+    throw new Error('river mouths require linear gradients and clipping');
+  }
+}
+
+function drawRiverMouth(
+  ctx: GradientPathContext,
+  path: PlacedPath,
+  color: string,
+  ink: string,
+  receiving: string,
+): void {
+  const band = buildRiverMouthBand(path, 2 * path.width);
+  if (!band) return;
+  const gradient = (from: string) => {
+    const paint = ctx.createLinearGradient(
+      band.start.x,
+      band.start.y,
+      band.end.x,
+      band.end.y,
+    );
+    paint.addColorStop(0, from);
+    paint.addColorStop(1, receiving);
+    return paint;
+  };
+  ctx.fillStyle = ink;
+  traceRiverRings(ctx, band.body.outer);
+  ctx.fill();
+  ctx.save();
+  try {
+    traceRiverRings(ctx, band.terminal.outer);
+    ctx.clip();
+    ctx.strokeStyle = gradient(ink);
+    ctx.setLineDash([]);
+    ctx.lineWidth = path.width * 2;
+    ctx.beginPath();
+    ctx.moveTo(band.centreline[0].x, band.centreline[0].y);
+    for (let i = 1; i < band.centreline.length; i++) {
+      ctx.lineTo(band.centreline[i].x, band.centreline[i].y);
+    }
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
+  ctx.fillStyle = color;
+  traceRiverRings(ctx, band.body.water);
+  ctx.fill();
+  ctx.fillStyle = gradient(color);
+  traceRiverRings(ctx, band.terminal.water);
+  ctx.fill();
 }
 
 function drawDecorated(

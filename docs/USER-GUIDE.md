@@ -290,7 +290,12 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   reaches the full width, including the thin theme-ink banks. Widening follows travelled distance,
   not point spacing, with eased growth concentrated in the upper course. The continuous interior
   uses the theme's water-blue colour (grey in Monochrome). The mouth is flat, perpendicular to the
-  final direction, with no ink crossbar or round end cap, even when it ends on land.
+  final direction, with no ink crossbar or round end cap. On **Sea** or lake **Water**, the final
+  two Path widths (or the available length of a short river) automatically blend into that
+  terrain's base theme colour, with the ink banks fading over the same reach. Custom river
+  colours blend too. Land mouths keep their flat end unchanged. Canvas, PNG, stitched PNG tiles
+  and vector SVG share this appearance; tile joins do not restart the fade. No new setting,
+  saved field or file migration is needed, and terrain edits update existing mouths automatically.
 - **Select path**: drag control points to reshape a path; **Erase path** removes one. Both hit the
   river's visible band plus 6 screen pixels at any zoom, rather than its nominal mouth width.
   A selected river's highlight follows its outer perimeter; handles remain at the saved points.

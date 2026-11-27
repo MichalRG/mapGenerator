@@ -84,7 +84,7 @@ function utf8Length(text: string): number {
 /** One attribute: a constant name and a value (numbers are formatted, strings escaped). */
 export type SvgAttribute = readonly [name: string, value: string | number];
 
-export type SvgIdKind = 'c' | 'p' | 'i' | 'f';
+export type SvgIdKind = 'c' | 'p' | 'i' | 'f' | 'g';
 
 /**
  * Builds one SVG 1.1 document. The title is written first; definitions (clip paths, patterns, images)
@@ -96,7 +96,7 @@ export class SvgDocumentWriter {
   private readonly defs: string[] = [];
   private readonly body: string[] = [];
   private readonly open: string[] = [];
-  private readonly counters: Record<SvgIdKind, number> = { c: 0, p: 0, i: 0, f: 0 };
+  private readonly counters: Record<SvgIdKind, number> = { c: 0, p: 0, i: 0, f: 0, g: 0 };
   private bytes = 0;
   private overflowed = false;
   private finished = false;
@@ -179,7 +179,7 @@ export class SvgDocumentWriter {
 function attributes(attrs: readonly SvgAttribute[]): string {
   let out = '';
   for (const [name, value] of attrs) {
-    if (!/^[a-z][a-z:-]*$/i.test(name) || /^on/i.test(name)) throw new Error(`unsafe SVG attribute ${name}`);
+    if (!/^[a-z][a-z0-9:-]*$/i.test(name) || /^on/i.test(name)) throw new Error(`unsafe SVG attribute ${name}`);
     const text = typeof value === 'number' ? formatSvgNumber(value) : value;
     if (name === 'href' || name.endsWith(':href')) {
       if (!ID_REFERENCE.test(text) && !isSafeImageHref(text)) throw new Error('unsafe SVG reference');

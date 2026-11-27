@@ -42,10 +42,20 @@ function recording(options: RecordingOptions = {}): RecordingContext {
   const gets: string[] = [];
   const images: FakeImage[] = [];
   const target: Record<string, unknown> = {};
+  let alpha = 1;
+  const alphas: number[] = [];
   const context = new Proxy(target, {
     get(_target, key): unknown {
       const name = String(key);
       gets.push(name);
+      if (name === 'globalAlpha') return alpha;
+      if (name === 'createLinearGradient') return (...axis: number[]) => {
+        const stops: [number, string][] = [];
+        const gradient = { axis, stops };
+        Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+        log.push([name, ...axis]);
+        return gradient;
+      };
       if (options.real && name === 'createImageData') {
         return (w: number, h: number): FakeImage => {
           log.push(['createImageData', w, h]);
@@ -61,10 +71,13 @@ function recording(options: RecordingOptions = {}): RecordingContext {
       }
       return (...args: unknown[]): void => {
         log.push([name, ...args]);
+        if (name === 'save') alphas.push(alpha);
+        if (name === 'restore') alpha = alphas.pop() ?? alpha;
         if (options.throws && Object.prototype.hasOwnProperty.call(options.throws, name)) throw options.throws[name];
       };
     },
     set(_target, key, value): boolean {
+      if (key === 'globalAlpha') alpha = Number(value);
       log.push([`set:${String(key)}`, value]);
       return true;
     },
@@ -152,7 +165,8 @@ function logOf(draw: (context: Record<string, unknown>) => void, throws?: Record
 
 const coastLog = (project: MapProject, throws?: Record<string, unknown>): Call[] =>
   logOf((c: Record<string, unknown>) => drawCoastline(c as unknown as CoastlineContext, buildCoastline(project)), throws);
-const pathLog = (paths: PlacedPath[]): Call[] => logOf((c: Record<string, unknown>) => drawPaths(c as unknown as PathContext, paths));
+const pathLog = (project: MapProject): Call[] => logOf((c: Record<string, unknown>) =>
+  Reflect.apply(drawPaths, undefined, [c as unknown as PathContext, project.paths, undefined, project]));
 const symbolLog = (symbols: PlacedSymbol[]): Call[] =>
   logOf((c: Record<string, unknown>) => drawSymbols(c as unknown as SymbolContext, symbols));
 const labelLog = (labels: PlacedLabel[]): Call[] =>
@@ -232,7 +246,7 @@ describe('PngEncoder coastline step', () => {
   it('draws the coastline, then the paths, symbols and labels, each log unchanged', async () => {
     const project = withContent(coastalProject());
     await encoder.encode(project);
-    const expected = [...coastLog(project), ...pathLog(project.paths), ...symbolLog(project.symbols), ...labelLog(project.labels)];
+    const expected = [...coastLog(project), ...pathLog(project), ...symbolLog(project.symbols), ...labelLog(project.labels)];
     expect(drawn()).toEqual(expected);
   });
 
@@ -240,7 +254,7 @@ describe('PngEncoder coastline step', () => {
     const project = coastalProject();
     project.paths.push(...PATHS);
     await encoder.encode(project);
-    expect(drawn()).toEqual([...coastLog(project), ...pathLog(PATHS)]);
+    expect(drawn()).toEqual([...coastLog(project), ...pathLog(project)]);
   });
 
   it('draws only the symbols after the coastline when there are no paths', async () => {
@@ -253,7 +267,7 @@ describe('PngEncoder coastline step', () => {
   it('draws the paths, symbols and labels unchanged on a map without a coastline', async () => {
     const project = withContent(uniform(TerrainCode.Land));
     await encoder.encode(project);
-    expect(drawn()).toEqual([...pathLog(project.paths), ...symbolLog(project.symbols), ...labelLog(project.labels)]);
+    expect(drawn()).toEqual([...pathLog(project), ...symbolLog(project.symbols), ...labelLog(project.labels)]);
   });
 
   it('resolves with the blob that toBlob produces', async () => {
@@ -356,7 +370,7 @@ describe('PngEncoder coastline step', () => {
     install();
     const blob = await encoder.encode(project);
     expect(blob).toBe(pngBlob);
-    expect(drawn()).toEqual([...coastLog(project), ...pathLog(project.paths), ...symbolLog(project.symbols), ...labelLog(project.labels)]);
+    expect(drawn()).toEqual([...coastLog(project), ...pathLog(project), ...symbolLog(project.symbols), ...labelLog(project.labels)]);
   });
 
   // ---- scale and purity ----------------------------------------------------------------------------------

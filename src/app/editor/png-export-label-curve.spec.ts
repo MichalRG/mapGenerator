@@ -62,7 +62,17 @@ interface FakeOptions {
 
 function fakeRig(options: FakeOptions = {}): FakeRig {
   const log: CallRec[] = [];
+  const alphas: number[] = [];
   const context: Record<string, unknown> = {
+    globalAlpha: 1,
+    clip: (...args: unknown[]) => log.push(['clip', ...args]),
+    createLinearGradient: (...axis: number[]) => {
+      const stops: [number, string][] = [];
+      const gradient = { axis, stops };
+      Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+      log.push(['createLinearGradient', ...axis]);
+      return gradient;
+    },
     createImageData: (w: number, h: number) => {
       log.push(['createImageData', w, h]);
       return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h };
@@ -78,6 +88,8 @@ function fakeRig(options: FakeOptions = {}): FakeRig {
   for (const name of DRAW_METHODS) {
     context[name] = (...args: unknown[]) => {
       log.push([name, ...args]);
+      if (name === 'save') alphas.push(Number(context['globalAlpha']));
+      if (name === 'restore') context['globalAlpha'] = alphas.pop() ?? context['globalAlpha'];
       if (options.throws && name in options.throws) throw options.throws[name];
     };
   }

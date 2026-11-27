@@ -34,6 +34,7 @@ type LogOp = [string, ...unknown[]];
 interface DrawState {
   smoothing: boolean;
   scale: number;
+  globalAlpha: number;
 }
 
 interface CanvasLog {
@@ -147,7 +148,7 @@ class CanvasHarness {
       this.heldAtStart.push(Array.from(held).filter((c: HTMLCanvasElement) => c.width !== 0 || c.height !== 0).length);
     }
     const recording: CanvasLog = { canvas, size: null, log: [], states: [] };
-    let state: DrawState = { smoothing: true, scale: 1 };
+    let state: DrawState = { smoothing: true, scale: 1, globalAlpha: 1 };
     const stack: DrawState[] = [];
     let patterns = 0;
     const record = (name: string, args: unknown[]): void => {
@@ -160,6 +161,14 @@ class CanvasHarness {
     return new Proxy({} as Record<string, unknown>, {
       get(_target, key): unknown {
         const name = String(key);
+        if (name === 'globalAlpha') return state.globalAlpha;
+        if (name === 'createLinearGradient') return (...axis: number[]) => {
+          const stops: [number, string][] = [];
+          const gradient = { axis, stops };
+          Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+          record(name, axis);
+          return gradient;
+        };
         if (name === 'createImageData') {
           return (w: number, h: number): unknown => {
             record(name, [w, h]);
@@ -195,6 +204,7 @@ class CanvasHarness {
       set(_target, key, value): boolean {
         record(`set:${String(key)}`, [value]);
         if (key === 'imageSmoothingEnabled') state.smoothing = Boolean(value);
+        if (key === 'globalAlpha') state.globalAlpha = Number(value);
         return true;
       },
     });

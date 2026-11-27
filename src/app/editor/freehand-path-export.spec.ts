@@ -48,10 +48,16 @@ interface CanvasTrace {
 function recorder(canvas: HTMLCanvasElement): CanvasTrace {
   const strokes: Stroke[] = [], transforms: [string, number, number][] = [];
   let points: Point[] = [], curved = false;
-  let style = { color: undefined as unknown, width: 1, dash: [] as number[], offset: 0 };
+  let style = { color: undefined as unknown, width: 1, dash: [] as number[], offset: 0, globalAlpha: 1 };
   const saved: typeof style[] = [];
   const state: Record<string, unknown> = {
     canvas,
+    createLinearGradient: (...axis: number[]) => {
+      const stops: [number, string][] = [];
+      const gradient = { axis, stops };
+      Object.defineProperty(gradient, 'addColorStop', { value: (offset: number, colour: string) => stops.push([offset, colour]) });
+      return gradient;
+    },
     save: () => saved.push({ ...style, dash: [...style.dash] }),
     restore: () => { style = saved.pop() ?? style; },
     beginPath: () => { points = []; curved = false; },
@@ -70,11 +76,12 @@ function recorder(canvas: HTMLCanvasElement): CanvasTrace {
     measureText: () => ({ width: 8 }),
   };
   const context = new Proxy(state, {
-    get: (target, key) => key in target ? target[String(key)] : () => {},
+    get: (target, key) => key === 'globalAlpha' ? style.globalAlpha : key in target ? target[String(key)] : () => {},
     set(target, key, value) {
       if (key === 'strokeStyle') style.color = value;
       if (key === 'lineWidth') style.width = value;
       if (key === 'lineDashOffset') style.offset = value;
+      if (key === 'globalAlpha') style.globalAlpha = Number(value);
       target[String(key)] = value;
       return true;
     },
