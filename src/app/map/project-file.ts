@@ -31,7 +31,8 @@ import {
 } from './labels';
 import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type MapLayer } from './layers';
 import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, isLayerOrder, normalizeLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
-import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
+import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, regionPaletteColor, DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
+import { regionThemeBorderColor } from './region-render';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
 import { itemNotes, isNoteName, isNoteDescription, MAX_NOTE_NAME_LENGTH, MAX_NOTE_DESCRIPTION_LENGTH, type PlaceNotes } from './place-notes';
@@ -110,7 +111,7 @@ const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
-const REGION_KEY_SET = new Set(['kind', 'color', 'borderStyle', 'points', 'name', 'description']);
+const REGION_KEY_SET = new Set(['kind', 'color', 'borderStyle', 'points', 'name', 'description', 'borderColor', 'fillColor', 'borderWidth', 'fillOpacity']);
 // letterSpacing is optional when reading (absent means 0) and always written. curve (C1) is optional
 // when reading (absent or 0 means straight) and written, as the eleventh key, only when not 0.
 const LABEL_KEY_SET: ReadonlySet<string> = new Set([
@@ -239,7 +240,14 @@ export function serializeProject(project: MapProject): string {
     })),
     // The ten fields in their fixed order, then curve only for a curved label.
     labels: project.labels.map((l) => copyPlacedLabel(l)),
-    regions: project.regions.map(copyPlacedRegion),
+    regions: project.regions.map((region) => {
+      const copy = copyPlacedRegion(region);
+      if (copy.borderWidth === DEFAULT_REGION_BORDER_WIDTH) delete copy.borderWidth;
+      if (copy.fillOpacity === DEFAULT_REGION_FILL_OPACITY) delete copy.fillOpacity;
+      if (copy.fillColor?.toLowerCase() === regionPaletteColor(copy.color).toLowerCase()) delete copy.fillColor;
+      if (copy.borderColor?.toLowerCase() === regionThemeBorderColor(copy.color, projectTheme(project)).toLowerCase()) delete copy.borderColor;
+      return copy;
+    }),
     settings: serializeSettings(project),
   };
   return JSON.stringify(file);
@@ -670,6 +678,12 @@ function parseRegions(obj: Record<string, unknown>, width: number, height: numbe
     if (!isRegionKind(kind)) reject(`${at}.kind must be a known region kind`);
     if (!isRegionColor(color)) reject(`${at}.color must be a known region color`);
     if (!isRegionBorderStyle(borderStyle)) reject(`${at}.borderStyle must be a known region border style`);
+    const borderColor = own(item, 'borderColor'), fillColor = own(item, 'fillColor');
+    const borderWidth = own(item, 'borderWidth'), fillOpacity = own(item, 'fillOpacity');
+    if (borderColor !== undefined && !isRegionCustomColor(borderColor)) reject(`${at}.borderColor must be a six-digit RGB colour`);
+    if (fillColor !== undefined && !isRegionCustomColor(fillColor)) reject(`${at}.fillColor must be a six-digit RGB colour`);
+    if (borderWidth !== undefined && !isRegionBorderWidth(borderWidth)) reject(`${at}.borderWidth must be a number from 1 to 32`);
+    if (fillOpacity !== undefined && !isRegionFillOpacity(fillOpacity)) reject(`${at}.fillOpacity must be a number from 0 to 100`);
     const rawPoints = own(item, 'points');
     if (!Array.isArray(rawPoints)) reject(`${at}.points must be an array`);
     if (rawPoints.length < MIN_REGION_POINTS || rawPoints.length > MAX_REGION_POINTS) {
@@ -696,6 +710,10 @@ function parseRegions(obj: Record<string, unknown>, width: number, height: numbe
       }
     }
     return { kind, color, borderStyle, points, ...parseNotes(item, at),
+      ...(borderColor !== undefined ? { borderColor } : {}),
+      ...(fillColor !== undefined ? { fillColor } : {}),
+      ...(borderWidth !== undefined ? { borderWidth } : {}),
+      ...(fillOpacity !== undefined ? { fillOpacity } : {}),
       ...(Array.isArray(starts) ? { ringStarts: [...starts] as number[] } : {}) };
   });
 }
