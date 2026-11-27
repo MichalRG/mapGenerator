@@ -53,6 +53,7 @@ import {
   MAX_SYMBOLS,
   MAX_SYMBOL_SCALE,
   MIN_SYMBOL_SCALE,
+  isSymbolShade,
   isCustomSymbol,
   isSymbolKind,
   type PlacedSymbol,
@@ -107,7 +108,7 @@ const FILE_KEYS = [
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 // A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
-const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror']);
+const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade']);
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
@@ -178,6 +179,7 @@ function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
     : { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
   if (s.rotation !== undefined) record['rotation'] = s.rotation;
   if (s.mirror !== undefined) record['mirror'] = s.mirror;
+  if (s.shade !== undefined && s.shade !== 0) record['shade'] = s.shade;
   return record;
 }
 
@@ -540,6 +542,11 @@ function parseSymbols(
       const mirror = own(item, 'mirror');
       if (typeof mirror !== 'boolean') reject(`${at}.mirror must be a boolean`);
       symbol.mirror = mirror;
+    }
+    if (Object.prototype.hasOwnProperty.call(item, 'shade')) {
+      const shade = own(item, 'shade');
+      if (!isSymbolShade(shade)) reject(`${at}.shade must be a number from -1 to 1`);
+      symbol.shade = shade;
     }
     symbols.push(symbol);
   }

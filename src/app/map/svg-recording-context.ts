@@ -17,6 +17,7 @@
  *   resolve makes drawImage throw and createPattern return null. Markup is never inlined.
  */
 import { SvgDocumentWriter, formatSvgNumber, svgElement, type SvgAttribute } from './svg-writer';
+import type { SymbolShadeTransform } from './symbol-render';
 
 /** What an image becomes in the SVG: a data URL and its size in pixels. */
 export interface SvgImageSource {
@@ -144,6 +145,7 @@ export class SvgRecordingContext {
   private current: [number, number] | null = null;
   private subpathStart: [number, number] | null = null;
   private readonly imageIds = new Map<string, string>();
+  private readonly shadeFilterIds = new Map<string, string>();
 
   constructor(
     private readonly writer: SvgDocumentWriter,
@@ -414,6 +416,33 @@ export class SvgRecordingContext {
 
   /** drawImage(image, dx, dy) or drawImage(image, dx, dy, dw, dh); the image is embedded once in <defs>. */
   drawImage(image: unknown, ...args: number[]): void {
+    this.emitImage(image, args);
+  }
+
+  drawShadedImage(
+    image: unknown, x: number, y: number, width: number, height: number,
+    transform: SymbolShadeTransform,
+  ): void {
+    const { slope, offset } = transform;
+    const key = `${slope},${offset}`;
+    let id = this.shadeFilterIds.get(key);
+    if (!id) {
+      id = this.writer.nextId('f');
+      const values = [
+        slope, 0, 0, 0, offset,
+        0, slope, 0, 0, offset,
+        0, 0, slope, 0, offset,
+        0, 0, 0, 1, 0,
+      ].join(' ');
+      this.writer.addDefinition(svgElement('filter', [
+        ['id', id], ['color-interpolation-filters', 'sRGB'],
+      ], { children: svgElement('feColorMatrix', [['type', 'matrix'], ['values', values]]) }));
+      this.shadeFilterIds.set(key, id);
+    }
+    this.emitImage(image, [x, y, width, height], id);
+  }
+
+  private emitImage(image: unknown, args: number[], filterId?: string): void {
     const source = this.resolveImage(image);
     if (!source) throw new Error('the image cannot be embedded in the SVG');
     let dx: number;
@@ -443,6 +472,7 @@ export class SvgRecordingContext {
     }
     const m = multiply(this.state.matrix, [dw, 0, 0, dh, dx, dy]);
     const attrs: SvgAttribute[] = [['xlink:href', `#${id}`], ['transform', matrixText(m)]];
+    if (filterId) attrs.push(['filter', `url(#${filterId})`]);
     this.pushOpacity(attrs);
     this.emit(svgElement('use', attrs));
   }

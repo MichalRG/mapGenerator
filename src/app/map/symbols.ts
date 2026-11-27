@@ -78,6 +78,11 @@ export interface PlacedSymbol extends PlaceNotes {
   scale: number;
   rotation?: number;
   mirror?: boolean;
+  shade?: number;
+}
+
+export function isSymbolShade(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= -1 && value <= 1;
 }
 
 export interface SymbolCatalogEntry {
@@ -161,6 +166,7 @@ export function copyPlacedSymbol(s: PlacedSymbol): PlacedSymbol {
     : { kind: s.kind, x: s.x, y: s.y, scale: s.scale, ...itemNotes(s) };
   if (s.rotation !== undefined) copy.rotation = s.rotation;
   if (s.mirror !== undefined) copy.mirror = s.mirror;
+  if (s.shade !== undefined) copy.shade = s.shade;
   return copy;
 }
 

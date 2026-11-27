@@ -30,7 +30,18 @@ export type SymbolContext = Pick<
   | 'lineCap'
   | 'drawImage'
   | 'globalAlpha'
->;
+> & {
+  filter?: string;
+  drawShadedImage?(
+    image: CanvasImageSource, x: number, y: number, width: number, height: number,
+    transform: SymbolShadeTransform,
+  ): void;
+};
+
+export interface SymbolShadeTransform {
+  readonly slope: number;
+  readonly offset: number;
+}
 
 /**
  * A decoded imported icon (A1), as a drawable with its intrinsic size. The editor layer decodes the
@@ -123,14 +134,26 @@ export function drawSymbol(
     const box = customSymbolBox(symbol, icon);
     ctx.save();
     try {
+      const shade = symbol.shade ?? 0;
+      const amount = 0.28 * Math.abs(shade);
+      const transform = { slope: 1 - amount, offset: shade > 0 ? amount : 0 };
+      if (shade !== 0 && !ctx.drawShadedImage) {
+        if (!('filter' in ctx)) throw new Error('symbol shade requires image filter support');
+        ctx.filter = shade < 0
+          ? `brightness(${transform.slope})`
+          : `invert(1) brightness(${transform.slope}) invert(1)`;
+      }
+      let x = box.x, y = box.y;
       if (symbol.rotation || symbol.mirror) {
         ctx.translate(symbol.x, symbol.y);
         if (symbol.rotation) ctx.rotate(symbolRotationRadians(symbol));
         if (symbol.mirror) ctx.scale(-1, 1);
-        ctx.drawImage(icon.image, -box.width / 2, -box.height / 2, box.width, box.height);
-      } else {
-        ctx.drawImage(icon.image, box.x, box.y, box.width, box.height);
+        x = -box.width / 2;
+        y = -box.height / 2;
       }
+      if (shade !== 0 && ctx.drawShadedImage)
+        ctx.drawShadedImage(icon.image, x, y, box.width, box.height, transform);
+      else ctx.drawImage(icon.image, x, y, box.width, box.height);
     } finally {
       ctx.restore();
     }
@@ -157,7 +180,8 @@ export function drawSymbol(
       ctx.beginPath();
       for (const command of shape.path) replay(ctx, command);
       if (shape.fill !== null) {
-        ctx.fillStyle = colour ? colour(shape.fill) : shape.fill;
+        const fill = colour ? colour(shape.fill) : shape.fill;
+        ctx.fillStyle = symbol.shade ? shadedFill(fill, symbol.shade) : fill;
         ctx.fill();
       }
       if (shape.stroke !== null) {
@@ -172,6 +196,14 @@ export function drawSymbol(
   } finally {
     ctx.restore();
   }
+}
+
+function shadedFill(colour: string, shade: number): string {
+  const amount = 0.28 * Math.abs(shade);
+  const offset = shade > 0 ? 255 * amount : 0;
+  const channels = [1, 3, 5].map((start) =>
+    parseInt(colour.slice(start, start + 2), 16) * (1 - amount) + offset);
+  return `rgb(${channels.join(', ')})`;
 }
 
 /** Draws by stored y, then x, preserving placement order for identical centres. */
