@@ -184,16 +184,9 @@ describe('W1 committed freehand rendering contract', () => {
     const svg = new DOMParser().parseFromString(await text(await TestBed.inject(SvgEncoder).encode(store.project)), 'image/svg+xml');
     expect(svg.querySelector('parsererror')).toBeNull();
     for (const [kind, color] of [['road', ROAD_COLOR], ['sea-route', SEA_ROUTE_COLOR]] as const) {
-      const elements = [...svg.querySelectorAll(`path[stroke="${color}"]`)];
       const path = committed.find((p) => p.kind === kind)!;
-      expect(elements.length).toBe(1);
-      expectSvgPoints(elements[0], kind === 'road' ? road : route);
-      expect(Number(elements[0].getAttribute('stroke-width'))).toBe(path.width);
-      const dash = elements[0].getAttribute('stroke-dasharray');
-      if (kind === 'sea-route') {
-        expect(dash!.split(/[ ,]+/).map(Number)).toEqual(seaRouteDash(path.width));
-        expect(Number(elements[0].getAttribute('stroke-dashoffset') ?? 0)).toBe(0);
-      } else expect(dash === null || dash === 'none').toBe(true);
+      expectSvgRoute(svg, color, kind === 'road' ? road : route, path.width,
+        kind === 'sea-route' ? seaRouteDash(path.width) : []);
     }
     expect(store.project.paths).toEqual(committed);
   });
@@ -214,11 +207,201 @@ function assertDrawing(strokes: Stroke[], paths: PlacedPath[], repeated = false)
     });
   }
 }
-function expectSvgPoints(element: Element, points: readonly Point[]): void {
-  const data = element.getAttribute('d')!;
-  expect(data).not.toMatch(/[CQ]/i);
-  const numbers = (data.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []).map(Number);
-  const expected = points.flatMap((p) => [p.x, p.y]);
-  expect(numbers.length).toBe(expected.length);
-  numbers.forEach((number, i) => expect(number).toBeCloseTo(expected[i], 2));
+function expectSvgRoute(
+  svg: Document,
+  color: string,
+  expected: readonly Point[],
+  width: number,
+  dash: number[],
+): void {
+  const paint = (
+    element: Element,
+    property: string,
+    fallback: string,
+  ): string => {
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const style = node
+        .getAttribute('style')
+        ?.split(';')
+        .map((item) => item.split(':').map((part) => part.trim()))
+        .find(([key]) => key === property)?.[1];
+      const value = style ?? node.getAttribute(property);
+      if (value && value !== 'inherit') return value;
+    }
+    return fallback;
+  };
+  const numbers = (value: string) =>
+    (value.match(/[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+  type Matrix = [number, number, number, number, number, number];
+  const multiply = (a: Matrix, b: Matrix): Matrix => [
+    a[0] * b[0] + a[2] * b[1],
+    a[1] * b[0] + a[3] * b[1],
+    a[0] * b[2] + a[2] * b[3],
+    a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4],
+    a[1] * b[4] + a[3] * b[5] + a[5],
+  ];
+  const matrixFor = (element: Element): Matrix => {
+    let matrix: Matrix = [1, 0, 0, 1, 0, 0];
+    const ancestors: Element[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement)
+      ancestors.unshift(node);
+    for (const node of ancestors) {
+      const transform = node.getAttribute('transform') ?? '';
+      const operations = [...transform.matchAll(/([a-z]+)\s*\(([^)]*)\)/gi)];
+      expect(transform.replace(/([a-z]+)\s*\(([^)]*)\)/gi, '').trim()).toBe('');
+      for (const operation of operations) {
+        const n = numbers(operation[2]);
+        let next: Matrix;
+        switch (operation[1]) {
+          case 'matrix':
+            expect(n.length).toBe(6);
+            next = n as Matrix;
+            break;
+          case 'translate':
+            next = [1, 0, 0, 1, n[0], n[1] ?? 0];
+            break;
+          case 'scale':
+            next = [n[0], 0, 0, n[1] ?? n[0], 0, 0];
+            break;
+          case 'rotate': {
+            const angle = (n[0] * Math.PI) / 180,
+              c = Math.cos(angle),
+              s = Math.sin(angle);
+            const x = n[1] ?? 0,
+              y = n[2] ?? 0;
+            next = [c, s, -s, c, x - c * x + s * y, y - s * x - c * y];
+            break;
+          }
+          default:
+            throw new Error(`Unsupported route transform ${operation[1]}`);
+        }
+        matrix = multiply(matrix, next);
+      }
+    }
+    return matrix;
+  };
+  const geometry = (element: Element): Point[][] => {
+    if (element.localName === 'line')
+      return [
+        [
+          {
+            x: Number(element.getAttribute('x1') ?? 0),
+            y: Number(element.getAttribute('y1') ?? 0),
+          },
+          {
+            x: Number(element.getAttribute('x2') ?? 0),
+            y: Number(element.getAttribute('y2') ?? 0),
+          },
+        ],
+      ];
+    if (element.localName === 'polyline') {
+      const n = numbers(element.getAttribute('points') ?? '');
+      expect(n.length % 2).toBe(0);
+      return [
+        n.filter((_, i) => i % 2 === 0).map((x, i) => ({ x, y: n[2 * i + 1] })),
+      ];
+    }
+    const tokens =
+      (element.getAttribute('d') ?? '').match(
+        /[a-z]|[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi,
+      ) ?? [];
+    const runs: Point[][] = [];
+    let point: Point = { x: 0, y: 0 },
+      command = '',
+      i = 0;
+    while (i < tokens.length) {
+      if (/^[a-z]$/i.test(tokens[i])) command = tokens[i++];
+      expect(['M', 'L', 'H', 'V']).toContain(command.toUpperCase());
+      const relative = command === command.toLowerCase(),
+        op = command.toUpperCase();
+      const x = Number(tokens[i++]);
+      expect(Number.isFinite(x)).toBe(true);
+      const y = op === 'H' || op === 'V' ? 0 : Number(tokens[i++]);
+      expect(Number.isFinite(y)).toBe(true);
+      point = {
+        x: op === 'V' ? point.x : x + (relative ? point.x : 0),
+        y:
+          op === 'H'
+            ? point.y
+            : (op === 'V' ? x : y) + (relative ? point.y : 0),
+      };
+      if (op === 'M') {
+        runs.push([]);
+        command = relative ? 'l' : 'L';
+      }
+      expect(runs.length).toBeGreaterThan(0);
+      runs.at(-1)!.push(point);
+    }
+    return runs;
+  };
+  const normalizeColor = (value: string) => {
+    const style = document.createElement('span').style;
+    style.color = value;
+    return style.color;
+  };
+  const elements = [...svg.querySelectorAll('path, polyline, line')].filter(
+    (el) =>
+      normalizeColor(paint(el, 'stroke', 'none')) === normalizeColor(color),
+  );
+  expect(
+    elements.length,
+    `${color} has rendered route geometry`,
+  ).toBeGreaterThan(0);
+  const actual: Point[] = [];
+  let distance = 0;
+  for (const element of elements) {
+    const matrix = matrixFor(element);
+    const scale = Math.hypot(matrix[0], matrix[1]);
+    expect(Math.hypot(matrix[2], matrix[3])).toBeCloseTo(scale, 6);
+    expect(Number(paint(element, 'stroke-width', '1')) * scale).toBeCloseTo(
+      width,
+      6,
+    );
+    const array = paint(element, 'stroke-dasharray', 'none');
+    expect(
+      array === 'none' ? [] : numbers(array).map((value) => value * scale),
+    ).toEqual(dash);
+    const offset = Number(paint(element, 'stroke-dashoffset', '0')) * scale;
+    for (const run of geometry(element)) {
+      expect(run.length).toBeGreaterThanOrEqual(2);
+      if (dash.length) {
+        const period = dash.reduce((sum, value) => sum + value, 0);
+        const phase = (((offset - distance) % period) + period) % period;
+        expect(Math.min(phase, period - phase)).toBeCloseTo(0, 5);
+      }
+      const points = run.map(({ x, y }) => ({
+        x: matrix[0] * x + matrix[2] * y + matrix[4],
+        y: matrix[1] * x + matrix[3] * y + matrix[5],
+      }));
+      if (actual.length) {
+        expect(points[0].x).toBeCloseTo(actual.at(-1)!.x, 2);
+        expect(points[0].y).toBeCloseTo(actual.at(-1)!.y, 2);
+      } else actual.push(points[0]);
+      for (let i = 1; i < points.length; i++) {
+        distance += Math.hypot(
+          points[i].x - points[i - 1].x,
+          points[i].y - points[i - 1].y,
+        );
+        actual.push(points[i]);
+      }
+    }
+  }
+  const simplify = (points: readonly Point[]) =>
+    points.filter((p, i) => {
+      if (!i || i === points.length - 1) return true;
+      const a = points[i - 1],
+        b = points[i + 1];
+      return (
+        Math.abs((p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x)) >
+          0.01 || (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y) < 0
+      );
+    });
+  const normalized = simplify(actual),
+    target = simplify(expected);
+  expect(normalized.length).toBe(target.length);
+  normalized.forEach((point, i) => {
+    expect(point.x).toBeCloseTo(target[i].x, 2);
+    expect(point.y).toBeCloseTo(target[i].y, 2);
+  });
 }

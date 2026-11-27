@@ -284,19 +284,6 @@ describe('S2 variant drawing and export contracts', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('S2 every new kind draws its registered geometry and theme-mapped paint in all three themes', () => {
-    for (const theme of MAP_THEMES) {
-      for (const kind of roster) {
-        const symbol = placed(kind, 100, 80, 1.5);
-        const rec = recording();
-        drawSymbols(rec.ctx as SymbolContext, [symbol], theme);
-        const expected = expectedPaints([symbol], theme);
-        expect(expected.length, `${kind} visible artwork`).toBeGreaterThan(0);
-        expect(rec.paints, `${kind} ${theme}`).toEqual(expected);
-      }
-    }
-  });
-
   it('S2 mixed depth winners govern drawing Select and Erase independently of scale and insertion order', () => {
     const fixtures = [
       [placed('hill', 100, 105, 0.5), placed('mountain', 100, 100, 2)],

@@ -2198,6 +2198,17 @@ uses fewer seeds and a smaller map. Their existing reach, smoothness and land-sh
 bounds remain unchanged. The 8192 x 8192 round trip in `src/app/map/project-file.spec.ts`
 retains its full-size fixture with a 600000 ms per-test timeout.
 
+### Test coverage (P3)
+
+CL3 regression tests protect curved fantasy-label ink-corner selection and outline
+containment; banner re-enabling after straightening an opened fractional curve
+without reselection; translucent biome PNG inward-fringe coverage and neighboring
+biome ownership across canvas, PNG, tiled PNG and SVG; unsupported-version-5 Open
+rejection without changing the active document or history; and mounted randomised
+PNG anchoring through pan and non-unit zoom. These tests use mounted DOM state and
+recording contexts as interaction, geometry and paint-operation evidence, not
+browser-pixel parity or packaged-font rendering evidence.
+
 ## Not yet activated
 
 | Slice | Feature | Status |
