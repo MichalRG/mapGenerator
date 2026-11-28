@@ -63,6 +63,47 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
+## World generation (G2 GN1)
+
+Generate opens with **World** selected in the native **Generator** select; **Classic** retains the
+previous algorithm and seed output. Style remains the initially focused control. Both generators
+keep the four landmass styles, Mountain style, dimensions, Land amount, Seed, New seed, Decorations
+and Keep existing, with the existing locks, confirmation, capacity, undo and replacement rules.
+
+World adds native **Mountains** (None/Few/Normal/Many, default Normal), **Mountain passes**
+(None/Some/Many, default Some) and **Coastline** (Smooth/Normal/Rugged, default Normal).
+Classic hides these controls and sends no World-only fields. Choices are session preferences,
+remembered across reopening, New and Open without history or saved generation metadata.
+Submission snapshots all applicable choices; confirmation and generation disable the controls.
+
+World classifies the coastline independently using seeded style layouts, coastal noise and the
+existing nearest non-Sea target and ring-connectivity classifier. Land amount counts Land plus
+enclosed Water; closing a bay can cause a discrete jump in the closest attainable share.
+Coastal noise amplitude and frequency increase with Coastline; Soft coast is unchanged.
+Relief uses independently seeded Land anchors, directions and lengths, noisy tapered ridge crests,
+and gentle low-frequency hills. Few/Normal/Many request two/four/eight ridges, with longer ranges
+above Few. Only eligible ridge heights can become Snow or Rocks under the existing ranked biome
+and moisture policy. Mountains None retains Hills and its decoration policy, including occasional
+Mountain artwork. Some/Many request one/three low crossings per ridge, skipping intersections and
+places without raised Land flanks; None cuts none. Passes never change terrain or create paths.
+All existing G1/S4/S7 decoration mappings, spacing and limits apply.
+
+`generateLandmass` without a generator remains Classic; explicit Classic normalizes to the same
+legacy options. Explicit World defaults its three omitted controls. Direct, editor and worker
+boundaries share strict own-field validation: invalid enums, unknown keys and World-only fields
+without an own World selection fail with a reason. Inherited optional fields cannot override
+defaults. `world-relief.ts` stays in the generation worker chunk. The result and project format
+are unchanged; canvas, PNG and SVG consume the same final rasters and decorations, including
+partial-edge cells and existing coastline caps. No migration is required.
+
+The maximum-size budget is **10 seconds per 8192 x 8192 World run** from Generate/final confirmation
+to visible applied status; the **30-second worker timeout** is unchanged. On 2026-11-28, Apple M4 Pro
+and HeadlessChrome 158.0.0.0 against `ng serve` (port 4801; configured port 4800 was occupied), seed 42,
+Decorations on and Classic Mountain style measured **0.973 s fresh / 1.148 s repeat** at World defaults
+(Continents, 40% Land, Normal/Some/Normal), and **1.877 s fresh / 1.999 s repeat** for Archipelago,
+70% Land, Many mountains, Many passes and Rugged coastline. These measurements include result
+application and the visible success frame, not just core generation. Other hardware and load can vary.
+
 ## Label backgrounds (P3 K1)
 
 The keyboard-accessible native **Background** select replaces the Halo checkbox, in the order None,

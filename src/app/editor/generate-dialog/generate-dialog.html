@@ -15,6 +15,42 @@
   </div>
 
   <div class="field">
+    <label for="generate-generator">Generator</label>
+    <select id="generate-generator" [disabled]="locked()" (change)="onGenerator($event)">
+      <option value="world" [selected]="store.generationGenerator() === 'world'">World</option>
+      <option value="classic" [selected]="store.generationGenerator() === 'classic'">Classic</option>
+    </select>
+  </div>
+
+  @if (store.generationGenerator() === 'world') {
+    <div class="field">
+      <label for="generate-mountains">Mountains</label>
+      <select id="generate-mountains" [disabled]="locked()" (change)="onMountains($event)">
+        <option value="none" [selected]="store.generationMountains() === 'none'">None</option>
+        <option value="few" [selected]="store.generationMountains() === 'few'">Few</option>
+        <option value="normal" [selected]="store.generationMountains() === 'normal'">Normal</option>
+        <option value="many" [selected]="store.generationMountains() === 'many'">Many</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-mountain-passes">Mountain passes</label>
+      <select id="generate-mountain-passes" [disabled]="locked()" (change)="onMountainPasses($event)">
+        <option value="none" [selected]="store.generationMountainPasses() === 'none'">None</option>
+        <option value="some" [selected]="store.generationMountainPasses() === 'some'">Some</option>
+        <option value="many" [selected]="store.generationMountainPasses() === 'many'">Many</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-coastline">Coastline</label>
+      <select id="generate-coastline" [disabled]="locked()" (change)="onCoastline($event)">
+        <option value="smooth" [selected]="store.generationCoastline() === 'smooth'">Smooth</option>
+        <option value="normal" [selected]="store.generationCoastline() === 'normal'">Normal</option>
+        <option value="rugged" [selected]="store.generationCoastline() === 'rugged'">Rugged</option>
+      </select>
+    </div>
+  }
+
+  <div class="field">
     <label for="generate-mountain-style">Mountain style</label>
     <select id="generate-mountain-style" [disabled]="locked()" (change)="onMountainStyle($event)">
       <option value="classic" [selected]="store.generationMountainStyle() === 'classic'">Classic</option>

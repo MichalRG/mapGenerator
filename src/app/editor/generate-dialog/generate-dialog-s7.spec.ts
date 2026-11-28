@@ -157,6 +157,10 @@ describe('S7 remembered Generate Mountain style', () => {
         landAmount: 0.4,
         decorate: true,
         mountainStyle: 'blended',
+        generator: 'world',
+        mountains: 'normal',
+        mountainPasses: 'some',
+        coastline: 'normal',
       });
       expect(mountain().disabled).toBe(true);
       const result = await finish(index);

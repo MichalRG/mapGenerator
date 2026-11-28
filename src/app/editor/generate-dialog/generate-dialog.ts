@@ -144,6 +144,30 @@ export class GenerateDialog {
     select.value = this.store.generationMountainStyle();
   }
 
+  onGenerator(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationGenerator(select.value);
+    select.value = this.store.generationGenerator();
+  }
+
+  onMountains(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationMountains(select.value);
+    select.value = this.store.generationMountains();
+  }
+
+  onMountainPasses(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationMountainPasses(select.value);
+    select.value = this.store.generationMountainPasses();
+  }
+
+  onCoastline(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationCoastline(select.value);
+    select.value = this.store.generationCoastline();
+  }
+
   onLandAmount(event: Event): void {
     this.commitLandAmount((event.target as HTMLInputElement).value);
   }
@@ -178,12 +202,16 @@ export class GenerateDialog {
     // Values typed into the number boxes without a change event are committed at the press.
     this.commitSeed(this.seedInput().nativeElement.value);
     this.commitLandAmount(this.landBox().nativeElement.value);
-    const options: GenerationOptions = {
+    const shared = {
       seed: this.seed(),
       style: this.store.generationStyle(),
       landAmount: this.store.generationLandAmount(),
       decorate: this.store.generationDecorate(),
     };
+    const options: GenerationOptions = this.store.generationGenerator() === 'world'
+      ? { ...shared, generator: 'world', mountains: this.store.generationMountains(),
+          mountainPasses: this.store.generationMountainPasses(), coastline: this.store.generationCoastline() }
+      : shared;
     if (this.store.generationMountainStyle() === 'blended') options.mountainStyle = 'blended';
     const keepExisting = this.store.generationKeepExisting();
     const project = this.store.project;

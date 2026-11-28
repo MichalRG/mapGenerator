@@ -33,6 +33,25 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   symbols and a sparse sprinkling in open seas; turn it off to add none.
   Its size picker has the same presets, units and bounds as New, but starts at the active
   map's exact dimensions every time.
+- **Generator** offers **World** (the new default) and **Classic**. Classic reproduces the previous
+  algorithm for the same seed, dimensions and options. Both retain all four landmass styles,
+  Mountain style, size, Land amount, Seed, New seed, Decorations and Keep existing.
+  World separates the coastline from relief: seeded, noisy mountain ranges can run anywhere on
+  Land, including near coasts, rather than always peaking at the landmass centre.
+- World adds **Mountains** (None, Few, Normal, Many; default Normal), **Mountain passes** (None, Some,
+  Many; default Some) and **Coastline** (Smooth, Normal, Rugged; default Normal).
+  Mountains changes ridge count and length. None removes Snow and Rocks but keeps gentle Hills;
+  Hills may still receive Mountain artwork under the existing decoration policy.
+  Passes cut low crossings through ridges where there is room, without creating rivers or roads;
+  they have no effect with Mountains None. Neither relief control changes the coastline.
+  Coastline changes coastal noise, not the separate Soft coast rendering setting.
+  Land amount targets Land plus enclosed Water; the nearest attainable threshold can differ from
+  the requested share when a bay closes into a lake.
+  Classic hides these three controls. Switching back to World restores their choices.
+  Generator and World choices survive reopening, New and Open for this editor session, but are
+  not saved and do not edit the map by themselves. Generate captures them before confirmation;
+  controls are disabled during confirmation and generation. Project files retain only the final
+  terrain, biomes and items, so no file migration is needed.
 - **Mountain style** in Generate offers **Classic** (default, unchanged output) and **Blended**.
   Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and Mountain range,
   and Foothills for Hill, including in Snow, Hills and Rocks. Snowy peak stays unchanged;
@@ -67,6 +86,19 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   no decorations. Larger valid maps still have the existing project-file, image-export, SVG and
   coastline limits; not every export scale or format fits. Browser Save downloads do not clear
   the unsaved-changes checkpoint.
+
+The maximum-size World budget is **10 seconds per 8192 x 8192 run**, from Generate (or the final
+confirmation) to visible applied success. The worker failure timeout remains **30 seconds**.
+Measured on 2026-11-28 with Apple M4 Pro, HeadlessChrome 158.0.0.0 and the Angular development server
+(`ng serve`, port 4801 because 4800 was occupied), with seed 42, Decorations on and Classic
+Mountain style:
+
+| World profile | Fresh worker | Repeat |
+| --- | --- | --- |
+| Continents, 40% Land, Normal mountains, Some passes, Normal coastline | 0.973 s | 1.148 s |
+| Archipelago, 70% Land, Many mountains, Many passes, Rugged coastline | 1.877 s | 1.999 s |
+
+These are candidate measurements, not a guarantee for other hardware or browser workloads.
 
 ### Paint terrain and biomes
 
