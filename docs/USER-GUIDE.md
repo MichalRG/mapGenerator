@@ -293,10 +293,14 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   reaches the full width, including the thin theme-ink banks. Widening follows travelled distance,
   not point spacing, with eased growth concentrated in the upper course. The continuous interior
   uses the theme's water-blue colour (grey in Monochrome). The mouth is flat, perpendicular to the
-  final direction, with no ink crossbar or round end cap. On **Sea** or lake **Water**, the final
-  two Path widths (or the available length of a short river) automatically blend into that
-  terrain's base theme colour, with the ink banks fading over the same reach. Custom river
-  colours blend too. Land mouths keep their flat end unchanged. Canvas, PNG, stitched PNG tiles
+  final direction, with no ink crossbar or round end cap on Land. For widths **2 and above**,
+  rivers ending in **Sea** or lake **Water** form an estuary at their final Land-to-water crossing.
+  The banks flare into the shore and the water opens the coast ink only between them. The river
+  blends into the receiving terrain's base theme colour within one Path width of that crossing,
+  capped by the available wet length, with only local overlap to cover the coast stroke.
+  Earlier crossings remain unchanged; Sea/Water transitions do not move the mouth. Wholly wet
+  rivers and width-1 rivers keep the two-width endpoint fade and fading banks. Custom river
+  colours blend too. Land endings keep their flat end unchanged. Canvas, PNG, stitched PNG tiles
   and vector SVG share this appearance; tile joins do not restart the fade. No new setting,
   saved field or file migration is needed, and terrain edits update existing mouths automatically.
 - **Confluences**: touching or overlapping river water merges visually, without an ink bank across
@@ -308,14 +312,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   stays below the banks; one between rivers covers the banks and earlier water but stays below
   later water; one after the rivers stays above them. Non-river paths keep their relative order.
 - **Select path**: drag control points to reshape a path; **Erase path** removes one. Both hit the
-  river's visible band plus 6 screen pixels at any zoom, rather than its nominal mouth width.
+  river's original saved band plus 6 screen pixels at any zoom, rather than its nominal mouth width.
+  The saved offshore tail remains selectable and erasable even beyond the visible estuary fade.
   A selected river's highlight follows its outer perimeter; handles remain at the saved points.
   At an overlap, the later saved path wins selection or erasure, but an already selected path's
   handles take priority. Moving or erasing one river leaves the others unchanged and redraws their
   exposed banks. Hiding Paths hides both bank and water passes and blocks editing; locking visible
   Paths blocks editing without hiding either pass. The item-layer position stays unchanged.
   Roads and sea routes keep their existing hit areas and centreline highlights. Selection, erasure
-  and highlights follow the rendered geometry even when consecutive saved control points coincide;
+  and highlights follow the original path geometry even when consecutive saved control points coincide;
   all saved handles stay in place, and later revisits to the same point remain part of the path.
 - **Drawing** in Draw path Properties defaults to **Click points**. Choose **Freehand** to press and
   drag a River, Road or Sea route, then release to add one editable path and one Undo step.

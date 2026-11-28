@@ -3,6 +3,7 @@ import { TerrainCode } from './catalog';
 import { riverMouthCell, type RiverMouthTerrain } from './river-mouth';
 import {
   buildRiverBand,
+  buildRiverEstuaryBand,
   buildRiverMouthBand,
   compactConsecutivePoints,
   pathSegments,
@@ -238,6 +239,11 @@ const RIVER_WATER_VERTEX_BUDGET = 65_536;
 interface RiverWater {
   readonly color: string;
   readonly rings: readonly (readonly Point[])[];
+  readonly cover?: readonly {
+    readonly rings: readonly (readonly Point[])[];
+    readonly alpha: number;
+    readonly progress?: number;
+  }[];
   readonly mouth?: {
     readonly rings: readonly (readonly Point[])[];
     readonly start: Point;
@@ -282,6 +288,24 @@ function prepareRiver(
     : pathThemeColor('river', theme);
   const receiving = receivingTerrain(path, terrain);
   if (receiving !== undefined) {
+    const estuary = terrain ? buildRiverEstuaryBand(path, terrain) : null;
+    if (estuary) {
+      return {
+        outer: estuary.outer,
+        water: {
+          color,
+          rings: estuary.water,
+          cover: estuary.cover,
+          mouth: estuary.fade
+            ? {
+                ...estuary.fade,
+                receiving:
+                  mapThemePalette(theme).terrainColors[estuary.receiving],
+              }
+            : undefined,
+        },
+      };
+    }
     const band = buildRiverMouthBand(path, 2 * path.width);
     return band
       ? {
@@ -313,6 +337,11 @@ function prepareRiver(
 function waterVertices(water: RiverWater): number {
   return (
     water.rings.reduce((count, ring) => count + ring.length, 0) +
+    (water.cover?.reduce(
+      (count, cover) =>
+        count + cover.rings.reduce((sum, ring) => sum + ring.length, 0),
+      0,
+    ) ?? 0) +
     (water.mouth?.rings.reduce((count, ring) => count + ring.length, 0) ?? 0)
   );
 }
@@ -379,11 +408,44 @@ function drawRiverWater(ctx: PathContext, water: RiverWater): void {
   ctx.fillStyle = water.color;
   traceRiverRings(ctx, water.rings);
   ctx.fill();
+  if (water.cover) {
+    const alpha = Reflect.get(ctx, 'globalAlpha');
+    for (const cover of water.cover) {
+      ctx.fillStyle =
+        cover.progress !== undefined && water.mouth
+          ? blendRiverColor(water.color, water.mouth.receiving, cover.progress)
+          : water.color;
+      if (typeof alpha === 'number')
+        Reflect.set(ctx, 'globalAlpha', alpha * cover.alpha);
+      traceRiverRings(ctx, cover.rings);
+      ctx.fill();
+    }
+    if (typeof alpha === 'number') Reflect.set(ctx, 'globalAlpha', alpha);
+  }
   if (!water.mouth) return;
   requireGradientContext(ctx);
   ctx.fillStyle = riverGradient(ctx, water.mouth, water.color);
   traceRiverRings(ctx, water.mouth.rings);
-  ctx.fill();
+  const alpha = Reflect.get(ctx, 'globalAlpha');
+  // Keep the theme-colour fade faint over textured water and the lighter Soft coast shallows.
+  if (water.cover && typeof alpha === 'number')
+    Reflect.set(ctx, 'globalAlpha', alpha * 0.02);
+  try {
+    ctx.fill();
+  } finally {
+    if (typeof alpha === 'number') Reflect.set(ctx, 'globalAlpha', alpha);
+  }
+}
+
+function blendRiverColor(from: string, to: string, progress: number): string {
+  const channels = [1, 3, 5].map((offset) => {
+    const a = parseInt(from.slice(offset, offset + 2), 16);
+    const b = parseInt(to.slice(offset, offset + 2), 16);
+    return Math.round(a + (b - a) * progress)
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
 }
 
 function paintRiverWater(ctx: PathContext, water: RiverWater): void {

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TerrainCode } from '../map/catalog';
+import type { Point } from '../map/coordinates';
 import { buildDetailProject } from '../map/detail-project';
 import { createMapProject, type MapProject } from '../map/map-project';
 import type { PlacedPath } from '../map/paths';
@@ -20,10 +21,12 @@ class ExportMouthGradient implements CanvasGradient {
 interface ExportMouthPaint {
   kind: 'fill' | 'stroke';
   value: unknown;
+  rings: Point[][];
 }
 
 function exportRecorder(canvas: HTMLCanvasElement) {
   const paints: ExportMouthPaint[] = [], translations: number[][] = [];
+  let rings: Point[][] = [];
   let images = 0;
   let state: Record<string, unknown> = { globalAlpha: 1, fillStyle: '', strokeStyle: '' };
   const stack: typeof state[] = [];
@@ -33,8 +36,13 @@ function exportRecorder(canvas: HTMLCanvasElement) {
     restore: () => { state = stack.pop()!; },
     createLinearGradient: (...axis: number[]) => new ExportMouthGradient(axis),
     createPattern: () => ({ setTransform() {} }),
-    fill: () => paints.push({ kind: 'fill', value: state['fillStyle'] }),
-    stroke: () => paints.push({ kind: 'stroke', value: state['strokeStyle'] }),
+    beginPath: () => { rings = []; },
+    moveTo: (x: number, y: number) => rings.push([{ x, y }]),
+    lineTo: (x: number, y: number) => rings.at(-1)!.push({ x, y }),
+    rect: (x: number, y: number, width: number, height: number) =>
+      rings.push([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }]),
+    fill: () => paints.push({ kind: 'fill', value: state['fillStyle'], rings: structuredClone(rings) }),
+    stroke: () => paints.push({ kind: 'stroke', value: state['strokeStyle'], rings: structuredClone(rings) }),
     translate: (x: number, y: number) => translations.push([x + 0, y + 0]),
     drawImage: () => { images++; },
     putImageData: () => { images++; },
@@ -67,6 +75,17 @@ function fillGradient(paints: ExportMouthPaint[]): ExportMouthGradient {
   return fills[0].value as ExportMouthGradient;
 }
 
+function inside(rings: Point[][], q: Point): boolean {
+  let winding = 0;
+  for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const cross = (b.x - a.x) * (q.y - a.y) - (q.x - a.x) * (b.y - a.y);
+    if (a.y <= q.y && b.y > q.y && cross > 0) winding++;
+    if (a.y > q.y && b.y <= q.y && cross < 0) winding--;
+  }
+  return winding !== 0;
+}
+
 describe('W4 public export boundaries', () => {
   let traces: Map<HTMLCanvasElement, ReturnType<typeof exportRecorder>>, encoded: HTMLCanvasElement[];
   beforeEach(() => {
@@ -93,7 +112,7 @@ describe('W4 public export boundaries', () => {
   it('W4 inclusive partial-edge and saved detail mouths blend without adding persisted fields or relaxing validation', async () => {
     const project = createMapProject({ width: 257, height: 131 });
     for (const terrain of [TerrainCode.Sea, TerrainCode.Water]) {
-      for (const end of [{ x: project.width, y: 80 }, { x: 120, y: project.height },
+      for (const end of [{ x: project.width, y: 82 }, { x: 122, y: project.height },
         { x: project.width, y: project.height }]) {
         project.terrain.fill(TerrainCode.Land);
         const col = Math.min(project.columns - 1, Math.floor(end.x / project.cellSize));
@@ -101,6 +120,15 @@ describe('W4 public export boundaries', () => {
         project.terrain[row * project.columns + col] = terrain;
         const path: PlacedPath = { kind: 'river', width: 16,
           points: [{ x: end.x - 60, y: end.y - 20 }, end] };
+        const start = path.points[0];
+        const fraction = Math.max(
+          (col * project.cellSize - start.x) / (end.x - start.x),
+          (row * project.cellSize - start.y) / (end.y - start.y),
+        );
+        const crossing = {
+          x: start.x + (end.x - start.x) * fraction,
+          y: start.y + (end.y - start.y) * fraction,
+        };
         project.paths = [path];
         const serialized = serializeProject(project);
         const file = JSON.parse(serialized) as { version: number; paths: Record<string, unknown>[] };
@@ -111,7 +139,8 @@ describe('W4 public export boundaries', () => {
           const reopened = parseProjectFile(JSON.stringify(legacy));
           if (!reopened.ok) throw new Error(reopened.error);
           const gradient = fillGradient((await png(reopened.project)).paints);
-          expect(gradient.axis.slice(2)).toEqual([end.x, end.y]);
+          gradient.axis.forEach((value, i) =>
+            expect(value).toBeCloseTo([crossing.x, crossing.y, end.x, end.y][i], 8));
           expect(gradient.stops.at(-1)).toEqual([1, mapThemePalette('coloured').terrainColors[terrain]]);
           const saved = JSON.parse(serializeProject(reopened.project)) as typeof file;
           expect(saved.version).toBe(originalVersion);
@@ -144,6 +173,11 @@ describe('W4 public export boundaries', () => {
     const tileSize = 2048;
     const path: PlacedPath = { kind: 'river', width: 16, geometry: 'linear', color: '#b04a20',
       points: [{ x: 100, y: 64 }, { x: tileSize + 16, y: 64 }] };
+    const crossingX = tileSize - project.cellSize;
+    for (let row = 0; row < project.rows; row++)
+      for (let col = 0; col < project.columns; col++)
+        project.terrain[row * project.columns + col] = col * project.cellSize < crossingX
+          ? TerrainCode.Land : TerrainCode.Sea;
     project.paths.push(path);
     project.settings.softCoast = true;
     setProjectTheme(project, 'parchment');
@@ -162,8 +196,13 @@ describe('W4 public export boundaries', () => {
     await pending;
     const captured = traces.get(encoded.at(-1)!)!;
     const water = fillGradient(captured.paints);
-    expect(water.axis).toEqual([tileSize - 16, 64, tileSize + 16, 64]);
+    water.axis.forEach((value, i) =>
+      expect(value).toBeCloseTo([crossingX, 64, crossingX + path.width, 64][i], 8));
     expect(water.stops).toEqual([[0, '#b04a20'], [1, mapThemePalette('parchment').terrainColors[TerrainCode.Sea]]]);
+    const seamProbes = [{ x: tileSize - 0.5, y: 64 }, { x: tileSize + 0.5, y: 64 }];
+    const gradientPaint = captured.paints.find((paint) => paint.kind === 'fill' && paint.value === water)!;
+    for (const q of seamProbes) expect(inside(gradientPaint.rings, q), 'whole PNG fade crosses the tile boundary').toBe(true);
+    expect(inside(gradientPaint.rings, { x: tileSize + 3 * path.width, y: 64 }), 'no remote water band').toBe(false);
     const now = await TestBed.inject(PngEncoder).encode(project, undefined, { load: async () => drawable });
     expect(now.type).toBe('image/png');
     expect(fillGradient(traces.get(encoded.at(-1)!)!.paints).axis).not.toEqual(water.axis);
@@ -194,10 +233,12 @@ describe('W4 public export boundaries', () => {
         const trace = traces.get(encoded.at(-1)!)!;
         expect(trace.translations).toContainEqual([-tile.x + 0, -tile.y + 0]);
         expect(fillGradient(trace.paints)).toEqual(water);
+        const tileWater = trace.paints.find((paint) => paint.kind === 'fill' && paint.value instanceof ExportMouthGradient)!;
+        for (const q of seamProbes) expect(inside(tileWater.rings, q), 'tile replays the same continuous map-space fade').toBe(true);
         const bank = trace.paints.filter((paint) => paint.kind === 'stroke' && paint.value instanceof ExportMouthGradient);
-        expect(bank).toHaveLength(1);
-        expect(bank[0].value).toEqual(captured.paints.find((paint) =>
-          paint.kind === 'stroke' && paint.value instanceof ExportMouthGradient)!.value);
+        expect(bank, 'estuary banks end in ink at shore, not a fading offshore stroke').toHaveLength(0);
+        expect(trace.paints.some((paint) =>
+          paint.kind === 'fill' && paint.value === mapThemePalette('parchment').ink)).toBe(true);
       }
     } finally { tileJob.release(); }
     const svgBlob = await TestBed.inject(SvgEncoder).encode(original, undefined, { load: async () => drawable });

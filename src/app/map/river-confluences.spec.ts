@@ -373,19 +373,17 @@ describe('W5 public river compositing', () => {
       16,
       '#205ab0',
     );
-    for (const [path, code] of [
-      [wet, TerrainCode.Sea],
-      [lake, TerrainCode.Water],
-    ] as const) {
-      const end = path.points.at(-1)!;
-      project.terrain[
-        Math.floor(end.y / project.cellSize) * project.columns +
-          Math.floor(end.x / project.cellSize)
-      ] = code;
-    }
+    for (let row = 0; row < project.rows; row++)
+      for (let col = 0; col < project.columns; col++) {
+        const x = col * project.cellSize, y = row * project.cellSize;
+        if (x >= 200 && y >= 64 && y < 100)
+          project.terrain[row * project.columns + col] = TerrainCode.Sea;
+        if (x >= 104 && x < 120 && y >= 104 && y < 116)
+          project.terrain[row * project.columns + col] = TerrainCode.Water;
+      }
     const transverse = river([
-      { x: 220, y: 20 },
-      { x: 220, y: 120 },
+      { x: 200, y: 20 },
+      { x: 200, y: 120 },
     ]);
     const trace = recordConfluence();
     drawPaths(trace.ctx, [transverse, wet, lake], 'coloured', project);
@@ -397,52 +395,51 @@ describe('W5 public river compositing', () => {
       (paint) =>
         paint.kind === 'fill' && paint.value instanceof ConfluenceGradient,
     );
-    expect(banks).toHaveLength(2);
+    expect(banks).toHaveLength(0);
     expect(water).toHaveLength(2);
     const palette = mapThemePalette('coloured');
-    for (const [index, path, code] of [
-      [0, wet, TerrainCode.Sea],
-      [1, lake, TerrainCode.Water],
+    for (const [index, path, code, crossingX] of [
+      [0, wet, TerrainCode.Sea, 200],
+      [1, lake, TerrainCode.Water, 104],
     ] as const) {
-      const bank = banks[index].value as ConfluenceGradient,
-        fill = water[index].value as ConfluenceGradient;
+      const fill = water[index].value as ConfluenceGradient;
       const end = path.points.at(-1)!;
-      const start = path.points[0];
-      const reach = Math.min(
-        2 * path.width,
-        Math.hypot(end.x - start.x, end.y - start.y),
-      );
-      expect(fill.axis).toEqual([end.x - reach, end.y, end.x, end.y]);
-      expect(bank.axis).toEqual(fill.axis);
-      expect(bank.stops).toEqual([
-        [0, palette.ink],
-        [1, palette.terrainColors[code]],
-      ]);
+      const reach = Math.min(path.width, end.x - crossingX);
+      fill.axis.forEach((value, i) =>
+        expect(value).toBeCloseTo([crossingX, end.y, crossingX + reach, end.y][i], 8));
       expect(fill.stops).toEqual([
         [0, path.color],
         [1, palette.terrainColors[code]],
       ]);
-      expect(banks[index].clips.length).toBeGreaterThan(0);
       expect(water[index].clips).toEqual([]);
     }
-    const coveredBank = { x: 220, y: 95.7 };
-    expect(covers(banks[0], coveredBank), 'probe is inside terminal ink').toBe(
-      true,
-    );
+    const isolated = recordConfluence();
+    drawPaths(isolated.ctx, [wet], 'coloured', project);
+    const coveredBank = Array.from({ length: Math.ceil(wet.width / 0.1) },
+      (_, i) => ({ x: 196, y: 80 + i * 0.1 }))
+      .find((q) => at(isolated.paints, q) === palette.ink);
+    expect(coveredBank, 'fixture exposes an estuary bank inside transverse water').toBeDefined();
     expect
       .soft(
-        at(trace.paints, coveredBank),
-        'crossing water covers the clipped bank carrier',
+        at(trace.paints, coveredBank!),
+        'crossing water covers the estuary bank',
       )
       .toBe(palette.river);
     expect(
-      at(trace.paints, { x: 200, y: 95.2 }),
-      'exposed bank keeps its gradient',
-    ).toBe(banks[0].value);
+      at(trace.paints, { x: 100, y: 88.8 }),
+      'exposed land bank keeps its ink',
+    ).toBe(palette.ink);
     expect(
-      at(trace.paints, { x: 239.9, y: 80 }),
+      at(trace.paints, { x: 228, y: 80 }),
       'mouth water retains its own gradient',
     ).toBe(water[0].value);
+    expect(at(isolated.paints, { x: 239.9, y: 80 }), 'no offshore tail').toBeNull();
+    const reversed = recordConfluence();
+    drawPaths(reversed.ctx, [wet, transverse, lake], 'coloured', project);
+    expect(at(reversed.paints, coveredBank!), 'overlap remains water in the other saved order').toBe(palette.river);
+    expect(at(reversed.paints, { x: 228, y: 80 })).toEqual(water[0].value);
+    expect(reversed.depth()).toBe(0);
+    expect(reversed.state()).toEqual(reversed.initial);
     expect(trace.depth()).toBe(0);
     expect(trace.state()).toEqual(trace.initial);
   });

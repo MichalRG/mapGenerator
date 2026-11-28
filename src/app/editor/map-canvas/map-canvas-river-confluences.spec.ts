@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TerrainCode } from '../../map/catalog';
+import { COASTLINE_WIDTH } from '../../map/coastline-render';
 import {
   distanceToSegment,
   mapToScreen,
@@ -49,6 +50,8 @@ interface OutputPaint {
   value: unknown;
   rings: Point[][];
   clips: Point[][][];
+  clipRules: CanvasFillRule[];
+  fillRule: CanvasFillRule;
   arcs: Point[];
   width: number;
   dash: number[];
@@ -67,16 +70,19 @@ function outputRecorder(canvas: HTMLCanvasElement) {
     lineWidth: 1,
     dash: [] as number[],
     clips: [] as Point[][][],
+    clipRules: [] as CanvasFillRule[],
   };
   const stack: (typeof state)[] = [];
   let failure: ((paint: OutputPaint) => boolean) | undefined;
-  const paint = (kind: OutputPaint['kind']) => {
+  const paint = (kind: OutputPaint['kind'], fillRule: CanvasFillRule = 'nonzero') => {
     const entry: OutputPaint = {
       kind,
       value: state[kind === 'fill' ? 'fillStyle' : 'strokeStyle'],
       rings: structuredClone(rings),
       arcs: [...arcs],
       clips: structuredClone(state['clips'] as Point[][][]),
+      clipRules: [...(state['clipRules'] as CanvasFillRule[])],
+      fillRule,
       width: Number(state['lineWidth']),
       dash: [...(state['dash'] as number[])],
     };
@@ -90,6 +96,7 @@ function outputRecorder(canvas: HTMLCanvasElement) {
         ...state,
         dash: [...(state['dash'] as number[])],
         clips: [...(state['clips'] as Point[][][])],
+        clipRules: [...(state['clipRules'] as CanvasFillRule[])],
       }),
     restore: () => {
       state = stack.pop()!;
@@ -103,10 +110,15 @@ function outputRecorder(canvas: HTMLCanvasElement) {
     },
     moveTo: (x: number, y: number) => rings.push([{ x, y }]),
     lineTo: (x: number, y: number) => rings.at(-1)!.push({ x, y }),
+    rect: (x: number, y: number, width: number, height: number) =>
+      rings.push([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }]),
     closePath: () => {},
-    clip: () => (state['clips'] as Point[][][]).push(structuredClone(rings)),
+    clip: (rule: CanvasFillRule = 'nonzero') => {
+      (state['clips'] as Point[][][]).push(structuredClone(rings));
+      (state['clipRules'] as CanvasFillRule[]).push(rule);
+    },
     arc: (x: number, y: number) => arcs.push({ x, y }),
-    fill: () => paint('fill'),
+    fill: (rule: CanvasFillRule = 'nonzero') => paint('fill', rule),
     stroke: () => paint('stroke'),
     setLineDash: (dash: number[]) => {
       state['dash'] = [...dash];
@@ -154,7 +166,7 @@ function outputRecorder(canvas: HTMLCanvasElement) {
   };
 }
 
-function inside(rings: Point[][], q: Point): boolean {
+function inside(rings: Point[][], q: Point, rule: CanvasFillRule = 'nonzero'): boolean {
   let winding = 0;
   for (const ring of rings)
     for (let i = 0; i < ring.length; i++) {
@@ -164,13 +176,13 @@ function inside(rings: Point[][], q: Point): boolean {
       if (a.y <= q.y && b.y > q.y && cross > 0) winding++;
       if (a.y > q.y && b.y <= q.y && cross < 0) winding--;
     }
-  return winding !== 0;
+  return rule === 'evenodd' ? Math.abs(winding) % 2 !== 0 : winding !== 0;
 }
 
 function covers(paint: OutputPaint, q: Point): boolean {
-  if (!paint.clips.every((clip) => inside(clip, q))) return false;
+  if (!paint.clips.every((clip, i) => inside(clip, q, paint.clipRules[i]))) return false;
   return paint.kind === 'fill'
-    ? inside(paint.rings, q)
+    ? inside(paint.rings, q, paint.fillRule)
     : paint.rings.some((ring) =>
         ring
           .slice(1)
@@ -254,16 +266,13 @@ function wideProject() {
       ],
     },
   ];
-  for (const [index, code] of [
-    [1, TerrainCode.Sea],
-    [3, TerrainCode.Water],
-  ] as const) {
-    const end = project.paths[index].points.at(-1)!;
-    project.terrain[
-      Math.floor(end.y / project.cellSize) * project.columns +
-        Math.floor(end.x / project.cellSize)
-    ] = code;
-  }
+  for (let row = 0; row < project.rows; row++)
+    for (let col = 0; col < project.columns; col++) {
+      const x = col * project.cellSize, y = row * project.cellSize;
+      if (x >= 2176) project.terrain[row * project.columns + col] = TerrainCode.Sea;
+      if (x >= 2016 && x < 2080 && y >= 80)
+        project.terrain[row * project.columns + col] = TerrainCode.Water;
+    }
   return project;
 }
 
@@ -359,6 +368,7 @@ function svgPaints(svg: Document): OutputPaint[] {
       const fill = element.getAttribute('fill');
       const kind = fill && fill !== 'none' ? 'fill' : 'stroke';
       const clips: Point[][][] = [];
+      const clipRules: CanvasFillRule[] = [];
       for (
         let parent: Element | null = element;
         parent;
@@ -370,7 +380,9 @@ function svgPaints(svg: Document): OutputPaint[] {
         if (id) {
           const definition = svg.getElementById(id);
           expect(definition?.localName).toBe('clipPath');
-          clips.push(ringsOf(definition!.querySelector('path')!, parent));
+          const clipPath = definition!.querySelector('path')!;
+          clips.push(ringsOf(clipPath, parent));
+          clipRules.push(clipPath.getAttribute('clip-rule') === 'evenodd' ? 'evenodd' : 'nonzero');
         }
       }
       return {
@@ -378,6 +390,8 @@ function svgPaints(svg: Document): OutputPaint[] {
         value: resolve(element.getAttribute(kind)!, element),
         rings: ringsOf(element),
         clips,
+        clipRules,
+        fillRule: element.getAttribute('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero',
         arcs: [],
         width: Number(element.getAttribute('stroke-width') ?? 1),
         dash: (element.getAttribute('stroke-dasharray') ?? '')
@@ -508,10 +522,9 @@ describe('W5 mounted editor and output contracts', () => {
     const project = smallProject();
     for (const path of project.paths) {
       const end = path.points.at(-1)!;
-      project.terrain[
-        Math.floor(end.y / project.cellSize) * project.columns +
-          Math.floor(end.x / project.cellSize)
-      ] = TerrainCode.Sea;
+      for (let row = Math.floor(end.y / project.cellSize) - 1; row <= Math.floor(end.y / project.cellSize) + 1; row++)
+        for (let col = Math.floor(end.x / project.cellSize) - 1; col <= Math.floor(end.x / project.cellSize) + 1; col++)
+          project.terrain[row * project.columns + col] = TerrainCode.Sea;
     }
     await mount(project);
     const before = structuredClone(store.project.paths);
@@ -546,7 +559,10 @@ describe('W5 mounted editor and output contracts', () => {
   it('W5 editor PNG adjacent tiles and vector SVG share confluence coverage stacking and mouth axes', async () => {
     const project = wideProject();
     await mount(project);
-    const canvas = live().paints;
+    const coast = [...traces.values()].find((trace) => trace.paints.some((paint) =>
+      paint.kind === 'stroke' && paint.value === mapThemePalette('coloured').ink && paint.width === COASTLINE_WIDTH));
+    expect(coast, 'the mounted scene has a visible coastline layer').toBeDefined();
+    const canvas = [...coast!.paints, ...live().paints];
     const image = (await png()).paints;
     const tileSize = 2048;
     const job = await TestBed.inject(TileEncoder).prepareSnapshot(
@@ -585,22 +601,14 @@ describe('W5 mounted editor and output contracts', () => {
             paint.kind === 'fill' && paint.value instanceof OutputGradient,
         )
         .map((paint) => paint.value as OutputGradient);
-      expect(water.map((gradient) => [gradient.axis, gradient.stops])).toEqual([
-        [
-          [2176, 64, 2240, 64],
-          [
-            [0, '#2060a0'],
-            [1, palette.terrainColors[TerrainCode.Sea]],
-          ],
-        ],
-        [
-          [2048, 48, 2048, 112],
-          [
-            [0, '#4080b0'],
-            [1, palette.terrainColors[TerrainCode.Water]],
-          ],
-        ],
-      ]);
+      expect(water).toHaveLength(2);
+      for (const [index, axis, color, code] of [
+        [0, [2176, 64, 2208, 64], '#2060a0', TerrainCode.Sea],
+        [1, [2048, 80, 2048, 112], '#4080b0', TerrainCode.Water],
+      ] as const) {
+        water[index].axis.forEach((value, i) => expect(value).toBeCloseTo(axis[i], 8));
+        expect(water[index].stops).toEqual([[0, color], [1, palette.terrainColors[code]]]);
+      }
       const bankIndices = paints
         .map((paint, i) =>
           paint.value === palette.ink ||
@@ -617,17 +625,17 @@ describe('W5 mounted editor and output contracts', () => {
       expect.soft(at(paints, { x: 2036, y: 64 })).toBe('#00aa11');
       for (const x of [2047.5, 2048.5]) {
         const visible = at(paints, { x, y: 64 });
-        expect(visible).toBeInstanceOf(OutputGradient);
-        expect((visible as OutputGradient).stops[0]).toEqual([0, '#4080b0']);
+        expect(visible).toBe('#4080b0');
       }
-      expect(at(paints, { x: 2150, y: 79 })).toBe(palette.ink);
-      const exposedWetBank = at(paints, { x: 2200, y: 79.6 });
-      expect(exposedWetBank).toBeInstanceOf(OutputGradient);
-      expect((exposedWetBank as OutputGradient).stops).toEqual([
-        [0, palette.ink],
-        [1, palette.terrainColors[TerrainCode.Sea]],
-      ]);
-      const mouthWater = at(paints, { x: 2239.9, y: 66 });
+      expect(at(paints, { x: 2100, y: 77.7 })).toBe(palette.ink);
+      expect(at(paints, { x: 2176, y: 100 }), 'coast ink beside the opening is preserved').toBe(palette.ink);
+      expect(at(paints, { x: 2176, y: 64 }), 'later sea route covers the mouth in saved order').toBe('#00aa11');
+      expect(at(paints, { x: 2176, y: 66 }), 'water covers the coast ink inside the mouth').toBeInstanceOf(OutputGradient);
+      expect(
+        paints.some((paint) => paint.value === palette.ink && covers(paint, { x: 2220, y: 79.6 })),
+        'offshore probe is well away from coastline ink',
+      ).toBe(false);
+      const mouthWater = at(paints, { x: 2180, y: 66 });
       expect(mouthWater).toBeInstanceOf(OutputGradient);
       expect((mouthWater as OutputGradient).stops).toEqual([
         [0, '#2060a0'],
@@ -648,6 +656,11 @@ describe('W5 mounted editor and output contracts', () => {
         ['#1100aa', 2, [6, 4]],
       ]);
     }
+    store.setLayerVisible('land', false);
+    await settle();
+    const withoutCoast = (await png()).paints;
+    expect(withoutCoast.some((paint) => paint.kind === 'fill' && paint.value === '#2060a0')).toBe(true);
+    expect(at(withoutCoast, { x: 2176, y: 100 }), 'estuary does not introduce absent coastline ink').not.toBe(palette.ink);
   });
 
   it('W5 overlap selection handle priority and erasure preserve independent rivers and redraw exposed banks', async () => {
@@ -927,6 +940,7 @@ describe('W5 mounted editor and output contracts', () => {
 
   it('W5 failed wet bank and later water paints restore context and PNG reports the path drawing error', async () => {
     const project = wideProject();
+    project.terrain.fill(TerrainCode.Sea);
     for (const phase of ['bank', 'water']) {
       failures = (paint) =>
         paint.value instanceof OutputGradient &&
@@ -947,6 +961,7 @@ describe('W5 mounted editor and output contracts', () => {
         lineWidth: 1,
         dash: [],
         clips: [],
+        clipRules: [],
       });
     }
     failures = undefined;

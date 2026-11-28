@@ -1,4 +1,10 @@
 import { distanceToSegment, type Point } from './coordinates';
+import { TerrainCode } from './catalog';
+import {
+  findRiverShorelineCrossing,
+  riverMouthCell,
+  type RiverMouthTerrain,
+} from './river-mouth';
 import {
   PATH_HANDLE_RADIUS_PX,
   PATH_HIT_TOLERANCE_PX,
@@ -36,6 +42,249 @@ export interface RiverMouthBand {
   readonly centreline: readonly Point[];
   readonly start: Point;
   readonly end: Point;
+}
+
+export interface RiverEstuaryBand {
+  readonly outer: readonly (readonly Point[])[];
+  readonly water: readonly (readonly Point[])[];
+  readonly receiving: typeof TerrainCode.Sea | typeof TerrainCode.Water;
+  readonly fade?: {
+    readonly rings: readonly (readonly Point[])[];
+    readonly start: Point;
+    readonly end: Point;
+  };
+  readonly cover: readonly {
+    readonly rings: readonly (readonly Point[])[];
+    readonly alpha: number;
+    readonly progress?: number;
+  }[];
+}
+
+/** Uses the existing taper and a bounded local grid fit; saved hit geometry is unchanged. */
+export function buildRiverEstuaryBand(
+  path: PlacedPath,
+  terrain: RiverMouthTerrain,
+): RiverEstuaryBand | null {
+  if (path.width < 2) return null;
+  const samples = riverBandSamples(path);
+  if (!samples) return null;
+  const crossing = findRiverShorelineCrossing(terrain, samples.points);
+  if (!crossing) return null;
+  const { points, radii, along } = samples;
+  const index = crossing.segmentIndex;
+  const cut =
+    along[index] + (along[index + 1] - along[index]) * crossing.fraction;
+  const total = along[along.length - 1];
+  const startIndex = insertRiverSample(
+    samples,
+    Math.max(0, cut - Math.min(path.width, terrain.cellSize * 2)),
+  );
+  const shoreIndex = insertRiverSample(samples, cut);
+  const endIndex = insertRiverSample(
+    samples,
+    Math.min(total, cut + path.width),
+  );
+  const start = points[shoreIndex],
+    end = points[endIndex];
+  const approach = points[startIndex];
+  const normal = segmentNormal(points[shoreIndex - 1], start);
+  const direction = { x: normal.y, y: -normal.x };
+  const shoreNormal = localShoreNormal(
+    terrain,
+    start,
+    direction,
+    crossing.face,
+  );
+  const radius = radii[shoreIndex] * 1.18;
+  const bank = Math.min(1, radius * 0.24);
+  const offset = (point: Point, r: number): Point => ({
+    x: point.x + normal.x * r,
+    y: point.y + normal.y * r,
+  });
+  const join = (r: number): Point => {
+    const point = offset(start, r);
+    const denominator =
+      direction.x * shoreNormal.x + direction.y * shoreNormal.y;
+    const distance =
+      -(
+        (point.x - start.x) * shoreNormal.x +
+        (point.y - start.y) * shoreNormal.y
+      ) / denominator;
+    return {
+      x: point.x + direction.x * distance,
+      y: point.y + direction.y * distance,
+    };
+  };
+  const section = (r: number, beginningRadius: number): Point[] => [
+    offset(approach, beginningRadius),
+    offset(approach, -beginningRadius),
+    join(-r),
+    join(r),
+  ];
+  const body = bandFromSamples(
+    points.slice(0, startIndex + 1),
+    radii.slice(0, startIndex + 1),
+  );
+  const outer = [...body.outer, section(radius, radii[startIndex])];
+  const water = [
+    ...body.water,
+    section(
+      radius - bank,
+      radii[startIndex] - Math.min(1, radii[startIndex] * 0.24),
+    ),
+  ];
+  const left = join(radius - bank),
+    right = join(-radius + bank);
+  const mid = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
+  const halfOpening = Math.hypot(left.x - mid.x, left.y - mid.y);
+  const cap = Math.hypot(join(radius).x - left.x, join(radius).y - left.y) / 2;
+  // A short rounded cover hides the 1.5-unit coast stroke, including its roughened local edge.
+  const cover: RiverEstuaryBand['cover'][number][] = [];
+  for (let layer = 8; layer >= 1; layer--) {
+    const reach = 0.75 + (terrain.cellSize * 0.25 * layer) / 8;
+    const ring: Point[] = [];
+    for (let k = 0; k < 24; k++) {
+      const angle = (Math.PI * 2 * k) / 24;
+      const side = Math.sin(angle);
+      const centre = side > 0 ? left : right;
+      // Cover the full opening; round into only the inner half of each bank.
+      const span = 1 + (cap * Math.abs(side)) / halfOpening;
+      ring.push({
+        x:
+          mid.x +
+          (centre.x - mid.x) * span +
+          shoreNormal.x * reach * Math.cos(angle),
+        y:
+          mid.y +
+          (centre.y - mid.y) * span +
+          shoreNormal.y * reach * Math.cos(angle),
+      });
+    }
+    // Cover winding must agree with the river's quadrilaterals.
+    if (normal.x * direction.y - normal.y * direction.x < 0) ring.reverse();
+    cover.push({ rings: [ring], alpha: layer === 1 ? 1 : 0.12 });
+  }
+  let fade: RiverEstuaryBand['fade'];
+  if (
+    endIndex > shoreIndex &&
+    Math.hypot(end.x - start.x, end.y - start.y) > 1e-10
+  ) {
+    // The outer reach feathers to the actual underlay without transparent gradient stops.
+    const length = along[endIndex] - cut;
+    const wetPoint = (progress: number, side: number): Point => {
+      const distance = cut + length * progress;
+      let i = shoreIndex;
+      while (along[i + 1] < distance) i++;
+      const t = (distance - along[i]) / (along[i + 1] - along[i]);
+      const endpoint = join(
+        side * (radius - bank) * Math.sqrt(1 - progress * progress),
+      );
+      return {
+        x:
+          points[i].x +
+          (points[i + 1].x - points[i].x) * t +
+          endpoint.x -
+          start.x,
+        y:
+          points[i].y +
+          (points[i + 1].y - points[i].y) * t +
+          endpoint.y -
+          start.y,
+      };
+    };
+    const ring = [left, right];
+    for (const side of [-1, 1])
+      for (let k = side < 0 ? 1 : 0; k <= 12; k++) {
+        ring.push(
+          wetPoint(side < 0 ? (0.9 * k) / 12 : 0.9 * (1 - k / 12), side),
+        );
+      }
+    for (let k = 0; k < 16; k++) {
+      const a = 0.9 + (0.1 * k) / 16,
+        b = 0.9 + (0.1 * (k + 1)) / 16;
+      const progress = (a + b) / 2;
+      const centre = wetPoint(progress, 0);
+      const dx = end.x - start.x,
+        dy = end.y - start.y;
+      cover.push({
+        rings: [
+          [wetPoint(a, 1), wetPoint(a, -1), wetPoint(b, -1), wetPoint(b, 1)],
+        ],
+        alpha: 0.02 * ((1 - progress) / 0.1) ** 2,
+        progress: Math.max(
+          0,
+          Math.min(
+            1,
+            ((centre.x - start.x) * dx + (centre.y - start.y) * dy) /
+              (dx * dx + dy * dy),
+          ),
+        ),
+      });
+    }
+    fade = { rings: [ring], start, end };
+  }
+  return { outer, water, receiving: crossing.receiving, fade, cover };
+}
+
+function insertRiverSample(
+  samples: { points: Point[]; radii: number[]; along: number[] },
+  distance: number,
+): number {
+  const { points, radii, along } = samples;
+  let i = 0;
+  while (along[i] < distance) i++;
+  if (along[i] === distance) return i;
+  const t = (distance - along[i - 1]) / (along[i] - along[i - 1]);
+  points.splice(i, 0, {
+    x: points[i - 1].x + (points[i].x - points[i - 1].x) * t,
+    y: points[i - 1].y + (points[i].y - points[i - 1].y) * t,
+  });
+  radii.splice(i, 0, radii[i - 1] + (radii[i] - radii[i - 1]) * t);
+  along.splice(i, 0, distance);
+  return i;
+}
+
+/** At most 196 terrain reads, independent of map area and saved tail length. */
+function localShoreNormal(
+  terrain: RiverMouthTerrain,
+  point: Point,
+  direction: Point,
+  face: 'x' | 'y',
+): Point {
+  let x = 0,
+    y = 0;
+  const size = terrain.cellSize;
+  const col = Math.floor(point.x / size),
+    row = Math.floor(point.y / size);
+  for (let r = row - 3; r <= row + 3; r++) {
+    for (let c = col - 3; c <= col + 3; c++) {
+      const p = { x: (c + 0.5) * size, y: (r + 0.5) * size };
+      const cell = riverMouthCell(terrain, p);
+      if (cell < 0) continue;
+      const land = terrain.terrain[cell] === TerrainCode.Land ? 1 : 0;
+      const weight = 1 / (1 + Math.hypot(p.x - point.x, p.y - point.y) / size);
+      const east = riverMouthCell(terrain, { x: p.x + size, y: p.y });
+      const south = riverMouthCell(terrain, { x: p.x, y: p.y + size });
+      if (east >= 0)
+        x +=
+          (land - (terrain.terrain[east] === TerrainCode.Land ? 1 : 0)) *
+          weight;
+      if (south >= 0)
+        y +=
+          (land - (terrain.terrain[south] === TerrainCode.Land ? 1 : 0)) *
+          weight;
+    }
+  }
+  const length = Math.hypot(x, y);
+  if (length > 0 && (x * direction.x + y * direction.y) / length > 0.25)
+    return { x: x / length, y: y / length };
+  const fallback =
+    face === 'x'
+      ? { x: Math.sign(direction.x), y: 0 }
+      : { x: 0, y: Math.sign(direction.y) };
+  return fallback.x * direction.x + fallback.y * direction.y >= 0.25
+    ? fallback
+    : direction;
 }
 
 export function buildRiverMouthBand(

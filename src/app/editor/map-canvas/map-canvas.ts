@@ -33,7 +33,8 @@ import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } fr
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
 import type { CellRect, MapProject } from '../../map/map-project';
 import { isBundledLabelFont, labelFontMetrics, prepareLabelFonts } from '../label-fonts';
-import { buildRiverBand, samplePlacedPath } from '../../map/path-geometry';
+import { buildRiverBand, pathSegments, samplePlacedPath } from '../../map/path-geometry';
+import { TerrainCode } from '../../map/catalog';
 import { drawPaths, traceRiverRings } from '../../map/path-render';
 import { riverMouthCell } from '../../map/river-mouth';
 import { buildRegionOutline, buildPlacedRegionOutline, hitTestRegion, type RegionOutline } from '../../map/region-geometry';
@@ -1170,7 +1171,24 @@ export class MapCanvas {
             const cell = riverMouthCell(project, path.points[path.points.length - 1]);
             if (cell < 0) return false;
             const col = cell % project.columns, row = Math.floor(cell / project.columns);
-            return col >= rect.minCol && col <= rect.maxCol && row >= rect.minRow && row <= rect.maxRow;
+            if (col >= rect.minCol && col <= rect.maxCol && row >= rect.minRow && row <= rect.maxRow) return true;
+            const receiving = project.terrain[cell];
+            if (path.width < 2 || (receiving !== TerrainCode.Sea && receiving !== TerrainCode.Water)) return false;
+            const margin = Math.max(path.width * 3, project.cellSize * 4);
+            const minX = rect.minCol * project.cellSize - margin;
+            const minY = rect.minRow * project.cellSize - margin;
+            const maxX = (rect.maxCol + 1) * project.cellSize + margin;
+            const maxY = (rect.maxRow + 1) * project.cellSize + margin;
+            // Control hulls conservatively include smooth overshoot and the saved offshore tail.
+            const hulls = path.geometry === 'linear'
+              ? path.points.slice(1).map((point, i) => [path.points[i], point])
+              : pathSegments(path.points).map((segment) => [segment.from, segment.c1, segment.c2, segment.to]);
+            return hulls.some((hull) =>
+              Math.min(...hull.map((point) => point.x)) <= maxX &&
+              Math.max(...hull.map((point) => point.x)) >= minX &&
+              Math.min(...hull.map((point) => point.y)) <= maxY &&
+              Math.max(...hull.map((point) => point.y)) >= minY,
+            );
           });
         if (affected) this.itemLayer?.batchDraw();
       }
