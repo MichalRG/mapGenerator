@@ -471,7 +471,10 @@ describe('GN2 generation boundaries and compatibility', () => {
           generatedBiomes.push(project.biome.slice());
           const direct = generateLandmass(options, size);
           expect(project.biome).toEqual(direct.biome);
-          expect(project.paths).toEqual(keep ? oldPaths : []);
+          expect(project.paths).toEqual([
+            ...(keep ? oldPaths : []),
+            ...((direct as { paths?: import('../map/paths').PlacedPath[] }).paths ?? []),
+          ]);
           expect(project.symbols).toEqual([
             ...(keep ? oldSymbols : []),
             ...direct.symbols,

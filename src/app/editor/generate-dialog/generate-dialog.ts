@@ -200,6 +200,11 @@ export class GenerateDialog {
     );
   }
 
+  onRivers(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationRivers((event.target as HTMLSelectElement).value);
+  }
+
   onDesertAreas(event: Event): void {
     if (this.locked()) return;
     this.store.setGenerationDesertAreas(
@@ -274,6 +279,8 @@ export class GenerateDialog {
           mountainPasses: this.store.generationMountainPasses(), coastline: this.store.generationCoastline() }
       : shared;
     if (options.generator === 'world') {
+      if (this.store.generationRivers() !== 'some')
+        options.rivers = this.store.generationRivers();
       const preset = this.store.generationClimatePreset();
       if (preset !== 'temperate') options.climatePreset = preset;
       if (preset === 'custom')

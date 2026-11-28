@@ -1,5 +1,7 @@
 import { BiomeCode, TerrainCode } from '../map/catalog';
 import type { MapProject } from '../map/map-project';
+import { CELL_SIZE } from '../map/map-project';
+import { MAX_PATHS, MAX_PATH_POINTS, MIN_PATH_POINTS, MIN_PATH_WIDTH, MAX_PATH_WIDTH, type GeneratedRiver } from '../map/paths';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, isSymbolKind, type PlacedSymbol } from '../map/symbols';
 
 /**
@@ -11,6 +13,7 @@ export interface CheckedGenerationResult {
   terrain: Uint8Array;
   biome: Uint8Array;
   symbols: PlacedSymbol[];
+  paths: GeneratedRiver[];
 }
 
 /** Applies the oasis quota before capacity, retaining the generator's legacy-first order. */
@@ -81,7 +84,41 @@ export function checkGenerationResult(
       if (!symbol) return null;
       symbols.push(symbol);
     }
-    return { terrain, biome, symbols };
+    const paths: GeneratedRiver[] = [];
+    if (Object.hasOwn(result, 'paths')) {
+      const rawPaths = result['paths'];
+      if (!Array.isArray(rawPaths) || rawPaths.length > MAX_PATHS) return null;
+      for (const raw of rawPaths) {
+        if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+        const entry = raw as Record<string, unknown>;
+        if (entry['kind'] !== 'river' || entry['geometry'] !== 'linear') return null;
+        const width = entry['width'], points = entry['points'];
+        if (!isFiniteNumber(width) || width < MIN_PATH_WIDTH || width > MAX_PATH_WIDTH) return null;
+        if (!Array.isArray(points) || points.length < MIN_PATH_POINTS || points.length > MAX_PATH_POINTS) return null;
+        const river: GeneratedRiver = { kind: 'river', geometry: 'linear', width, points: [] };
+        for (const point of points) {
+          if (typeof point !== 'object' || point === null || Array.isArray(point)) return null;
+          const x: unknown = point.x, y: unknown = point.y;
+          if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isInsideMap(project, { x, y })) return null;
+          river.points.push({ x, y });
+        }
+        paths.push(river);
+      }
+      const key = (point: { x: number; y: number }): string => `${point.x},${point.y}`;
+      const endpoints = new Set(paths.map((path) => key(path.points[path.points.length - 1])));
+      const connected = new Set<string>();
+      for (const path of paths) {
+        const end = path.points[path.points.length - 1];
+        const cell = Math.min(project.rows - 1, Math.floor(end.y / CELL_SIZE)) * project.columns +
+          Math.min(project.columns - 1, Math.floor(end.x / CELL_SIZE));
+        if (terrain[cell] === TerrainCode.Land && !connected.has(key(end))) return null;
+        for (const point of path.points) {
+          const coordinate = key(point);
+          if (endpoints.has(coordinate)) connected.add(coordinate);
+        }
+      }
+    }
+    return { terrain, biome, symbols, paths };
   } catch {
     return null;
   }

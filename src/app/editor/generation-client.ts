@@ -92,6 +92,7 @@ export function createWorkerGenerationClient(
         terrain: response['terrain'] as Uint8Array,
         biome: response['biome'] as Uint8Array,
         symbols: response['symbols'] as GenerationResult['symbols'],
+        ...(Object.hasOwn(response, 'paths') ? { paths: response['paths'] as GenerationResult['paths'] } : {}),
       });
     } else {
       entry.reject(new Error('Map generation failed: ' + errorText(response['error'])));

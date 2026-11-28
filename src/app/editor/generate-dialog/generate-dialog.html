@@ -24,6 +24,14 @@
 
   @if (store.generationGenerator() === 'world') {
     <div class="field">
+      <label for="generate-rivers">Rivers</label>
+      <select id="generate-rivers" [disabled]="locked()" (change)="onRivers($event)">
+        @for (choice of climateAreas; track choice.id) {
+          <option [value]="choice.id" [selected]="store.generationRivers() === choice.id">{{ choice.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
       <label for="generate-climate-preset">Climate preset</label>
       <select id="generate-climate-preset" [disabled]="locked()" (change)="onClimatePreset($event)">
         @for (preset of climatePresets; track preset.id) {

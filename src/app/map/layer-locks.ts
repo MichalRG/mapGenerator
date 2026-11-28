@@ -35,6 +35,7 @@ export function isCellPaintAllowed(brush: Brush, terrain: number, biome: number,
 
 /** What a generation request would change besides the terrain. */
 export interface GenerationLockRequest {
+  readonly rivers?: boolean;
   /** The request adds decoration symbols. */
   readonly decorate: boolean;
   /** The request removes every symbol, path and label (a keep-off dialog generation). */
@@ -50,6 +51,7 @@ export function generationBlockingLayers(locked: readonly MapLayer[], request: G
     if (!locked.includes(id)) return false;
     if (id === 'land' || id === 'water') return true;
     if (id === 'symbols') return request.decorate || request.clearItems;
+    if (id === 'paths') return request.rivers === true || request.clearItems;
     return request.clearItems;
   });
 }

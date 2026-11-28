@@ -63,7 +63,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## World generation (G2 GN1/GN2)
+## World generation (G2 GN1/GN2/GN3)
 
 Generate opens with **World** selected in the native **Generator** select; **Classic** retains the
 previous algorithm and seed output. Style remains the initially focused control. Both generators
@@ -88,6 +88,32 @@ Rocks. Mountains None retains Hills and its decoration policy, including occasio
 Mountain artwork. Some/Many request one/three low crossings per ridge, skipping intersections and
 places without raised Land flanks; None cuts none. Passes never change terrain or create paths.
 All existing G1/S4/S7 decoration mappings, spacing and limits apply.
+
+**Rivers** offers None/Few/Some/Many, default Some, only in World. Some is omitted from
+normalized requests; None preserves the previous World rasters and ordered decorations.
+Seeded headwaters prefer high, wet or cold hills and ridges; Arid requests fewer. A bounded,
+four-neighbour priority flood routes downhill through passes, flats and depressions to Sea or
+existing Water lakes without modifying terrain or creating lakes. Tributaries join exact vertices
+on downstream-first paths; shared downstream reaches are stored once. Collinear simplification
+preserves the drainage corridor, partial-cell centres, sources, junctions and outlets.
+Widths grow with length and contributing headwaters, capped at 32. Ordinary editable linear
+river paths have 2-500 points and use the existing taper, confluence and estuary rendering in
+canvas, PNG and SVG. Save/Open use the existing path format, with no migration.
+
+Generated river cells make edge-adjacent Land effectively wetter, favouring Forest/Swamp over
+inland Desert where climate shares permit; reserved beaches, Rocks, Hills, Snow rules and
+exclusions remain unchanged. Newly generated decoration centres, including deferred Sand
+decorations, avoid river cells. Decorations and Mountain style do not change the network.
+Retained paths and symbols do not influence routing or climate.
+
+Same-size Keep existing preserves path order, then appends generated rivers; Keep off replaces
+paths. Resizing installs only generated paths in a fresh project. Same-size generation is one
+undo step, including a path-only change, and refreshes Paths on Generate/Undo/Redo. Paths locks
+block non-None World requests before dispatch and again at application; None retains the
+existing removal-lock rules. Rivers count as placed content for replacement confirmation.
+The 2000-path project limit never removes retained paths: a deterministic downstream-connected
+prefix fills remaining capacity, and the dialog reports omitted rivers even when none fit.
+Capacity clipping does not recompute the already generated biomes or decoration placement.
 
 World also offers **Climate preset**: Temperate (default), Arid, Lush, Cold, Swampy and Custom.
 The target percentages, in Plains (Grass)/Forest/Sand (inland Desert)/Swamp/Snow order, are
@@ -123,8 +149,9 @@ legacy options. Explicit World resolves omitted relief and climate controls, wit
 omitted climate fields to the normalized request. Direct, editor and worker
 boundaries share strict own-field validation: invalid enums, unknown keys and World-only fields
 without an own World selection fail with a reason. Inherited optional fields cannot override
-defaults. `world-relief.ts` stays in the generation worker chunk. The result and project format
-are unchanged; canvas, PNG and SVG consume the same final rasters and decorations, including
+defaults. Relief, drainage and river generation stay in the generation worker chunk. Results
+optionally carry rivers; malformed present path data fails before any editor mutation. The project format
+is unchanged; canvas, PNG and SVG consume the same final rasters and items, including
 partial-edge cells and existing coastline caps. No migration is required.
 
 The maximum-size budget is **10 seconds per 8192 x 8192 World run** from Generate/final confirmation
@@ -144,6 +171,15 @@ completed in **2.681 s fresh / 2.865 s repeat**. Each fresh profile began with a
 repeat timings started at final confirmation and required a new Generating-to-applied transition
 and rendered frame. Equivalent production builds measured 668.13 kB before GN2 and 670.90 kB
 after (+2.77 kB); the existing 600 kB warning and budgets remain unchanged.
+
+GN3 candidate measurements on Apple M4 Pro and HeadlessChrome 158 under `ng serve`
+(port 4817), 8192 x 8192, seed 42, Decorations on and Classic Mountain style:
+World defaults with Rivers Some completed in **2.142 s fresh / 2.425 s repeat**;
+Archipelago, 70% Land, Many mountains/passes, Rugged coast and Rivers Many completed in
+**3.448 s fresh / 3.625 s repeat**. Each measurement required a fresh Generating-to-applied
+transition and two animation frames with painted canvas pixels. The unchanged worker timeout
+remains 30 seconds. The production initial bundle is 673.05 kB and retains the 600 kB warning;
+an equivalent pinned-baseline comparison was blocked by execution permissions.
 
 ## Label backgrounds (P3 K1)
 

@@ -274,7 +274,10 @@ describe('GN1 generation boundaries and application', () => {
           ...(keep ? items.symbols : []),
           ...generated.symbols,
         ]);
-        expect(project.paths).toEqual(keep ? items.paths : []);
+        expect(project.paths).toEqual([
+          ...(keep ? items.paths : []),
+          ...((generated as { paths?: import('../map/paths').PlacedPath[] }).paths ?? []),
+        ]);
         expect(project.labels).toEqual(keep ? items.labels : []);
         expect(project.regions).toEqual(keep ? items.regions : []);
         expect(project.settings.softCoast).toBe(true);
@@ -341,7 +344,9 @@ describe('GN1 generation boundaries and application', () => {
           expect(store.project.terrain).toEqual(result.terrain);
           expect(store.project.biome).toEqual(result.biome);
           expect(store.project.symbols).toEqual(result.symbols);
-          expect(store.project.paths).toEqual([]);
+          expect(store.project.paths).toEqual(
+            (result as { paths?: import('../map/paths').PlacedPath[] }).paths ?? [],
+          );
           expect(store.project.settings.softCoast).toBeUndefined();
         } else {
           expect(store.project).toBe(current);

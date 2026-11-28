@@ -70,6 +70,27 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   to the largest fractional remainders, ties in table-column order. Inactive Custom values are
   remembered but do not affect presets.
 
+- World **Rivers** offers None, Few, Some and Many; **Some** is the default. Rivers start on
+  high wet hills or mountains, prefer colder or wetter ground, join tributaries and drain to
+  Sea or an existing lake. Arid generates fewer headwaters; unsuitable ground may support fewer.
+  Passes can carry rivers, and Mountains None still permits hill sources. None preserves the
+  previous World output; Classic never generates rivers.
+  Nearby land becomes wetter for climate assignment, favouring Forest and Swamp rather than
+  inland Desert when permitted, without changing terrain, beaches or relief reservations.
+  New decoration centres avoid rivers; retained symbols and paths remain unchanged and do not
+  affect the generated network. Decorations and Mountain style do not change river geometry.
+  Rivers is remembered for this session across reopening, Classic, New and Open; changing it
+  does not edit the project. Controls are disabled during confirmation and generation.
+  Generated rivers are ordinary editable paths: select and move their points, Save/Open them,
+  or export the same taper, joins and estuaries to PNG or SVG.
+  Same-size Keep existing appends rivers after retained paths; Keep off replaces paths.
+  Resizing starts a fresh map containing only generated paths. Paths locks block same-size
+  World generation with Rivers other than None, even if locked while generation is pending.
+  The 2000-path limit keeps all retained paths and adds only a downstream-connected prefix
+  that fits, reporting omitted rivers even with no space. Clipping affects placed paths only,
+  not the already generated biome raster or decoration choices. Generate, Undo and Redo
+  restore path order together with the other map changes.
+
 - **Desert areas** and **Swamp areas** independently offer None, Few, Some and Many (both default Some):
   targets of 0, 1, 3 and 6 separate connected patches. None removes that biome's inland share before
   normalization, even if its preset or slider asks for more; Desert None does not remove beaches.

@@ -29,6 +29,9 @@ import {
   DEFAULT_WORLD_MOUNTAINS,
   DEFAULT_WORLD_MOUNTAIN_PASSES,
   DEFAULT_WORLD_COASTLINE,
+  DEFAULT_WORLD_RIVERS,
+  isRivers,
+  type Rivers,
   isGenerationGenerator,
   isMountains,
   isMountainPasses,
@@ -394,6 +397,7 @@ export interface GenerateDialogState {
   readonly generationMountains: Signal<Mountains>;
   readonly generationMountainPasses: Signal<MountainPasses>;
   readonly generationCoastline: Signal<Coastline>;
+  readonly generationRivers: Signal<Rivers>;
   readonly generationClimatePreset: Signal<ClimatePreset>;
   readonly generationDesertAreas: Signal<ClimateAreaCount>;
   readonly generationSwampAreas: Signal<ClimateAreaCount>;
@@ -408,6 +412,7 @@ export interface GenerateDialogState {
   setGenerationMountains(input: unknown): void;
   setGenerationMountainPasses(input: unknown): void;
   setGenerationCoastline(input: unknown): void;
+  setGenerationRivers(input: unknown): void;
   setGenerationClimatePreset(input: unknown): void;
   setGenerationDesertAreas(input: unknown): void;
   setGenerationSwampAreas(input: unknown): void;
@@ -637,6 +642,7 @@ const LABEL_LIMIT_MESSAGE = `Label not placed: the map already has ${String(MAX_
 const GENERATION_FAILED_MESSAGE = 'Map not generated: the generator failed.';
 const GENERATION_INVALID_RESULT_MESSAGE = 'Map not generated: the generator returned an invalid result.';
 const GENERATION_LIMIT_MESSAGE = `Map generated without some decorations: the map already has ${String(MAX_SYMBOLS)} symbols.`;
+const GENERATION_PATH_LIMIT_MESSAGE = `Some generated rivers could not fit: the map has a ${String(MAX_PATHS)} path limit.`;
 
 /** Puts the original elements back into target in place, element by element (no large spread). */
 function restoreArray<T>(target: T[], original: readonly T[]): void {
@@ -1165,6 +1171,7 @@ export class EditorStore
     if (!validated.ok) return [];
     return generationBlockingLayers(this.lockedLayersState(), {
       decorate: validated.options.decorate,
+      rivers: validated.options.generator === 'world' && validated.options.rivers !== 'none',
       clearItems: keepExisting === false,
     });
   }
@@ -1398,6 +1405,8 @@ export class EditorStore
   readonly generationMountainPasses = this.generationMountainPassesState.asReadonly();
   private readonly generationCoastlineState = signal<Coastline>(DEFAULT_WORLD_COASTLINE);
   readonly generationCoastline = this.generationCoastlineState.asReadonly();
+  private readonly generationRiversState = signal<Rivers>(DEFAULT_WORLD_RIVERS);
+  readonly generationRivers = this.generationRiversState.asReadonly();
   private readonly generationClimatePresetState =
     signal<ClimatePreset>('temperate');
   readonly generationClimatePreset =
@@ -2856,6 +2865,10 @@ export class EditorStore
     if (isCoastline(input)) this.generationCoastlineState.set(input);
   }
 
+  setGenerationRivers(input: unknown): void {
+    if (isRivers(input)) this.generationRiversState.set(input);
+  }
+
   setGenerationClimatePreset(input: unknown): void {
     if (!isClimatePreset(input)) return;
     this.generationClimatePresetState.set(input);
@@ -2923,7 +2936,8 @@ export class EditorStore
     const targetSize = { width: size?.width ?? project.width, height: size?.height ?? project.height };
     const replacing = targetSize.width !== project.width || targetSize.height !== project.height;
     const decorate = validated.options.decorate;
-    const blocking = replacing ? [] : generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems });
+    const rivers = validated.options.generator === 'world' && validated.options.rivers !== 'none';
+    const blocking = replacing ? [] : generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems, rivers });
     if (blocking.length > 0) {
       // Nothing is requested; the project, the history and the dialog markers stay as they are.
       this.generationMessageState.set(generationLockedMessage(blocking));
@@ -2949,15 +2963,15 @@ export class EditorStore
     return request
       .then(
         (result) => replacing
-          ? this.finishSizedGeneration(token, project, revision, targetSize, result)
-          : this.finishGeneration(token, project, result, fromDialog, clearItems, decorate),
+          ? this.finishSizedGeneration(token, project, revision, targetSize, result, rivers)
+          : this.finishGeneration(token, project, result, fromDialog, clearItems, decorate, rivers),
         () => this.failGeneration(token, project, replacing ? revision : undefined),
       )
       .catch(() => this.failGeneration(token, project, replacing ? revision : undefined));
   }
 
   private finishSizedGeneration(
-    token: object, source: MapProject, revision: number, size: MapSize, result: unknown,
+    token: object, source: MapProject, revision: number, size: MapSize, result: unknown, rivers: boolean,
   ): GenerationOutcome {
     if (!this.isCurrentGeneration(token, source)) return 'stale';
     if (revision !== this.documentRevision()) {
@@ -2967,7 +2981,7 @@ export class EditorStore
     }
     const target = createMapProject(size);
     const checked = checkGenerationResult(result, target);
-    if (!checked) {
+    if (!checked || (!rivers && checked.paths.length > 0)) {
       this.pendingGeneration = null;
       this.generatingState.set(false);
       this.generationMessageState.set(GENERATION_INVALID_RESULT_MESSAGE);
@@ -2977,6 +2991,7 @@ export class EditorStore
     target.biome = checked.biome.slice();
     const { accepted, clipped } = selectGenerationSymbols(checked.symbols, MAX_SYMBOLS, []);
     target.symbols = accepted;
+    target.paths = checked.paths.map(copyPlacedPath);
     this.replaceProject(target, true);
     this.generationMessageState.set(clipped ? GENERATION_LIMIT_MESSAGE : '');
     this.dialogGenerationAppliedState.set(true);
@@ -3004,10 +3019,11 @@ export class EditorStore
     fromDialog: boolean,
     clearItems: boolean,
     decorate: boolean,
+    rivers: boolean,
   ): GenerationOutcome {
     if (!this.isCurrentGeneration(token, project)) return 'stale';
     // A lock set while the request was pending discards its result (L2).
-    const blocking = generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems });
+    const blocking = generationBlockingLayers(this.lockedLayersState(), { decorate, clearItems, rivers });
     if (blocking.length > 0) {
       this.pendingGeneration = null;
       this.generatingState.set(false);
@@ -3017,7 +3033,7 @@ export class EditorStore
     const checked = checkGenerationResult(result, project);
     this.pendingGeneration = null;
     this.generatingState.set(false);
-    if (!checked) {
+    if (!checked || (!rivers && checked.paths.length > 0)) {
       this.generationMessageState.set(GENERATION_INVALID_RESULT_MESSAGE);
       return 'failed';
     }
@@ -3050,12 +3066,15 @@ export class EditorStore
     const removing = clearItems && hasPlacedItems(project);
     const room = Math.max(0, MAX_SYMBOLS - (removing ? 0 : project.symbols.length));
     const { accepted, clipped } = selectGenerationSymbols(checked.symbols, room, removing ? [] : project.symbols);
-    const message = clipped ? GENERATION_LIMIT_MESSAGE : '';
+    const pathRoom = Math.max(0, MAX_PATHS - (removing ? 0 : project.paths.length));
+    const paths = checked.paths.slice(0, pathRoom);
+    const message = [clipped ? GENERATION_LIMIT_MESSAGE : '',
+      paths.length < checked.paths.length ? GENERATION_PATH_LIMIT_MESSAGE : ''].filter(Boolean).join(' ');
     const before = packCells(project.terrain, project.biome);
     const after = packCells(checked.terrain, checked.biome);
     const biomeLooks = copyBiomeLooks(project.settings.biomeLooks);
     const clearingLooks = Object.keys(biomeLooks).length > 0;
-    if (!clearingLooks && !removing && accepted.length === 0 && sameBytes(before, after)) {
+    if (!clearingLooks && !removing && accepted.length === 0 && paths.length === 0 && sameBytes(before, after)) {
       this.generationMessageState.set(message);
       return 'applied';
     }
@@ -3082,8 +3101,11 @@ export class EditorStore
         project.regions.length = 0;
       }
       const insertIndex = project.symbols.length;
+      const pathInsertIndex = project.paths.length;
+      for (const path of paths) project.paths.push(copyPlacedPath(path));
       for (const s of accepted) project.symbols.push({ kind: s.kind, x: s.x, y: s.y, scale: s.scale });
-      this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted, ...removed, ...(clearingLooks ? { biomeLooks } : {}) });
+      this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted,
+        ...(paths.length ? { paths, pathInsertIndex } : {}), ...removed, ...(clearingLooks ? { biomeLooks } : {}) });
       // A dialog generation on top lets the next dialog Generate skip the confirmation (owner S5b Q5);
       // the cleared marker says the top step is a dialog generation made with keepExisting === false,
       // whether or not it had items to remove, so a keep-off Generate may skip asking (owner S5d Q4).
@@ -3106,7 +3128,7 @@ export class EditorStore
     if (clearingLooks) this.publishBiomeLooks(false);
     this.regionSubject.next({ minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 });
     if (accepted.length > 0 || (removing && oldSymbols.length > 0)) this.symbolsSubject.next();
-    if (removing && oldPaths.length > 0) this.pathsSubject.next();
+    if (paths.length > 0 || (removing && oldPaths.length > 0)) this.pathsSubject.next();
     if (removing && oldLabels.length > 0) this.labelsSubject.next();
     if (removing && oldRegions.length > 0) this.emitRegions();
     this.generationMessageState.set(message);
