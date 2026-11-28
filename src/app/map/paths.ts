@@ -51,6 +51,11 @@ export interface PlacedPath {
   color?: string;
 }
 
+export interface GeneratedRiver extends PlacedPath {
+  kind: 'river';
+  geometry: 'linear';
+}
+
 export function copyPlacedPath(path: PlacedPath): PlacedPath {
   return {
     kind: path.kind,

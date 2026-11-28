@@ -66,6 +66,12 @@ export type GenerationGenerator = 'classic' | 'world';
 export type Mountains = 'none' | 'few' | 'normal' | 'many';
 export type MountainPasses = 'none' | 'some' | 'many';
 export type Coastline = 'smooth' | 'normal' | 'rugged';
+export type Rivers = 'none' | 'few' | 'some' | 'many';
+export const DEFAULT_WORLD_RIVERS: Rivers = 'some';
+
+export function isRivers(value: unknown): value is Rivers {
+  return value === 'none' || value === 'few' || value === 'some' || value === 'many';
+}
 export const DEFAULT_WORLD_MOUNTAINS: Mountains = 'normal';
 export const DEFAULT_WORLD_MOUNTAIN_PASSES: MountainPasses = 'some';
 export const DEFAULT_WORLD_COASTLINE: Coastline = 'normal';
@@ -95,6 +101,7 @@ interface SharedGenerationOptions {
 }
 
 export interface ClassicGenerationOptions extends SharedGenerationOptions {
+  rivers?: never;
   generator?: 'classic';
   mountains?: never;
   mountainPasses?: never;
@@ -108,6 +115,7 @@ export interface ClassicGenerationOptions extends SharedGenerationOptions {
 
 export interface WorldGenerationOptions
   extends SharedGenerationOptions, WorldClimateOptions {
+  rivers?: Rivers;
   generator: 'world';
   mountains?: Mountains;
   mountainPasses?: MountainPasses;
@@ -148,6 +156,7 @@ export function normalizeSeed(input: unknown, previous: number): number {
 }
 
 const OPTION_KEYS: ReadonlySet<string> = new Set([
+  'rivers',
   'seed',
   'style',
   'landAmount',
@@ -227,6 +236,7 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };
   if (generator !== 'world') {
     for (const key of [
+      'rivers',
       'mountains',
       'mountainPasses',
       'coastline',
@@ -248,6 +258,8 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   if (!isCoastline(coastline)) return { ok: false, reason: 'coastline must be smooth, normal or rugged' };
   const climate = validateWorldClimateOptions(obj);
   if (!climate.ok) return climate;
+  const rivers = hasOwn(obj, 'rivers') ? obj['rivers'] : DEFAULT_WORLD_RIVERS;
+  if (!isRivers(rivers)) return { ok: false, reason: 'rivers must be none, few, some or many' };
   return {
     ok: true,
     options: {
@@ -257,6 +269,7 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
       mountainPasses,
       coastline,
       ...climate.options,
+      ...(rivers !== DEFAULT_WORLD_RIVERS ? { rivers } : {}),
     },
   };
 }

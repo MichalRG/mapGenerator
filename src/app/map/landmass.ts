@@ -7,6 +7,9 @@ import { createPrng, hash2, type Prng } from './prng';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol, type SymbolKind } from './symbols';
 import { buildWorldRelief, WORLD_MOUNTAIN_MIN } from './world-relief';
 import { assignWorldClimateBiomes } from './world-biomes';
+import { addRiverWetness, buildWorldClimateFields } from './world-climate-fields';
+import { buildWorldRivers, type WorldRiverNetwork } from './world-rivers';
+import type { GeneratedRiver } from './paths';
 
 /**
  * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
@@ -33,6 +36,7 @@ export interface GeneratedLandmass {
   /** Row-major biome codes (None on Sea and Water), columns * rows long, with its own buffer. */
   biome: Uint8Array;
   symbols: PlacedSymbol[];
+  paths?: GeneratedRiver[];
 }
 
 interface StyleShape {
@@ -198,6 +202,7 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
   const coast = elevationField(seed, style, columns, rows, world?.coastline);
   const threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
   const elevation = world ? buildWorldRelief(seed, terrain, columns, rows, world) : coast;
+  let rivers: WorldRiverNetwork = { paths: [] };
   assignBiomes(seed, elevation, world ? 0 : threshold, terrain, biome, columns, rows, world ? WORLD_MOUNTAIN_MIN : 0);
   if (world) {
     const histogram = new Uint32Array(ELEVATION_LEVELS);
@@ -221,13 +226,20 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
         continue;
       biome[i] = BiomeCode.None;
     }
+    const grid = { columns, rows, terrain, elevation, biome };
+    const fields = buildWorldClimateFields(seed, grid, world.coldNorth ?? world.climatePreset === 'cold');
+    rivers = buildWorldRivers(seed, { ...grid, width, height, cellSize: CELL_SIZE,
+      wetness: fields.wetness, temperature: fields.temperature },
+      { rivers: world.rivers ?? 'some', arid: world.climatePreset === 'arid' });
+    if (rivers.riverCells) addRiverWetness(fields, terrain, columns, rivers.riverCells);
     assignWorldClimateBiomes(
       seed,
-      { columns, rows, terrain, elevation, biome },
+      grid,
       world,
+      fields,
     );
   }
-  const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height) : [];
+  const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height, rivers.riverCells) : [];
   if (mountainStyle === 'blended') {
     const kinds: Partial<Record<SymbolKind, SymbolKind>> = {
       mountain: 'blended-peak',
@@ -240,7 +252,7 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
       if (kind) symbol.kind = kind;
     }
   }
-  return { columns, rows, terrain, biome, symbols };
+  return { columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}) };
 }
 
 function makeBlobs(prng: Prng, shape: StyleShape, spanX: number, spanY: number): Blob[] {
@@ -565,6 +577,7 @@ function placeDecorations(
   rows: number,
   width: number,
   height: number,
+  riverCells?: Uint8Array,
 ): PlacedSymbol[] {
   const prng = createPrng(hash2(seed, 3, 0));
   const map = { width, height };
@@ -609,6 +622,7 @@ function placeDecorations(
       const row = sy * DECORATION_SQUARE_CELLS + Math.floor(jy * DECORATION_SQUARE_CELLS);
       if (col >= columns || row >= rows) continue;
       const i = row * columns + col;
+      if (riverCells?.[i]) continue;
       const b = biome[i];
       let symbol: PlacedSymbol;
       const x = (col + 0.5) * CELL_SIZE;

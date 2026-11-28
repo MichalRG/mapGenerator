@@ -92,6 +92,25 @@ export function buildWorldClimateFields(
   };
 }
 
+export function addRiverWetness(
+  fields: WorldClimateFields,
+  terrain: Uint8Array,
+  columns: number,
+  riverCells: Uint8Array,
+): void {
+  for (let i = 0; i < terrain.length; i++) {
+    if (terrain[i] !== TerrainCode.Land) continue;
+    const c = i % columns;
+    if ((c > 0 && riverCells[i - 1]) ||
+      (c + 1 < columns && riverCells[i + 1]) ||
+      (i >= columns && riverCells[i - columns]) ||
+      (i + columns < terrain.length && riverCells[i + columns])) {
+      // Effective moisture can exceed baseline saturation; Snow still uses temperature.
+      fields.wetness[i] += 700;
+    }
+  }
+}
+
 // Two bounded raster sweeps compute Manhattan proximity without a full-grid queue.
 function distanceTo(
   terrain: Uint8Array,

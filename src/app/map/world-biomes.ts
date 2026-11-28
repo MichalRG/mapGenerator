@@ -22,6 +22,7 @@ export function assignWorldClimateBiomes(
   seed: number,
   grid: WorldClimateGrid,
   options: WorldClimateOptions,
+  climateFields?: WorldClimateFields,
 ): void {
   const { terrain, biome } = grid;
   const eligible = new Uint8Array(terrain.length);
@@ -36,7 +37,7 @@ export function assignWorldClimateBiomes(
   if (!cells) return;
   const targets = worldClimateCellTargets(options, cells);
   const coldNorth = options.coldNorth ?? options.climatePreset === 'cold';
-  const fields = buildWorldClimateFields(seed, grid, coldNorth);
+  const fields = climateFields ?? buildWorldClimateFields(seed, grid, coldNorth);
   const ridgeSnow =
     (options.climatePreset ?? 'temperate') === 'temperate' && !coldNorth;
   const grow = new ClimatePatchGrowth(grid, eligible, fields);
