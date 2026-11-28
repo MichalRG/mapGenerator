@@ -6,6 +6,7 @@ import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
 import { createPrng, hash2, type Prng } from './prng';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol, type SymbolKind } from './symbols';
 import { buildWorldRelief, WORLD_MOUNTAIN_MIN } from './world-relief';
+import { assignWorldClimateBiomes } from './world-biomes';
 
 /**
  * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
@@ -198,6 +199,34 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
   const threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
   const elevation = world ? buildWorldRelief(seed, terrain, columns, rows, world) : coast;
   assignBiomes(seed, elevation, world ? 0 : threshold, terrain, biome, columns, rows, world ? WORLD_MOUNTAIN_MIN : 0);
+  if (world) {
+    const histogram = new Uint32Array(ELEVATION_LEVELS);
+    let land = 0;
+    for (let i = 0; i < cells; i++) {
+      if (terrain[i] === TerrainCode.Land) {
+        histogram[elevation[i]]++;
+        land++;
+      }
+    }
+    const beachLevel = levelForBottomShare(histogram, land, BEACH_HEIGHT_SHARE);
+    for (let i = 0; i < cells; i++) {
+      if (terrain[i] !== TerrainCode.Land) continue;
+      if (biome[i] === BiomeCode.Rocks || biome[i] === BiomeCode.Hills)
+        continue;
+      if (
+        biome[i] === BiomeCode.Sand &&
+        elevation[i] < beachLevel &&
+        touchesSea(terrain, i, columns, cells)
+      )
+        continue;
+      biome[i] = BiomeCode.None;
+    }
+    assignWorldClimateBiomes(
+      seed,
+      { columns, rows, terrain, elevation, biome },
+      world,
+    );
+  }
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height) : [];
   if (mountainStyle === 'blended') {
     const kinds: Partial<Record<SymbolKind, SymbolKind>> = {

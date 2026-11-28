@@ -1,4 +1,14 @@
 import { parseNumericInput } from './numeric-input';
+import {
+  validateWorldClimateOptions,
+  type WorldClimateOptions,
+} from './world-climate-options';
+export type {
+  ClimatePreset,
+  ClimateAreaCount,
+  ClimateShares,
+  WorldClimateOptions,
+} from './world-climate-options';
 
 /**
  * Landmass generation options: the style catalog, limits and defaults, the normalizers for
@@ -89,9 +99,15 @@ export interface ClassicGenerationOptions extends SharedGenerationOptions {
   mountains?: never;
   mountainPasses?: never;
   coastline?: never;
+  climatePreset?: never;
+  desertAreas?: never;
+  swampAreas?: never;
+  coldNorth?: never;
+  customShares?: never;
 }
 
-export interface WorldGenerationOptions extends SharedGenerationOptions {
+export interface WorldGenerationOptions
+  extends SharedGenerationOptions, WorldClimateOptions {
   generator: 'world';
   mountains?: Mountains;
   mountainPasses?: MountainPasses;
@@ -132,8 +148,20 @@ export function normalizeSeed(input: unknown, previous: number): number {
 }
 
 const OPTION_KEYS: ReadonlySet<string> = new Set([
-  'seed', 'style', 'landAmount', 'decorate', 'mountainStyle',
-  'generator', 'mountains', 'mountainPasses', 'coastline',
+  'seed',
+  'style',
+  'landAmount',
+  'decorate',
+  'mountainStyle',
+  'generator',
+  'mountains',
+  'mountainPasses',
+  'coastline',
+  'climatePreset',
+  'desertAreas',
+  'swampAreas',
+  'coldNorth',
+  'customShares',
 ]);
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
@@ -198,7 +226,16 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };
   if (generator !== 'world') {
-    for (const key of ['mountains', 'mountainPasses', 'coastline']) {
+    for (const key of [
+      'mountains',
+      'mountainPasses',
+      'coastline',
+      'climatePreset',
+      'desertAreas',
+      'swampAreas',
+      'coldNorth',
+      'customShares',
+    ]) {
       if (hasOwn(obj, key)) return { ok: false, reason: `${key} requires generator world` };
     }
     return { ok: true, options };
@@ -209,5 +246,17 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   if (!isMountains(mountains)) return { ok: false, reason: 'mountains must be none, few, normal or many' };
   if (!isMountainPasses(mountainPasses)) return { ok: false, reason: 'mountainPasses must be none, some or many' };
   if (!isCoastline(coastline)) return { ok: false, reason: 'coastline must be smooth, normal or rugged' };
-  return { ok: true, options: { ...options, generator: 'world', mountains, mountainPasses, coastline } };
+  const climate = validateWorldClimateOptions(obj);
+  if (!climate.ok) return climate;
+  return {
+    ok: true,
+    options: {
+      ...options,
+      generator: 'world',
+      mountains,
+      mountainPasses,
+      coastline,
+      ...climate.options,
+    },
+  };
 }

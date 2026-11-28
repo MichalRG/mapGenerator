@@ -45,6 +45,15 @@ import {
   type Coastline,
 } from '../map/generation-options';
 import {
+  TEMPERATE_SHARES,
+  isClimatePreset,
+  isClimateAreaCount,
+  CLIMATE_SHARE_KEYS,
+  type ClimatePreset,
+  type ClimateAreaCount,
+  type ClimateShares,
+} from '../map/world-climate-options';
+import {
   findProjectAsset,
   iconLimitProblem,
   nextIconId,
@@ -385,6 +394,11 @@ export interface GenerateDialogState {
   readonly generationMountains: Signal<Mountains>;
   readonly generationMountainPasses: Signal<MountainPasses>;
   readonly generationCoastline: Signal<Coastline>;
+  readonly generationClimatePreset: Signal<ClimatePreset>;
+  readonly generationDesertAreas: Signal<ClimateAreaCount>;
+  readonly generationSwampAreas: Signal<ClimateAreaCount>;
+  readonly generationColdNorth: Signal<boolean>;
+  readonly generationCustomShares: Signal<ClimateShares>;
   readonly generationLandAmount: Signal<number>;
   readonly generationDecorate: Signal<boolean>;
   /** Accepts only a catalog style id. */
@@ -394,6 +408,11 @@ export interface GenerateDialogState {
   setGenerationMountains(input: unknown): void;
   setGenerationMountainPasses(input: unknown): void;
   setGenerationCoastline(input: unknown): void;
+  setGenerationClimatePreset(input: unknown): void;
+  setGenerationDesertAreas(input: unknown): void;
+  setGenerationSwampAreas(input: unknown): void;
+  setGenerationColdNorth(input: unknown): void;
+  setGenerationCustomShare(key: keyof ClimateShares, input: unknown): void;
   /** Commits through normalizeLandAmount(input, current). */
   setGenerationLandAmount(input: unknown): void;
   /** Accepts only a boolean. */
@@ -1379,6 +1398,21 @@ export class EditorStore
   readonly generationMountainPasses = this.generationMountainPassesState.asReadonly();
   private readonly generationCoastlineState = signal<Coastline>(DEFAULT_WORLD_COASTLINE);
   readonly generationCoastline = this.generationCoastlineState.asReadonly();
+  private readonly generationClimatePresetState =
+    signal<ClimatePreset>('temperate');
+  readonly generationClimatePreset =
+    this.generationClimatePresetState.asReadonly();
+  private readonly generationDesertAreasState =
+    signal<ClimateAreaCount>('some');
+  readonly generationDesertAreas = this.generationDesertAreasState.asReadonly();
+  private readonly generationSwampAreasState = signal<ClimateAreaCount>('some');
+  readonly generationSwampAreas = this.generationSwampAreasState.asReadonly();
+  private readonly generationColdNorthState = signal(false);
+  readonly generationColdNorth = this.generationColdNorthState.asReadonly();
+  private readonly generationCustomSharesState =
+    signal<ClimateShares>(TEMPERATE_SHARES);
+  readonly generationCustomShares =
+    this.generationCustomSharesState.asReadonly();
   private readonly generationLandAmountState = signal(DEFAULT_LAND_AMOUNT);
   readonly generationLandAmount = this.generationLandAmountState.asReadonly();
   private readonly generationDecorateState = signal(DEFAULT_DECORATE);
@@ -2820,6 +2854,36 @@ export class EditorStore
 
   setGenerationCoastline(input: unknown): void {
     if (isCoastline(input)) this.generationCoastlineState.set(input);
+  }
+
+  setGenerationClimatePreset(input: unknown): void {
+    if (!isClimatePreset(input)) return;
+    this.generationClimatePresetState.set(input);
+    this.generationColdNorthState.set(input === 'cold');
+  }
+
+  setGenerationDesertAreas(input: unknown): void {
+    if (isClimateAreaCount(input)) this.generationDesertAreasState.set(input);
+  }
+
+  setGenerationSwampAreas(input: unknown): void {
+    if (isClimateAreaCount(input)) this.generationSwampAreasState.set(input);
+  }
+
+  setGenerationColdNorth(input: unknown): void {
+    if (typeof input === 'boolean') this.generationColdNorthState.set(input);
+  }
+
+  setGenerationCustomShare(key: keyof ClimateShares, input: unknown): void {
+    if (!CLIMATE_SHARE_KEYS.includes(key)) return;
+    const value = parseNumericInput(input);
+    if (value === null) return;
+    this.generationCustomSharesState.set(
+      Object.freeze({
+        ...this.generationCustomShares(),
+        [key]: Math.max(0, Math.min(100, Math.round(value))),
+      }),
+    );
   }
 
   setGenerationLandAmount(input: unknown): void {
