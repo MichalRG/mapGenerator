@@ -52,7 +52,31 @@ export const MAX_SEED = 4294967295;
 export const DEFAULT_LANDMASS_STYLE: LandmassStyle = 'continents';
 export const DEFAULT_DECORATE = true;
 
-export interface GenerationOptions {
+export type GenerationGenerator = 'classic' | 'world';
+export type Mountains = 'none' | 'few' | 'normal' | 'many';
+export type MountainPasses = 'none' | 'some' | 'many';
+export type Coastline = 'smooth' | 'normal' | 'rugged';
+export const DEFAULT_WORLD_MOUNTAINS: Mountains = 'normal';
+export const DEFAULT_WORLD_MOUNTAIN_PASSES: MountainPasses = 'some';
+export const DEFAULT_WORLD_COASTLINE: Coastline = 'normal';
+
+export function isGenerationGenerator(value: unknown): value is GenerationGenerator {
+  return value === 'classic' || value === 'world';
+}
+
+export function isMountains(value: unknown): value is Mountains {
+  return value === 'none' || value === 'few' || value === 'normal' || value === 'many';
+}
+
+export function isMountainPasses(value: unknown): value is MountainPasses {
+  return value === 'none' || value === 'some' || value === 'many';
+}
+
+export function isCoastline(value: unknown): value is Coastline {
+  return value === 'smooth' || value === 'normal' || value === 'rugged';
+}
+
+interface SharedGenerationOptions {
   seed: number;
   style: LandmassStyle;
   landAmount: number;
@@ -60,7 +84,31 @@ export interface GenerationOptions {
   mountainStyle?: MountainStyle;
 }
 
-export type GenerationOptionsResult = { ok: true; options: GenerationOptions } | { ok: false; reason: string };
+export interface ClassicGenerationOptions extends SharedGenerationOptions {
+  generator?: 'classic';
+  mountains?: never;
+  mountainPasses?: never;
+  coastline?: never;
+}
+
+export interface WorldGenerationOptions extends SharedGenerationOptions {
+  generator: 'world';
+  mountains?: Mountains;
+  mountainPasses?: MountainPasses;
+  coastline?: Coastline;
+}
+
+export interface NormalizedWorldGenerationOptions extends WorldGenerationOptions {
+  mountains: Mountains;
+  mountainPasses: MountainPasses;
+  coastline: Coastline;
+}
+
+export type GenerationOptions = ClassicGenerationOptions | WorldGenerationOptions;
+
+export type GenerationOptionsResult =
+  | { ok: true; options: ClassicGenerationOptions | NormalizedWorldGenerationOptions }
+  | { ok: false; reason: string };
 
 /**
  * Snaps a requested land amount to LAND_AMOUNT_STEP and clamps it to the land amount range.
@@ -83,7 +131,10 @@ export function normalizeSeed(input: unknown, previous: number): number {
   return Math.min(MAX_SEED, Math.max(MIN_SEED, Math.round(n)));
 }
 
-const OPTION_KEYS: ReadonlySet<string> = new Set(['seed', 'style', 'landAmount', 'decorate', 'mountainStyle']);
+const OPTION_KEYS: ReadonlySet<string> = new Set([
+  'seed', 'style', 'landAmount', 'decorate', 'mountainStyle',
+  'generator', 'mountains', 'mountainPasses', 'coastline',
+]);
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
 
@@ -97,8 +148,10 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     return { ok: false, reason: 'options must be an object' };
   }
   const obj = input as Record<string, unknown>;
-  for (const key of Object.keys(obj)) {
-    if (!OPTION_KEYS.has(key)) return { ok: false, reason: `options has an unknown key ${JSON.stringify(key)}` };
+  for (const key of Reflect.ownKeys(obj)) {
+    if (typeof key !== 'string' || !OPTION_KEYS.has(key)) {
+      return { ok: false, reason: `options has an unknown key ${String(key)}` };
+    }
   }
 
   const seed = hasOwn(obj, 'seed') ? obj['seed'] : undefined;
@@ -142,5 +195,19 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic or blended' };
     if (value === 'blended') options.mountainStyle = value;
   }
-  return { ok: true, options };
+  const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
+  if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };
+  if (generator !== 'world') {
+    for (const key of ['mountains', 'mountainPasses', 'coastline']) {
+      if (hasOwn(obj, key)) return { ok: false, reason: `${key} requires generator world` };
+    }
+    return { ok: true, options };
+  }
+  const mountains = hasOwn(obj, 'mountains') ? obj['mountains'] : DEFAULT_WORLD_MOUNTAINS;
+  const mountainPasses = hasOwn(obj, 'mountainPasses') ? obj['mountainPasses'] : DEFAULT_WORLD_MOUNTAIN_PASSES;
+  const coastline = hasOwn(obj, 'coastline') ? obj['coastline'] : DEFAULT_WORLD_COASTLINE;
+  if (!isMountains(mountains)) return { ok: false, reason: 'mountains must be none, few, normal or many' };
+  if (!isMountainPasses(mountainPasses)) return { ok: false, reason: 'mountainPasses must be none, some or many' };
+  if (!isCoastline(coastline)) return { ok: false, reason: 'coastline must be smooth, normal or rugged' };
+  return { ok: true, options: { ...options, generator: 'world', mountains, mountainPasses, coastline } };
 }

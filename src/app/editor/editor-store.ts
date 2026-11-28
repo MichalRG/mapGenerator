@@ -26,12 +26,23 @@ import {
   DEFAULT_DECORATE,
   DEFAULT_LAND_AMOUNT,
   DEFAULT_LANDMASS_STYLE,
+  DEFAULT_WORLD_MOUNTAINS,
+  DEFAULT_WORLD_MOUNTAIN_PASSES,
+  DEFAULT_WORLD_COASTLINE,
+  isGenerationGenerator,
+  isMountains,
+  isMountainPasses,
+  isCoastline,
   isLandmassStyle,
   isMountainStyle,
   normalizeLandAmount,
   validateGenerationOptions,
   type LandmassStyle,
   type MountainStyle,
+  type GenerationGenerator,
+  type Mountains,
+  type MountainPasses,
+  type Coastline,
 } from '../map/generation-options';
 import {
   findProjectAsset,
@@ -370,11 +381,19 @@ export interface GenerateDialogState {
   /** The remembered dialog controls, kept across New, Open and reopening for the store's lifetime. */
   readonly generationStyle: Signal<LandmassStyle>;
   readonly generationMountainStyle: Signal<MountainStyle>;
+  readonly generationGenerator: Signal<GenerationGenerator>;
+  readonly generationMountains: Signal<Mountains>;
+  readonly generationMountainPasses: Signal<MountainPasses>;
+  readonly generationCoastline: Signal<Coastline>;
   readonly generationLandAmount: Signal<number>;
   readonly generationDecorate: Signal<boolean>;
   /** Accepts only a catalog style id. */
   setGenerationStyle(input: unknown): void;
   setGenerationMountainStyle(input: unknown): void;
+  setGenerationGenerator(input: unknown): void;
+  setGenerationMountains(input: unknown): void;
+  setGenerationMountainPasses(input: unknown): void;
+  setGenerationCoastline(input: unknown): void;
   /** Commits through normalizeLandAmount(input, current). */
   setGenerationLandAmount(input: unknown): void;
   /** Accepts only a boolean. */
@@ -1352,6 +1371,14 @@ export class EditorStore
   readonly generationStyle = this.generationStyleState.asReadonly();
   private readonly generationMountainStyleState = signal<MountainStyle>('classic');
   readonly generationMountainStyle = this.generationMountainStyleState.asReadonly();
+  private readonly generationGeneratorState = signal<GenerationGenerator>('world');
+  readonly generationGenerator = this.generationGeneratorState.asReadonly();
+  private readonly generationMountainsState = signal<Mountains>(DEFAULT_WORLD_MOUNTAINS);
+  readonly generationMountains = this.generationMountainsState.asReadonly();
+  private readonly generationMountainPassesState = signal<MountainPasses>(DEFAULT_WORLD_MOUNTAIN_PASSES);
+  readonly generationMountainPasses = this.generationMountainPassesState.asReadonly();
+  private readonly generationCoastlineState = signal<Coastline>(DEFAULT_WORLD_COASTLINE);
+  readonly generationCoastline = this.generationCoastlineState.asReadonly();
   private readonly generationLandAmountState = signal(DEFAULT_LAND_AMOUNT);
   readonly generationLandAmount = this.generationLandAmountState.asReadonly();
   private readonly generationDecorateState = signal(DEFAULT_DECORATE);
@@ -2777,6 +2804,22 @@ export class EditorStore
 
   setGenerationMountainStyle(input: unknown): void {
     if (isMountainStyle(input)) this.generationMountainStyleState.set(input);
+  }
+
+  setGenerationGenerator(input: unknown): void {
+    if (isGenerationGenerator(input)) this.generationGeneratorState.set(input);
+  }
+
+  setGenerationMountains(input: unknown): void {
+    if (isMountains(input)) this.generationMountainsState.set(input);
+  }
+
+  setGenerationMountainPasses(input: unknown): void {
+    if (isMountainPasses(input)) this.generationMountainPassesState.set(input);
+  }
+
+  setGenerationCoastline(input: unknown): void {
+    if (isCoastline(input)) this.generationCoastlineState.set(input);
   }
 
   setGenerationLandAmount(input: unknown): void {

@@ -1,10 +1,11 @@
 import { BiomeCode, TerrainCode } from './catalog';
-import { validateGenerationOptions, type GenerationOptions, type LandmassStyle } from './generation-options';
+import { validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle } from './generation-options';
 import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from './landmass-decoration-policy';
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
 import { createPrng, hash2, type Prng } from './prng';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol, type SymbolKind } from './symbols';
+import { buildWorldRelief, WORLD_MOUNTAIN_MIN } from './world-relief';
 
 /**
  * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
@@ -192,9 +193,11 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
   const biome = new Uint8Array(cells).fill(BiomeCode.None);
   if (columns < 3 || rows < 3) return { columns, rows, terrain, biome, symbols: [] };
 
-  const elevation = elevationField(seed, style, columns, rows);
-  const threshold = classifyTerrain(elevation, terrain, columns, rows, landAmount);
-  assignBiomes(seed, elevation, threshold, terrain, biome, columns, rows);
+  const world = checked.options.generator === 'world' ? checked.options : null;
+  const coast = elevationField(seed, style, columns, rows, world?.coastline);
+  const threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
+  const elevation = world ? buildWorldRelief(seed, terrain, columns, rows, world) : coast;
+  assignBiomes(seed, elevation, world ? 0 : threshold, terrain, biome, columns, rows, world ? WORLD_MOUNTAIN_MIN : 0);
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height) : [];
   if (mountainStyle === 'blended') {
     const kinds: Partial<Record<SymbolKind, SymbolKind>> = {
@@ -247,7 +250,7 @@ function makeBlobs(prng: Prng, shape: StyleShape, spanX: number, spanY: number):
 }
 
 /** Quantized elevation 0..65535 per cell. The outer ring is 0. */
-function elevationField(seed: number, style: LandmassStyle, columns: number, rows: number): Uint16Array {
+function elevationField(seed: number, style: LandmassStyle, columns: number, rows: number, coastline?: Coastline): Uint16Array {
   const shape = SHAPES[style];
   const noise: Noise2D = createNoise2D(hash2(seed, 1, STYLE_INDEX[style]));
   const layout = createPrng(hash2(seed, 4, STYLE_INDEX[style]));
@@ -255,7 +258,8 @@ function elevationField(seed: number, style: LandmassStyle, columns: number, row
   const spanX = columns / longer;
   const spanY = rows / longer;
   const blobs = makeBlobs(layout, shape, spanX, spanY);
-  const noiseWeight = 1 - shape.maskWeight;
+  const noiseWeight = (1 - shape.maskWeight) * (coastline === 'smooth' ? 0.3 : coastline === 'rugged' ? 1.4 : 1);
+  const frequency = shape.frequency * (coastline === 'smooth' ? 0.65 : coastline === 'normal' ? 1.25 : coastline === 'rugged' ? 3 : 1);
   const out = new Uint16Array(columns * rows);
   for (let r = 1; r < rows - 1; r++) {
     const v = (r + 0.5) / longer;
@@ -263,7 +267,7 @@ function elevationField(seed: number, style: LandmassStyle, columns: number, row
       const u = (c + 0.5) / longer;
       let e =
         noiseWeight *
-        fractalNoise2D(noise, u * shape.frequency, v * shape.frequency, shape.octaves, shape.persistence);
+        fractalNoise2D(noise, u * frequency, v * frequency, shape.octaves, shape.persistence);
       let mask = 0;
       for (const b of blobs) {
         const dx = u - b.x;
@@ -444,6 +448,7 @@ function assignBiomes(
   biome: Uint8Array,
   columns: number,
   rows: number,
+  mountainMin = 0,
 ): void {
   const cells = columns * rows;
   const moistureNoise = createNoise2D(hash2(seed, 2, 0));
@@ -462,8 +467,8 @@ function assignBiomes(
   }
   if (land === 0) return;
 
-  const snowLevel = Math.max(threshold, levelForTopShare(heightHistogram, land, SNOW_SHARE));
-  const rocksLevel = Math.max(threshold, levelForTopShare(heightHistogram, land, SNOW_SHARE + ROCKS_SHARE));
+  const snowLevel = Math.max(threshold, mountainMin, levelForTopShare(heightHistogram, land, SNOW_SHARE));
+  const rocksLevel = Math.max(threshold, mountainMin, levelForTopShare(heightHistogram, land, SNOW_SHARE + ROCKS_SHARE));
   const hillsLevel = Math.max(
     threshold,
     levelForTopShare(heightHistogram, land, SNOW_SHARE + ROCKS_SHARE + HILLS_SHARE),
