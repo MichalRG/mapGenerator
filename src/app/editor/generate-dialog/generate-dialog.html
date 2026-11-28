@@ -24,6 +24,53 @@
 
   @if (store.generationGenerator() === 'world') {
     <div class="field">
+      <label for="generate-climate-preset">Climate preset</label>
+      <select id="generate-climate-preset" [disabled]="locked()" (change)="onClimatePreset($event)">
+        @for (preset of climatePresets; track preset.id) {
+          <option [value]="preset.id" [selected]="store.generationClimatePreset() === preset.id">{{ preset.label }}</option>
+        }
+      </select>
+    </div>
+    @if (store.generationClimatePreset() === 'custom') {
+      @for (share of climateShares; track share.id) {
+        <div class="field">
+          <label [for]="'generate-share-' + share.id">{{ share.label }} {{ store.generationCustomShares()[share.id] }}%</label>
+          <input
+            [id]="'generate-share-' + share.id"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            [value]="store.generationCustomShares()[share.id]"
+            [disabled]="locked()"
+            (input)="onClimateShare(share.id, $event)"
+          />
+        </div>
+      }
+      <p class="hint">Shares are normalized over land excluding beaches, Rocks and Hills. None area choices exclude their biome.</p>
+    }
+    <div class="field">
+      <label for="generate-desert-areas">Desert areas</label>
+      <select id="generate-desert-areas" [disabled]="locked()" (change)="onDesertAreas($event)">
+        @for (area of climateAreas; track area.id) {
+          <option [value]="area.id" [selected]="store.generationDesertAreas() === area.id">{{ area.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-swamp-areas">Swamp areas</label>
+      <select id="generate-swamp-areas" [disabled]="locked()" (change)="onSwampAreas($event)">
+        @for (area of climateAreas; track area.id) {
+          <option [value]="area.id" [selected]="store.generationSwampAreas() === area.id">{{ area.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-cold-north">Cold north</label>
+      <input id="generate-cold-north" type="checkbox" [checked]="store.generationColdNorth()"
+        [disabled]="locked()" (change)="onColdNorth($event)" />
+    </div>
+    <div class="field">
       <label for="generate-mountains">Mountains</label>
       <select id="generate-mountains" [disabled]="locked()" (change)="onMountains($event)">
         <option value="none" [selected]="store.generationMountains() === 'none'">None</option>

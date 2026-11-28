@@ -63,7 +63,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## World generation (G2 GN1)
+## World generation (G2 GN1/GN2)
 
 Generate opens with **World** selected in the native **Generator** select; **Classic** retains the
 previous algorithm and seed output. Style remains the initially focused control. Both generators
@@ -82,14 +82,45 @@ enclosed Water; closing a bay can cause a discrete jump in the closest attainabl
 Coastal noise amplitude and frequency increase with Coastline; Soft coast is unchanged.
 Relief uses independently seeded Land anchors, directions and lengths, noisy tapered ridge crests,
 and gentle low-frequency hills. Few/Normal/Many request two/four/eight ridges, with longer ranges
-above Few. Only eligible ridge heights can become Snow or Rocks under the existing ranked biome
-and moisture policy. Mountains None retains Hills and its decoration policy, including occasional
+above Few. Rocks and Hills retain their original ranked relief reservations. Default Temperate
+without Cold north restricts Snow to ridge-eligible heights; Mountains None then has no Snow or
+Rocks. Mountains None retains Hills and its decoration policy, including occasional
 Mountain artwork. Some/Many request one/three low crossings per ridge, skipping intersections and
 places without raised Land flanks; None cuts none. Passes never change terrain or create paths.
 All existing G1/S4/S7 decoration mappings, spacing and limits apply.
 
+World also offers **Climate preset**: Temperate (default), Arid, Lush, Cold, Swampy and Custom.
+The target percentages, in Plains (Grass)/Forest/Sand (inland Desert)/Swamp/Snow order, are
+55/31/7/3/4, 29/12/53/5/1, 24/61/5/8/2, 26/19/6/4/45 and 32/28/7/30/3.
+Custom starts from Temperate and exposes five native integer sliders, 0–100 in steps of 1,
+with their current values displayed. Raw Custom values persist when another preset is selected
+but do not affect that preset.
+
+**Desert areas** and **Swamp areas** independently select None/Few/Some/Many (default Some),
+requesting zero/one/three/six separate four-neighbour patches. None takes precedence over a
+positive share; a zero share never forces a patch. Coastal beach Sand is protected and is not
+counted as inland Desert. The share denominator excludes beaches and Rocks/Hills reservations.
+Remaining weights are normalized, quotas rounded down, and remaining cells assigned by descending
+fractional remainder, ties in the published biome order. If all allowed weights are zero, the
+allowed Temperate mix is used. Targets are approximate: on sufficiently connected feasible ground
+each share is within five percentage points; limited or fragmented ground may support fewer
+patches or smaller shares. Each patch starts with four connected cells. Unplaceable quota is
+reused by the same biome where possible, otherwise left as Plains rather than scattered speckle.
+
+**Cold north** defaults on for Cold and off for other presets; selecting a preset resets it,
+then the owner can override it independently. Temperature decreases with height and, when
+enabled, toward the top of the map. Cold and other non-Temperate climates can form broad snowfields
+below ridge height; Temperate can do so with Cold north enabled. Desert favours warm, dry interiors
+and the lee of west-to-east ridges. Swamp favours low wet ground near water, and Forest favours
+generated wetness and inland Water proximity. Retained user rivers do not affect generation.
+Climate patches use seeded smooth noise and bounded four-neighbour growth; climate never changes
+terrain, relief, protected cells, water biome codes or decoration policy. All climate choices are
+session-only preferences, survive reopening/New/Open and Classic round trips, and add no history
+entry or saved field. Confirmation captures an independent copy of active Custom values.
+
 `generateLandmass` without a generator remains Classic; explicit Classic normalizes to the same
-legacy options. Explicit World defaults its three omitted controls. Direct, editor and worker
+legacy options. Explicit World resolves omitted relief and climate controls, without adding
+omitted climate fields to the normalized request. Direct, editor and worker
 boundaries share strict own-field validation: invalid enums, unknown keys and World-only fields
 without an own World selection fail with a reason. Inherited optional fields cannot override
 defaults. `world-relief.ts` stays in the generation worker chunk. The result and project format
@@ -101,8 +132,18 @@ to visible applied status; the **30-second worker timeout** is unchanged. On 202
 and HeadlessChrome 158.0.0.0 against `ng serve` (port 4801; configured port 4800 was occupied), seed 42,
 Decorations on and Classic Mountain style measured **0.973 s fresh / 1.148 s repeat** at World defaults
 (Continents, 40% Land, Normal/Some/Normal), and **1.877 s fresh / 1.999 s repeat** for Archipelago,
-70% Land, Many mountains, Many passes and Rugged coastline. These measurements include result
+70% Land, Many mountains, Many passes and Rugged coastline. These historical GN1 measurements
+do not establish GN2 performance. They include result
 application and the visible success frame, not just core generation. Other hardware and load can vary.
+
+GN2 candidate measurements on the same Apple M4 Pro and HeadlessChrome 158 under `ng serve`
+(port 4803), 8192 x 8192, seed 42, Decorations on and Classic Mountain style:
+defaults completed in **2.065 s fresh / 2.298 s repeat**; Pangaea, 70% Land, Many mountains
+and passes, Rugged coast, Custom 18/18/23/20/21, Many Desert/Swamp areas and Cold north on
+completed in **2.681 s fresh / 2.865 s repeat**. Each fresh profile began with a fresh worker;
+repeat timings started at final confirmation and required a new Generating-to-applied transition
+and rendered frame. Equivalent production builds measured 668.13 kB before GN2 and 670.90 kB
+after (+2.77 kB); the existing 600 kB warning and budgets remain unchanged.
 
 ## Label backgrounds (P3 K1)
 

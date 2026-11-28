@@ -40,18 +40,53 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Land, including near coasts, rather than always peaking at the landmass centre.
 - World adds **Mountains** (None, Few, Normal, Many; default Normal), **Mountain passes** (None, Some,
   Many; default Some) and **Coastline** (Smooth, Normal, Rugged; default Normal).
-  Mountains changes ridge count and length. None removes Snow and Rocks but keeps gentle Hills;
+  Mountains changes ridge count and length. None removes Rocks and, with default Temperate and
+  Cold north off, Snow, but keeps gentle Hills;
   Hills may still receive Mountain artwork under the existing decoration policy.
   Passes cut low crossings through ridges where there is room, without creating rivers or roads;
   they have no effect with Mountains None. Neither relief control changes the coastline.
   Coastline changes coastal noise, not the separate Soft coast rendering setting.
   Land amount targets Land plus enclosed Water; the nearest attainable threshold can differ from
   the requested share when a bay closes into a lake.
-  Classic hides these three controls. Switching back to World restores their choices.
+  Classic hides all World-only controls. Switching back to World restores their choices.
   Generator and World choices survive reopening, New and Open for this editor session, but are
   not saved and do not edit the map by themselves. Generate captures them before confirmation;
   controls are disabled during confirmation and generation. Project files retain only the final
   terrain, biomes and items, so no file migration is needed.
+- World **Climate preset** offers Temperate (default), Arid, Lush, Cold, Swampy and Custom.
+  Target percentages for Plains (Grass), Forest, inland Sand/Desert, Swamp and Snow are:
+
+  | Preset    | Plains | Forest | Desert | Swamp | Snow |
+  | --------- | ------ | ------ | ------ | ----- | ---- |
+  | Temperate | 55     | 31     | 7      | 3     | 4    |
+  | Arid      | 29     | 12     | 53     | 5     | 1    |
+  | Lush      | 24     | 61     | 5      | 8     | 2    |
+  | Cold      | 26     | 19     | 6      | 4     | 45   |
+  | Swampy    | 32     | 28     | 7      | 30    | 3    |
+
+  Custom shows five keyboard-operable sliders from 0 to 100, in steps of 1, displaying their values.
+  It starts with Temperate's mix. Values need not add up to 100: they are normalized over Land
+  excluding protected beaches, Rocks and Hills. Whole-cell quotas round down; remaining cells go
+  to the largest fractional remainders, ties in table-column order. Inactive Custom values are
+  remembered but do not affect presets.
+
+- **Desert areas** and **Swamp areas** independently offer None, Few, Some and Many (both default Some):
+  targets of 0, 1, 3 and 6 separate connected patches. None removes that biome's inland share before
+  normalization, even if its preset or slider asks for more; Desert None does not remove beaches.
+  A positive area choice does not force a zero-share biome. If all allowed shares are zero, the
+  allowed Temperate mix is used. Shares are approximate (within five percentage points on suitable
+  connected ground). Small or fragmented land may support fewer regions or smaller shares.
+  Regions start with at least four connected cells, reuse their own unplaced quota where possible,
+  then leave remaining ground as Plains rather than scattering isolated cells.
+- **Cold north** is on when selecting Cold and off when selecting any other preset. Override it
+  after choosing a preset if desired. Temperature falls toward the map's top and with height,
+  creating northern snowfields and high snow caps. Default Temperate without Cold north keeps Snow
+  on eligible ridges; other climates, or Cold north on, permit broader snow below ridge height,
+  including with Mountains None. Deserts prefer warm dry interiors and rain-shadow ground;
+  Swamps favour low wet land near water; Forest favours wetness and inland lakes.
+  Kept user rivers do not affect the climate. Preset changes preserve area choices and Custom
+  values; all climate preferences survive reopening, New, Open and switching Classic/World,
+  without dirtying the map, adding undo steps or saving climate fields.
 - **Mountain style** in Generate offers **Classic** (default, unchanged output) and **Blended**.
   Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and Mountain range,
   and Foothills for Hill, including in Snow, Hills and Rocks. Snowy peak stays unchanged;
@@ -89,7 +124,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 The maximum-size World budget is **10 seconds per 8192 x 8192 run**, from Generate (or the final
 confirmation) to visible applied success. The worker failure timeout remains **30 seconds**.
-Measured on 2026-11-28 with Apple M4 Pro, HeadlessChrome 158.0.0.0 and the Angular development server
+Historical GN1 measurements on 2026-11-28 with Apple M4 Pro, HeadlessChrome 158.0.0.0 and the Angular development server
 (`ng serve`, port 4801 because 4800 was occupied), with seed 42, Decorations on and Classic
 Mountain style:
 
@@ -98,7 +133,18 @@ Mountain style:
 | Continents, 40% Land, Normal mountains, Some passes, Normal coastline | 0.973 s | 1.148 s |
 | Archipelago, 70% Land, Many mountains, Many passes, Rugged coastline | 1.877 s | 1.999 s |
 
-These are candidate measurements, not a guarantee for other hardware or browser workloads.
+These are GN1 measurements, not GN2 performance evidence or a guarantee for other hardware or browser workloads.
+
+GN2 measured on the same Apple M4 Pro and browser under `ng serve` (port 4803), 8192 x 8192,
+seed 42, Decorations on and Classic Mountain style:
+
+| GN2 World profile | Fresh worker | Repeat |
+| --- | --- | --- |
+| Defaults: Temperate, Some Desert/Swamp areas, Cold north off | 2.065 s | 2.298 s |
+| Pangaea, 70% Land, Many mountains/passes, Rugged coast, Custom 18/18/23/20/21, Many Desert/Swamp areas, Cold north on | 2.681 s | 2.865 s |
+
+Each time includes fresh visible application and its rendered frame, beginning at Generate or
+final confirmation. These candidate measurements are not guarantees for other hardware or load.
 
 ### Paint terrain and biomes
 

@@ -25,6 +25,7 @@ import {
 import { hasPaintedTerrain, hasPlacedItems } from '../../map/map-content';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
+import type { ClimateShares } from '../../map/world-climate-options';
 import { EditorStore } from '../editor-store';
 import { MapSizePicker } from '../map-size-picker/map-size-picker';
 import { SeedSource } from '../seed-source';
@@ -74,6 +75,30 @@ export class GenerateDialog {
   readonly landAmountStep = LAND_AMOUNT_STEP;
   readonly minSeed = MIN_SEED;
   readonly maxSeed = MAX_SEED;
+  readonly climatePresets = [
+    { id: 'temperate', label: 'Temperate' },
+    { id: 'arid', label: 'Arid' },
+    { id: 'lush', label: 'Lush' },
+    { id: 'cold', label: 'Cold' },
+    { id: 'swampy', label: 'Swampy' },
+    { id: 'custom', label: 'Custom' },
+  ] as const;
+  readonly climateAreas = [
+    { id: 'none', label: 'None' },
+    { id: 'few', label: 'Few' },
+    { id: 'some', label: 'Some' },
+    { id: 'many', label: 'Many' },
+  ] as const;
+  readonly climateShares: readonly {
+    id: keyof ClimateShares;
+    label: string;
+  }[] = [
+    { id: 'plains', label: 'Plains (Grass)' },
+    { id: 'forest', label: 'Forest' },
+    { id: 'desert', label: 'Sand/Desert' },
+    { id: 'swamp', label: 'Swamp' },
+    { id: 'snow', label: 'Snow' },
+  ];
 
   /** The seed shown in the Seed field: a fresh one from the seed source for every opening. */
   readonly seed = signal(normalizeSeed(this.seedSource.next(), MIN_SEED));
@@ -168,6 +193,42 @@ export class GenerateDialog {
     select.value = this.store.generationCoastline();
   }
 
+  onClimatePreset(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationClimatePreset(
+      (event.target as HTMLSelectElement).value,
+    );
+  }
+
+  onDesertAreas(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationDesertAreas(
+      (event.target as HTMLSelectElement).value,
+    );
+  }
+
+  onSwampAreas(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationSwampAreas(
+      (event.target as HTMLSelectElement).value,
+    );
+  }
+
+  onColdNorth(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationColdNorth(
+      (event.target as HTMLInputElement).checked,
+    );
+  }
+
+  onClimateShare(key: keyof ClimateShares, event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationCustomShare(
+      key,
+      (event.target as HTMLInputElement).value,
+    );
+  }
+
   onLandAmount(event: Event): void {
     this.commitLandAmount((event.target as HTMLInputElement).value);
   }
@@ -212,6 +273,18 @@ export class GenerateDialog {
       ? { ...shared, generator: 'world', mountains: this.store.generationMountains(),
           mountainPasses: this.store.generationMountainPasses(), coastline: this.store.generationCoastline() }
       : shared;
+    if (options.generator === 'world') {
+      const preset = this.store.generationClimatePreset();
+      if (preset !== 'temperate') options.climatePreset = preset;
+      if (preset === 'custom')
+        options.customShares = { ...this.store.generationCustomShares() };
+      if (this.store.generationDesertAreas() !== 'some')
+        options.desertAreas = this.store.generationDesertAreas();
+      if (this.store.generationSwampAreas() !== 'some')
+        options.swampAreas = this.store.generationSwampAreas();
+      if (this.store.generationColdNorth() !== (preset === 'cold'))
+        options.coldNorth = this.store.generationColdNorth();
+    }
     if (this.store.generationMountainStyle() === 'blended') options.mountainStyle = 'blended';
     const keepExisting = this.store.generationKeepExisting();
     const project = this.store.project;
