@@ -205,6 +205,26 @@ export class GenerateDialog {
     this.store.setGenerationRivers((event.target as HTMLSelectElement).value);
   }
 
+  onSettlements(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationSettlements((event.target as HTMLSelectElement).value);
+  }
+
+  onSettlementStyle(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationSettlementStyle((event.target as HTMLSelectElement).value);
+  }
+
+  onRoads(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationRoads((event.target as HTMLSelectElement).value);
+  }
+
+  onNameSettlements(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationNameSettlements((event.target as HTMLInputElement).checked);
+  }
+
   onDesertAreas(event: Event): void {
     if (this.locked()) return;
     this.store.setGenerationDesertAreas(
@@ -279,6 +299,14 @@ export class GenerateDialog {
           mountainPasses: this.store.generationMountainPasses(), coastline: this.store.generationCoastline() }
       : shared;
     if (options.generator === 'world') {
+      if (this.store.generationSettlements() !== 'some')
+        options.settlements = this.store.generationSettlements();
+      if (this.store.generationSettlementStyle() !== 'illustrated')
+        options.settlementStyle = this.store.generationSettlementStyle();
+      if (this.store.generationRoads() !== 'main')
+        options.roads = this.store.generationRoads();
+      if (!this.store.generationNameSettlements())
+        options.nameSettlements = false;
       if (this.store.generationRivers() !== 'some')
         options.rivers = this.store.generationRivers();
       const preset = this.store.generationClimatePreset();

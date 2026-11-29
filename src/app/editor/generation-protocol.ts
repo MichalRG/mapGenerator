@@ -2,7 +2,8 @@ import { validateGenerationOptions, type GenerationOptions } from '../map/genera
 import { generateLandmass, type GeneratedLandmass } from '../map/landmass';
 import { MAX_MAP_DIMENSION } from '../map/map-project';
 import type { PlacedSymbol } from '../map/symbols';
-import type { GeneratedRiver } from '../map/paths';
+import type { GeneratedPath } from '../map/paths';
+import type { PlacedLabel } from '../map/labels';
 import { errorText } from './error-text';
 
 /**
@@ -25,7 +26,11 @@ export interface GenerationResult {
   terrain: Uint8Array;
   biome: Uint8Array;
   symbols: PlacedSymbol[];
-  paths?: GeneratedRiver[];
+  paths?: GeneratedPath[];
+  labels?: PlacedLabel[];
+  settlementCount?: number;
+  roadSpanCounts?: number[];
+  roadCapacityOmitted?: boolean;
 }
 
 export type GenerationResponse =
@@ -91,6 +96,10 @@ export function handleGenerationRequest(
       biome: landmass.biome,
       symbols: landmass.symbols,
       ...(Object.hasOwn(landmass, 'paths') ? { paths: landmass.paths } : {}),
+      ...(Object.hasOwn(landmass, 'labels') ? { labels: landmass.labels } : {}),
+      ...(Object.hasOwn(landmass, 'settlementCount') ? { settlementCount: landmass.settlementCount } : {}),
+      ...(Object.hasOwn(landmass, 'roadSpanCounts') ? { roadSpanCounts: landmass.roadSpanCounts } : {}),
+      ...(Object.hasOwn(landmass, 'roadCapacityOmitted') ? { roadCapacityOmitted: landmass.roadCapacityOmitted } : {}),
     };
   } catch (error) {
     return { id, ok: false, error: 'invalid request: ' + errorText(error) };

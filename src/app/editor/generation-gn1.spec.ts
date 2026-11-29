@@ -248,7 +248,7 @@ describe('GN1 generation boundaries and application', () => {
         expect(store.documentRevision()).toBe(revision);
         expect(store.canUndo()).toBe(false);
       }
-      const options = accepted({ ...world, coastline: 'rugged' });
+      const options = accepted({ ...world, coastline: 'rugged', settlements: 'none' });
       const generated = generateLandmass(options, size);
       for (const keep of [true, false]) {
         const project = source();

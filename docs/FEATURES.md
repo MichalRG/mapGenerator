@@ -63,7 +63,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## World generation (G2 GN1/GN2/GN3/GN3b/GN3c)
+## World generation (G2 GN1/GN2/GN3/GN3b/GN3c/GN4)
 
 Generate opens with **World** selected in the native **Generator** select; **Classic** retains the
 previous algorithm and seed output. Style remains the initially focused control. Both generators
@@ -90,7 +90,8 @@ places without raised Land flanks; None cuts none. Passes never change terrain o
 All existing G1/S4/S7 decoration mappings, spacing and limits apply.
 
 **Rivers** offers None/Few/Some/Many, default Some, only in World. Some is omitted from
-normalized requests; None preserves the previous World rasters and ordered decorations.
+normalized requests; None preserves the previous World rasters and ordered decorations when
+Settlements is also None.
 Seeded headwaters prefer high, wet or cold hills and ridges; these are preferences, not
 requirements. Few targets 2-4 main systems, Some 4-8 and Many 8-14 per map, independent
 of map dimensions and climate, including Arid. A main system ends at its own Sea or lake
@@ -129,11 +130,71 @@ maps need no migration or regeneration. Manually drawn or retained paths are not
 Same-size Keep existing preserves path order, then appends generated rivers; Keep off replaces
 paths. Resizing installs only generated paths in a fresh project. Same-size generation is one
 undo step, including a path-only change, and refreshes Paths on Generate/Undo/Redo. Paths locks
-block non-None World requests before dispatch and again at application; None retains the
-existing removal-lock rules. Rivers count as placed content for replacement confirmation.
+block requested rivers or roads before dispatch and again at application; disabling both retains
+the existing removal-lock rules. Rivers count as placed content for replacement confirmation.
 The 2000-path project limit never removes retained paths: a deterministic downstream-connected
 prefix fills remaining capacity, and the dialog reports omitted rivers even when none fit.
 Capacity clipping does not recompute the already generated biomes or decoration placement.
+
+### Generated settlements, roads and names (GN4)
+
+World adds four labelled native controls: **Settlements** None/Few/Some/Many (default Some),
+**Settlement style** Illustrated/Markers (default Illustrated), **Roads** None/Main/All
+(default Main), and **Name settlements** (checked by default). Classic hides them and generates
+none of these additions. Defaults are omitted from requests. Choices are remembered across
+reopening, New, Open and Classic round trips without editing the project or adding history;
+confirmation captures them and disables controls until confirmation or generation ends.
+
+Seeded targets are Few **3-6**, Some **6-12**, Many **12-20** per map, independent of map size.
+Small, fragmented or unsuitable land can yield fewer, including zero; this is a successful result.
+None suppresses all new settlements, roads and names. Sites use actual Land cell centres,
+including clipped edge cells, with minimum Euclidean spacing **max(32, 0.055 x shorter map side)**.
+Rocks, Snow, Swamp and river-centreline cells are excluded. Hills require maximum cardinal
+Land-neighbour elevation difference at most **6000**. Inland Sand requires wetness at least
+**700** and inland Water or a generated river cell within **8 map units**; oasis eligibility is
+independent of Decorations and the decorative oasis quota. Sand within **12 units** of Sea is
+eligible coastal ground. Water access within **12 units**, confluences, mouths and sheltered
+coasts improve scores; shelter uses two 45-degree Land flank probes at **24 units**.
+The capital additionally favours the Land centroid or a mouth-ending river at least **4 units** wide.
+Placement reconsideration scans viable cells when spatial-bucket winners do not fill the target.
+
+Exactly one admitted settlement is the visibly largest capital, inserted first. Illustrated
+uses Cathedral city/Castle town for capital and large settlements, Market town/Walled town/Town
+for medium, and Village/Hamlet/Manor for small; coastal noncapital sites use Harbour town/Port.
+Markers uses Star circle for capital, Ringed dot for large, Big dot for medium and Dot for small.
+Tier scales are **1.6/1.3/1/0.75**. Changing style never changes sites, tiers, roads or names.
+Only newly generated tree, mountain and hill decorations within **24 units** of settlements
+are cleared. Surviving decorations retain their kinds, coordinates, scales and order.
+
+Main connects the capital directly to every reachable large or medium new settlement with
+ordinary Solid Road paths. All retains these and adds Dashed tracks from small settlements
+to their nearest neighbour. If that neighbour is unreachable, choose the nearest reachable
+settlement only within **twice** the original nearest straight-line distance, inclusive;
+ties follow settlement order and unordered links are deduplicated. Disconnected links are omitted,
+never drawn over water or left as partial stubs. Roads work with Rivers None.
+Eight-neighbour land routing favours plains and gentle slopes, GN1 passes and narrower parts
+of the final river footprint. Diagonal costs include both flank cells. Rounded, compacted
+centrelines preserve endpoints and undergo strict Land supercover checks, including water corners.
+Main width is **3 units**, track width **2**. Long courses split into consecutive ordinary
+paths of at most **500 points**, with exact shared endpoints; a link is admitted in full or omitted.
+
+Names use independent seeded syllables in ordinary nearby straight labels. Disabling names
+does not change symbols or roads. Same-size Keep retains all existing items in order, including
+old capitals and decorations within new clearings; new items append. Replace removes old items
+under the existing confirmation rules. A changed generation is one undo step for rasters,
+symbols, roads and labels, with redraws on Generate/Undo/Redo. Resize installs a fresh project
+with generated items and no source history; failure, invalid data or stale completion preserves
+the source. Symbols locks block settlements even without Decorations; Paths locks block roads
+even without Rivers; Labels locks block naming. Locks are checked before dispatch and again
+before same-size application; inactive additions do not trigger locks on their own.
+
+Retained items are never evicted at capacity: **10000 symbols**, **2000 paths**, **2000 labels**.
+The capital and other settlements precede decorations; a downstream-connected river prefix
+uses path room first, then complete main links, then tracks. A clipped settlement gets neither
+its label nor any dependent road. Full path or label layers do not remove settlements.
+The generation status reports omissions. Save/Open use ordinary existing symbols, paths and
+labels with no generator metadata or migration. Canvas, PNG and SVG use the existing shared
+renderers, depth ordering, road styles and label placement.
 
 World also offers **Climate preset**: Temperate (default), Arid, Lush, Cold, Swampy and Custom.
 The target percentages, in Plains (Grass)/Forest/Sand (inland Desert)/Swamp/Snow order, are
@@ -1083,8 +1144,8 @@ rotation and mirror, including painted edges but excluding transparent corners, 
 A transparent front marker lets the depth-front eligible symbol behind receive the hit.
 Pictorial/custom hit boxes are unchanged; marker selection outlines still show the full design
 box but do not enlarge hits. Canvas, PNG, tiled PNG and vector SVG share artwork and depth.
-Generate is unchanged and never adds markers; Keep existing retains manual markers and replacement
-removes them.
+World Generate can add markers with Settlement style set to Markers; Keep existing retains
+manual markers and replacement removes them.
 
 **S5 compatibility is one-way**: pre-S5 readers reject files containing `dot`, `big-dot`,
 `ringed-dot`, `double-ring`, `star-circle` or `square-dot` as unknown kinds. Files without those IDs
@@ -1103,7 +1164,7 @@ Random variant now samples all twelve Settlements choices, including the selecte
 another category does not change that pool. Existing records are never rerolled. Theme mapping,
 shade and geometry are shared by canvas, PNG, tiled PNG and vector SVG.
 
-Generate is unchanged and never creates an S6 kind. Same-size Keep existing retains manual S6
+World Generate can create S6 kinds for Illustrated settlements. Same-size Keep existing retains manual S6
 records unchanged; replacement and resized generation do not carry them over.
 **S6 compatibility is one-way**: valid older v1-v4 files open without migration, but pre-S6 readers
 reject files containing `walled-town`, `castle-town`, `cathedral-city`, `market-town`, `manor` or

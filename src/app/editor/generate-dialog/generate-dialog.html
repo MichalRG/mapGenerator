@@ -24,6 +24,34 @@
 
   @if (store.generationGenerator() === 'world') {
     <div class="field">
+      <label for="generate-settlements">Settlements</label>
+      <select id="generate-settlements" [disabled]="locked()" (change)="onSettlements($event)">
+        @for (choice of climateAreas; track choice.id) {
+          <option [value]="choice.id" [selected]="store.generationSettlements() === choice.id">{{ choice.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-settlement-style">Settlement style</label>
+      <select id="generate-settlement-style" [disabled]="locked()" (change)="onSettlementStyle($event)">
+        <option value="illustrated" [selected]="store.generationSettlementStyle() === 'illustrated'">Illustrated</option>
+        <option value="markers" [selected]="store.generationSettlementStyle() === 'markers'">Markers</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-roads">Roads</label>
+      <select id="generate-roads" [disabled]="locked()" (change)="onRoads($event)">
+        <option value="none" [selected]="store.generationRoads() === 'none'">None</option>
+        <option value="main" [selected]="store.generationRoads() === 'main'">Main</option>
+        <option value="all" [selected]="store.generationRoads() === 'all'">All</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-name-settlements">Name settlements</label>
+      <input id="generate-name-settlements" type="checkbox" [checked]="store.generationNameSettlements()"
+        [disabled]="locked()" (change)="onNameSettlements($event)" />
+    </div>
+    <div class="field">
       <label for="generate-rivers">Rivers</label>
       <select id="generate-rivers" [disabled]="locked()" (change)="onRivers($event)">
         @for (choice of climateAreas; track choice.id) {

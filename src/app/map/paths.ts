@@ -56,6 +56,14 @@ export interface GeneratedRiver extends PlacedPath {
   geometry: 'linear';
 }
 
+export interface GeneratedRoad extends PlacedPath {
+  kind: 'road';
+  geometry: 'linear';
+  lineStyle?: 'solid' | 'dashed';
+}
+
+export type GeneratedPath = GeneratedRiver | GeneratedRoad;
+
 export function copyPlacedPath(path: PlacedPath): PlacedPath {
   return {
     kind: path.kind,

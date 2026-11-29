@@ -1,8 +1,38 @@
 import { BiomeCode, TerrainCode } from '../map/catalog';
 import type { MapProject } from '../map/map-project';
 import { CELL_SIZE } from '../map/map-project';
-import { MAX_PATHS, MAX_PATH_POINTS, MIN_PATH_POINTS, MIN_PATH_WIDTH, MAX_PATH_WIDTH, type GeneratedRiver } from '../map/paths';
-import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, isSymbolKind, type PlacedSymbol } from '../map/symbols';
+import {
+  MAX_PATHS,
+  MAX_PATH_POINTS,
+  MIN_PATH_POINTS,
+  MIN_PATH_WIDTH,
+  MAX_PATH_WIDTH,
+  isPathColor,
+  type GeneratedPath,
+  type GeneratedRiver,
+} from '../map/paths';
+import {
+  MAX_SYMBOLS,
+  MAX_SYMBOL_SCALE,
+  MIN_SYMBOL_SCALE,
+  isInsideMap,
+  isSymbolKind,
+  type PlacedSymbol,
+} from '../map/symbols';
+import {
+  MAX_LABELS,
+  MAX_LABEL_SIZE,
+  MIN_LABEL_SIZE,
+  MAX_LABEL_LETTER_SPACING,
+  MIN_LABEL_LETTER_SPACING,
+  isLabelText,
+  isLabelFont,
+  isLabelColor,
+  isLabelBackground,
+  type PlacedLabel,
+} from '../map/labels';
+import { isLandSegment } from '../map/land-segment';
+import type { GenerationOptions } from '../map/generation-options';
 
 /**
  * Strict check of a generation result before the store applies it. The result comes from a worker,
@@ -13,7 +43,95 @@ export interface CheckedGenerationResult {
   terrain: Uint8Array;
   biome: Uint8Array;
   symbols: PlacedSymbol[];
-  paths: GeneratedRiver[];
+  paths: GeneratedPath[];
+  labels: PlacedLabel[];
+  settlementCount?: number;
+  roadSpanCounts: number[];
+  roadCapacityOmitted?: boolean;
+}
+
+export function generationResultMatchesRequest(
+  result: CheckedGenerationResult,
+  options: GenerationOptions,
+): boolean {
+  const world = options.generator === 'world';
+  const settlements = world && options.settlements !== 'none';
+  if (!settlements && result.settlementCount !== undefined) return false;
+  if (result.roadCapacityOmitted && (!settlements || options.roads === 'none'))
+    return false;
+  if (
+    (!settlements || options.nameSettlements === false) &&
+    result.labels.length
+  )
+    return false;
+  for (const path of result.paths) {
+    if (path.kind === 'river' && (!world || options.rivers === 'none'))
+      return false;
+    if (
+      path.kind === 'road' &&
+      (!settlements ||
+        options.roads === 'none' ||
+        (options.roads !== 'all' && path.lineStyle === 'dashed'))
+    )
+      return false;
+  }
+  return true;
+}
+
+export function admitGenerationItems(
+  checked: CheckedGenerationResult,
+  retained: Pick<MapProject, 'symbols' | 'paths' | 'labels'>,
+): {
+  symbols: PlacedSymbol[];
+  paths: GeneratedPath[];
+  labels: PlacedLabel[];
+  message: string;
+} {
+  const { accepted: symbols, clipped } = selectGenerationSymbols(
+    checked.symbols,
+    Math.max(0, MAX_SYMBOLS - retained.symbols.length),
+    retained.symbols,
+  );
+  const admittedCount = Math.min(checked.settlementCount ?? 0, symbols.length);
+  const admitted = new Set(symbols.slice(0, admittedCount).map(coordinateKey));
+  const pathRoom = Math.max(0, MAX_PATHS - retained.paths.length);
+  const riverCount = checked.paths.filter((p) => p.kind === 'river').length;
+  const paths = checked.paths.slice(0, Math.min(riverCount, pathRoom));
+  let start = riverCount;
+  for (const count of checked.roadSpanCounts) {
+    const spans = checked.paths.slice(start, start + count);
+    const first = spans[0].points[0],
+      last = spans[count - 1].points[spans[count - 1].points.length - 1];
+    if (
+      admitted.has(coordinateKey(first)) &&
+      admitted.has(coordinateKey(last)) &&
+      paths.length + count <= pathRoom
+    )
+      paths.push(...spans);
+    start += count;
+  }
+  const labels = checked.labels.slice(
+    0,
+    Math.min(admittedCount, Math.max(0, MAX_LABELS - retained.labels.length)),
+  );
+  const message = [
+    clipped
+      ? checked.settlementCount
+        ? `Some generated settlements or decorations were omitted because of the ${MAX_SYMBOLS} symbol limit.`
+        : `Map generated without some decorations: the map already has ${MAX_SYMBOLS} symbols.`
+      : '',
+    paths.length < checked.paths.length || checked.roadCapacityOmitted
+      ? checked.settlementCount
+        ? `Some generated roads or rivers were omitted because of settlement or path capacity (${MAX_PATHS} paths).`
+        : `Some generated rivers could not fit: the map has a ${MAX_PATHS} path limit.`
+      : '',
+    labels.length < checked.labels.length
+      ? `Some settlement labels were omitted because of settlement or label capacity (${MAX_LABELS} labels).`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return { symbols, paths, labels, message };
 }
 
 /** Applies the oasis quota before capacity, retaining the generator's legacy-first order. */
@@ -40,7 +158,10 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function checkSymbol(value: unknown, project: Pick<MapProject, 'width' | 'height'>): PlacedSymbol | null {
+function checkSymbol(
+  value: unknown,
+  project: Pick<MapProject, 'width' | 'height'>,
+): PlacedSymbol | null {
   if (typeof value !== 'object' || value === null) return null;
   const entry = value as Record<string, unknown>;
   const kind = entry['kind'];
@@ -48,8 +169,18 @@ function checkSymbol(value: unknown, project: Pick<MapProject, 'width' | 'height
   const y = entry['y'];
   const scale = entry['scale'];
   if (!isSymbolKind(kind)) return null;
-  if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isInsideMap(project, { x, y })) return null;
-  if (!isFiniteNumber(scale) || scale < MIN_SYMBOL_SCALE || scale > MAX_SYMBOL_SCALE) return null;
+  if (
+    !isFiniteNumber(x) ||
+    !isFiniteNumber(y) ||
+    !isInsideMap(project, { x, y })
+  )
+    return null;
+  if (
+    !isFiniteNumber(scale) ||
+    scale < MIN_SYMBOL_SCALE ||
+    scale > MAX_SYMBOL_SCALE
+  )
+    return null;
   return { kind, x, y, scale };
 }
 
@@ -62,13 +193,19 @@ export function checkGenerationResult(
   project: Pick<MapProject, 'width' | 'height' | 'columns' | 'rows'>,
 ): CheckedGenerationResult | null {
   try {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+      return null;
     const result = value as Record<string, unknown>;
-    if (result['columns'] !== project.columns || result['rows'] !== project.rows) return null;
+    if (
+      result['columns'] !== project.columns ||
+      result['rows'] !== project.rows
+    )
+      return null;
     const cells = project.columns * project.rows;
     const terrain = result['terrain'];
     const biome = result['biome'];
-    if (!(terrain instanceof Uint8Array) || terrain.length !== cells) return null;
+    if (!(terrain instanceof Uint8Array) || terrain.length !== cells)
+      return null;
     if (!(biome instanceof Uint8Array) || biome.length !== cells) return null;
     for (let i = 0; i < cells; i++) {
       const t = terrain[i];
@@ -84,42 +221,302 @@ export function checkGenerationResult(
       if (!symbol) return null;
       symbols.push(symbol);
     }
-    const paths: GeneratedRiver[] = [];
+    let settlementCount: number | undefined;
+    if (Object.hasOwn(result, 'settlementCount')) {
+      const count = result['settlementCount'];
+      if (
+        typeof count !== 'number' ||
+        !Number.isInteger(count) ||
+        count <= 0 ||
+        count > symbols.length ||
+        count > 20
+      )
+        return null;
+      const seen = new Set<string>();
+      for (const symbol of symbols.slice(0, count)) {
+        if (
+          !SETTLEMENT_KINDS.has(symbol.kind) ||
+          terrain[cellIndex(symbol, project)] !== TerrainCode.Land ||
+          seen.has(coordinateKey(symbol))
+        )
+          return null;
+        seen.add(coordinateKey(symbol));
+      }
+      settlementCount = count;
+    }
+    const labels: PlacedLabel[] = [];
+    if (Object.hasOwn(result, 'labels')) {
+      const rawLabels = result['labels'];
+      if (
+        !Array.isArray(rawLabels) ||
+        !settlementCount ||
+        rawLabels.length !== settlementCount
+      )
+        return null;
+      for (const raw of rawLabels) {
+        const label = checkLabel(raw, project);
+        if (!label) return null;
+        labels.push(label);
+      }
+    }
+    const paths: GeneratedPath[] = [];
     if (Object.hasOwn(result, 'paths')) {
       const rawPaths = result['paths'];
       if (!Array.isArray(rawPaths) || rawPaths.length > MAX_PATHS) return null;
       for (const raw of rawPaths) {
-        if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+        if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+          return null;
         const entry = raw as Record<string, unknown>;
-        if (entry['kind'] !== 'river' || entry['geometry'] !== 'linear') return null;
-        const width = entry['width'], points = entry['points'];
-        if (!isFiniteNumber(width) || width < MIN_PATH_WIDTH || width > MAX_PATH_WIDTH) return null;
-        if (!Array.isArray(points) || points.length < MIN_PATH_POINTS || points.length > MAX_PATH_POINTS) return null;
-        const river: GeneratedRiver = { kind: 'river', geometry: 'linear', width, points: [] };
-        for (const point of points) {
-          if (typeof point !== 'object' || point === null || Array.isArray(point)) return null;
-          const x: unknown = point.x, y: unknown = point.y;
-          if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isInsideMap(project, { x, y })) return null;
-          river.points.push({ x, y });
+        const kind = entry['kind'];
+        if (
+          (kind !== 'river' && kind !== 'road') ||
+          entry['geometry'] !== 'linear'
+        )
+          return null;
+        const width = entry['width'],
+          points = entry['points'];
+        if (
+          !isFiniteNumber(width) ||
+          width < MIN_PATH_WIDTH ||
+          width > MAX_PATH_WIDTH
+        )
+          return null;
+        if (
+          !Array.isArray(points) ||
+          points.length < MIN_PATH_POINTS ||
+          points.length > MAX_PATH_POINTS
+        )
+          return null;
+        const path: GeneratedPath = {
+          kind,
+          geometry: 'linear',
+          width,
+          points: [],
+        };
+        if (kind === 'road' && Object.hasOwn(entry, 'lineStyle')) {
+          if (entry['lineStyle'] !== 'solid' && entry['lineStyle'] !== 'dashed')
+            return null;
+          if (entry['lineStyle'] === 'dashed') path.lineStyle = 'dashed';
         }
-        paths.push(river);
+        if (kind === 'road' && Object.hasOwn(entry, 'color')) {
+          const color = entry['color'];
+          if (!isPathColor(color)) return null;
+          path.color = color.toLowerCase();
+        }
+        for (const point of points) {
+          if (
+            typeof point !== 'object' ||
+            point === null ||
+            Array.isArray(point)
+          )
+            return null;
+          const x: unknown = point.x,
+            y: unknown = point.y;
+          if (
+            !isFiniteNumber(x) ||
+            !isFiniteNumber(y) ||
+            !isInsideMap(project, { x, y })
+          )
+            return null;
+          path.points.push({ x, y });
+        }
+        if (kind === 'road') {
+          if (!settlementCount) return null;
+          const grid = { ...project, terrain, cellSize: CELL_SIZE };
+          let length = 0;
+          for (let i = 1; i < path.points.length; i++) {
+            const a = path.points[i - 1],
+              b = path.points[i];
+            if (!isLandSegment(grid, a, b)) return null;
+            length += Math.hypot(b.x - a.x, b.y - a.y);
+          }
+          if (!length) return null;
+        }
+        paths.push(path);
       }
-      const key = (point: { x: number; y: number }): string => `${point.x},${point.y}`;
-      const endpoints = new Set(paths.map((path) => key(path.points[path.points.length - 1])));
+      const key = (point: { x: number; y: number }): string =>
+        `${point.x},${point.y}`;
+      const rivers = paths.filter(
+        (path): path is GeneratedRiver => path.kind === 'river',
+      );
+      const endpoints = new Set(
+        rivers.map((path) => key(path.points[path.points.length - 1])),
+      );
       const connected = new Set<string>();
-      for (const path of paths) {
+      for (const path of rivers) {
         const end = path.points[path.points.length - 1];
-        const cell = Math.min(project.rows - 1, Math.floor(end.y / CELL_SIZE)) * project.columns +
+        const cell =
+          Math.min(project.rows - 1, Math.floor(end.y / CELL_SIZE)) *
+            project.columns +
           Math.min(project.columns - 1, Math.floor(end.x / CELL_SIZE));
-        if (terrain[cell] === TerrainCode.Land && !connected.has(key(end))) return null;
+        if (terrain[cell] === TerrainCode.Land && !connected.has(key(end)))
+          return null;
         for (const point of path.points) {
           const coordinate = key(point);
           if (endpoints.has(coordinate)) connected.add(coordinate);
         }
       }
     }
-    return { terrain, biome, symbols, paths };
+    const riverCount = paths.filter((p) => p.kind === 'river').length;
+    if (paths.slice(0, riverCount).some((p) => p.kind !== 'river')) return null;
+    const roadCount = paths.length - riverCount;
+    let roadSpanCounts = Array.from({ length: roadCount }, () => 1);
+    if (Object.hasOwn(result, 'roadSpanCounts')) {
+      const counts = result['roadSpanCounts'];
+      if (
+        !Array.isArray(counts) ||
+        !counts.length ||
+        counts.some(
+          (n) =>
+            typeof n !== 'number' ||
+            !Number.isInteger(n) ||
+            n < 1 ||
+            n > MAX_PATHS,
+        ) ||
+        counts.reduce((sum: number, n: number) => sum + n, 0) !== roadCount
+      )
+        return null;
+      roadSpanCounts = counts.slice();
+    }
+    const anchors = new Set(
+      symbols.slice(0, settlementCount ?? 0).map(coordinateKey),
+    );
+    const pairs = new Set<string>();
+    let start = riverCount,
+      tracks = false;
+    for (const count of roadSpanCounts) {
+      const spans = paths.slice(start, start + count),
+        first = spans[0],
+        last = spans[count - 1];
+      const a = coordinateKey(first.points[0]),
+        b = coordinateKey(last.points[last.points.length - 1]);
+      if (!anchors.has(a) || !anchors.has(b) || a === b) return null;
+      const pair = [a, b].sort().join('|');
+      if (pairs.has(pair)) return null;
+      pairs.add(pair);
+      const dashed = first.lineStyle === 'dashed';
+      if (tracks && !dashed) return null;
+      tracks ||= dashed;
+      for (let i = 0; i < spans.length; i++) {
+        if (
+          (spans[i].lineStyle === 'dashed') !== dashed ||
+          spans[i].width !== first.width ||
+          (i &&
+            coordinateKey(spans[i].points[0]) !==
+              coordinateKey(
+                spans[i - 1].points[spans[i - 1].points.length - 1],
+              ))
+        )
+          return null;
+      }
+      start += count;
+    }
+    if (
+      Object.hasOwn(result, 'roadCapacityOmitted') &&
+      typeof result['roadCapacityOmitted'] !== 'boolean'
+    )
+      return null;
+    return {
+      terrain,
+      biome,
+      symbols,
+      paths,
+      labels,
+      roadSpanCounts,
+      ...(settlementCount !== undefined ? { settlementCount } : {}),
+      ...(result['roadCapacityOmitted'] === true
+        ? { roadCapacityOmitted: true }
+        : {}),
+    };
   } catch {
     return null;
   }
+}
+
+const SETTLEMENT_KINDS = new Set<string>([
+  'cathedral-city',
+  'castle-town',
+  'market-town',
+  'walled-town',
+  'town',
+  'village',
+  'hamlet',
+  'manor',
+  'harbour-town',
+  'port',
+  'star-circle',
+  'ringed-dot',
+  'big-dot',
+  'dot',
+]);
+
+function coordinateKey(p: { x: number; y: number }): string {
+  return `${p.x},${p.y}`;
+}
+
+function cellIndex(
+  p: { x: number; y: number },
+  project: Pick<MapProject, 'columns'>,
+): number {
+  return (
+    Math.floor(p.y / CELL_SIZE) * project.columns + Math.floor(p.x / CELL_SIZE)
+  );
+}
+
+function checkLabel(
+  value: unknown,
+  project: Pick<MapProject, 'width' | 'height'>,
+): PlacedLabel | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return null;
+  const entry = value as Record<string, unknown>;
+  const text = entry['text'],
+    x = entry['x'],
+    y = entry['y'],
+    size = entry['size'],
+    font = entry['font'],
+    color = entry['color'],
+    bold = entry['bold'],
+    italic = entry['italic'],
+    halo = entry['halo'],
+    letterSpacing = entry['letterSpacing'];
+  if (
+    !isLabelText(text) ||
+    !isFiniteNumber(x) ||
+    !isFiniteNumber(y) ||
+    !isInsideMap(project, { x, y }) ||
+    !isFiniteNumber(size) ||
+    size < MIN_LABEL_SIZE ||
+    size > MAX_LABEL_SIZE ||
+    !Number.isInteger(size) ||
+    !isLabelFont(font) ||
+    !isLabelColor(color) ||
+    typeof bold !== 'boolean' ||
+    typeof italic !== 'boolean' ||
+    typeof halo !== 'boolean' ||
+    !isFiniteNumber(letterSpacing) ||
+    !Number.isInteger(letterSpacing) ||
+    letterSpacing < MIN_LABEL_LETTER_SPACING ||
+    letterSpacing > MAX_LABEL_LETTER_SPACING
+  )
+    return null;
+  if (Object.hasOwn(entry, 'curve') && entry['curve'] !== 0) return null;
+  const label: PlacedLabel = {
+    text,
+    x,
+    y,
+    size,
+    font,
+    bold,
+    italic,
+    color,
+    halo,
+    letterSpacing,
+  };
+  if (Object.hasOwn(entry, 'background')) {
+    const background = entry['background'];
+    if (!isLabelBackground(background)) return null;
+    label.background = background;
+  }
+  return label;
 }

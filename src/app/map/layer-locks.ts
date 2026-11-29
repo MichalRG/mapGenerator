@@ -1,6 +1,7 @@
 import { resolveCell, type Brush } from './brush';
 import { TerrainCode } from './catalog';
 import { MAP_LAYERS, mapLayerEntry, type MapLayer } from './layers';
+import type { GenerationOptions } from './generation-options';
 
 /**
  * Layer lock rules (P1 LAYERS L2): which terrain cells a brush may change while Land or Water is
@@ -36,10 +37,26 @@ export function isCellPaintAllowed(brush: Brush, terrain: number, biome: number,
 /** What a generation request would change besides the terrain. */
 export interface GenerationLockRequest {
   readonly rivers?: boolean;
+  readonly settlements?: boolean;
+  readonly roads?: boolean;
+  readonly names?: boolean;
   /** The request adds decoration symbols. */
   readonly decorate: boolean;
   /** The request removes every symbol, path and label (a keep-off dialog generation). */
   readonly clearItems: boolean;
+}
+
+export function generationIntent(options: GenerationOptions, clearItems: boolean): GenerationLockRequest {
+  const world = options.generator === 'world';
+  const settlements = world && options.settlements !== 'none';
+  return {
+    decorate: options.decorate,
+    clearItems,
+    rivers: world && options.rivers !== 'none',
+    settlements,
+    roads: settlements && options.roads !== 'none',
+    names: settlements && options.nameSettlements !== false,
+  };
 }
 
 /**
@@ -50,9 +67,9 @@ export function generationBlockingLayers(locked: readonly MapLayer[], request: G
   return MAP_LAYERS.filter((id) => {
     if (!locked.includes(id)) return false;
     if (id === 'land' || id === 'water') return true;
-    if (id === 'symbols') return request.decorate || request.clearItems;
-    if (id === 'paths') return request.rivers === true || request.clearItems;
-    return request.clearItems;
+    if (id === 'symbols') return request.decorate || request.settlements === true || request.clearItems;
+    if (id === 'paths') return request.rivers === true || request.roads === true || request.clearItems;
+    return request.names === true || request.clearItems;
   });
 }
 

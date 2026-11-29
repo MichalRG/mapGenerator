@@ -30,7 +30,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   **Back** declines; **Cancel** or Escape closes without replacing the map. Focus returns to New.
 - **Generate…** creates land automatically: choose a **Style** (Continents, Islands, Archipelago or
   Pangaea), the **Land amount** and a **Seed**. **Decorations** (on by default) adds biome-specific
-  symbols and a sparse sprinkling in open seas; turn it off to add none.
+  symbols and a sparse sprinkling in open seas; turn it off to suppress decorations, not World settlements.
   Its size picker has the same presets, units and bounds as New, but starts at the active
   map's exact dimensions every time.
 - **Generator** offers **World** (the new default) and **Classic**. Classic reproduces the previous
@@ -77,7 +77,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   own water mouth; its tributaries do not count as additional systems. Unsuitable terrain
   may support fewer.
   Passes can carry rivers, and Mountains None still permits hill sources. None preserves the
-  previous World output; Classic never generates rivers.
+  previous World terrain and decorations when Settlements is also None; Classic never generates rivers.
   Eight-neighbour, distance-aware routing and seeded alternating meanders replace grid
   stair-steps with rounded courses. Meanders grow downstream and weaken in mountains,
   using connected Land around the routed cells. Diagonals require
@@ -108,6 +108,46 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   not the already generated biome raster or decoration choices. Generate, Undo and Redo
   restore path order together with the other map changes.
 
+- World **Settlements** offers None, Few, Some and Many, default **Some**. Targets are **3-6**,
+  **6-12** and **12-20** settlements per map, not per unit of area. Small, fragmented or unsuitable
+  land can support fewer or none without an error. None also suppresses new roads and settlement names.
+  Sites favour coasts, sheltered harbours, river banks, confluences, mouths and gentle land.
+  They avoid Rocks, Snow, Swamp and river centrelines. Minimum spacing is
+  **max(32 map units, 5.5% of the shorter map side)**. Hills require adjacent Land relief differences
+  no greater than **6000**. Inland Desert needs wetness **700 or more** and inland Water or a
+  generated river within **8 units**, independent of Decorations; coastal Sand within **12 units**
+  of Sea remains eligible. Water access is scored within **12 units**, with **24-unit** flank probes
+  for sheltered shores. The visibly largest capital favours the land centre or a major river.
+- **Settlement style** defaults to **Illustrated**: Cathedral city/Castle town, Market town/Walled
+  town/Town, Village/Hamlet/Manor, and coastal Harbour town/Port. **Markers** uses Star circle for
+  the capital, Ringed dot for large, Big dot for medium and Dot for small. Tier scales are
+  **1.6/1.3/1/0.75**. Switching style keeps sites, sizes, roads and names unchanged.
+  New tree, mountain and hill decorations are cleared within **24 units** of each settlement.
+  Existing kept symbols and all new decorations outside the clearings remain unchanged.
+- **Roads** defaults to **Main**, connecting the capital to reachable large and medium new
+  settlements using Solid roads, **3 units** wide. **All** also gives small settlements Dashed
+  tracks, **2 units** wide, to their nearest neighbour. If that neighbour is on disconnected land,
+  a nearest reachable fallback must be within **twice** the nearest distance; otherwise no track
+  is added. Duplicate links are omitted. **None** adds no roads, without suppressing rivers.
+  Roads work with Rivers None, prefer plains, gentle slopes, passes and narrow river crossings,
+  and stay on Land, including between saved vertices. Rounded bends replace grid stair-steps.
+  Long links use consecutive editable paths with at most **500 points** each, admitted in full.
+- **Name settlements** is checked by default and creates nearby ordinary straight labels
+  with deterministic fantasy names. Unchecking it does not move settlements or roads.
+  These four World choices survive reopening, New, Open and switching to Classic and back,
+  without editing the map; Classic hides them and adds no settlements, roads or names.
+  Confirmation captures the choices and disables controls during confirmation and generation.
+  Same-size Symbols, Paths and Labels locks block requested settlements, roads and names,
+  respectively, both before dispatch and if locked while waiting. Keep existing preserves old
+  items and appends new ones; Undo/Redo restores the complete generation, including names.
+  Resize creates a fresh map; failed or stale results do not replace the current document.
+  Generated items use existing selection/editing tools and Save/Open without migration.
+  Canvas, PNG and SVG share their symbols, depth order, road styles and label placement.
+  At the **10000-symbol**, **2000-path** or **2000-label** limits, retained items are never evicted.
+  Capital and settlements have priority over decorations, rivers over main roads, and main roads
+  over tracks. A settlement that cannot fit receives no label or dependent road; full path or label
+  layers do not remove settlements. The status reports omitted items.
+
 - **Desert areas** and **Swamp areas** independently offer None, Few, Some and Many (both default Some):
   targets of 0, 1, 3 and 6 separate connected patches. None removes that biome's inland share before
   normalization, even if its preset or slider asks for more; Desert None does not remove beaches.
@@ -129,7 +169,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and Mountain range,
   and Foothills for Hill, including in Snow, Hills and Rocks. Snowy peak stays unchanged;
   Shaded peak is manual-only. Positions, scales, spacing, counts, terrain and biomes stay identical
-  for the same seed and other options. With Decorations off neither style adds symbols.
+  for the same seed and other options. With Decorations off neither mountain style adds decorations.
   The choice alone does not edit the map. It is remembered across dialog reopening, New and Open
   for this editor session, not saved. Generate captures it at the press, including during
   confirmation; the select is disabled during confirmation and generation. Keep existing retains
@@ -255,7 +295,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   randomisation controls, Shade and Random shade, undoable shade edits, depth and Places.
   Random variant includes all twelve Settlements, even when you browse another category.
   Canvas, PNG, tiled PNG and vector SVG share their theme colours, shade and artwork.
-  Generate is unchanged and never creates these six kinds. Same-size **Keep existing** preserves
+  World Generate can use these kinds for Illustrated settlements. Same-size **Keep existing** preserves
   manual placements unchanged; replacement and resized generation do not retain them.
 - **Settlement markers** are crisp geometric alternatives to pictures: Dot for a hamlet or village,
   Big dot for a town, Ringed dot for a city, Double ring for a fortress or port town, Star circle
@@ -264,7 +304,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   only Star circle has a light backing. Ring gaps and the Double ring centre are transparent.
   Previews alone are magnified. Symbol scale scales artwork and strokes together.
   Single, Scatter, all four randomisation controls, depth, Undo/Redo, names, notes and Places work
-  as for other symbols; Random variant stays within Markers. Generate never creates markers:
+  as for other symbols; Random variant stays within Markers. World Generate can create markers:
   Keep existing retains manual markers, while replacement removes them.
 - **Random size**, **Random rotation**, **Random mirror** and **Random variant** are independent
   checkboxes, all unchecked by default, for both Single and Scatter.

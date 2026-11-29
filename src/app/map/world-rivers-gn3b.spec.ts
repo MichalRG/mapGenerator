@@ -731,7 +731,7 @@ describe('GN3b natural World river acceptance', () => {
     expect(real.paths?.length).toBeGreaterThan(1);
     if (!real.paths) throw new Error('Missing real World rivers');
     checkClearance(
-      real.paths,
+      real.paths.filter((path) => path.kind === 'river'),
       Math.max(0.03 * Math.min(1025, 769), 6 * CELL_SIZE),
     );
     const g = valley(),

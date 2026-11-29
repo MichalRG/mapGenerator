@@ -222,6 +222,7 @@ describe('GenerateDialog with locked layers', () => {
     paintTerrain();
     keep.setGenerationKeepExisting(true);
     lock('labels');
+    (store as EditorStore & { setGenerationNameSettlements(input: unknown): void }).setGenerationNameSettlements(false);
     await mount();
     await press(button('Generate'));
     expect(maybeButton('Replace terrain')).not.toBeNull();

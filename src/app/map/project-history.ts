@@ -54,6 +54,8 @@ export interface GenerateRemovedItems {
  * (GenerateRemovedItems). Costs 2 bytes per cell plus the copies of the items.
  */
 export interface GenerateHistoryEntry extends GenerateRemovedItems {
+  labels?: PlacedLabel[];
+  labelInsertIndex?: number;
   paths?: PlacedPath[];
   pathInsertIndex?: number;
   biomeLooks?: BiomeLooks;
@@ -171,6 +173,10 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       if (entry.paths) {
         copy.paths = entry.paths.map(copyPath);
         copy.pathInsertIndex = entry.pathInsertIndex;
+      }
+      if (entry.labels) {
+        copy.labels = entry.labels.map(copyPlacedLabel);
+        copy.labelInsertIndex = entry.labelInsertIndex;
       }
       if (entry.removedLabels) copy.removedLabels = entry.removedLabels.map(copyPlacedLabel);
       if (entry.removedRegions) copy.removedRegions = entry.removedRegions.map(copyPlacedRegion);
@@ -296,12 +302,15 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       const removedPaths = entry.removedPaths ?? [];
       const paths = entry.paths ?? [];
       const pathInsertIndex = entry.pathInsertIndex ?? 0;
+      const labels = entry.labels ?? [];
+      const labelInsertIndex = entry.labelInsertIndex ?? 0;
       const removedLabels = entry.removedLabels ?? [];
       const removedRegions = entry.removedRegions ?? [];
       if (direction === 'undo') {
         // Remove the decorations first, then put the removed items back in front, as fresh copies.
         if (entry.symbols.length > 0) project.symbols.splice(entry.insertIndex, entry.symbols.length);
         if (paths.length > 0) project.paths.splice(pathInsertIndex, paths.length);
+        if (labels.length > 0) project.labels.splice(labelInsertIndex, labels.length);
         if (removedSymbols.length > 0) insertCopies(project.symbols, 0, removedSymbols, copySymbol);
         if (removedPaths.length > 0) insertCopies(project.paths, 0, removedPaths, copyPath);
         if (removedLabels.length > 0) insertCopies(project.labels, 0, removedLabels, copyPlacedLabel);
@@ -324,6 +333,8 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       }
       if (direction === 'redo' && paths.length > 0)
         insertCopies(project.paths, pathInsertIndex, paths, copyPath);
+      if (direction === 'redo' && labels.length > 0)
+        insertCopies(project.labels, labelInsertIndex, labels, copyPlacedLabel);
       const effect: GenerateHistoryEffect = {
         type: 'generate',
         rect: { minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 },
@@ -336,6 +347,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         if (entry.removedRegions) effect.regions = removedRegions.length > 0;
       }
       if (paths.length > 0) effect.paths = true;
+      if (labels.length > 0) effect.labels = true;
       return effect;
     }
   }
@@ -472,6 +484,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
         entry.after.byteLength +
         sumBytes(entry.symbols, symbolBytes) +
         sumBytes(entry.paths, pathBytes) +
+        sumBytes(entry.labels, labelBytes) +
         sumBytes(entry.removedSymbols, symbolBytes) +
         sumBytes(entry.removedPaths, pathBytes) +
         sumBytes(entry.removedLabels, labelBytes) +

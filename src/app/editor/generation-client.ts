@@ -93,6 +93,10 @@ export function createWorkerGenerationClient(
         biome: response['biome'] as Uint8Array,
         symbols: response['symbols'] as GenerationResult['symbols'],
         ...(Object.hasOwn(response, 'paths') ? { paths: response['paths'] as GenerationResult['paths'] } : {}),
+        ...(Object.hasOwn(response, 'labels') ? { labels: response['labels'] as GenerationResult['labels'] } : {}),
+        ...(Object.hasOwn(response, 'settlementCount') ? { settlementCount: response['settlementCount'] as GenerationResult['settlementCount'] } : {}),
+        ...(Object.hasOwn(response, 'roadSpanCounts') ? { roadSpanCounts: response['roadSpanCounts'] as GenerationResult['roadSpanCounts'] } : {}),
+        ...(Object.hasOwn(response, 'roadCapacityOmitted') ? { roadCapacityOmitted: response['roadCapacityOmitted'] as GenerationResult['roadCapacityOmitted'] } : {}),
       });
     } else {
       entry.reject(new Error('Map generation failed: ' + errorText(response['error'])));

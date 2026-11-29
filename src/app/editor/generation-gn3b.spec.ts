@@ -46,13 +46,14 @@ describe('GN3b ordinary river generation contract', () => {
       options,
     );
     expect(Object.hasOwn(options, 'rivers')).toBe(false);
-    const direct = generateLandmass(options, size);
+    const riverOptions = accepted({ ...base, generator: 'world', settlements: 'none' });
+    const direct = generateLandmass(riverOptions, size);
     expect(direct.paths?.length).toBeGreaterThan(0);
     if (!direct.paths) throw new Error('Missing real generated paths');
-    expect(generateLandmass(options, size)).toEqual(direct);
+    expect(generateLandmass(riverOptions, size)).toEqual(direct);
     for (const change of [{ decorate: false }, { mountainStyle: 'blended' }]) {
       const alternative = generateLandmass(
-        accepted({ ...base, generator: 'world', ...change }),
+        accepted({ ...base, generator: 'world', settlements: 'none', ...change }),
         size,
       );
       expect(alternative.paths).toEqual(direct.paths);
@@ -98,7 +99,7 @@ describe('GN3b ordinary river generation contract', () => {
       generateLandmass(accepted({ ...base, generator: 'classic' }), size),
     ).toEqual(classic);
     const none = generateLandmass(
-      accepted({ ...base, generator: 'world', rivers: 'none' }),
+      accepted({ ...base, generator: 'world', rivers: 'none', settlements: 'none' }),
       size,
     );
     expect(none.paths ?? []).toEqual([]);
@@ -130,7 +131,7 @@ describe('GN3b ordinary river generation contract', () => {
     const store = TestBed.runInInjectionContext(() => new EditorStore());
     store.setGenerationClient(client);
     try {
-      const transported = await client.generate({ options, ...size });
+      const transported = await client.generate({ options: riverOptions, ...size });
       expect(transported).toEqual(direct);
       expect(
         checkGenerationResult(transported, createMapProject(size))?.paths,
@@ -138,7 +139,7 @@ describe('GN3b ordinary river generation contract', () => {
       const project = createMapProject(size),
         before = serializeProject(project);
       store.loadProject(project);
-      expect(await store.generateMapFromDialog(options, false)).toBe('applied');
+      expect(await store.generateMapFromDialog(riverOptions, false)).toBe('applied');
       expect(store.project.paths).toEqual(direct.paths);
       const after = serializeProject(store.project);
       store.undo();

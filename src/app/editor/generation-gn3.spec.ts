@@ -413,7 +413,7 @@ describe('GN3 generation transport and application', () => {
       });
       expect(
         await store.generateMapFromDialog(
-          accepted({ ...world, rivers: 'none' }),
+          accepted({ ...world, rivers: 'none', roads: 'none' }),
           true,
         ),
       ).toBe('applied');

@@ -322,6 +322,7 @@ describe('GN2 generation boundaries and compatibility', () => {
           style: 'pangaea',
           landAmount: 0.6,
           climatePreset,
+          settlements: 'none',
         };
         const map = generateLandmass(accepted(input), dimensions);
         expect(generateLandmass(accepted(input), dimensions)).toEqual(map);
