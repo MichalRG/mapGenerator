@@ -29,7 +29,7 @@ interface RiverNetwork {
   paths: PlacedPath[];
 }
 interface DrainageApi {
-  buildWorldDrainage(grid: RiverGrid): Int32Array;
+  buildWorldDrainage(grid: RiverGrid, seed: number): Int32Array;
 }
 interface RiversApi {
   buildWorldRivers(
@@ -136,7 +136,16 @@ function route(drainage: Int32Array, g: RiverGrid, source: number): number[] {
     const dy = Math.abs(
       Math.floor(i / g.columns) - Math.floor(next / g.columns),
     );
-    expect(dx + dy).toBe(1);
+    expect(Math.max(dx, dy)).toBe(1);
+    if (dx && dy) {
+      expect(g.terrain[next]).toBe(TerrainCode.Land);
+      expect(
+        g.terrain[Math.floor(i / g.columns) * g.columns + (next % g.columns)],
+      ).toBe(TerrainCode.Land);
+      expect(
+        g.terrain[Math.floor(next / g.columns) * g.columns + (i % g.columns)],
+      ).toBe(TerrainCode.Land);
+    }
     i = next;
   }
   expect([TerrainCode.Sea, TerrainCode.Water]).toContain(g.terrain[i]);
@@ -200,7 +209,7 @@ describe('GN3 controlled drainage and river networks', () => {
     slope.elevation[centre - 1] = 45000;
     slope.elevation[centre - slope.columns] = 46000;
     slope.elevation[centre + slope.columns] = 35000;
-    expect(buildWorldDrainage(slope)[centre]).toBe(centre + 1);
+    expect(buildWorldDrainage(slope, 42)[centre]).toBe(centre + 1);
     const pass = grid(9, 9);
     pass.elevation.fill(60000);
     for (let r = 0; r < pass.rows; r++) {
@@ -209,7 +218,7 @@ describe('GN3 controlled drainage and river networks', () => {
     for (let i = 0; i < pass.terrain.length; i++)
       if (pass.terrain[i] !== TerrainCode.Land) pass.elevation[i] = 0;
     pass.elevation[2 * pass.columns + 3] = 50000;
-    const passDrainage = buildWorldDrainage(pass);
+    const passDrainage = buildWorldDrainage(pass, 42);
     expect(passDrainage[2 * pass.columns + 3]).toBe(2 * pass.columns + 4);
     expect(route(passDrainage, pass, 2 * pass.columns + 3)).toContain(
       4 * pass.columns + 4,
@@ -225,18 +234,18 @@ describe('GN3 controlled drainage and river networks', () => {
           basin.elevation[r * basin.columns + c] = 2000;
       const before = basin.elevation.slice(),
         terrain = basin.terrain.slice();
-      const drainage = buildWorldDrainage(basin);
+      const drainage = buildWorldDrainage(basin, 42);
       for (let i = 0; i < basin.terrain.length - 1; i++)
         route(drainage, basin, i);
       expect(basin.elevation).toEqual(before);
       expect(basin.terrain).toEqual(terrain);
-      expect(buildWorldDrainage(basin)).toEqual(drainage);
+      expect(buildWorldDrainage(basin, 42)).toEqual(drainage);
     }
     const isolated = grid(8, 8);
     isolated.terrain.fill(TerrainCode.Land);
-    expect([...buildWorldDrainage(isolated)].every((next) => next === -1)).toBe(
-      true,
-    );
+    expect(
+      [...buildWorldDrainage(isolated, 42)].every((next) => next === -1),
+    ).toBe(true);
   }, 120000);
 
   it('GN3 source density is monotone and arid reduced with high wet cold and hill source preferences', () => {
@@ -330,7 +339,7 @@ describe('GN3 controlled drainage and river networks', () => {
     expect(buildWorldRivers(42, g, { rivers: 'many', arid: false })).toEqual(
       result,
     );
-    const drainage = buildWorldDrainage(g),
+    const drainage = buildWorldDrainage(g, 42),
       owned = new Set<string>();
     let joins = 0,
       simplified = 0;
@@ -351,16 +360,66 @@ describe('GN3 controlled drainage and river networks', () => {
       }
       const corridor = traversed(g, path),
         full = route(drainage, g, corridor[0]);
-      expect(corridor).toEqual(full.slice(0, corridor.length));
-      if (path.points.length < corridor.length) simplified++;
-      for (let i = 1; i < corridor.length; i++) {
-        const reach = `${corridor[i - 1]}:${corridor[i]}`;
+      const end = path.points[path.points.length - 1];
+      const endStation = full.indexOf(index(g, end));
+      expect(
+        endStation,
+        'endpoint outside its raw drainage route',
+      ).toBeGreaterThan(0);
+      const rawReach = full.slice(0, endStation + 1);
+      const centers = rawReach.map((cell) => {
+        const x = (cell % g.columns) * CELL_SIZE,
+          y = Math.floor(cell / g.columns) * CELL_SIZE;
+        return {
+          x: (x + Math.min(g.width, x + CELL_SIZE)) / 2,
+          y: (y + Math.min(g.height, y + CELL_SIZE)) / 2,
+        };
+      });
+      for (let i = 1; i < path.points.length; i++) {
+        const a = path.points[i - 1],
+          b = path.points[i];
+        const steps = Math.max(
+          1,
+          Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (CELL_SIZE / 8)),
+        );
+        for (let s = 0; s <= steps; s++) {
+          const point = {
+            x: a.x + ((b.x - a.x) * s) / steps,
+            y: a.y + ((b.y - a.y) * s) / steps,
+          };
+          const distances = centers.slice(1).map((end, n) => {
+            const start = centers[n],
+              dx = end.x - start.x,
+              dy = end.y - start.y;
+            const t = Math.max(
+              0,
+              Math.min(
+                1,
+                ((point.x - start.x) * dx + (point.y - start.y) * dy) /
+                  (dx * dx + dy * dy),
+              ),
+            );
+            return Math.hypot(
+              point.x - start.x - t * dx,
+              point.y - start.y - t * dy,
+            );
+          });
+          expect(
+            Math.min(...distances),
+            'final centreline outside routed corridor',
+          ).toBeLessThanOrEqual(0.45 * CELL_SIZE + 1e-6);
+        }
+      }
+      if (path.points.length < rawReach.length) simplified++;
+      for (let i = 1; i < path.points.length; i++) {
+        const a = path.points[i - 1],
+          b = path.points[i];
+        const reach = `${a.x},${a.y}:${b.x},${b.y}`;
         expect(owned.has(reach), 'shared downstream reach stored twice').toBe(
           false,
         );
         owned.add(reach);
       }
-      const end = path.points[path.points.length - 1];
       if (g.terrain[index(g, end)] === TerrainCode.Land) {
         const receiver = result.paths
           .slice(0, p)

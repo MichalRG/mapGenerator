@@ -75,6 +75,13 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Sea or an existing lake. Arid generates fewer headwaters; unsuitable ground may support fewer.
   Passes can carry rivers, and Mountains None still permits hill sources. None preserves the
   previous World output; Classic never generates rivers.
+  Eight-neighbour, distance-aware routing and constrained smoothing replace grid stair-steps
+  with rounded courses. Seeded gentle meanders grow downstream and weaken in mountains;
+  narrow corridors, junctions and shoreline mouths take priority over bends. Diagonals require
+  dry Land on both sides, and rivers enter receiving water only at their mouth.
+  Headwaters must stay at least three cells (12 map units) from every other generated course,
+  pruning close parallel tributaries while still allowing separated sources to converge.
+  Few/Some/Many remain density targets, not guaranteed counts on unsuitable terrain.
   Nearby land becomes wetter for climate assignment, favouring Forest and Swamp rather than
   inland Desert when permitted, without changing terrain, beaches or relief reservations.
   New decoration centres avoid rivers; retained symbols and paths remain unchanged and do not
@@ -83,6 +90,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   does not edit the project. Controls are disabled during confirmation and generation.
   Generated rivers are ordinary editable paths: select and move their points, Save/Open them,
   or export the same taper, joins and estuaries to PNG or SVG.
+  Existing saved projects need no migration or regeneration. Generating again with an old seed
+  can produce different rivers, nearby biomes and decorations; retained and manually drawn
+  paths are never rerouted automatically.
   Same-size Keep existing appends rivers after retained paths; Keep off replaces paths.
   Resizing starts a fresh map containing only generated paths. Paths locks block same-size
   World generation with Rivers other than None, even if locked while generation is pending.

@@ -1,8 +1,14 @@
 import { TerrainCode } from './catalog';
+import type { Point } from './coordinates';
 import type { Rivers } from './generation-options';
 import { MAX_PATH_POINTS, MAX_PATHS, type GeneratedRiver } from './paths';
 import { hash2 } from './prng';
 import { buildWorldDrainage, type WorldDrainageGrid } from './world-drainage';
+import {
+  shapeWorldRiverCourse,
+  type ShapedWorldRiverCourse,
+} from './world-river-course';
+import { WorldRiverIndex } from './world-river-index';
 
 export interface WorldRiverGrid extends WorldDrainageGrid {
   readonly width: number;
@@ -64,7 +70,7 @@ export function buildWorldRivers(
     .filter(({ cell }) => cell >= 0)
     .sort((a, b) => b.score - a.score || a.cell - b.cell);
   if (!candidates.length) return { paths: [] };
-  const drainage = buildWorldDrainage(grid);
+  const drainage = buildWorldDrainage(grid, seed);
   const density =
     options.rivers === 'few' ? 1 : options.rivers === 'some' ? 2 : 4;
   const target = Math.min(
@@ -72,29 +78,19 @@ export function buildWorldRivers(
     Math.max(1, Math.ceil((land / 3000) * density * (options.arid ? 0.45 : 1))),
   );
   const owner = new Int32Array(terrain.length).fill(-1);
+  const station = new Int32Array(terrain.length).fill(-1);
   const sources = new Set<number>();
+  const index = new WorldRiverIndex(grid.cellSize);
   const reaches: {
-    cells: number[];
-    pins: Set<number>;
+    course: ShapedWorldRiverCourse;
     receiver: number;
     heads: number;
-    length: number;
   }[] = [];
   let work = 0;
   const workLimit = terrain.length * 8;
   for (const { cell } of candidates) {
     if (reaches.length >= target || work >= workLimit) break;
     if (owner[cell] >= 0 || drainage[cell] < 0) continue;
-    if (
-      Array.from(sources).some(
-        (other) =>
-          Math.hypot(
-            (other % columns) - (cell % columns),
-            Math.floor(other / columns) - Math.floor(cell / columns),
-          ) < block,
-      )
-    )
-      continue;
     const route = [cell];
     let current = cell;
     while (
@@ -109,66 +105,125 @@ export function buildWorldRivers(
     if (route.length < 3 || sources.has(current)) continue;
     const receiver = owner[current];
     if (terrain[current] === TerrainCode.Land && receiver < 0) continue;
-    const pins = new Set([cell, current]);
-    const points = simplify(grid, route, pins);
-    if (points.length > MAX_PATH_POINTS) continue;
-    if (receiver >= 0) {
-      const receiving = reaches[receiver];
-      const updatedPins = new Set(receiving.pins).add(current);
-      if (simplify(grid, receiving.cells, updatedPins).length > MAX_PATH_POINTS)
-        continue;
-      receiving.pins.add(current);
-    }
+    const receiving = receiver >= 0 ? reaches[receiver].course : null;
+    const end = receiving
+      ? receiving.stations[station[current]]
+      : center(grid, current);
+    const junction = receiving ? { receiver, point: end } : null;
+    const course = shapeWorldRiverCourse(seed, grid, route, end);
+    if (!course || index.conflicts(course.points, junction)) continue;
+    const split = receiving ? junctionSplit(receiving.points, end) : -1;
+    if (receiving && split >= 0 && receiving.points.length >= MAX_PATH_POINTS)
+      continue;
+    if (receiving && split >= 0) receiving.points.splice(split, 0, end);
     const id = reaches.length;
-    for (let n = 0; n < route.length - 1; n++) owner[route[n]] = id;
+    for (let n = 0; n < route.length - 1; n++) {
+      owner[route[n]] = id;
+      station[route[n]] = n;
+    }
     sources.add(cell);
+    index.add(id, course.points, junction);
     reaches.push({
-      cells: route,
-      pins,
+      course,
       receiver,
       heads: 1,
-      length: (route.length - 1) * grid.cellSize,
     });
     for (let p = receiver; p >= 0; p = reaches[p].receiver) reaches[p].heads++;
   }
   if (!reaches.length) return { paths: [] };
   const riverCells = new Uint8Array(terrain.length);
   const paths = reaches.map((reach): GeneratedRiver => {
-    for (const cell of reach.cells) riverCells[cell] = 1;
+    markCourse(grid, riverCells, reach.course.points);
     return {
       kind: 'river',
       geometry: 'linear',
       width: Math.min(
         32,
-        2 + reach.length / 400 + Math.sqrt(reach.heads - 1) * 1.5,
+        2 + reach.course.length / 400 + Math.sqrt(reach.heads - 1) * 1.5,
       ),
-      points: simplify(grid, reach.cells, reach.pins),
+      points: reach.course.points,
     };
   });
   return { paths, riverCells };
 }
 
-// Only collinear runs are collapsed: the saved centreline traverses exactly the routed cells.
-function simplify(
-  grid: WorldRiverGrid,
-  cells: number[],
-  pins: ReadonlySet<number>,
-): { x: number; y: number }[] {
-  const point = (i: number): { x: number; y: number } => {
-    const x = (i % grid.columns) * grid.cellSize;
-    const y = Math.floor(i / grid.columns) * grid.cellSize;
-    return {
-      x: (x + Math.min(grid.width, x + grid.cellSize)) / 2,
-      y: (y + Math.min(grid.height, y + grid.cellSize)) / 2,
-    };
+function center(grid: WorldRiverGrid, cell: number): Point {
+  const x = (cell % grid.columns) * grid.cellSize;
+  const y = Math.floor(cell / grid.columns) * grid.cellSize;
+  return {
+    x: (x + Math.min(grid.width, x + grid.cellSize)) / 2,
+    y: (y + Math.min(grid.height, y + grid.cellSize)) / 2,
   };
-  const result = [point(cells[0])];
-  for (let n = 1; n < cells.length - 1; n++) {
-    const a = cells[n - 1],
-      b = cells[n],
-      c = cells[n + 1];
-    if (pins.has(b) || b - a !== c - b) result.push(point(b));
+}
+
+function junctionSplit(points: readonly Point[], point: Point): number {
+  if (points.some((p) => p.x === point.x && p.y === point.y)) return -1;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const t =
+      ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy);
+    if (
+      t > 0 &&
+      t < 1 &&
+      Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y) < 1e-7
+    )
+      return i;
   }
-  result.push(point(cells[cells.length - 1]));
-  return result;
+  throw new Error('Generated river junction is not on its receiving course');
+}
+
+function markCourse(
+  grid: WorldRiverGrid,
+  mask: Uint8Array,
+  points: readonly Point[],
+): void {
+  const mark = (x: number, y: number) => {
+    const c = Math.min(
+      grid.columns - 1,
+      Math.max(0, Math.floor(x / grid.cellSize)),
+    );
+    const r = Math.min(
+      grid.rows - 1,
+      Math.max(0, Math.floor(y / grid.cellSize)),
+    );
+    mask[r * grid.columns + c] = 1;
+  };
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const step = (v: number, delta: number) => {
+      if (!delta) return Infinity;
+      const cell = v / grid.cellSize;
+      const edge = delta > 0 ? Math.floor(cell) + 1 : Math.ceil(cell) - 1;
+      return (edge * grid.cellSize - v) / delta;
+    };
+    let tx = step(a.x, dx),
+      ty = step(a.y, dy),
+      t = 0;
+    const sx = dx ? grid.cellSize / Math.abs(dx) : Infinity;
+    const sy = dy ? grid.cellSize / Math.abs(dy) : Infinity;
+    mark(a.x, a.y);
+    while (t < 1) {
+      const end = Math.min(1, tx, ty);
+      if (end > t) mark(a.x + (dx * (t + end)) / 2, a.y + (dy * (t + end)) / 2);
+      const x = a.x + dx * end,
+        y = a.y + dy * end;
+      mark(
+        Math.abs(tx - end) <= 1e-12
+          ? Math.round(x / grid.cellSize) * grid.cellSize
+          : x,
+        Math.abs(ty - end) <= 1e-12
+          ? Math.round(y / grid.cellSize) * grid.cellSize
+          : y,
+      );
+      t = end;
+      if (tx <= end + 1e-12) tx += sx;
+      if (ty <= end + 1e-12) ty += sy;
+    }
+  }
 }

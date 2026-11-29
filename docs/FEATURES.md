@@ -63,7 +63,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## World generation (G2 GN1/GN2/GN3)
+## World generation (G2 GN1/GN2/GN3/GN3b)
 
 Generate opens with **World** selected in the native **Generator** select; **Classic** retains the
 previous algorithm and seed output. Style remains the initially focused control. Both generators
@@ -92,19 +92,33 @@ All existing G1/S4/S7 decoration mappings, spacing and limits apply.
 **Rivers** offers None/Few/Some/Many, default Some, only in World. Some is omitted from
 normalized requests; None preserves the previous World rasters and ordered decorations.
 Seeded headwaters prefer high, wet or cold hills and ridges; Arid requests fewer. A bounded,
-four-neighbour priority flood routes downhill through passes, flats and depressions to Sea or
+eight-neighbour priority flood routes downhill through passes, flats and depressions to Sea or
 existing Water lakes without modifying terrain or creating lakes. Tributaries join exact vertices
-on downstream-first paths; shared downstream reaches are stored once. Collinear simplification
-preserves the drainage corridor, partial-cell centres, sources, junctions and outlets.
-Widths grow with length and contributing headwaters, capped at 32. Ordinary editable linear
+on downstream-first paths; shared downstream reaches are stored once. Diagonal moves account for
+their longer distance and require both Land flanks; water outlets remain face-adjacent. Small
+seeded routing variation never changes downhill eligibility. Two smoothing passes round cell
+steps; coherent seeded meanders grow downstream and weaken in mountains and near bends.
+Stations stay inside their actual cells within 0.45 cell of the routed centres. Each connector
+stays in its two-cell cardinal rectangle or four-Land-cell diagonal rectangle, inside the same
+0.45-cell corridor. Bounded simplification uses 1/32-cell deviation, retrying at 1/16 cell only
+if needed for the point cap, and retains these bounds throughout every saved segment.
+Sources, junctions, the final dry mouth centre and wet outlets remain exact. Tributaries split
+an existing receiver segment without reshaping it. Crossings and overlaps are rejected except
+at declared confluences. Every retained source must be at least **three cells (12 map units)**
+from every other final centreline, in both admission orders, pruning close parallel headwaters
+without preventing clear-source tributaries from converging. Limited terrain can yield fewer
+rivers than the requested density; courses exceeding the safe point budget are omitted intact.
+Widths grow with physical route length and contributing headwaters, capped at 32. Ordinary editable linear
 river paths have 2-500 points and use the existing taper, confluence and estuary rendering in
 canvas, PNG and SVG. Save/Open use the existing path format, with no migration.
 
-Generated river cells make edge-adjacent Land effectively wetter, favouring Forest/Swamp over
+Cells crossed by the finalized river segments make edge-adjacent Land effectively wetter, favouring Forest/Swamp over
 inland Desert where climate shares permit; reserved beaches, Rocks, Hills, Snow rules and
 exclusions remain unchanged. Newly generated decoration centres, including deferred Sand
 decorations, avoid river cells. Decorations and Mountain style do not change the network.
 Retained paths and symbols do not influence routing or climate.
+Regenerating an old seed can change rivers, riparian biomes and decorations; existing saved
+projects and manually drawn or retained paths are not rerouted.
 
 Same-size Keep existing preserves path order, then appends generated rivers; Keep off replaces
 paths. Resizing installs only generated paths in a fresh project. Same-size generation is one
@@ -180,6 +194,17 @@ Archipelago, 70% Land, Many mountains/passes, Rugged coast and Rivers Many compl
 transition and two animation frames with painted canvas pixels. The unchanged worker timeout
 remains 30 seconds. The production initial bundle is 673.05 kB and retains the 600 kB warning;
 an equivalent pinned-baseline comparison was blocked by execution permissions.
+
+GN3b candidate measurements on Apple M4 Pro and HeadlessChrome 158 under `ng serve`
+(port 4897), 8192 x 8192, seed 42, Decorations on and Classic Mountain style:
+World defaults with Rivers Some completed in **2.431 s fresh / 2.615 s repeat**;
+Archipelago, 70% Land, Many mountains/passes, Rugged coast and Rivers Many completed in
+**3.681 s fresh / 3.764 s repeat**. Fresh runs began on a new page; repeat timings started
+at final confirmation, required the previous applied status to clear, and ended after a
+new visible applied status and two animation frames. These GN3b measurements are separate
+from the historical GN1/GN2/GN3 figures. The candidate production build reports an
+**Initial total of 673.05 kB**, with the unchanged 600 kB warning and 1 MB error budgets.
+Generation-only geometry remains in the lazy worker; the 30-second timeout is unchanged.
 
 ## Label backgrounds (P3 K1)
 
