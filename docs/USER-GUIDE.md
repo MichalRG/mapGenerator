@@ -118,6 +118,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   generated river within **8 units**, independent of Decorations; coastal Sand within **12 units**
   of Sea remains eligible. Water access is scored within **12 units**, with **24-unit** flank probes
   for sheltered shores. The visibly largest capital favours the land centre or a major river.
+  Settlement centres stay at least **4% of the shorter side** from the frame (**6%** for
+  the capital). Suitable inland alternatives balance crowded coastal quadrants; unsuitable
+  ground is never used just to fill a region.
 - **Settlement style** defaults to **Illustrated**: Cathedral city/Castle town, Market town/Walled
   town/Town, Village/Hamlet/Manor, and coastal Harbour town/Port. **Markers** uses Star circle for
   the capital, Ringed dot for large, Big dot for medium and Dot for small. Tier scales are
@@ -132,8 +135,16 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Roads work with Rivers None, prefer plains, gentle slopes, passes and narrow river crossings,
   and stay on Land, including between saved vertices. Rounded bends replace grid stair-steps.
   Long links use consecutive editable paths with at most **500 points** each, admitted in full.
+  Seeded gentle bends make the routes less mechanical. Nearby connections can share one
+  trunk and exact junction, so a road need not be a direct settlement-to-settlement path.
+  Tracks can reuse solid roads without drawing the trunk twice. Narrow passages may keep
+  a locally straighter legal course after alternate routes are checked, never a water shortcut.
 - **Name settlements** is checked by default and creates nearby ordinary straight labels
   with deterministic fantasy names. Unchecking it does not move settlements or roads.
+  Measured text and halo bounds keep new names inside the map and clear of new settlement
+  artwork and other names. Generation tries alternate nearby positions and suitable sites;
+  if none fit, it produces fewer settlements, possibly none, with naming either on or off.
+  Existing kept labels and decorations do not move.
   These four World choices survive reopening, New, Open and switching to Classic and back,
   without editing the map; Classic hides them and adds no settlements, roads or names.
   Confirmation captures the choices and disables controls during confirmation and generation.

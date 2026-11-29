@@ -108,6 +108,88 @@ function ends(path: PlacedPath): string[] {
 function pair(path: PlacedPath): string {
   return ends(path).sort().join('|');
 }
+function connected(paths: PlacedPath[], from: Point, to: Point): boolean {
+  const neighbours = new Map<string, Set<string>>();
+  for (const path of paths)
+    for (let i = 1; i < path.points.length; i++) {
+      const a = key(path.points[i - 1]),
+        b = key(path.points[i]);
+      if (!neighbours.has(a)) neighbours.set(a, new Set());
+      if (!neighbours.has(b)) neighbours.set(b, new Set());
+      neighbours.get(a)!.add(b);
+      neighbours.get(b)!.add(a);
+    }
+  const seen = new Set<string>(),
+    queue = [key(from)];
+  while (queue.length) {
+    const at = queue.pop()!;
+    if (at === key(to)) return true;
+    if (seen.has(at)) continue;
+    seen.add(at);
+    queue.push(...(neighbours.get(at) ?? []));
+  }
+  return false;
+}
+function covers(paths: PlacedPath[], point: Point): boolean {
+  return paths.some((path) =>
+    path.points.slice(1).some((b, i) => {
+      const a = path.points[i],
+        dx = b.x - a.x,
+        dy = b.y - a.y,
+        squared = dx * dx + dy * dy;
+      const t = squared
+        ? ((point.x - a.x) * dx + (point.y - a.y) * dy) / squared
+        : 0;
+      return (
+        t >= -1e-8 &&
+        t <= 1 + 1e-8 &&
+        Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy) < 1e-6
+      );
+    }),
+  );
+}
+function sameSolidGeometry(a: PlacedPath[], b: PlacedPath[]): void {
+  for (const [source, target] of [[a, b], [b, a]])
+    for (const path of source) {
+      expect(path.width).toBeCloseTo(3, 6);
+      expect(path.lineStyle ?? 'solid').toBe('solid');
+      for (let i = 1; i < path.points.length; i++)
+        for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+          const start = path.points[i - 1],
+            end = path.points[i];
+          expect(
+            covers(target, {
+              x: start.x + (end.x - start.x) * t,
+              y: start.y + (end.y - start.y) * t,
+            }),
+            'All may subdivide but cannot reroute or restyle Main geometry',
+          ).toBe(true);
+        }
+    }
+}
+function assertNoDuplicateSegments(paths: PlacedPath[]): void {
+  const segments = paths.flatMap((path) =>
+    path.points.slice(1).map((b, i) => ({ a: path.points[i], b })),
+  );
+  for (const [i, { a, b }] of segments.entries()) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      squared = dx * dx + dy * dy;
+    if (!squared) continue;
+    for (const { a: c, b: d } of segments.slice(0, i)) {
+      const cross = (p: Point): number =>
+        Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx);
+      if (cross(c) > 1e-6 || cross(d) > 1e-6) continue;
+      const project = (p: Point): number =>
+        ((p.x - a.x) * dx + (p.y - a.y) * dy) / squared;
+      const ends = [project(c), project(d)].sort((a, b) => a - b);
+      expect(
+        Math.min(1, ends[1]) - Math.max(0, ends[0]),
+        'shared segment interiors are not emitted twice',
+      ).toBeLessThanOrEqual(1e-8);
+    }
+  }
+}
 function traversed(g: RoadGrid, a: Point, b: Point): number[] {
   const times = [0, 1];
   for (const axis of ['x', 'y'] as const) {
@@ -174,25 +256,25 @@ describe('GN4 controlled road networks', () => {
       site(226, 194, 'small'),
     ];
     const main = build(g, sites, 'main', 20).paths;
-    expect(main).toHaveLength(2);
+    expect(main.length).toBeGreaterThan(0);
     assertLand(g, main);
     for (const target of sites.slice(1, 3)) {
-      const road = main.find((path) => ends(path).includes(key(target)));
-      expect(road).toBeDefined();
-      expect(ends(road!)).toContain(key(sites[0]));
-      expect(road!.lineStyle ?? 'solid').toBe('solid');
+      expect(connected(main, sites[0], target)).toBe(true);
     }
+    expect(main.every((path) => (path.lineStyle ?? 'solid') === 'solid')).toBe(
+      true,
+    );
     expect(main.some((path) => ends(path).includes(key(sites[3])))).toBe(false);
     expect(build(g, sites, 'none', 20).paths).toEqual([]);
     const all = build(g, sites, 'all', 20).paths;
-    expect(
+    sameSolidGeometry(
       all.filter((path) => (path.lineStyle ?? 'solid') === 'solid'),
-    ).toEqual(main);
+      main,
+    );
     const track = all.find((path) => path.lineStyle === 'dashed');
     expect(track).toBeDefined();
-    expect(ends(track!)).toEqual(
-      expect.arrayContaining([key(sites[3]), key(sites[2])]),
-    );
+    expect(connected(all, sites[3], sites[2])).toBe(true);
+    assertNoDuplicateSegments(all);
     expect(new Set(all.map(pair)).size).toBe(all.length);
     expect(build(g, sites, 'all', 20).paths).toEqual(all);
 

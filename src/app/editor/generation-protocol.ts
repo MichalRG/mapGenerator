@@ -5,6 +5,8 @@ import type { PlacedSymbol } from '../map/symbols';
 import type { GeneratedPath } from '../map/paths';
 import type { PlacedLabel } from '../map/labels';
 import { errorText } from './error-text';
+import { validSettlementNameBounds, type SettlementNameBounds } from '../map/world-settlement-name-runs';
+import type { GeneratedRoadLink } from '../map/world-road-network';
 
 /**
  * The message protocol between the editor and the landmass generation worker.
@@ -17,6 +19,7 @@ export interface GenerationRequest {
   options: unknown;
   width: number;
   height: number;
+  nameBounds?: readonly SettlementNameBounds[];
 }
 
 /** The generated rasters and decorations carried by a successful response. */
@@ -31,6 +34,7 @@ export interface GenerationResult {
   settlementCount?: number;
   roadSpanCounts?: number[];
   roadCapacityOmitted?: boolean;
+  roadLinks?: GeneratedRoadLink[];
 }
 
 export type GenerationResponse =
@@ -40,6 +44,7 @@ export type GenerationResponse =
 export type LandmassGenerator = (
   options: GenerationOptions,
   size: { width: number; height: number },
+  nameBounds?: readonly SettlementNameBounds[],
 ) => GeneratedLandmass;
 
 function isMapDimension(value: unknown): value is number {
@@ -82,8 +87,10 @@ export function handleGenerationRequest(
     }
 
     let landmass: GeneratedLandmass;
+    if (Object.hasOwn(request, 'nameBounds') && !validSettlementNameBounds(validated.options.seed, request.nameBounds))
+      return { id, ok: false, error: 'Invalid settlement name measurements.' };
     try {
-      landmass = generate(validated.options, { width, height });
+      landmass = generate(validated.options, { width, height }, request.nameBounds);
     } catch (error) {
       return { id, ok: false, error: 'the generator failed: ' + errorText(error) };
     }
@@ -99,6 +106,7 @@ export function handleGenerationRequest(
       ...(Object.hasOwn(landmass, 'labels') ? { labels: landmass.labels } : {}),
       ...(Object.hasOwn(landmass, 'settlementCount') ? { settlementCount: landmass.settlementCount } : {}),
       ...(Object.hasOwn(landmass, 'roadSpanCounts') ? { roadSpanCounts: landmass.roadSpanCounts } : {}),
+      ...(Object.hasOwn(landmass, 'roadLinks') ? { roadLinks: landmass.roadLinks } : {}),
       ...(Object.hasOwn(landmass, 'roadCapacityOmitted') ? { roadCapacityOmitted: landmass.roadCapacityOmitted } : {}),
     };
   } catch (error) {

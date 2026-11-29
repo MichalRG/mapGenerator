@@ -1,6 +1,7 @@
 import type { GenerationOptions } from '../map/generation-options';
 import { errorText } from './error-text';
 import type { GenerationRequest, GenerationResult } from './generation-protocol';
+import type { SettlementNameBounds } from '../map/world-settlement-name-runs';
 
 /**
  * Talks to the landmass generation worker: lazy worker creation through an injectable factory,
@@ -15,6 +16,7 @@ export interface GenerationClientRequest {
   options: GenerationOptions;
   width: number;
   height: number;
+  nameBounds?: readonly SettlementNameBounds[];
 }
 
 export interface GenerationClient {
@@ -96,6 +98,7 @@ export function createWorkerGenerationClient(
         ...(Object.hasOwn(response, 'labels') ? { labels: response['labels'] as GenerationResult['labels'] } : {}),
         ...(Object.hasOwn(response, 'settlementCount') ? { settlementCount: response['settlementCount'] as GenerationResult['settlementCount'] } : {}),
         ...(Object.hasOwn(response, 'roadSpanCounts') ? { roadSpanCounts: response['roadSpanCounts'] as GenerationResult['roadSpanCounts'] } : {}),
+        ...(Object.hasOwn(response, 'roadLinks') ? { roadLinks: response['roadLinks'] as GenerationResult['roadLinks'] } : {}),
         ...(Object.hasOwn(response, 'roadCapacityOmitted') ? { roadCapacityOmitted: response['roadCapacityOmitted'] as GenerationResult['roadCapacityOmitted'] } : {}),
       });
     } else {
@@ -135,6 +138,7 @@ export function createWorkerGenerationClient(
             options: request.options,
             width: request.width,
             height: request.height,
+            ...(request.nameBounds ? { nameBounds: request.nameBounds } : {}),
           });
         } catch (error) {
           owner.pending.delete(id);

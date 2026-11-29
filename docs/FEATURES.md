@@ -136,7 +136,7 @@ The 2000-path project limit never removes retained paths: a deterministic downst
 prefix fills remaining capacity, and the dialog reports omitted rivers even when none fit.
 Capacity clipping does not recompute the already generated biomes or decoration placement.
 
-### Generated settlements, roads and names (GN4)
+### Generated settlements, roads and names (GN4/GN4b)
 
 World adds four labelled native controls: **Settlements** None/Few/Some/Many (default Some),
 **Settlement style** Illustrated/Markers (default Illustrated), **Roads** None/Main/All
@@ -157,6 +157,10 @@ eligible coastal ground. Water access within **12 units**, confluences, mouths a
 coasts improve scores; shelter uses two 45-degree Land flank probes at **24 units**.
 The capital additionally favours the Land centroid or a mouth-ending river at least **4 units** wide.
 Placement reconsideration scans viable cells when spatial-bucket winners do not fill the target.
+Centres keep **4% of the shorter side** from each map edge, or **6%** for the capital.
+Selection balances the four quadrants of the Land bounding box: suitable alternatives prevent
+one region taking more than half the target (rounded up). Unsuitable regions are not forced
+to accept settlements.
 
 Exactly one admitted settlement is the visibly largest capital, inserted first. Illustrated
 uses Cathedral city/Castle town for capital and large settlements, Market town/Walled town/Town
@@ -166,7 +170,7 @@ Tier scales are **1.6/1.3/1/0.75**. Changing style never changes sites, tiers, r
 Only newly generated tree, mountain and hill decorations within **24 units** of settlements
 are cleared. Surviving decorations retain their kinds, coordinates, scales and order.
 
-Main connects the capital directly to every reachable large or medium new settlement with
+Main connects the capital to every reachable large or medium new settlement with
 ordinary Solid Road paths. All retains these and adds Dashed tracks from small settlements
 to their nearest neighbour. If that neighbour is unreachable, choose the nearest reachable
 settlement only within **twice** the original nearest straight-line distance, inclusive;
@@ -177,6 +181,13 @@ of the final river footprint. Diagonal costs include both flank cells. Rounded, 
 centrelines preserve endpoints and undergo strict Land supercover checks, including water corners.
 Main width is **3 units**, track width **2**. Long courses split into consecutive ordinary
 paths of at most **500 points**, with exact shared endpoints; a link is admitted in full or omitted.
+Seeded low-amplitude bends shape the routed course. Nearby connections can share a single
+trunk and exact junction rather than duplicate parallel strokes; tracks may reuse solid roads
+without changing them. Complete links, not individual spans, determine capacity admission.
+The shaping search targets near-straight runs of at most **5% of the shorter side**, and
+length at least **1.05 times** endpoint distance for links longer than **10%** of that side.
+Narrow terrain can retain a complete legal connection with a local shape exception after
+alternate corridors are checked; roads never cross non-Land to meet a visual target.
 
 Names use independent seeded syllables in ordinary nearby straight labels. Disabling names
 does not change symbols or roads. Same-size Keep retains all existing items in order, including
@@ -187,6 +198,10 @@ with generated items and no source history; failure, invalid data or stale compl
 the source. Symbols locks block settlements even without Decorations; Paths locks block roads
 even without Rivers; Labels locks block naming. Locks are checked before dispatch and again
 before same-size application; inactive additions do not trigger locks on their own.
+New names use measured Canvas and SVG ink bounds, including the halo, to fit the map and
+avoid other new names and settlement artwork. Alternate nearby anchors and suitable sites
+are tried before reducing the count, possibly to zero. This layout also runs with naming off,
+so that toggle changes labels only. Kept labels and decorations are not reflowed.
 
 Retained items are never evicted at capacity: **10000 symbols**, **2000 paths**, **2000 labels**.
 The capital and other settlements precede decorations; a downstream-connected river prefix

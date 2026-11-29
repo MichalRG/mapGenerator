@@ -10,6 +10,7 @@ import {
   isPathColor,
   type GeneratedPath,
   type GeneratedRiver,
+  type GeneratedRoad,
 } from '../map/paths';
 import {
   MAX_SYMBOLS,
@@ -33,6 +34,7 @@ import {
 } from '../map/labels';
 import { isLandSegment } from '../map/land-segment';
 import type { GenerationOptions } from '../map/generation-options';
+import { checkRoadLinks, admitRoadLinks, type GeneratedRoadLink } from '../map/world-road-network';
 
 /**
  * Strict check of a generation result before the store applies it. The result comes from a worker,
@@ -48,6 +50,7 @@ export interface CheckedGenerationResult {
   settlementCount?: number;
   roadSpanCounts: number[];
   roadCapacityOmitted?: boolean;
+  roadLinks?: GeneratedRoadLink[];
 }
 
 export function generationResultMatchesRequest(
@@ -97,8 +100,14 @@ export function admitGenerationItems(
   const pathRoom = Math.max(0, MAX_PATHS - retained.paths.length);
   const riverCount = checked.paths.filter((p) => p.kind === 'river').length;
   const paths = checked.paths.slice(0, Math.min(riverCount, pathRoom));
+  if (checked.roadLinks) {
+    paths.push(...admitRoadLinks(
+      checked.paths.slice(riverCount) as GeneratedRoad[],
+      checked.roadLinks, admittedCount, pathRoom - paths.length,
+    ));
+  }
   let start = riverCount;
-  for (const count of checked.roadSpanCounts) {
+  for (const count of checked.roadLinks ? [] : checked.roadSpanCounts) {
     const spans = checked.paths.slice(start, start + count);
     const first = spans[0].points[0],
       last = spans[count - 1].points[spans[count - 1].points.length - 1];
@@ -114,13 +123,15 @@ export function admitGenerationItems(
     0,
     Math.min(admittedCount, Math.max(0, MAX_LABELS - retained.labels.length)),
   );
+  const pathPointsOmitted = paths.reduce((sum, p) => sum + p.points.length - 1, 0) <
+    checked.paths.reduce((sum, p) => sum + p.points.length - 1, 0);
   const message = [
     clipped
       ? checked.settlementCount
         ? `Some generated settlements or decorations were omitted because of the ${MAX_SYMBOLS} symbol limit.`
         : `Map generated without some decorations: the map already has ${MAX_SYMBOLS} symbols.`
       : '',
-    paths.length < checked.paths.length || checked.roadCapacityOmitted
+    pathPointsOmitted || checked.roadCapacityOmitted
       ? checked.settlementCount
         ? `Some generated roads or rivers were omitted because of settlement or path capacity (${MAX_PATHS} paths).`
         : `Some generated rivers could not fit: the map has a ${MAX_PATHS} path limit.`
@@ -382,9 +393,16 @@ export function checkGenerationResult(
       symbols.slice(0, settlementCount ?? 0).map(coordinateKey),
     );
     const pairs = new Set<string>();
+    let roadLinks: GeneratedRoadLink[] | undefined;
+    if (Object.hasOwn(result, 'roadLinks')) {
+      const checked = checkRoadLinks(result['roadLinks'], paths.slice(riverCount) as GeneratedRoad[],
+        symbols.slice(0, settlementCount ?? 0));
+      if (!checked) return null;
+      roadLinks = checked;
+    }
     let start = riverCount,
       tracks = false;
-    for (const count of roadSpanCounts) {
+    for (const count of roadLinks ? [] : roadSpanCounts) {
       const spans = paths.slice(start, start + count),
         first = spans[0],
         last = spans[count - 1];
@@ -423,6 +441,7 @@ export function checkGenerationResult(
       paths,
       labels,
       roadSpanCounts,
+      ...(roadLinks ? { roadLinks } : {}),
       ...(settlementCount !== undefined ? { settlementCount } : {}),
       ...(result['roadCapacityOmitted'] === true
         ? { roadCapacityOmitted: true }

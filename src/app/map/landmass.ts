@@ -11,8 +11,9 @@ import { addRiverWetness, buildWorldClimateFields } from './world-climate-fields
 import { buildWorldRivers, type WorldRiverNetwork } from './world-rivers';
 import { MAX_PATHS, type GeneratedPath } from './paths';
 import type { PlacedLabel } from './labels';
-import { buildWorldSettlements, clearSettlementDecorations, materializeWorldSettlements, type WorldSettlementGrid, type WorldSettlementSite } from './world-settlements';
-import { buildSettlementLabels } from './world-settlement-names';
+import { planWorldSettlements, clearSettlementDecorations, materializeWorldSettlements, type WorldSettlementGrid } from './world-settlements';
+import type { SettlementNameBounds } from './world-settlement-name-runs';
+import type { GeneratedRoadLink } from './world-road-network';
 import { buildWorldRoads } from './world-roads';
 
 /**
@@ -45,6 +46,7 @@ export interface GeneratedLandmass {
   settlementCount?: number;
   roadSpanCounts?: number[];
   roadCapacityOmitted?: boolean;
+  roadLinks?: GeneratedRoadLink[];
 }
 
 interface StyleShape {
@@ -193,7 +195,7 @@ function checkDimension(name: 'width' | 'height', value: unknown): number {
  * Generates terrain, biomes and (when options.decorate) decorations for a map of the given
  * size. Invalid options or size throw a RangeError. Every call returns fresh arrays.
  */
-export function generateLandmass(options: GenerationOptions, size: { width: number; height: number }): GeneratedLandmass {
+export function generateLandmass(options: GenerationOptions, size: { width: number; height: number }, nameBounds?: readonly SettlementNameBounds[]): GeneratedLandmass {
   const checked = validateGenerationOptions(options);
   if (!checked.ok) throw new RangeError('Invalid generation options: ' + checked.reason);
   const { seed, style, landAmount, decorate, mountainStyle } = checked.options;
@@ -265,18 +267,20 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
       if (kind) symbol.kind = kind;
     }
   }
-  const sites: WorldSettlementSite[] = settlementGrid && world
-    ? buildWorldSettlements(seed, settlementGrid, world.settlements ?? 'some') : [];
+  const layout = settlementGrid && world
+    ? planWorldSettlements(seed, settlementGrid, world.settlements ?? 'some', nameBounds) : { sites: [], labels: [] };
+  const sites = layout.sites;
   if (!sites.length || !settlementGrid || !world)
     return { columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}) };
   const settlements = materializeWorldSettlements(seed, sites, world.settlementStyle ?? 'illustrated');
-  const roads = buildWorldRoads(settlementGrid, sites, world.roads ?? 'main', MAX_PATHS - rivers.paths.length);
+  const roads = buildWorldRoads(settlementGrid, sites, world.roads ?? 'main', MAX_PATHS - rivers.paths.length, seed);
   const paths: GeneratedPath[] = [...rivers.paths, ...roads.paths];
   return { columns, rows, terrain, biome,
     symbols: [...settlements, ...clearSettlementDecorations(symbols, sites)],
     settlementCount: settlements.length,
     ...(paths.length ? { paths } : {}),
-    ...(world.nameSettlements !== false ? { labels: buildSettlementLabels(seed, sites, { width, height }) } : {}),
+    ...(world.nameSettlements !== false ? { labels: layout.labels } : {}),
+    ...(roads.roadLinks ? { roadLinks: roads.roadLinks } : {}),
     ...(roads.roadSpanCounts ? { roadSpanCounts: roads.roadSpanCounts } : {}),
     ...(roads.roadCapacityOmitted ? { roadCapacityOmitted: true } : {}),
   };
