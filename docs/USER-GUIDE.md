@@ -71,17 +71,24 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   remembered but do not affect presets.
 
 - World **Rivers** offers None, Few, Some and Many; **Some** is the default. Rivers start on
-  high wet hills or mountains, prefer colder or wetter ground, join tributaries and drain to
-  Sea or an existing lake. Arid generates fewer headwaters; unsuitable ground may support fewer.
+  high wet hills or mountains where possible, prefer colder or wetter ground, join tributaries
+  and drain to Sea or an existing lake. Few targets **2-4 main systems**, Some **4-8** and
+  Many **8-14**, regardless of map size or climate, including Arid. A main system has its
+  own water mouth; its tributaries do not count as additional systems. Unsuitable terrain
+  may support fewer.
   Passes can carry rivers, and Mountains None still permits hill sources. None preserves the
   previous World output; Classic never generates rivers.
-  Eight-neighbour, distance-aware routing and constrained smoothing replace grid stair-steps
-  with rounded courses. Seeded gentle meanders grow downstream and weaken in mountains;
-  narrow corridors, junctions and shoreline mouths take priority over bends. Diagonals require
+  Eight-neighbour, distance-aware routing and seeded alternating meanders replace grid
+  stair-steps with rounded courses. Meanders grow downstream and weaken in mountains,
+  using connected Land around the routed cells. Diagonals require
   dry Land on both sides, and rivers enter receiving water only at their mouth.
-  Headwaters must stay at least three cells (12 map units) from every other generated course,
-  pruning close parallel tributaries while still allowing separated sources to converge.
-  Few/Some/Many remain density targets, not guaranteed counts on unsuitable terrain.
+  Entire courses stay at least **3% of the shorter map side or six cells (24 map units)**
+  apart, whichever is greater, except locally at their declared confluences.
+  Each reach is at least 8% of the shorter side; longer reaches are at least 1.15 times
+  their endpoint distance, bend in both directions and have no near-straight run longer
+  than 4% of that side. Narrow ground that cannot support a legal shape emits no stub.
+  A system has at most three tributaries, or four for a main course at least half
+  the shorter map side long.
   Nearby land becomes wetter for climate assignment, favouring Forest and Swamp rather than
   inland Desert when permitted, without changing terrain, beaches or relief reservations.
   New decoration centres avoid rivers; retained symbols and paths remain unchanged and do not

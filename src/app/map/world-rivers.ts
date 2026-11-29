@@ -1,7 +1,7 @@
 import { TerrainCode } from './catalog';
 import type { Point } from './coordinates';
 import type { Rivers } from './generation-options';
-import { MAX_PATH_POINTS, MAX_PATHS, type GeneratedRiver } from './paths';
+import { MAX_PATH_POINTS, type GeneratedRiver } from './paths';
 import { hash2 } from './prng';
 import { buildWorldDrainage, type WorldDrainageGrid } from './world-drainage';
 import {
@@ -39,6 +39,35 @@ export function buildWorldRivers(
   }
   if (!land) return { paths: [] };
   const minimum = Math.max(12000, totalHeight / land);
+  const shorter = Math.min(grid.width, grid.height);
+  const clearance = Math.max(0.03 * shorter, 6 * grid.cellSize);
+  const drainage = buildWorldDrainage(grid, seed);
+  const outlets = new Int32Array(terrain.length).fill(-2);
+  const distances = new Float64Array(terrain.length);
+  for (let i = 0; i < terrain.length; i++)
+    if (terrain[i] !== TerrainCode.Land) outlets[i] = i;
+  const trail: number[] = [];
+  for (let i = 0; i < terrain.length; i++) {
+    if (outlets[i] !== -2) continue;
+    let cell = i;
+    trail.length = 0;
+    while (cell >= 0 && outlets[cell] === -2) {
+      trail.push(cell);
+      cell = drainage[cell];
+    }
+    const outlet = cell < 0 ? -1 : outlets[cell];
+    while (trail.length) {
+      const current = trail.pop()!;
+      outlets[current] = outlet;
+      const next = drainage[current];
+      if (next >= 0) {
+        const dx = (next % columns) - (current % columns);
+        const dy = Math.floor(next / columns) - Math.floor(current / columns);
+        distances[current] =
+          distances[next] + Math.hypot(dx, dy) * grid.cellSize;
+      }
+    }
+  }
   const block = Math.max(8, Math.ceil(Math.max(columns, rows) / 128));
   const blocksX = Math.ceil(columns / block);
   const shortlist = new Int32Array(blocksX * Math.ceil(rows / block)).fill(-1);
@@ -46,8 +75,8 @@ export function buildWorldRivers(
   for (let i = 0; i < terrain.length; i++) {
     if (
       terrain[i] !== TerrainCode.Land ||
-      elevation[i] <= minimum ||
-      grid.wetness[i] < 300
+      outlets[i] < 0 ||
+      distances[i] < 0.04 * shorter
     )
       continue;
     const c = i % columns,
@@ -57,6 +86,12 @@ export function buildWorldRivers(
       elevation[i] / 64 +
       grid.wetness[i] * 2 +
       (1023 - grid.temperature[i]) +
+      (elevation[i] > minimum ? 500 : 0) +
+      Math.min(
+        clearance,
+        c * grid.cellSize,
+        (columns - 1 - c) * grid.cellSize,
+      ) +
       hash2(seed, c, r) / 4294967296;
     if (score > scores[slot]) {
       scores[slot] = score;
@@ -70,51 +105,71 @@ export function buildWorldRivers(
     .filter(({ cell }) => cell >= 0)
     .sort((a, b) => b.score - a.score || a.cell - b.cell);
   if (!candidates.length) return { paths: [] };
-  const drainage = buildWorldDrainage(grid, seed);
-  const density =
-    options.rivers === 'few' ? 1 : options.rivers === 'some' ? 2 : 4;
-  const target = Math.min(
-    MAX_PATHS,
-    Math.max(1, Math.ceil((land / 3000) * density * (options.arid ? 0.45 : 1))),
-  );
+  const target =
+    options.rivers === 'few' ? 3 : options.rivers === 'some' ? 6 : 10;
+  const minimumSystems =
+    options.rivers === 'few' ? 2 : options.rivers === 'some' ? 4 : 8;
   const owner = new Int32Array(terrain.length).fill(-1);
   const station = new Int32Array(terrain.length).fill(-1);
   const sources = new Set<number>();
-  const index = new WorldRiverIndex(grid.cellSize);
+  let index = new WorldRiverIndex(clearance);
   const reaches: {
     course: ShapedWorldRiverCourse;
     receiver: number;
     heads: number;
+    root: number;
+    tributaries: number;
   }[] = [];
-  let work = 0;
-  const workLimit = terrain.length * 8;
-  for (const { cell } of candidates) {
-    if (reaches.length >= target || work >= workLimit) break;
-    if (owner[cell] >= 0 || drainage[cell] < 0) continue;
+  const mouths = new Set<number>();
+  const mouthFits = (cell: number) => {
+    const p = center(grid, outlets[cell]);
+    for (const outlet of mouths) {
+      const q = center(grid, outlet);
+      if (Math.hypot(p.x - q.x, p.y - q.y) < clearance) return false;
+    }
+    return true;
+  };
+  const admit = (cell: number, tributary: boolean): boolean => {
+    if (owner[cell] >= 0 || drainage[cell] < 0) return false;
+    if (!tributary && !mouthFits(cell)) return false;
+    const source = center(grid, cell);
+    if (index.conflicts([source, source], null)) return false;
     const route = [cell];
     let current = cell;
     while (
       terrain[current] === TerrainCode.Land &&
-      owner[current] < 0 &&
-      drainage[current] >= 0 &&
-      work++ < workLimit
+      (!tributary || owner[current] < 0) &&
+      drainage[current] >= 0
     ) {
       current = drainage[current];
       route.push(current);
     }
-    if (route.length < 3 || sources.has(current)) continue;
-    const receiver = owner[current];
-    if (terrain[current] === TerrainCode.Land && receiver < 0) continue;
+    if (route.length < 3 || sources.has(current)) return false;
+    const receiver = tributary ? owner[current] : -1;
+    if (tributary && receiver < 0) return false;
+    if (terrain[current] === TerrainCode.Land && receiver < 0) return false;
+    const root = receiver < 0 ? reaches.length : reaches[receiver].root;
+    if (receiver >= 0) {
+      const main = reaches[root];
+      const cap = main.course.finalLength >= 0.5 * shorter ? 4 : 3;
+      if (main.tributaries >= cap) return false;
+    }
     const receiving = receiver >= 0 ? reaches[receiver].course : null;
     const end = receiving
       ? receiving.stations[station[current]]
       : center(grid, current);
     const junction = receiving ? { receiver, point: end } : null;
-    const course = shapeWorldRiverCourse(seed, grid, route, end);
-    if (!course || index.conflicts(course.points, junction)) continue;
+    const course = shapeWorldRiverCourse(
+      seed,
+      grid,
+      route,
+      end,
+      tributary ? (points) => !index.conflicts(points, junction) : undefined,
+    );
+    if (!course || index.conflicts(course.points, junction)) return false;
     const split = receiving ? junctionSplit(receiving.points, end) : -1;
     if (receiving && split >= 0 && receiving.points.length >= MAX_PATH_POINTS)
-      continue;
+      return false;
     if (receiving && split >= 0) receiving.points.splice(split, 0, end);
     const id = reaches.length;
     for (let n = 0; n < route.length - 1; n++) {
@@ -127,9 +182,89 @@ export function buildWorldRivers(
       course,
       receiver,
       heads: 1,
+      root,
+      tributaries: 0,
     });
+    if (receiver >= 0) reaches[root].tributaries++;
+    else mouths.add(current);
     for (let p = receiver; p >= 0; p = reaches[p].receiver) reaches[p].heads++;
+    return true;
+  };
+  // Choose geographically diverse mouths before allocating any tributary reaches.
+  const selectMains = (reverse: boolean) => {
+    const remaining = candidates.slice();
+    while (remaining.length && mouths.size < target) {
+      let best = 0,
+        bestScore = -Infinity;
+      for (let i = 0; i < remaining.length; i++) {
+        const candidate = remaining[i];
+        if (!mouthFits(candidate.cell)) continue;
+        const mouth = center(grid, outlets[candidate.cell]);
+        let separation = shorter;
+        for (const outlet of mouths) {
+          const other = center(grid, outlet);
+          separation = Math.min(
+            separation,
+            Math.hypot(mouth.x - other.x, mouth.y - other.y),
+          );
+        }
+        const score =
+          (reverse ? -candidate.score : candidate.score) +
+          Math.min(shorter, separation) * 100;
+        if (score > bestScore) {
+          best = i;
+          bestScore = score;
+        }
+      }
+      if (bestScore === -Infinity) break;
+      const candidate = remaining.splice(best, 1)[0];
+      admit(candidate.cell, false);
+    }
+  };
+  selectMains(false);
+  if (
+    mouths.size < minimumSystems &&
+    new Set(candidates.map(({ cell }) => outlets[cell])).size > mouths.size
+  ) {
+    const original = reaches.map((reach) => {
+      const p = reach.course.points[0];
+      return (
+        Math.floor(p.y / grid.cellSize) * columns +
+        Math.floor(p.x / grid.cellSize)
+      );
+    });
+    const reset = () => {
+      owner.fill(-1);
+      station.fill(-1);
+      sources.clear();
+      mouths.clear();
+      reaches.length = 0;
+      index = new WorldRiverIndex(clearance);
+    };
+    reset();
+    selectMains(true);
+    if (mouths.size < original.length) {
+      reset();
+      for (const cell of original) admit(cell, false);
+    }
   }
+  if (mouths.size < minimumSystems) {
+    // The block winners are preferences, not a proof of insufficient terrain.
+    for (
+      let cell = 0;
+      cell < terrain.length && mouths.size < minimumSystems;
+      cell++
+    ) {
+      if (
+        outlets[cell] < 0 ||
+        !mouthFits(cell) ||
+        distances[cell] < 0.08 * shorter
+      )
+        continue;
+      admit(cell, false);
+    }
+  }
+  for (const { cell } of candidates) admit(cell, true);
   if (!reaches.length) return { paths: [] };
   const riverCells = new Uint8Array(terrain.length);
   const paths = reaches.map((reach): GeneratedRiver => {

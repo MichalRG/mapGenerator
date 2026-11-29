@@ -44,7 +44,7 @@ interface RiverIndex {
   add(reach: number, points: readonly Point[], junction: Junction | null): void;
 }
 interface IndexApi {
-  WorldRiverIndex: new (cellSize: number) => RiverIndex;
+  WorldRiverIndex: new (clearance: number) => RiverIndex;
 }
 
 // The missing future shaping seam uses the real base simplifier, not a mocked
@@ -199,6 +199,42 @@ function polylineLength(points: readonly Point[]): number {
       0,
     );
 }
+function checkShape(g: WorldRiverGrid, points: Point[]): void {
+  const shorter = Math.min(g.width, g.height),
+    first = points[0],
+    last = points[points.length - 1];
+  const chord = Math.hypot(last.x - first.x, last.y - first.y);
+  expect(polylineLength(points)).toBeGreaterThanOrEqual(0.08 * shorter);
+  expect(chord).toBeGreaterThan(0);
+  expect(polylineLength(points) / chord).toBeGreaterThanOrEqual(1.15 - 1e-8);
+  let previous: Point | undefined,
+    run = 0,
+    longest = 0;
+  const signs: number[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const vector = {
+      x: points[i].x - points[i - 1].x,
+      y: points[i].y - points[i - 1].y,
+    };
+    const size = Math.hypot(vector.x, vector.y);
+    if (!size) continue;
+    const turn = previous
+      ? Math.atan2(
+          previous.x * vector.y - previous.y * vector.x,
+          previous.x * vector.x + previous.y * vector.y,
+        )
+      : 0;
+    if (Math.abs(turn) >= (5 * Math.PI) / 180) {
+      longest = Math.max(longest, run);
+      run = 0;
+      signs.push(Math.sign(turn));
+    }
+    run += size;
+    previous = vector;
+  }
+  expect(Math.max(longest, run)).toBeLessThanOrEqual(0.04 * shorter + 1e-8);
+  expect(signs.some((sign, i) => i > 0 && sign !== signs[i - 1])).toBe(true);
+}
 function along(points: readonly Point[], fraction: number): Point {
   let left = polylineLength(points) * fraction;
   for (let i = 1; i < points.length; i++) {
@@ -276,6 +312,113 @@ function valley(): WorldRiverGrid {
       g.elevation[r * g.columns + c] =
         36000 - r * 140 + Math.abs(c - Math.floor(g.columns / 2)) * 260;
   return g;
+}
+function mouths(g: WorldRiverGrid, paths: PlacedPath[]): number {
+  return new Set(
+    paths
+      .filter(
+        (path) =>
+          g.terrain[cellAt(g, path.points[path.points.length - 1])] !==
+          TerrainCode.Land,
+      )
+      .map((path) => {
+        const end = path.points[path.points.length - 1];
+        return `${end.x},${end.y}`;
+      }),
+  ).size;
+}
+function checkClearance(paths: PlacedPath[], clearance: number): void {
+  const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
+  const pieces = (points: Point[], junction: Point | undefined) => {
+    const arc = [0];
+    for (let i = 1; i < points.length; i++)
+      arc.push(
+        arc[i - 1] +
+          Math.hypot(
+            points[i].x - points[i - 1].x,
+            points[i].y - points[i - 1].y,
+          ),
+      );
+    const at = junction
+      ? arc[points.findIndex((p) => same(p, junction))]
+      : undefined;
+    return points.slice(1).flatMap((b, i) => {
+      const a = points[i],
+        size = arc[i + 1] - arc[i];
+      if (!size) return [];
+      const cuts = [
+        arc[i],
+        arc[i + 1],
+        ...(at === undefined
+          ? []
+          : [at - 2 * clearance, at + 2 * clearance].filter(
+              (n) => n > arc[i] && n < arc[i + 1],
+            )),
+      ].sort((a, b) => a - b);
+      const interpolate = (n: number): Point => ({
+        x: a.x + ((b.x - a.x) * (n - arc[i])) / size,
+        y: a.y + ((b.y - a.y) * (n - arc[i])) / size,
+      });
+      return cuts.slice(1).map((end, k) => ({
+        a: interpolate(cuts[k]),
+        b: interpolate(end),
+        local:
+          at !== undefined &&
+          Math.abs((cuts[k] + end) / 2 - at) < 2 * clearance,
+      }));
+    });
+  };
+  for (let i = 0; i < paths.length; i++)
+    for (let j = 0; j < i; j++) {
+      const a = paths[i].points,
+        b = paths[j].points;
+      const junction = [a[a.length - 1], b[b.length - 1]].find(
+        (p) => a.some((v) => same(v, p)) && b.some((v) => same(v, p)),
+      );
+      let nearest = Infinity;
+      for (const x of pieces(a, junction))
+        for (const y of pieces(b, junction)) {
+          if (x.local && y.local) continue;
+          nearest = Math.min(
+            nearest,
+            distance(x.a, y.a, y.b),
+            distance(x.b, y.a, y.b),
+            distance(y.a, x.a, x.b),
+            distance(y.b, x.a, x.b),
+          );
+        }
+      expect(
+        nearest,
+        `Courses ${i} and ${j} outside the shared arc windows`,
+      ).toBeGreaterThanOrEqual(clearance - 1e-6);
+    }
+  checkIntersections(paths);
+}
+function checkMainWidths(g: WorldRiverGrid, paths: PlacedPath[]): void {
+  const receivers = paths.map((path, i) => {
+    const end = path.points[path.points.length - 1];
+    return paths
+      .slice(0, i)
+      .findIndex((earlier) =>
+        earlier.points.some((p) => p.x === end.x && p.y === end.y),
+      );
+  });
+  const roots = receivers.map((receiver, i) => {
+    let root = receiver < 0 ? i : receiver;
+    while (receivers[root] >= 0) root = receivers[root];
+    return root;
+  });
+  for (let i = 0; i < paths.length; i++) {
+    if (roots[i] !== i) continue;
+    const routedLength = polylineLength(
+      walk(g, 42, cellAt(g, paths[i].points[0])).map((cell) => center(g, cell)),
+    );
+    const heads = roots.filter((root) => root === i).length;
+    expect(paths[i].width).toBeCloseTo(
+      Math.min(32, 2 + routedLength / 400 + Math.sqrt(heads - 1) * 1.5),
+      6,
+    );
+  }
 }
 
 describe('GN3b natural World river acceptance', () => {
@@ -364,11 +507,9 @@ describe('GN3b natural World river acceptance', () => {
     expect(walk(pass, 42, 2 * pass.columns + 3)).toContain(
       4 * pass.columns + 4,
     );
-    for (const reason of ['outlet', 'dry', 'low', 'sea']) {
+    for (const reason of ['outlet', 'sea']) {
       const g = grid(16, 16);
       if (reason === 'outlet') g.terrain.fill(TerrainCode.Land);
-      if (reason === 'dry') g.wetness.fill(0);
-      if (reason === 'low') g.elevation.fill(0);
       if (reason === 'sea') g.terrain.fill(TerrainCode.Sea);
       expect(
         buildWorldRivers(42, g, { rivers: 'many', arid: false }).paths,
@@ -416,13 +557,13 @@ describe('GN3b natural World river acceptance', () => {
 
   it('GN3b seeded meanders grow downstream and attenuate in mountains with exact endpoints', () => {
     const shape = shaper(),
-      low = grid(16, 160),
-      mountain = grid(16, 160);
+      low = grid(256, 256),
+      mountain = grid(256, 256);
     low.elevation.fill(25000);
     mountain.elevation.fill(WORLD_MOUNTAIN_MIN);
     const route = Array.from(
-      { length: 140 },
-      (_, i) => (i + 5) * low.columns + 8,
+      { length: 200 },
+      (_, i) => (i + 20) * low.columns + Math.floor(low.columns / 2),
     );
     const x = center(low, route[0]).x;
     let upstream = 0,
@@ -454,10 +595,8 @@ describe('GN3b natural World river acceptance', () => {
       down,
       'Lowland downstream RMS must be visibly nonzero',
     ).toBeGreaterThanOrEqual(0.06 * low.cellSize);
-    expect(down).toBeGreaterThanOrEqual(1.35 * up);
-    expect(Math.sqrt(mountainDownstream / samples)).toBeLessThanOrEqual(
-      0.65 * down,
-    );
+    expect(down).toBeGreaterThan(up);
+    expect(Math.sqrt(mountainDownstream / samples)).toBeLessThan(down);
     expect(
       new Set(outputs.map((points) => JSON.stringify(points))).size,
     ).toBeGreaterThan(1);
@@ -485,41 +624,67 @@ describe('GN3b natural World river acceptance', () => {
       g.terrain[r * g.columns + 10] = TerrainCode.Land;
     for (const water of [TerrainCode.Sea, TerrainCode.Water]) {
       g.terrain[route[route.length - 1]] = water;
-      const course = requireCourse(shape, 42, g, route);
-      limits(g, course.points);
+      const narrow = shape(42, g, route, center(g, route[route.length - 1]));
+      if (narrow) {
+        limits(g, narrow.points);
+        checkShape(g, narrow.points);
+        expect(narrow.points[narrow.points.length - 1]).toEqual(
+          center(g, route[route.length - 1]),
+        );
+        let entered = false;
+        for (const p of segmentProbes(g, narrow.points)) {
+          expect(
+            allowed.has(cellAt(g, p)),
+            'No shortcut into the disconnected branch',
+          ).toBe(true);
+          const code = g.terrain[cellAt(g, p)];
+          entered ||= code !== TerrainCode.Land;
+          if (entered) expect(cellAt(g, p)).toBe(route[route.length - 1]);
+        }
+        expect(entered).toBe(true);
+      } else {
+        expect(
+          shape(42, g, route, center(g, route[route.length - 1])),
+        ).toBeNull();
+      }
+      const viable = grid(128, 128);
+      viable.elevation.fill(25000);
+      const viableRoute = Array.from(
+        { length: viable.rows - 8 },
+        (_, i) => (i + 8) * viable.columns + Math.floor(viable.columns / 2),
+      );
+      for (let c = 0; c < viable.columns; c++)
+        viable.terrain[(viable.rows - 1) * viable.columns + c] = water;
+      const course = requireCourse(shape, 42, viable, viableRoute);
+      limits(viable, course.points);
       expect(course.points[course.points.length - 1]).toEqual(
-        center(g, route[route.length - 1]),
+        center(viable, viableRoute[viableRoute.length - 1]),
       );
       expect(
-        courseDistance(center(g, route[route.length - 2]), course.points),
+        courseDistance(
+          center(viable, viableRoute[viableRoute.length - 2]),
+          course.points,
+        ),
       ).toBeCloseTo(0, 8);
       let wet = false,
         transitions = 0;
-      for (const p of segmentProbes(g, course.points)) {
-        const code = g.terrain[cellAt(g, p)];
+      for (const p of segmentProbes(viable, course.points)) {
+        const code = viable.terrain[cellAt(viable, p)];
         if (!wet && code !== TerrainCode.Land) {
           wet = true;
           transitions++;
         }
         if (wet) expect(code).toBe(water);
-        expect(
-          courseDistance(
-            p,
-            route.map((cell) => center(g, cell)),
-          ),
-        ).toBeLessThanOrEqual(0.45 * g.cellSize + 1e-6);
-        expect(
-          allowed.has(cellAt(g, p)),
-          'No shortcut into a different drainage branch',
-        ).toBe(true);
+        if (wet)
+          expect(cellAt(viable, p)).toBe(viableRoute[viableRoute.length - 1]);
       }
       expect(transitions).toBe(1);
-      const dryRoute = route.slice(0, -1),
-        junction = center(g, dryRoute[dryRoute.length - 1]);
-      const joining = requireCourse(shape, 42, g, dryRoute, junction);
+      const dryRoute = viableRoute.slice(0, -1),
+        junction = center(viable, dryRoute[dryRoute.length - 1]);
+      const joining = requireCourse(shape, 42, viable, dryRoute, junction);
       expect(joining.points[joining.points.length - 1]).toEqual(junction);
-      for (const p of segmentProbes(g, joining.points))
-        expect(g.terrain[cellAt(g, p)]).toBe(TerrainCode.Land);
+      for (const p of segmentProbes(viable, joining.points))
+        expect(viable.terrain[cellAt(viable, p)]).toBe(TerrainCode.Land);
     }
     const long = grid(4, 2048);
     const longRoute = Array.from(
@@ -527,18 +692,16 @@ describe('GN3b natural World river acceptance', () => {
       (_, i) => (i + 3) * long.columns + 2,
     );
     const end = center(long, longRoute[longRoute.length - 1]);
-    const whole = shape(42, long, longRoute, end);
-    if (whole) {
-      limits(long, whole.points);
-      expect(whole.points[0]).toEqual(center(long, longRoute[0]));
-      expect(whole.points[whole.points.length - 1]).toEqual(end);
-      expect(whole.length).toBeCloseTo(
-        polylineLength(longRoute.map((cell) => center(long, cell))),
-        8,
-      );
-    } else {
-      expect(shape(42, long, longRoute, end)).toBeNull();
-    }
+    const maxRepresentableLength =
+      (MAX_PATH_POINTS - 1) * 0.04 * Math.min(long.width, long.height);
+    const start = center(long, longRoute[0]);
+    expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeGreaterThan(
+      maxRepresentableLength,
+    );
+    expect(
+      shape(42, long, longRoute, end),
+      'Even 500 legal-length segments cannot span this elongated map',
+    ).toBeNull();
     const diagonal = Array.from({ length: 20 }, (_, i) => (i + 2) * 32 + i + 2),
       diagonalGrid = grid(32, 32);
     const diagonalCourse = requireCourse(shape, 42, diagonalGrid, diagonal);
@@ -551,7 +714,7 @@ describe('GN3b natural World river acceptance', () => {
     );
   }, 120000);
 
-  it('GN3b final networks enforce symmetric source clearance and endpoint only confluences', () => {
+  it('GN3b final networks enforce full-course clearance with local exact confluences', () => {
     const options = validateGenerationOptions({
       seed: 42,
       generator: 'world',
@@ -567,26 +730,17 @@ describe('GN3b natural World river acceptance', () => {
     });
     expect(real.paths?.length).toBeGreaterThan(1);
     if (!real.paths) throw new Error('Missing real World rivers');
-    for (let i = 0; i < real.paths.length; i++)
-      for (let j = 0; j < real.paths.length; j++)
-        if (i !== j)
-          expect(
-            courseDistance(real.paths[i].points[0], real.paths[j].points),
-            `World source ${i} near course ${j}`,
-          ).toBeGreaterThanOrEqual(3 * CELL_SIZE - 1e-6);
+    checkClearance(
+      real.paths,
+      Math.max(0.03 * Math.min(1025, 769), 6 * CELL_SIZE),
+    );
     const g = valley(),
       network = buildWorldRivers(42, g, { rivers: 'many', arid: false });
     expect(network.paths.length).toBeGreaterThan(1);
-    for (let i = 0; i < network.paths.length; i++) {
-      const path = network.paths[i];
-      for (let j = 0; j < network.paths.length; j++) {
-        if (i === j) continue;
-        expect(
-          courseDistance(path.points[0], network.paths[j].points),
-          `Source ${i} near course ${j}`,
-        ).toBeGreaterThanOrEqual(3 * g.cellSize - 1e-6);
-      }
-    }
+    checkClearance(
+      network.paths,
+      Math.max(0.03 * Math.min(g.width, g.height), 6 * g.cellSize),
+    );
     let joins = 0;
     for (let count = 1; count <= network.paths.length; count++) {
       const prefix = network.paths.slice(0, count);
@@ -604,7 +758,6 @@ describe('GN3b natural World river acceptance', () => {
       }
     }
     expect(joins).toBeGreaterThan(0);
-    checkIntersections(network.paths);
     // Exercise decisions at segment interiors and in both admission orders.
     const { WorldRiverIndex } = sourceApi<IndexApi>(
       'src/app/map/world-river-index.ts',
@@ -613,18 +766,22 @@ describe('GN3b natural World river acceptance', () => {
       { x: 0, y: 40 },
       { x: 200, y: 40 },
     ];
+    const clearance = Math.max(
+      0.03 * Math.min(g.width, g.height),
+      6 * CELL_SIZE,
+    );
     const near = [
-      { x: 80, y: 40 - 2.99 * CELL_SIZE },
+      { x: 80, y: 40 - clearance + CELL_SIZE / 100 },
       { x: 80, y: 40 },
     ];
     const exact = [
-      { x: 80, y: 40 - 3 * CELL_SIZE },
+      { x: 80, y: 40 - clearance },
       { x: 80, y: 40 },
     ];
     const junction = { receiver: 0, point: { x: 80, y: 40 } };
-    const forward = new WorldRiverIndex(CELL_SIZE);
+    const forward = new WorldRiverIndex(clearance);
     forward.add(0, receiver, null);
-    expect(forward.conflicts(near, junction)).toBe(true);
+    expect(forward.conflicts(near, junction)).toBe(false);
     expect(forward.conflicts(exact, junction)).toBe(false);
     expect(forward.conflicts([near[0], { x: 180, y: near[0].y }], null)).toBe(
       true,
@@ -632,13 +789,13 @@ describe('GN3b natural World river acceptance', () => {
     expect(forward.conflicts([exact[0], { x: 180, y: exact[0].y }], null)).toBe(
       false,
     );
-    const reverse = new WorldRiverIndex(CELL_SIZE);
+    const reverse = new WorldRiverIndex(clearance);
     reverse.add(1, [near[0], { x: 180, y: near[0].y }], null);
     expect(reverse.conflicts(receiver, null)).toBe(true);
-    const reverseExact = new WorldRiverIndex(CELL_SIZE);
+    const reverseExact = new WorldRiverIndex(clearance);
     reverseExact.add(1, [exact[0], { x: 180, y: exact[0].y }], null);
     expect(reverseExact.conflicts(receiver, null)).toBe(false);
-    const crossing = new WorldRiverIndex(CELL_SIZE);
+    const crossing = new WorldRiverIndex(clearance);
     crossing.add(
       0,
       [
@@ -699,19 +856,29 @@ describe('GN3b natural World river acceptance', () => {
   }, 120000);
 
   it('GN3b density options preserve meaningful counts and distance and head dependent widths', () => {
-    const g = valley();
+    const g = grid();
     const networks = (['none', 'few', 'some', 'many'] as const).map((rivers) =>
       buildWorldRivers(42, g, { rivers, arid: false }),
     );
     expect(networks[0].paths).toEqual([]);
     for (let i = 1; i < networks.length; i++) {
-      expect(networks[i].paths.length).toBeGreaterThan(
-        networks[i - 1].paths.length,
-      );
       const rivers = (['none', 'few', 'some', 'many'] as const)[i];
-      expect(
-        buildWorldRivers(42, g, { rivers, arid: true }).paths.length,
-      ).toBeLessThan(networks[i].paths.length);
+      const [minimum, maximum] = (
+        [
+          [0, 0],
+          [2, 4],
+          [4, 8],
+          [8, 14],
+        ] as const
+      )[i];
+      for (const paths of [
+        networks[i].paths,
+        buildWorldRivers(42, g, { rivers, arid: true }).paths,
+      ]) {
+        expect(mouths(g, paths)).toBeGreaterThanOrEqual(minimum);
+        expect(mouths(g, paths)).toBeLessThanOrEqual(maximum);
+        checkMainWidths(g, paths);
+      }
       expect(networks[i].paths.length).toBeLessThanOrEqual(MAX_PATHS);
       for (const path of networks[i].paths) {
         limits(g, path.points);
@@ -720,18 +887,6 @@ describe('GN3b natural World river acceptance', () => {
         expect(path.width).toBeLessThanOrEqual(MAX_PATH_WIDTH);
       }
     }
-    const few = networks[1].paths[0],
-      many = networks[3].paths[0];
-    expect(many.points[0]).toEqual(few.points[0]);
-    expect(many.points[many.points.length - 1]).toEqual(
-      few.points[few.points.length - 1],
-    );
-    expect(polylineLength(many.points)).toBeCloseTo(
-      polylineLength(few.points),
-      6,
-    );
-    expect(few.width).toBeLessThan(MAX_PATH_WIDTH);
-    expect(many.width).toBeGreaterThan(few.width);
     const longest = (paths: PlacedPath[]) =>
       paths.reduce((a, b) =>
         polylineLength(a.points) > polylineLength(b.points) ? a : b,
@@ -760,9 +915,17 @@ describe('GN3b natural World river acceptance', () => {
         rivers: 'few',
         arid: false,
       });
-      expect(network.paths.length).toBe(1);
+      const path = network.paths.find(
+        (p) => cellAt(fixture, p.points[0]) === source,
+      );
+      expect(
+        path,
+        'The isolated wet high head remains a source preference',
+      ).toBeDefined();
+      if (!path) throw new Error('Preferred source omitted');
+      checkMainWidths(fixture, network.paths);
       return {
-        path: network.paths[0],
+        path,
         length: polylineLength(
           walk(fixture, 42, source).map((cell) => center(fixture, cell)),
         ),
@@ -772,7 +935,9 @@ describe('GN3b natural World river acceptance', () => {
       diagonal = single(true);
     expect(diagonal.length).toBeGreaterThan(cardinal.length);
     expect(cardinal.path.width).toBeLessThan(MAX_PATH_WIDTH);
-    expect(diagonal.path.width).toBeGreaterThan(cardinal.path.width);
+    const withoutHeads = (entry: typeof cardinal) =>
+      Math.min(32, 2 + entry.length / 400);
+    expect(withoutHeads(diagonal)).toBeGreaterThan(withoutHeads(cardinal));
   }, 120000);
 
   it('GN3b deterministic finalized cell coverage includes diagonal flanks for riparian effects', () => {

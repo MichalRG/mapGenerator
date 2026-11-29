@@ -63,7 +63,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## World generation (G2 GN1/GN2/GN3/GN3b)
+## World generation (G2 GN1/GN2/GN3/GN3b/GN3c)
 
 Generate opens with **World** selected in the native **Generator** select; **Classic** retains the
 previous algorithm and seed output. Style remains the initially focused control. Both generators
@@ -91,23 +91,29 @@ All existing G1/S4/S7 decoration mappings, spacing and limits apply.
 
 **Rivers** offers None/Few/Some/Many, default Some, only in World. Some is omitted from
 normalized requests; None preserves the previous World rasters and ordered decorations.
-Seeded headwaters prefer high, wet or cold hills and ridges; Arid requests fewer. A bounded,
+Seeded headwaters prefer high, wet or cold hills and ridges; these are preferences, not
+requirements. Few targets 2-4 main systems, Some 4-8 and Many 8-14 per map, independent
+of map dimensions and climate, including Arid. A main system ends at its own Sea or lake
+Water mouth; direct and nested tributaries do not increase that count. A bounded,
 eight-neighbour priority flood routes downhill through passes, flats and depressions to Sea or
 existing Water lakes without modifying terrain or creating lakes. Tributaries join exact vertices
 on downstream-first paths; shared downstream reaches are stored once. Diagonal moves account for
 their longer distance and require both Land flanks; water outlets remain face-adjacent. Small
-seeded routing variation never changes downhill eligibility. Two smoothing passes round cell
-steps; coherent seeded meanders grow downstream and weaken in mountains and near bends.
-Stations stay inside their actual cells within 0.45 cell of the routed centres. Each connector
-stays in its two-cell cardinal rectangle or four-Land-cell diagonal rectangle, inside the same
-0.45-cell corridor. Bounded simplification uses 1/32-cell deviation, retrying at 1/16 cell only
-if needed for the point cap, and retains these bounds throughout every saved segment.
+seeded routing variation never changes downhill eligibility. Rounded routes carry seeded
+alternating meanders, growing downstream and damped in mountains. Shaping can use connected
+Land outside the original cell corridor, but every saved segment remains dry until its
+assigned mouth. Each reach must be at least 8% of the actual shorter map side.
+Longer reaches require length at least 1.15 times their endpoint distance, bends in both
+directions, and no accumulated near-straight run (turns below 5 degrees) longer than 4%
+of the shorter side. Invalid shapes are omitted, not replaced with straight stubs.
 Sources, junctions, the final dry mouth centre and wet outlets remain exact. Tributaries split
 an existing receiver segment without reshaping it. Crossings and overlaps are rejected except
-at declared confluences. Every retained source must be at least **three cells (12 map units)**
-from every other final centreline, in both admission orders, pruning close parallel headwaters
-without preventing clear-source tributaries from converging. Limited terrain can yield fewer
-rivers than the requested density; courses exceeding the safe point budget are omitted intact.
+at declared confluences. Distinct final centrelines, including segment interiors, stay at least
+**3% of the shorter side or six cells (24 map units), whichever is greater** apart.
+The only clearance exception is where both courses are within twice that distance, measured
+along each course from their shared declared junction. Each system has at most three
+tributaries, or four when its main centreline is at least half the shorter side.
+Limited terrain can yield fewer systems; courses exceeding the safe point budget are omitted intact.
 Widths grow with physical route length and contributing headwaters, capped at 32. Ordinary editable linear
 river paths have 2-500 points and use the existing taper, confluence and estuary rendering in
 canvas, PNG and SVG. Save/Open use the existing path format, with no migration.
@@ -117,8 +123,8 @@ inland Desert where climate shares permit; reserved beaches, Rocks, Hills, Snow 
 exclusions remain unchanged. Newly generated decoration centres, including deferred Sand
 decorations, avoid river cells. Decorations and Mountain style do not change the network.
 Retained paths and symbols do not influence routing or climate.
-Regenerating an old seed can change rivers, riparian biomes and decorations; existing saved
-projects and manually drawn or retained paths are not rerouted.
+Regenerating an old seed can change rivers, nearby biomes and generated decorations; existing saved
+maps need no migration or regeneration. Manually drawn or retained paths are not rerouted.
 
 Same-size Keep existing preserves path order, then appends generated rivers; Keep off replaces
 paths. Resizing installs only generated paths in a fresh project. Same-size generation is one

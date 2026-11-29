@@ -7,51 +7,75 @@ export interface WorldRiverJunction {
 
 export class WorldRiverIndex {
   private readonly segments = new Map<string, Segment[]>();
-  private readonly sources = new Map<string, Point[]>();
+  private readonly courses = new Map<number, Segment[]>();
   private readonly bucketSize: number;
   private readonly clearance: number;
 
-  constructor(cellSize: number) {
-    this.clearance = 3 * cellSize;
-    this.bucketSize = 8 * cellSize;
+  constructor(clearance: number) {
+    this.clearance = clearance;
+    this.bucketSize = 2 * clearance;
   }
 
   conflicts(
     points: readonly Point[],
     junction: WorldRiverJunction | null,
   ): boolean {
-    const source = points[0];
+    const arc = cumulative(points);
+    const joined = junction ? this.courses.get(junction.receiver) : undefined;
     const seen = new Set<Segment>();
-    for (const key of this.keys(source, source, 0)) {
-      for (const segment of this.segments.get(key) ?? []) {
-        if (distance(source, segment.a, segment.b) < this.clearance - 1e-8)
-          return true;
-      }
-    }
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1],
         b = points[i];
       seen.clear();
       for (const key of this.keys(a, b, 0)) {
-        for (const previous of this.sources.get(key) ?? []) {
-          if (distance(previous, a, b) < this.clearance - 1e-8) return true;
-        }
         for (const segment of this.segments.get(key) ?? []) {
           if (seen.has(segment)) continue;
           seen.add(segment);
           const contact = intersection(a, b, segment.a, segment.b);
-          if (!contact) continue;
+          const shared =
+            junction &&
+            (segment.reach === junction.receiver ||
+              (segment.junction?.receiver === junction.receiver &&
+                samePoint(segment.junction.point, junction.point)));
           if (
-            contact.overlap ||
-            !junction ||
-            i !== points.length - 1 ||
-            !samePoint(b, junction.point) ||
-            !samePoint(contact.point, junction.point) ||
-            (segment.reach !== junction.receiver &&
-              (!segment.junction ||
-                !samePoint(segment.junction.point, junction.point)))
+            contact &&
+            (contact.overlap ||
+              !shared ||
+              !junction ||
+              i !== points.length - 1 ||
+              !samePoint(b, junction.point) ||
+              !samePoint(contact.point, junction.point))
           )
             return true;
+          let at: number | null = null;
+          if (shared && junction) {
+            at =
+              segment.reach === junction.receiver
+                ? position(joined ?? [], junction.point)
+                : (this.courses.get(segment.reach)?.at(-1)?.end ?? null);
+          }
+          const first = clip(
+            a,
+            b,
+            arc[i - 1],
+            arc[i],
+            shared ? arc[arc.length - 1] : null,
+            2 * this.clearance,
+          );
+          const second = clip(
+            segment.a,
+            segment.b,
+            segment.start,
+            segment.end,
+            at,
+            2 * this.clearance,
+          );
+          for (const x of first)
+            for (const y of second) {
+              if (x.local && y.local) continue;
+              if (segmentDistance(x.a, x.b, y.a, y.b) < this.clearance - 1e-8)
+                return true;
+            }
         }
       }
     }
@@ -63,25 +87,25 @@ export class WorldRiverIndex {
     points: readonly Point[],
     junction: WorldRiverJunction | null,
   ): void {
-    const source = { ...points[0] };
-    for (const key of this.keys(source, source, this.clearance)) {
-      const bucket = this.sources.get(key);
-      if (bucket) bucket.push(source);
-      else this.sources.set(key, [source]);
-    }
+    const arc = cumulative(points);
+    const course: Segment[] = [];
     for (let i = 1; i < points.length; i++) {
       const segment: Segment = {
         reach,
         a: points[i - 1],
         b: points[i],
         junction,
+        start: arc[i - 1],
+        end: arc[i],
       };
+      course.push(segment);
       for (const key of this.keys(segment.a, segment.b, this.clearance)) {
         const bucket = this.segments.get(key);
         if (bucket) bucket.push(segment);
         else this.segments.set(key, [segment]);
       }
     }
+    this.courses.set(reach, course);
   }
 
   private keys(a: Point, b: Point, padding: number): Set<string> {
@@ -124,6 +148,67 @@ interface Segment {
   a: Point;
   b: Point;
   junction: WorldRiverJunction | null;
+  start: number;
+  end: number;
+}
+
+function cumulative(points: readonly Point[]): number[] {
+  const arc = [0];
+  for (let i = 1; i < points.length; i++)
+    arc.push(
+      arc[i - 1] +
+        Math.hypot(
+          points[i].x - points[i - 1].x,
+          points[i].y - points[i - 1].y,
+        ),
+    );
+  return arc;
+}
+
+function position(segments: readonly Segment[], point: Point): number | null {
+  for (const segment of segments) {
+    if (distance(point, segment.a, segment.b) > 1e-7) continue;
+    return (
+      segment.start + Math.hypot(point.x - segment.a.x, point.y - segment.a.y)
+    );
+  }
+  return null;
+}
+
+function clip(
+  a: Point,
+  b: Point,
+  start: number,
+  end: number,
+  at: number | null,
+  window: number,
+): { a: Point; b: Point; local: boolean }[] {
+  if (end === start)
+    return [{ a, b, local: at !== null && Math.abs(start - at) <= window }];
+  const cuts = [start, end];
+  if (at !== null)
+    for (const edge of [at - window, at + window])
+      if (edge > start && edge < end) cuts.push(edge);
+  cuts.sort((x, y) => x - y);
+  const point = (s: number) => ({
+    x: a.x + ((b.x - a.x) * (s - start)) / (end - start),
+    y: a.y + ((b.y - a.y) * (s - start)) / (end - start),
+  });
+  return cuts.slice(1).map((s, i) => ({
+    a: point(cuts[i]),
+    b: point(s),
+    local: at !== null && Math.abs((cuts[i] + s) / 2 - at) < window,
+  }));
+}
+
+function segmentDistance(a: Point, b: Point, c: Point, d: Point): number {
+  if (intersection(a, b, c, d)) return 0;
+  return Math.min(
+    distance(a, c, d),
+    distance(b, c, d),
+    distance(c, a, b),
+    distance(d, a, b),
+  );
 }
 
 function samePoint(a: Point, b: Point): boolean {
