@@ -5,6 +5,12 @@ import { buildRiverBand, buildRiverEstuaryBand } from './path-geometry';
 import type { GeneratedRiver } from './paths';
 import { createPrng, hash2 } from './prng';
 import type { PlacedSymbol, SymbolKind } from './symbols';
+import type { PlacedLabel } from './labels';
+import { buildSettlementLabels } from './world-settlement-names';
+import {
+  referenceSettlementNameBounds,
+  type SettlementNameBounds,
+} from './world-settlement-name-runs';
 
 export interface WorldSettlementGrid {
   width: number;
@@ -29,10 +35,68 @@ export interface WorldSettlementSite extends Point {
 
 export const SETTLEMENT_CLEARANCE = 24;
 
+export function planWorldSettlements(
+  seed: number,
+  grid: WorldSettlementGrid,
+  density: SettlementDensity,
+  nameBounds: readonly SettlementNameBounds[] = referenceSettlementNameBounds(
+    seed,
+  ),
+): { sites: WorldSettlementSite[]; labels: PlacedLabel[] } {
+  const excluded = new Set<number>();
+  const available = (p: Point): boolean => {
+    if (
+      excluded.has(
+        Math.floor(p.y / grid.cellSize) * grid.columns +
+          Math.floor(p.x / grid.cellSize),
+      )
+    )
+      return false;
+    return nameBounds.some((ink) => {
+      const x = Math.max(-ink.left, Math.min(grid.width - ink.right, p.x));
+      const y = Math.max(-ink.top, Math.min(grid.height - ink.bottom, p.y));
+      return (
+        ink.right - ink.left <= grid.width &&
+        ink.bottom - ink.top <= grid.height &&
+        Math.hypot(x - p.x, y - p.y) < 128
+      );
+    });
+  };
+  let sites = selectWorldSettlements(seed, grid, density, available);
+  for (let repair = 0; repair < 24 && sites.length; repair++) {
+    const labels = buildSettlementLabels(seed, sites, grid, nameBounds);
+    if (labels.length === sites.length) return { sites, labels };
+    // Retry an alternate suitable site before reducing the count.
+    const blocked = sites[labels.length];
+    excluded.add(
+      Math.floor(blocked.y / grid.cellSize) * grid.columns +
+        Math.floor(blocked.x / grid.cellSize),
+    );
+    const replacement = selectWorldSettlements(seed, grid, density, available);
+    if (replacement.length >= sites.length && repair < 16) sites = replacement;
+    else sites = retier(sites.slice(0, -1));
+  }
+  while (sites.length) {
+    const labels = buildSettlementLabels(seed, sites, grid, nameBounds);
+    if (labels.length === sites.length) return { sites, labels };
+    sites = retier(sites.slice(0, -1));
+  }
+  return { sites: [], labels: [] };
+}
+
 export function buildWorldSettlements(
   seed: number,
   grid: WorldSettlementGrid,
   density: SettlementDensity,
+): WorldSettlementSite[] {
+  return selectWorldSettlements(seed, grid, density);
+}
+
+function selectWorldSettlements(
+  seed: number,
+  grid: WorldSettlementGrid,
+  density: SettlementDensity,
+  available: (p: Point) => boolean = () => true,
 ): WorldSettlementSite[] {
   if (density === 'none') return [];
   const random = createPrng(hash2(seed, 41, 0));
@@ -46,16 +110,48 @@ export function buildWorldSettlements(
   const scores = new Float32Array(grid.terrain.length).fill(-1);
   const coastal = new Uint8Array(grid.terrain.length);
   const waterOffsets = offsets(grid.cellSize, 12);
+  const shores = new Uint16Array(grid.terrain.length);
+  const waterFlags = new Uint8Array(grid.terrain.length);
+  for (let offset = 0; offset < waterOffsets.length; offset++) {
+    const [dc, dr, distance] = waterOffsets[offset];
+    const firstColumn = Math.max(0, -dc),
+      lastColumn = Math.min(grid.columns, grid.columns - dc);
+    const shift = dr * grid.columns + dc;
+    for (
+      let row = Math.max(0, -dr);
+      row < Math.min(grid.rows, grid.rows - dr);
+      row++
+    )
+      for (
+        let i = row * grid.columns + firstColumn;
+        i < row * grid.columns + lastColumn;
+        i++
+      ) {
+        if (grid.terrain[i] !== TerrainCode.Land) continue;
+        const n = i + shift;
+        if (grid.terrain[n] === TerrainCode.Sea) shores[i] = offset + 1;
+        if (grid.terrain[n] === TerrainCode.Water || grid.riverCells?.[n])
+          waterFlags[i] |= distance <= 8 ? 3 : 1;
+      }
+  }
   const riverAccess = riverFeatures(grid);
   let centreX = 0,
     centreY = 0,
     land = 0;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   for (let i = 0; i < grid.terrain.length; i++) {
     if (grid.terrain[i] !== TerrainCode.Land) continue;
     const p = anchor(grid, i);
     centreX += p.x;
     centreY += p.y;
     land++;
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
   }
   if (!land) return [];
   centreX /= land;
@@ -63,11 +159,18 @@ export function buildWorldSettlements(
   let capital: Candidate | undefined;
   let capitalScore = -Infinity;
   const shorter = Math.min(grid.width, grid.height);
+  const marginFits = (p: Point, margin: number): boolean =>
+    Math.min(p.x, p.y, grid.width - p.x, grid.height - p.y) >= shorter * margin;
+  const region = (p: Point): number =>
+    Number(p.x >= (minX + maxX) / 2) + 2 * Number(p.y >= (minY + maxY) / 2);
   for (let i = 0; i < grid.terrain.length; i++) {
+    const point = anchor(grid, i);
     if (
       grid.terrain[i] !== TerrainCode.Land ||
       grid.riverCells?.[i] ||
-      riverAccess.water[i]
+      riverAccess.water[i] ||
+      !marginFits(point, 0.04) ||
+      !available(point)
     )
       continue;
     const biome = grid.biome[i];
@@ -93,34 +196,16 @@ export function buildWorldSettlements(
         );
     }
     if (biome === BiomeCode.Hills && slope > 6000) continue;
-    let sea = false,
-      oasis = false,
-      water = false;
-    let shoreColumn = column,
-      shoreRow = row;
-    for (const [dc, dr, distance] of waterOffsets) {
-      const c = column + dc,
-        r = row + dr;
-      if (c < 0 || c >= grid.columns || r < 0 || r >= grid.rows) continue;
-      const n = r * grid.columns + c;
-      if (grid.terrain[n] === TerrainCode.Sea) {
-        sea = true;
-        shoreColumn = c;
-        shoreRow = r;
-      }
-      if (grid.terrain[n] === TerrainCode.Water || grid.riverCells?.[n]) {
-        water = true;
-        if (distance <= 8) oasis = true;
-      }
-    }
+    const sea = shores[i] !== 0,
+      oasis = (waterFlags[i] & 2) !== 0,
+      water = (waterFlags[i] & 1) !== 0;
     if (biome === BiomeCode.Sand && !sea && !(oasis && grid.wetness[i] >= 700))
       continue;
     coastal[i] = Number(sea);
     const p = anchor(grid, i);
     let shelter = false;
     if (sea) {
-      const dx = shoreColumn - column,
-        dy = shoreRow - row;
+      const [dx, dy] = waterOffsets[shores[i] - 1];
       const length = Math.hypot(dx, dy);
       if (length) {
         const flank = 24 / Math.SQRT2 / length;
@@ -137,7 +222,7 @@ export function buildWorldSettlements(
       (biome === BiomeCode.Hills ? 1 : 2) +
       hash2(seed, i, 42) / 4294967296;
     scores[i] = score;
-    const candidate = { ...p, index: i, score };
+    const candidate = { x: p.x, y: p.y, index: i, score };
     const bucket =
       Math.floor(p.y / bucketSize) * bucketColumns +
       Math.floor(p.x / bucketSize);
@@ -148,13 +233,16 @@ export function buildWorldSettlements(
       1 - Math.hypot(p.x - centreX, p.y - centreY) / shorter,
     );
     const rank = score + centrality * 8 + riverAccess.major[i] * 3;
-    if (rank > capitalScore) {
+    if (rank > capitalScore && marginFits(p, 0.06)) {
       capital = candidate;
       capitalScore = rank;
     }
   }
   if (!capital) return [];
   const selected: Candidate[] = [capital];
+  const occupancy = [0, 0, 0, 0];
+  occupancy[region(capital)]++;
+  const cap = Math.ceil(target / 2);
   const fits = (p: Point): boolean =>
     selected.every(
       (other) => (p.x - other.x) ** 2 + (p.y - other.y) ** 2 >= spacing ** 2,
@@ -164,18 +252,62 @@ export function buildWorldSettlements(
   );
   for (const p of candidates) {
     if (selected.length === target) break;
-    if (fits(p)) selected.push(p);
+    if (fits(p) && occupancy[region(p)] < cap) {
+      selected.push(p);
+      occupancy[region(p)]++;
+    }
   }
   // A bucket winner can be too close while another cell in the same bucket still fits.
   while (selected.length < target) {
     let best: Candidate | undefined;
+    let excess: Candidate | undefined;
     for (let i = 0; i < scores.length; i++) {
-      if (scores[i] < 0 || (best && scores[i] <= best.score)) continue;
+      if (scores[i] < 0) continue;
       const p = anchor(grid, i);
-      if (fits(p)) best = { ...p, index: i, score: scores[i] };
+      if (!fits(p)) continue;
+      const candidate = { x: p.x, y: p.y, index: i, score: scores[i] };
+      if (occupancy[region(p)] < cap) {
+        if (!best || candidate.score > best.score) best = candidate;
+      } else if (
+        !excess ||
+        occupancy[region(p)] < occupancy[region(excess)] ||
+        (occupancy[region(p)] === occupancy[region(excess)] &&
+          candidate.score > excess.score)
+      )
+        excess = candidate;
     }
+    best ??= excess;
     if (!best) break;
     selected.push(best);
+    occupancy[region(best)]++;
+  }
+  const attainableCap = Math.ceil(selected.length / 2);
+  for (let repair = 0; repair < selected.length; repair++) {
+    const crowded = occupancy.findIndex((count) => count > attainableCap);
+    if (crowded < 0) break;
+    let remove = selected.length - 1;
+    while (remove > 0 && region(selected[remove]) !== crowded) remove--;
+    if (!remove) break;
+    let alternative: Candidate | undefined;
+    for (let i = 0; i < scores.length; i++) {
+      if (scores[i] < 0 || (alternative && scores[i] <= alternative.score))
+        continue;
+      const p = anchor(grid, i);
+      if (
+        occupancy[region(p)] >= attainableCap ||
+        selected.some(
+          (other, j) =>
+            j !== remove &&
+            (p.x - other.x) ** 2 + (p.y - other.y) ** 2 < spacing ** 2,
+        )
+      )
+        continue;
+      alternative = { x: p.x, y: p.y, index: i, score: scores[i] };
+    }
+    if (!alternative) break;
+    occupancy[crowded]--;
+    occupancy[region(alternative)]++;
+    selected[remove] = alternative;
   }
   const remaining = selected.length - 1;
   const large = Math.floor(remaining / 5),
@@ -184,6 +316,22 @@ export function buildWorldSettlements(
     x: p.x,
     y: p.y,
     coastal: coastal[p.index] === 1,
+    tier:
+      i === 0
+        ? 'capital'
+        : i <= large
+          ? 'large'
+          : i <= substantial
+            ? 'medium'
+            : 'small',
+  }));
+}
+
+function retier(sites: readonly WorldSettlementSite[]): WorldSettlementSite[] {
+  const large = Math.floor((sites.length - 1) / 5);
+  const substantial = Math.ceil((sites.length - 1) / 2);
+  return sites.map((site, i) => ({
+    ...site,
     tier:
       i === 0
         ? 'capital'
