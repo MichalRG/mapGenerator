@@ -9,7 +9,11 @@ import { buildWorldRelief, WORLD_MOUNTAIN_MIN } from './world-relief';
 import { assignWorldClimateBiomes } from './world-biomes';
 import { addRiverWetness, buildWorldClimateFields } from './world-climate-fields';
 import { buildWorldRivers, type WorldRiverNetwork } from './world-rivers';
-import type { GeneratedRiver } from './paths';
+import { MAX_PATHS, type GeneratedPath } from './paths';
+import type { PlacedLabel } from './labels';
+import { buildWorldSettlements, clearSettlementDecorations, materializeWorldSettlements, type WorldSettlementGrid, type WorldSettlementSite } from './world-settlements';
+import { buildSettlementLabels } from './world-settlement-names';
+import { buildWorldRoads } from './world-roads';
 
 /**
  * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
@@ -36,7 +40,11 @@ export interface GeneratedLandmass {
   /** Row-major biome codes (None on Sea and Water), columns * rows long, with its own buffer. */
   biome: Uint8Array;
   symbols: PlacedSymbol[];
-  paths?: GeneratedRiver[];
+  paths?: GeneratedPath[];
+  labels?: PlacedLabel[];
+  settlementCount?: number;
+  roadSpanCounts?: number[];
+  roadCapacityOmitted?: boolean;
 }
 
 interface StyleShape {
@@ -203,6 +211,7 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
   const threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
   const elevation = world ? buildWorldRelief(seed, terrain, columns, rows, world) : coast;
   let rivers: WorldRiverNetwork = { paths: [] };
+  let settlementGrid: WorldSettlementGrid | undefined;
   assignBiomes(seed, elevation, world ? 0 : threshold, terrain, biome, columns, rows, world ? WORLD_MOUNTAIN_MIN : 0);
   if (world) {
     const histogram = new Uint32Array(ELEVATION_LEVELS);
@@ -238,6 +247,10 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
       world,
       fields,
     );
+    if (world.settlements !== 'none') {
+      settlementGrid = { ...grid, ...fields, width, height, cellSize: CELL_SIZE, beachLevel,
+        rivers: rivers.paths, riverCells: rivers.riverCells };
+    }
   }
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height, rivers.riverCells) : [];
   if (mountainStyle === 'blended') {
@@ -252,7 +265,21 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
       if (kind) symbol.kind = kind;
     }
   }
-  return { columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}) };
+  const sites: WorldSettlementSite[] = settlementGrid && world
+    ? buildWorldSettlements(seed, settlementGrid, world.settlements ?? 'some') : [];
+  if (!sites.length || !settlementGrid || !world)
+    return { columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}) };
+  const settlements = materializeWorldSettlements(seed, sites, world.settlementStyle ?? 'illustrated');
+  const roads = buildWorldRoads(settlementGrid, sites, world.roads ?? 'main', MAX_PATHS - rivers.paths.length);
+  const paths: GeneratedPath[] = [...rivers.paths, ...roads.paths];
+  return { columns, rows, terrain, biome,
+    symbols: [...settlements, ...clearSettlementDecorations(symbols, sites)],
+    settlementCount: settlements.length,
+    ...(paths.length ? { paths } : {}),
+    ...(world.nameSettlements !== false ? { labels: buildSettlementLabels(seed, sites, { width, height }) } : {}),
+    ...(roads.roadSpanCounts ? { roadSpanCounts: roads.roadSpanCounts } : {}),
+    ...(roads.roadCapacityOmitted ? { roadCapacityOmitted: true } : {}),
+  };
 }
 
 function makeBlobs(prng: Prng, shape: StyleShape, spanX: number, spanY: number): Blob[] {

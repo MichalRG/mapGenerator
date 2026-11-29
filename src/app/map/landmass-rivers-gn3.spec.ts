@@ -119,11 +119,11 @@ describe('GN3 generated World effects and compatibility', () => {
       expect(hash(classic.biome)).toBe(pins.classic.biome);
       expect(hash(JSON.stringify(classic.symbols))).toBe(pins.classic.symbols);
     }
-    const world = accepted({ ...base, generator: 'world' });
+    const world = accepted({ ...base, generator: 'world', settlements: 'none' });
     const generated = generateLandmass(world, size);
     expect(pathsOf(generated).length).toBeGreaterThan(0);
     const none = generateLandmass(
-      accepted({ ...base, generator: 'world', rivers: 'none' }),
+      accepted({ ...base, generator: 'world', rivers: 'none', settlements: 'none' }),
       size,
     );
     expect(pathsOf(none)).toEqual([]);
@@ -132,8 +132,8 @@ describe('GN3 generated World effects and compatibility', () => {
     expect(hash(JSON.stringify(none.symbols))).toBe(pins.world.symbols);
     expect(generateLandmass(world, size)).toEqual(generated);
     for (const options of [
-      { ...base, generator: 'world', decorate: false },
-      { ...base, generator: 'world', mountainStyle: 'blended' },
+      { ...base, generator: 'world', decorate: false, settlements: 'none' },
+      { ...base, generator: 'world', mountainStyle: 'blended', settlements: 'none' },
     ]) {
       const alternative = generateLandmass(accepted(options), size);
       expect(pathsOf(alternative)).toEqual(pathsOf(generated));
@@ -145,6 +145,7 @@ describe('GN3 generated World effects and compatibility', () => {
         ...base,
         generator: 'world',
         mountains: 'none',
+        settlements: 'none',
       }),
       { width: 1025, height: 769 },
     );
@@ -165,9 +166,10 @@ describe('GN3 generated World effects and compatibility', () => {
         seed,
         generator: 'world',
         rivers: 'many',
+        settlements: 'none',
       });
       const without = generateWithReserved(
-        accepted({ ...base, seed, generator: 'world', rivers: 'none' }),
+        accepted({ ...base, seed, generator: 'world', rivers: 'none', settlements: 'none' }),
         {
           width: 1025,
           height: 769,
@@ -233,6 +235,7 @@ describe('GN3 generated World effects and compatibility', () => {
           generator: 'world',
           rivers: 'many',
           climatePreset: 'custom',
+          settlements: 'none',
           customShares: {
             plains: 100,
             forest: 0,

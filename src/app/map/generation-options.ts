@@ -67,6 +67,25 @@ export type Mountains = 'none' | 'few' | 'normal' | 'many';
 export type MountainPasses = 'none' | 'some' | 'many';
 export type Coastline = 'smooth' | 'normal' | 'rugged';
 export type Rivers = 'none' | 'few' | 'some' | 'many';
+export type SettlementDensity = 'none' | 'few' | 'some' | 'many';
+export type SettlementStyle = 'illustrated' | 'markers';
+export type Roads = 'none' | 'main' | 'all';
+export const DEFAULT_WORLD_SETTLEMENTS: SettlementDensity = 'some';
+export const DEFAULT_WORLD_SETTLEMENT_STYLE: SettlementStyle = 'illustrated';
+export const DEFAULT_WORLD_ROADS: Roads = 'main';
+export const DEFAULT_WORLD_NAME_SETTLEMENTS = true;
+
+export function isSettlementDensity(value: unknown): value is SettlementDensity {
+  return value === 'none' || value === 'few' || value === 'some' || value === 'many';
+}
+
+export function isSettlementStyle(value: unknown): value is SettlementStyle {
+  return value === 'illustrated' || value === 'markers';
+}
+
+export function isRoads(value: unknown): value is Roads {
+  return value === 'none' || value === 'main' || value === 'all';
+}
 export const DEFAULT_WORLD_RIVERS: Rivers = 'some';
 
 export function isRivers(value: unknown): value is Rivers {
@@ -101,6 +120,10 @@ interface SharedGenerationOptions {
 }
 
 export interface ClassicGenerationOptions extends SharedGenerationOptions {
+  settlements?: never;
+  settlementStyle?: never;
+  roads?: never;
+  nameSettlements?: never;
   rivers?: never;
   generator?: 'classic';
   mountains?: never;
@@ -115,6 +138,10 @@ export interface ClassicGenerationOptions extends SharedGenerationOptions {
 
 export interface WorldGenerationOptions
   extends SharedGenerationOptions, WorldClimateOptions {
+  settlements?: SettlementDensity;
+  settlementStyle?: SettlementStyle;
+  roads?: Roads;
+  nameSettlements?: boolean;
   rivers?: Rivers;
   generator: 'world';
   mountains?: Mountains;
@@ -156,6 +183,10 @@ export function normalizeSeed(input: unknown, previous: number): number {
 }
 
 const OPTION_KEYS: ReadonlySet<string> = new Set([
+  'settlements',
+  'settlementStyle',
+  'roads',
+  'nameSettlements',
   'rivers',
   'seed',
   'style',
@@ -236,6 +267,10 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };
   if (generator !== 'world') {
     for (const key of [
+      'settlements',
+      'settlementStyle',
+      'roads',
+      'nameSettlements',
       'rivers',
       'mountains',
       'mountainPasses',
@@ -260,6 +295,14 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   if (!climate.ok) return climate;
   const rivers = hasOwn(obj, 'rivers') ? obj['rivers'] : DEFAULT_WORLD_RIVERS;
   if (!isRivers(rivers)) return { ok: false, reason: 'rivers must be none, few, some or many' };
+  const settlements = hasOwn(obj, 'settlements') ? obj['settlements'] : DEFAULT_WORLD_SETTLEMENTS;
+  const settlementStyle = hasOwn(obj, 'settlementStyle') ? obj['settlementStyle'] : DEFAULT_WORLD_SETTLEMENT_STYLE;
+  const roads = hasOwn(obj, 'roads') ? obj['roads'] : DEFAULT_WORLD_ROADS;
+  const nameSettlements = hasOwn(obj, 'nameSettlements') ? obj['nameSettlements'] : DEFAULT_WORLD_NAME_SETTLEMENTS;
+  if (!isSettlementDensity(settlements)) return { ok: false, reason: 'settlements must be none, few, some or many' };
+  if (!isSettlementStyle(settlementStyle)) return { ok: false, reason: 'settlementStyle must be illustrated or markers' };
+  if (!isRoads(roads)) return { ok: false, reason: 'roads must be none, main or all' };
+  if (typeof nameSettlements !== 'boolean') return { ok: false, reason: 'nameSettlements must be true or false' };
   return {
     ok: true,
     options: {
@@ -270,6 +313,10 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
       coastline,
       ...climate.options,
       ...(rivers !== DEFAULT_WORLD_RIVERS ? { rivers } : {}),
+      ...(settlements !== DEFAULT_WORLD_SETTLEMENTS ? { settlements } : {}),
+      ...(settlementStyle !== DEFAULT_WORLD_SETTLEMENT_STYLE ? { settlementStyle } : {}),
+      ...(roads !== DEFAULT_WORLD_ROADS ? { roads } : {}),
+      ...(nameSettlements !== DEFAULT_WORLD_NAME_SETTLEMENTS ? { nameSettlements } : {}),
     },
   };
 }

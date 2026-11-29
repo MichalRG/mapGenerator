@@ -272,9 +272,9 @@ describe('GN1 World rasters', () => {
     expect(hills).toBeGreaterThan(0);
     expect(fewShare).toBeGreaterThan(0);
     expect(manyShare).toBeGreaterThan(fewShare);
-    const off = world({ mountains: 'many', decorate: false });
-    const classicArt = world({ mountains: 'many' });
-    const blendedArt = world({ mountains: 'many', mountainStyle: 'blended' });
+    const off = world({ mountains: 'many', decorate: false, settlements: 'none' });
+    const classicArt = world({ mountains: 'many', settlements: 'none' });
+    const blendedArt = world({ mountains: 'many', mountainStyle: 'blended', settlements: 'none' });
     expect(off.symbols).toEqual([]);
     expect(classicArt.terrain).toEqual(off.terrain);
     expect(classicArt.biome).toEqual(off.biome);
