@@ -68,7 +68,7 @@ describe('S5 mounted marker palette', () => {
 
   it('S5 Markers palette preserves edits supports wrapping keyboard focus and retains its variant pool while browsing', async () => {
     expect(Array.from(palette().querySelectorAll('button')).map((element) => element.textContent?.trim()))
-      .toEqual(['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather']);
+      .toEqual(['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather', 'Creatures']);
     const before = serializeProject(store.project);
     const history = [store.canUndo(), store.canRedo(), store.documentRevision()];
     const active = store.activeSymbolKind();

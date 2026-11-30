@@ -66,6 +66,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'] },
     { label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
     { label: 'Weather', kinds: ['fog', 'cloud'] },
+    { label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'] },
   ];
   async function openCategory(label: string): Promise<void> {
     const group = palette();

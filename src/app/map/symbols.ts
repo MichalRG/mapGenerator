@@ -64,6 +64,16 @@ const SYMBOL_KINDS = [
   'blended-range',
   'foothills',
   'shaded-peak',
+  'deer',
+  'wolf',
+  'brown-bear',
+  'polar-bear',
+  'camel',
+  'beaver',
+  'flying-dragon',
+  'griffin',
+  'eagle',
+  'sea-serpent',
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -152,6 +162,16 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'blended-range': 'Blended range',
   foothills: 'Foothills',
   'shaded-peak': 'Shaded peak',
+  deer: 'Deer',
+  wolf: 'Wolf',
+  'brown-bear': 'Brown bear',
+  'polar-bear': 'Polar bear',
+  camel: 'Camel',
+  beaver: 'Beaver',
+  'flying-dragon': 'Flying dragon',
+  griffin: 'Griffin',
+  eagle: 'Eagle',
+  'sea-serpent': 'Sea serpent',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(

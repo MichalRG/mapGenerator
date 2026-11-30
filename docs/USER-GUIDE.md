@@ -308,7 +308,9 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),
   **Fortifications** (castle, bastion, tower),
   **Landmarks** (Ancient ruins, Temple, Cave entrance, Bridge, Oasis),
-  **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud).
+  **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud),
+  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Beaver, Flying dragon, Griffin, Eagle, Sea serpent).
+  **Custom**, when imported icons are present, stays last after these nine built-in categories.
   **Symbol scale** goes from 0.25 to 4.
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
   palm, a low rounded green shrub with overlapping leafy lobes, ink leaf strokes and a short ground
@@ -325,6 +327,19 @@ final confirmation. These candidate measurements are not guarantees for other ha
   They support Single, Scatter, independent randomisation, Shade, depth, names and notes.
   Random variant samples all nine Mountains choices from any Mountains selection, independent of
   Generate's Mountain style. Canvas, PNG, joined tiles and SVG share artwork, fades and transforms.
+- **Creatures** are original ink-outlined vector pictures: an antlered stag, howling wolf, brown bear,
+  light polar bear outlined for snow, single-hump caravan camel and flat-tailed beaver beside a log.
+  Flying dragon spreads its wings above a faint shadow; Griffin has an eagle head, feathered wing
+  and lion body; Eagle soars with spread wings; Sea serpent raises coils above waves.
+  The terrestrial creatures and Griffin are side views, readable at scale 1 (64 map units).
+  They support Single, Scatter, all four independent randomisation controls, Shade, Random shade,
+  undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
+  layer. Random variant picks from all ten Creatures, including your chosen kind, even while
+  browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
+  Generate is unchanged: it has no new options and generates no Creatures.
+  To scatter Sea serpent, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
+  Selecting a creature never changes that checkbox. With it on, every creature skips Sea and Water;
+  with it off, Random variant still picks any of the ten kinds, without habitat filtering.
 - **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,
   cream walls, stone greys and ink outlines: **Walled town** has houses inside a curved wall and
   gate tower; **Castle town** has a hilltop keep and towers above houses; **Cathedral city** has a
@@ -386,7 +401,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   adjust as you extend it, while release and Redo keep its exact records.
   Size-aware minimum spacing applies against all symbols, while allowing dense artwork overlap.
   **Only on land** is checked by default: it skips Sea and Water regardless of biome or visibility.
-  Uncheck **Only on land** to scatter Sea or Weather symbols over Sea or Water; selecting that artwork does not
+  Uncheck **Only on land** to scatter Sea, Weather or Creatures symbols over Sea or Water; selecting that artwork does not
   change this checkbox. On a blank Sea map, paint land first or uncheck it. Symbol anchors stay
   inside the map, but artwork may cross its edges. The four randomisation checkboxes apply
   independently using the rules above.
@@ -423,6 +438,12 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Conifer group, Deciduous group, Dead tree, Hamlet or Town as unknown symbol kinds. The file version
   is unchanged: ordinary projects save as v3 and detail projects as v4, and this editor opens v1–v4.
   Files without S2 kinds acquire no new fields and have no new compatibility restriction.
+- **S9 file compatibility is one-way**: valid older v1-v4 files still open without migration.
+  Pre-S9 readers reject files containing `deer`, `wolf`, `brown-bear`, `polar-bear`, `camel`, `beaver`,
+  `flying-dragon`, `griffin`, `eagle` or `sea-serpent`, even at a recognized file version.
+  Files without those IDs gain no S9-specific restriction. Save stores ordinary symbol records,
+  not artwork, assets or creature-specific fields. No new fields or version rules are added:
+  ordinary Save stays v3 unless detail provenance or a linear path requires v4.
 - **S7 file compatibility is one-way**: valid older v1-v4 files still open without migration.
   Pre-S7 readers reject `blended-peak`, `blended-range`, `foothills` and `shaded-peak` as unknown
   kinds even when they recognize the file version. Files without these IDs gain no S7 restriction.

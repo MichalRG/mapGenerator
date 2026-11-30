@@ -129,7 +129,7 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
   }
   const categoryNames = (): string[] =>
     all<HTMLButtonElement>('button', palette()).map((b) => b.getAttribute('aria-label') ?? text(b));
-  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather'];
+  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather', 'Creatures'];
   const importButtons = (): HTMLButtonElement[] =>
     all<HTMLButtonElement>('button', properties()).filter((b) => text(b) === 'Import icons…');
   const importButton = (): HTMLButtonElement => {

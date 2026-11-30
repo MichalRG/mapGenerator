@@ -80,7 +80,7 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
   };
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette());
   const customRadios = (): HTMLButtonElement[] => radios().filter((radio) => radio.querySelector('img') !== null);
-  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather'];
+  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather', 'Creatures'];
   const categoryNames = (): string[] =>
     all<HTMLButtonElement>('button', palette()).map((b) => b.getAttribute('aria-label') ?? text(b));
   async function openCategory(label: string | RegExp): Promise<void> {

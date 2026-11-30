@@ -26,6 +26,7 @@ const labels = [
   'Landmarks',
   'Sea',
   'Weather',
+  'Creatures',
 ];
 const ready: SymbolIcon = {
   image: document.createElement('img'),

@@ -1059,7 +1059,8 @@ conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-
 cathedral-city, market-town, manor, harbour-town),
 **Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
 **Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge, oasis),
-**Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud).
+**Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud),
+**Creatures** (deer, wolf, brown-bear, polar-bear, camel, beaver, flying-dragon, griffin, eagle, sea-serpent).
 Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
@@ -1124,6 +1125,16 @@ not category palette order):
 | `blended-range` | Blended range |
 | `foothills` | Foothills |
 | `shaded-peak` | Shaded peak |
+| `deer` | Deer |
+| `wolf` | Wolf |
+| `brown-bear` | Brown bear |
+| `polar-bear` | Polar bear |
+| `camel` | Camel |
+| `beaver` | Beaver |
+| `flying-dragon` | Flying dragon |
+| `griffin` | Griffin |
+| `eagle` | Eagle |
+| `sea-serpent` | Sea serpent |
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
@@ -1244,11 +1255,35 @@ recognize the format version. Files without these IDs gain no S7-specific restri
 kind IDs and supported symbol properties, never vector art or Mountain style. No fields or file
 versions are added; ordinary Save remains v3 unless detail provenance or a linear path requires v4.
 
+S9 adds **Creatures** immediately after Weather, with ten original ink-outlined vector designs
+readable at the native 64-unit size: **Deer** is an antlered stag; **Wolf** howls; **Brown bear**
+has a heavy brown body; **Polar bear** has a light fill and visible ink outline on snow;
+**Camel** has a single hump and caravan saddle; **Beaver** has a flat tail beside a small log;
+**Flying dragon** spreads its wings above a faint shadow; **Griffin** combines an eagle head,
+feathered wing and lion body; **Eagle** soars with spread wings; **Sea serpent** raises coils
+above waves. Terrestrial creatures and Griffin use side views. There are no bundled assets.
+
+They use ordinary Single and Scatter placement, independent R2 controls, fixed and Random shade,
+undoable shade edits, transformed design-box hits and stored-y/x depth; flying creatures have no
+separate layer. Canvas, PNG, adjacent PNG tiles and vector SVG share artwork, shade, transforms
+and the dragon shadow. Random variant samples all ten Creatures, including the selected kind,
+even while browsing another category. **Only on land** skips both Sea and Water for every creature.
+Explicitly uncheck it to scatter Sea serpent, Flying dragon, Griffin or Eagle over sea. Selecting
+artwork never changes this checkbox; with it off, Random variant still samples all ten kinds,
+not a habitat-filtered pool. Generate has no new options and generates no Creatures.
+
+**S9 compatibility is one-way**: valid older v1-v4 files still open without migration, but pre-S9
+readers reject any file containing `deer`, `wolf`, `brown-bear`, `polar-bear`, `camel`, `beaver`,
+`flying-dragon`, `griffin`, `eagle` or `sea-serpent`, even at a recognized file version.
+Files without these IDs gain no S9-specific compatibility restriction. Save stores ordinary
+symbol records, not artwork, assets or creature-specific fields; ordinary Save remains v3
+unless detail provenance or a linear path selects v4.
+
 ### Imported icons (A1)
 
 - **Where**: choose **Place symbol** in the Tools strip; the Properties panel shows Symbol scale, the
   Symbol palette, **Import icons…** and (with icons) **Remove icon**. Nothing was added to the menu bar.
-- **Custom category**: appears last after the eight built-in categories only when the project has
+- **Custom category**: appears last after the nine built-in categories only when the project has
   icons. Opening it shows icons in project order, with their thumbnails and file names (without the
   extension) as accessible names and tooltips. One placement choice is active at a time; it need not
   belong to the currently open category. Accepted imports open Custom and select the first added icon

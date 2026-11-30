@@ -61,6 +61,7 @@ describe('S1 pure symbol category catalogue', () => {
       },
       { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
       { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud'] },
+      { id: 'creatures', label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'] },
     ]);
     const members = categories!.flatMap((category) =>
       Array.from(category.kinds),

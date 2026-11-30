@@ -69,6 +69,16 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['blended-range', 'Blended range'],
   ['foothills', 'Foothills'],
   ['shaded-peak', 'Shaded peak'],
+  ['deer', 'Deer'],
+  ['wolf', 'Wolf'],
+  ['brown-bear', 'Brown bear'],
+  ['polar-bear', 'Polar bear'],
+  ['camel', 'Camel'],
+  ['beaver', 'Beaver'],
+  ['flying-dragon', 'Flying dragon'],
+  ['griffin', 'Griffin'],
+  ['eagle', 'Eagle'],
+  ['sea-serpent', 'Sea serpent'],
 ];
 const KINDS = EXPECTED_CATALOG.map(([kind]) => kind);
 

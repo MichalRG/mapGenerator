@@ -35,6 +35,11 @@ export const SYMBOL_CATEGORIES = [
   },
   { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
   { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud'] },
+  {
+    id: 'creatures',
+    label: 'Creatures',
+    kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'],
+  },
 ] as const satisfies readonly SymbolCategory[];
 
 export type SymbolCategoryId = (typeof SYMBOL_CATEGORIES)[number]['id'];
