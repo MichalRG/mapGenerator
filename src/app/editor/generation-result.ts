@@ -34,7 +34,12 @@ import {
 } from '../map/labels';
 import { isLandSegment } from '../map/land-segment';
 import type { GenerationOptions } from '../map/generation-options';
-import { checkRoadLinks, admitRoadLinks, type GeneratedRoadLink } from '../map/world-road-network';
+import {
+  checkRoadLinks,
+  admitRoadLinks,
+  type GeneratedRoadLink,
+} from '../map/world-road-network';
+import { normalizeGeneratedRoads } from '../map/world-road-overlap';
 
 /**
  * Strict check of a generation result before the store applies it. The result comes from a worker,
@@ -61,6 +66,11 @@ export function generationResultMatchesRequest(
   const settlements = world && options.settlements !== 'none';
   if (!settlements && result.settlementCount !== undefined) return false;
   if (result.roadCapacityOmitted && (!settlements || options.roads === 'none'))
+    return false;
+  if (
+    result.roadLinks?.some((link) => link.mode === 'track') &&
+    (!settlements || options.roads !== 'all')
+  )
     return false;
   if (
     (!settlements || options.nameSettlements === false) &&
@@ -100,11 +110,16 @@ export function admitGenerationItems(
   const pathRoom = Math.max(0, MAX_PATHS - retained.paths.length);
   const riverCount = checked.paths.filter((p) => p.kind === 'river').length;
   const paths = checked.paths.slice(0, Math.min(riverCount, pathRoom));
+  let roadsOmitted = false;
   if (checked.roadLinks) {
-    paths.push(...admitRoadLinks(
+    const roads = admitRoadLinks(
       checked.paths.slice(riverCount) as GeneratedRoad[],
-      checked.roadLinks, admittedCount, pathRoom - paths.length,
-    ));
+      checked.roadLinks,
+      admittedCount,
+      pathRoom - paths.length,
+    );
+    paths.push(...roads.paths);
+    roadsOmitted = roads.omitted;
   }
   let start = riverCount;
   for (const count of checked.roadLinks ? [] : checked.roadSpanCounts) {
@@ -123,7 +138,8 @@ export function admitGenerationItems(
     0,
     Math.min(admittedCount, Math.max(0, MAX_LABELS - retained.labels.length)),
   );
-  const pathPointsOmitted = paths.reduce((sum, p) => sum + p.points.length - 1, 0) <
+  const pathPointsOmitted =
+    paths.reduce((sum, p) => sum + p.points.length - 1, 0) <
     checked.paths.reduce((sum, p) => sum + p.points.length - 1, 0);
   const message = [
     clipped
@@ -131,7 +147,7 @@ export function admitGenerationItems(
         ? `Some generated settlements or decorations were omitted because of the ${MAX_SYMBOLS} symbol limit.`
         : `Map generated without some decorations: the map already has ${MAX_SYMBOLS} symbols.`
       : '',
-    pathPointsOmitted || checked.roadCapacityOmitted
+    pathPointsOmitted || roadsOmitted || checked.roadCapacityOmitted
       ? checked.settlementCount
         ? `Some generated roads or rivers were omitted because of settlement or path capacity (${MAX_PATHS} paths).`
         : `Some generated rivers could not fit: the map has a ${MAX_PATHS} path limit.`
@@ -395,13 +411,17 @@ export function checkGenerationResult(
     const pairs = new Set<string>();
     let roadLinks: GeneratedRoadLink[] | undefined;
     if (Object.hasOwn(result, 'roadLinks')) {
-      const checked = checkRoadLinks(result['roadLinks'], paths.slice(riverCount) as GeneratedRoad[],
-        symbols.slice(0, settlementCount ?? 0));
+      const checked = checkRoadLinks(
+        result['roadLinks'],
+        paths.slice(riverCount) as GeneratedRoad[],
+        symbols.slice(0, settlementCount ?? 0),
+      );
       if (!checked) return null;
       roadLinks = checked;
     }
     let start = riverCount,
       tracks = false;
+    const legacyLinks: GeneratedRoadLink[] = [];
     for (const count of roadLinks ? [] : roadSpanCounts) {
       const spans = paths.slice(start, start + count),
         first = spans[0],
@@ -427,6 +447,20 @@ export function checkGenerationResult(
         )
           return null;
       }
+      legacyLinks.push({
+        fromSettlement: symbols
+          .slice(0, settlementCount ?? 0)
+          .findIndex((p) => coordinateKey(p) === a),
+        toSettlement: symbols
+          .slice(0, settlementCount ?? 0)
+          .findIndex((p) => coordinateKey(p) === b),
+        mode: dashed ? 'track' : 'main',
+        legs: spans.map((span, i) => ({
+          pathIndex: start - riverCount + i,
+          startVertex: 0,
+          endVertex: span.points.length - 1,
+        })),
+      });
       start += count;
     }
     if (
@@ -434,6 +468,29 @@ export function checkGenerationResult(
       typeof result['roadCapacityOmitted'] !== 'boolean'
     )
       return null;
+    if (!roadLinks && roadCount) {
+      roadLinks = legacyLinks;
+    }
+    if (roadLinks) {
+      const normalized = normalizeGeneratedRoads(
+        paths.slice(riverCount) as GeneratedRoad[],
+        roadLinks,
+        { ...project, terrain, cellSize: CELL_SIZE },
+      );
+      if (!normalized) return null;
+      if (
+        Object.hasOwn(result, 'roadLinks') &&
+        !checkRoadLinks(
+          normalized.links,
+          normalized.paths,
+          symbols.slice(0, settlementCount ?? 0),
+        )
+      )
+        return null;
+      paths.splice(riverCount, roadCount, ...normalized.paths);
+      roadLinks = normalized.links;
+      roadSpanCounts = [];
+    }
     return {
       terrain,
       biome,

@@ -13,6 +13,7 @@ import { finalizeWorldRoadCourse, roadShapeScore } from './world-road-course';
 import { hash2 } from './prng';
 import type { GeneratedRoadLeg, GeneratedRoadLink } from './world-road-network';
 import type { WorldSettlementSite } from './world-settlements';
+import { normalizeGeneratedRoads } from './world-road-overlap';
 
 export interface WorldRoadGrid extends LandSegmentGrid {
   biome: Uint8Array;
@@ -58,10 +59,6 @@ export function buildWorldRoads(
         mode: track ? 'track' : 'main',
         legs: existing.legs,
       });
-      return;
-    }
-    if (paths.length >= room) {
-      omitted = true;
       return;
     }
     const route = router.route(sites[a], sites[b]);
@@ -237,18 +234,15 @@ export function buildWorldRoads(
     for (let start = 0; start < course.length - 1; start += MAX_PATH_POINTS - 1)
       spans.push(course.slice(start, start + MAX_PATH_POINTS));
     if (!spans.length) return;
-    if (paths.length + spans.length > room) {
-      omitted = true;
-      return;
-    }
+    const stagedPaths = [...paths];
     const legs = [...prefix];
     for (const points of spans) {
       legs.push({
-        pathIndex: paths.length,
+        pathIndex: stagedPaths.length,
         startVertex: 0,
         endVertex: points.length - 1,
       });
-      paths.push({
+      stagedPaths.push({
         kind: 'road',
         geometry: 'linear',
         width: track ? 2 : 3,
@@ -256,12 +250,23 @@ export function buildWorldRoads(
         ...(track ? { lineStyle: 'dashed' as const } : {}),
       });
     }
-    roadLinks.push({
-      fromSettlement: a,
-      toSettlement: b,
-      mode: track ? 'track' : 'main',
-      legs,
-    });
+    const stagedLinks = [
+      ...roadLinks,
+      {
+        fromSettlement: a,
+        toSettlement: b,
+        mode: track ? ('track' as const) : ('main' as const),
+        legs,
+      },
+    ];
+    const normalized = normalizeGeneratedRoads(stagedPaths, stagedLinks, grid);
+    if (!normalized) throw new Error('Generated road normalization left Land.');
+    if (normalized.paths.length > room) {
+      omitted = true;
+      return;
+    }
+    paths.splice(0, paths.length, ...normalized.paths);
+    roadLinks.splice(0, roadLinks.length, ...normalized.links);
   }
   if (capital >= 0)
     for (let i = 0; i < sites.length; i++)

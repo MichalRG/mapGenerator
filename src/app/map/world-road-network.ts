@@ -20,15 +20,6 @@ export function checkRoadLinks(
   settlements: readonly Point[],
 ): GeneratedRoadLink[] | null {
   if (!Array.isArray(value) || value.length > 40) return null;
-  const geometry = new Set<string>();
-  for (const path of paths)
-    for (let i = 1; i < path.points.length; i++) {
-      const segment = [key(path.points[i - 1]), key(path.points[i])]
-        .sort()
-        .join('|');
-      if (geometry.has(segment)) return null;
-      geometry.add(segment);
-    }
   const coverage = paths.map((p) => new Uint8Array(p.points.length - 1));
   const links: GeneratedRoadLink[] = [];
   const pairs = new Set<string>();
@@ -94,14 +85,17 @@ export function admitRoadLinks(
   links: readonly GeneratedRoadLink[],
   settlementCount: number,
   room: number,
-): GeneratedRoad[] {
+): { paths: GeneratedRoad[]; omitted: boolean } {
   let used = paths.map((p) => new Uint8Array(p.points.length - 1));
+  let omitted = false;
   for (const link of links) {
     if (
       link.fromSettlement >= settlementCount ||
       link.toSettlement >= settlementCount
-    )
+    ) {
+      omitted = true;
       continue;
+    }
     const candidate = used.map((edges) => edges.slice());
     for (const leg of link.legs)
       candidate[leg.pathIndex].fill(
@@ -110,6 +104,7 @@ export function admitRoadLinks(
         Math.max(leg.startVertex, leg.endVertex),
       );
     if (rangeCount(candidate) <= room) used = candidate;
+    else omitted = true;
   }
   const admitted: GeneratedRoad[] = [];
   for (const [index, edges] of used.entries()) {
@@ -129,7 +124,7 @@ export function admitRoadLinks(
       start = end;
     }
   }
-  return admitted;
+  return { paths: admitted, omitted };
 }
 
 function rangeCount(used: readonly Uint8Array[]): number {

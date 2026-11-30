@@ -81,8 +81,9 @@ existing nearest non-Sea target and ring-connectivity classifier. Land amount co
 enclosed Water; closing a bay can cause a discrete jump in the closest attainable share.
 Coastal noise amplitude and frequency increase with Coastline; Soft coast is unchanged.
 Relief uses independently seeded Land anchors, directions and lengths, winding tapered ridge crests,
-independently varying ridge widths, and domain-warped multi-octave hills. Climate fields and
-four-connected biome growth also use seeded domain warping at scales tied to the shorter map side.
+independently varying ridge widths, and domain-warped multi-octave hills.
+Ridge bends use independent seeded noise at multiple scales, without a fixed alternating bend period.
+Climate fields and four-connected biome growth also use seeded domain warping at scales tied to the shorter map side.
 This shapes the final inland biome raster, including relief-derived boundaries, at small and
 maximum map sizes; it is not a rendering mask. Ridge-top Snow and Rocks follow the displaced
 high ground rather than straight constant-width corridors. Few/Normal/Many request two/four/eight ridges, with longer ranges
@@ -191,6 +192,9 @@ paths of at most **500 points**, with exact shared endpoints; a link is admitted
 Seeded low-amplitude bends shape the routed course. Nearby connections can share a single
 trunk and exact junction rather than duplicate parallel strokes; tracks may reuse solid roads
 without changing them. Complete links, not individual spans, determine capacity admission.
+Generated collinear shared interiors are merged before capacity admission, including reversed
+and differently subdivided trunks and legacy generation results. Crossings and distinct parallel
+roads remain separate; Open and Keep never normalize existing saved roads.
 The shaping search targets near-straight runs of at most **5% of the shorter side**, and
 length at least **1.05 times** endpoint distance for links longer than **10%** of that side.
 Narrow terrain can retain a complete legal connection with a local shape exception after
@@ -207,8 +211,11 @@ even without Rivers; Labels locks block naming. Locks are checked before dispatc
 before same-size application; inactive additions do not trigger locks on their own.
 New names use measured Canvas and SVG ink bounds, including the halo, to fit the map and
 avoid other new names and settlement artwork. Alternate nearby anchors and suitable sites
-are tried before reducing the count, possibly to zero. This layout also runs with naming off,
-so that toggle changes labels only. Kept labels and decorations are not reflowed.
+are tried before reducing the count, possibly to zero.
+After reduction, sites are reselected with the reduced quadrant cap and retiered before fitting
+their measured names again. Unlabelable or ineligible alternatives are not forced into the layout.
+This layout also runs with naming off, so that toggle changes labels only.
+Kept labels and decorations are not reflowed.
 
 Retained items are never evicted at capacity: **10000 symbols**, **2000 paths**, **2000 labels**.
 The capital and other settlements precede decorations; a downstream-connected river prefix

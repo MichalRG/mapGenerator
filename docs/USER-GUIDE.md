@@ -146,13 +146,18 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Long links use consecutive editable paths with at most **500 points** each, admitted in full.
   Seeded gentle bends make the routes less mechanical. Nearby connections can share one
   trunk and exact junction, so a road need not be a direct settlement-to-settlement path.
-  Tracks can reuse solid roads without drawing the trunk twice. Narrow passages may keep
-  a locally straighter legal course after alternate routes are checked, never a water shortcut.
+  Tracks can reuse solid roads without drawing the trunk twice.
+  Generated shared interiors also merge when trunks have different subdivisions or directions.
+  Only new generated roads are normalized; Open and Keep preserve existing roads.
+  Narrow passages may keep a locally straighter legal course after alternate routes are checked,
+  never a water shortcut.
 - **Name settlements** is checked by default and creates nearby ordinary straight labels
   with deterministic fantasy names. Unchecking it does not move settlements or roads.
   Measured text and halo bounds keep new names inside the map and clear of new settlement
   artwork and other names. Generation tries alternate nearby positions and suitable sites;
   if none fit, it produces fewer settlements, possibly none, with naming either on or off.
+  A reduced layout rebalances eligible sites across viable quadrants and adjusts their tiers
+  before fitting names again, rather than keeping a crowded prefix.
   Existing kept labels and decorations do not move.
   These four World choices survive reopening, New, Open and switching to Classic and back,
   without editing the map; Classic hides them and adds no settlements, roads or names.
