@@ -43,6 +43,7 @@ export function planWorldSettlements(
     seed,
   ),
 ): { sites: WorldSettlementSite[]; labels: PlacedLabel[] } {
+  if (density === 'none') return { sites: [], labels: [] };
   const excluded = new Set<number>();
   const available = (p: Point): boolean => {
     if (
@@ -62,24 +63,20 @@ export function planWorldSettlements(
       );
     });
   };
-  let sites = selectWorldSettlements(seed, grid, density, available);
-  for (let repair = 0; repair < 24 && sites.length; repair++) {
-    const labels = buildSettlementLabels(seed, sites, grid, nameBounds);
-    if (labels.length === sites.length) return { sites, labels };
-    // Retry an alternate suitable site before reducing the count.
-    const blocked = sites[labels.length];
-    excluded.add(
-      Math.floor(blocked.y / grid.cellSize) * grid.columns +
-        Math.floor(blocked.x / grid.cellSize),
-    );
-    const replacement = selectWorldSettlements(seed, grid, density, available);
-    if (replacement.length >= sites.length && repair < 16) sites = replacement;
-    else sites = retier(sites.slice(0, -1));
-  }
-  while (sites.length) {
-    const labels = buildSettlementLabels(seed, sites, grid, nameBounds);
-    if (labels.length === sites.length) return { sites, labels };
-    sites = retier(sites.slice(0, -1));
+  const select = settlementSelector(seed, grid);
+  for (let target = settlementTarget(seed, density); target > 0; target--) {
+    excluded.clear();
+    for (let repair = 0; repair < 24; repair++) {
+      const sites = select(target, available);
+      if (!sites.length) break;
+      const labels = buildSettlementLabels(seed, sites, grid, nameBounds);
+      if (labels.length === sites.length) return { sites, labels };
+      const blocked = sites[labels.length];
+      excluded.add(
+        Math.floor(blocked.y / grid.cellSize) * grid.columns +
+          Math.floor(blocked.x / grid.cellSize),
+      );
+    }
   }
   return { sites: [], labels: [] };
 }
@@ -89,24 +86,28 @@ export function buildWorldSettlements(
   grid: WorldSettlementGrid,
   density: SettlementDensity,
 ): WorldSettlementSite[] {
-  return selectWorldSettlements(seed, grid, density);
+  if (density === 'none') return [];
+  return settlementSelector(seed, grid)(settlementTarget(seed, density));
 }
 
-function selectWorldSettlements(
-  seed: number,
-  grid: WorldSettlementGrid,
-  density: SettlementDensity,
-  available: (p: Point) => boolean = () => true,
-): WorldSettlementSite[] {
-  if (density === 'none') return [];
+function settlementTarget(seed: number, density: SettlementDensity): number {
+  if (density === 'none') return 0;
   const random = createPrng(hash2(seed, 41, 0));
   const ranges = { few: [3, 6], some: [6, 12], many: [12, 20] } as const;
   const [low, high] = ranges[density];
-  const target = low + Math.floor(random.next() * (high - low + 1));
+  return low + Math.floor(random.next() * (high - low + 1));
+}
+
+function settlementSelector(
+  seed: number,
+  grid: WorldSettlementGrid,
+): (
+  target: number,
+  available?: (p: Point) => boolean,
+) => WorldSettlementSite[] {
   const spacing = Math.max(32, Math.min(grid.width, grid.height) * 0.055);
   const bucketSize = spacing / 2;
   const bucketColumns = Math.ceil(grid.width / bucketSize);
-  const buckets = new Map<number, Candidate>();
   const scores = new Float32Array(grid.terrain.length).fill(-1);
   const coastal = new Uint8Array(grid.terrain.length);
   const waterOffsets = offsets(grid.cellSize, 12);
@@ -153,11 +154,10 @@ function selectWorldSettlements(
     minY = Math.min(minY, p.y);
     maxY = Math.max(maxY, p.y);
   }
-  if (!land) return [];
+  if (!land) return () => [];
   centreX /= land;
   centreY /= land;
-  let capital: Candidate | undefined;
-  let capitalScore = -Infinity;
+  const capitalRanks = new Float32Array(grid.terrain.length).fill(-Infinity);
   const shorter = Math.min(grid.width, grid.height);
   const marginFits = (p: Point, margin: number): boolean =>
     Math.min(p.x, p.y, grid.width - p.x, grid.height - p.y) >= shorter * margin;
@@ -169,8 +169,7 @@ function selectWorldSettlements(
       grid.terrain[i] !== TerrainCode.Land ||
       grid.riverCells?.[i] ||
       riverAccess.water[i] ||
-      !marginFits(point, 0.04) ||
-      !available(point)
+      !marginFits(point, 0.04)
     )
       continue;
     const biome = grid.biome[i];
@@ -222,125 +221,123 @@ function selectWorldSettlements(
       (biome === BiomeCode.Hills ? 1 : 2) +
       hash2(seed, i, 42) / 4294967296;
     scores[i] = score;
-    const candidate = { x: p.x, y: p.y, index: i, score };
-    const bucket =
-      Math.floor(p.y / bucketSize) * bucketColumns +
-      Math.floor(p.x / bucketSize);
-    const previous = buckets.get(bucket);
-    if (!previous || score > previous.score) buckets.set(bucket, candidate);
     const centrality = Math.max(
       0,
       1 - Math.hypot(p.x - centreX, p.y - centreY) / shorter,
     );
     const rank = score + centrality * 8 + riverAccess.major[i] * 3;
-    if (rank > capitalScore && marginFits(p, 0.06)) {
-      capital = candidate;
-      capitalScore = rank;
-    }
+    if (marginFits(p, 0.06)) capitalRanks[i] = rank;
   }
-  if (!capital) return [];
-  const selected: Candidate[] = [capital];
-  const occupancy = [0, 0, 0, 0];
-  occupancy[region(capital)]++;
-  const cap = Math.ceil(target / 2);
-  const fits = (p: Point): boolean =>
-    selected.every(
-      (other) => (p.x - other.x) ** 2 + (p.y - other.y) ** 2 >= spacing ** 2,
-    );
-  const candidates = [...buckets.values()].sort(
-    (a, b) => b.score - a.score || a.index - b.index,
-  );
-  for (const p of candidates) {
-    if (selected.length === target) break;
-    if (fits(p) && occupancy[region(p)] < cap) {
-      selected.push(p);
-      occupancy[region(p)]++;
-    }
-  }
-  // A bucket winner can be too close while another cell in the same bucket still fits.
-  while (selected.length < target) {
-    let best: Candidate | undefined;
-    let excess: Candidate | undefined;
+  return (target, available = () => true) => {
+    const buckets = new Map<number, Candidate>();
+    const eligible = new Uint8Array(scores.length);
+    let capital: Candidate | undefined;
+    let capitalScore = -Infinity;
     for (let i = 0; i < scores.length; i++) {
       if (scores[i] < 0) continue;
       const p = anchor(grid, i);
-      if (!fits(p)) continue;
-      const candidate = { x: p.x, y: p.y, index: i, score: scores[i] };
-      if (occupancy[region(p)] < cap) {
-        if (!best || candidate.score > best.score) best = candidate;
-      } else if (
-        !excess ||
-        occupancy[region(p)] < occupancy[region(excess)] ||
-        (occupancy[region(p)] === occupancy[region(excess)] &&
-          candidate.score > excess.score)
-      )
-        excess = candidate;
+      if (!available(p)) continue;
+      eligible[i] = 1;
+      const candidate = { ...p, index: i, score: scores[i] };
+      const bucket =
+        Math.floor(p.y / bucketSize) * bucketColumns +
+        Math.floor(p.x / bucketSize);
+      const previous = buckets.get(bucket);
+      if (!previous || candidate.score > previous.score)
+        buckets.set(bucket, candidate);
+      if (capitalRanks[i] > capitalScore) {
+        capital = candidate;
+        capitalScore = capitalRanks[i];
+      }
     }
-    best ??= excess;
-    if (!best) break;
-    selected.push(best);
-    occupancy[region(best)]++;
-  }
-  const attainableCap = Math.ceil(selected.length / 2);
-  for (let repair = 0; repair < selected.length; repair++) {
-    const crowded = occupancy.findIndex((count) => count > attainableCap);
-    if (crowded < 0) break;
-    let remove = selected.length - 1;
-    while (remove > 0 && region(selected[remove]) !== crowded) remove--;
-    if (!remove) break;
-    let alternative: Candidate | undefined;
-    for (let i = 0; i < scores.length; i++) {
-      if (scores[i] < 0 || (alternative && scores[i] <= alternative.score))
-        continue;
-      const p = anchor(grid, i);
-      if (
-        occupancy[region(p)] >= attainableCap ||
-        selected.some(
-          (other, j) =>
-            j !== remove &&
-            (p.x - other.x) ** 2 + (p.y - other.y) ** 2 < spacing ** 2,
+    if (!capital) return [];
+    const selected: Candidate[] = [capital];
+    const occupancy = [0, 0, 0, 0];
+    occupancy[region(capital)]++;
+    const cap = Math.ceil(target / 2);
+    const fits = (p: Point): boolean =>
+      selected.every(
+        (other) => (p.x - other.x) ** 2 + (p.y - other.y) ** 2 >= spacing ** 2,
+      );
+    const candidates = [...buckets.values()].sort(
+      (a, b) => b.score - a.score || a.index - b.index,
+    );
+    for (const p of candidates) {
+      if (selected.length === target) break;
+      if (fits(p) && occupancy[region(p)] < cap) {
+        selected.push(p);
+        occupancy[region(p)]++;
+      }
+    }
+    // A bucket winner can be too close while another cell in the same bucket still fits.
+    while (selected.length < target) {
+      let best: Candidate | undefined;
+      let excess: Candidate | undefined;
+      for (let i = 0; i < scores.length; i++) {
+        if (!eligible[i]) continue;
+        const p = anchor(grid, i);
+        if (!fits(p)) continue;
+        const candidate = { x: p.x, y: p.y, index: i, score: scores[i] };
+        if (occupancy[region(p)] < cap) {
+          if (!best || candidate.score > best.score) best = candidate;
+        } else if (
+          !excess ||
+          occupancy[region(p)] < occupancy[region(excess)] ||
+          (occupancy[region(p)] === occupancy[region(excess)] &&
+            candidate.score > excess.score)
         )
-      )
-        continue;
-      alternative = { x: p.x, y: p.y, index: i, score: scores[i] };
+          excess = candidate;
+      }
+      best ??= excess;
+      if (!best) break;
+      selected.push(best);
+      occupancy[region(best)]++;
     }
-    if (!alternative) break;
-    occupancy[crowded]--;
-    occupancy[region(alternative)]++;
-    selected[remove] = alternative;
-  }
-  const remaining = selected.length - 1;
-  const large = Math.floor(remaining / 5),
-    substantial = Math.ceil(remaining / 2);
-  return selected.map((p, i) => ({
-    x: p.x,
-    y: p.y,
-    coastal: coastal[p.index] === 1,
-    tier:
-      i === 0
-        ? 'capital'
-        : i <= large
-          ? 'large'
-          : i <= substantial
-            ? 'medium'
-            : 'small',
-  }));
-}
-
-function retier(sites: readonly WorldSettlementSite[]): WorldSettlementSite[] {
-  const large = Math.floor((sites.length - 1) / 5);
-  const substantial = Math.ceil((sites.length - 1) / 2);
-  return sites.map((site, i) => ({
-    ...site,
-    tier:
-      i === 0
-        ? 'capital'
-        : i <= large
-          ? 'large'
-          : i <= substantial
-            ? 'medium'
-            : 'small',
-  }));
+    const attainableCap = Math.ceil(selected.length / 2);
+    for (let repair = 0; repair < selected.length; repair++) {
+      const crowded = occupancy.findIndex((count) => count > attainableCap);
+      if (crowded < 0) break;
+      let remove = selected.length - 1;
+      while (remove > 0 && region(selected[remove]) !== crowded) remove--;
+      if (!remove) break;
+      let alternative: Candidate | undefined;
+      for (let i = 0; i < scores.length; i++) {
+        if (!eligible[i] || (alternative && scores[i] <= alternative.score))
+          continue;
+        const p = anchor(grid, i);
+        if (
+          occupancy[region(p)] >= attainableCap ||
+          selected.some(
+            (other, j) =>
+              j !== remove &&
+              (p.x - other.x) ** 2 + (p.y - other.y) ** 2 < spacing ** 2,
+          )
+        )
+          continue;
+        alternative = { x: p.x, y: p.y, index: i, score: scores[i] };
+      }
+      if (!alternative) break;
+      occupancy[crowded]--;
+      occupancy[region(alternative)]++;
+      selected[remove] = alternative;
+    }
+    const remaining = selected.length - 1;
+    const large = Math.floor(remaining / 5),
+      substantial = Math.ceil(remaining / 2);
+    return selected.map((p, i) => ({
+      x: p.x,
+      y: p.y,
+      coastal: coastal[p.index] === 1,
+      tier:
+        i === 0
+          ? 'capital'
+          : i <= large
+            ? 'large'
+            : i <= substantial
+              ? 'medium'
+              : 'small',
+    }));
+  };
 }
 
 export function materializeWorldSettlements(
