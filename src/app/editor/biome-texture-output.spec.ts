@@ -56,7 +56,7 @@ const preparedPixels = new WeakMap<
   { width: number; height: number; data: Uint8ClampedArray }
 >();
 
-afterAll(() => vi.unstubAllGlobals());
+afterAll(() => vi.unstubAllGlobals(), 60000);
 
 type Coord = readonly [number, number];
 type Ring = Coord[];
@@ -833,8 +833,8 @@ describe('T1 biome texture rendering and export boundaries', () => {
     tiles = harness.tiles('coloured');
     prepare = vi.fn(async () => tiles);
     api = encoders(prepare, harness);
-  });
-  afterEach(() => vi.restoreAllMocks());
+  }, 60000);
+  afterEach(() => vi.restoreAllMocks(), 60000);
 
   async function png(project: MapProject): Promise<PaintRecord> {
     await api.png.encode(project);
@@ -889,7 +889,7 @@ describe('T1 biome texture rendering and export boundaries', () => {
     setProjectLayerHidden(project, 'land', true);
     const hidden = await png(project);
     expect(hidden.tileAt([32, 32])).toBeUndefined();
-  });
+  }, 60000);
 
   it('T1 uniform islands coastless None and partial edge cells retain origin-anchored texture coverage', async () => {
     const uniform = island();

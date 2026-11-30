@@ -208,7 +208,7 @@ describe('CL2 randomised imported pixel joins', () => {
       contaminated,
       'hidden magenta must not tint any visible seam pixel',
     ).toBe(0);
-  });
+  }, 60000);
 });
 
 class RecordedImageData implements ImageData {

@@ -65,6 +65,7 @@ export function buildWorldRelief(
   const crests = createNoise2D(hash2(seed, 73, 0));
   const centres = createNoise2D(hash2(seed, 76, 0));
   const widths = createNoise2D(hash2(seed, 77, 0));
+  const bends = createNoise2D(hash2(seed, 79, 0));
   const ridges: Ridge[] = [];
   for (let n = 0; n < density; n++) {
     let anchor = -1;
@@ -103,17 +104,9 @@ export function buildWorldRelief(
     ridge.envelope = 0;
     for (let s = 0; s < stations; s++) {
       const t = (s - ridge.half) / shorter;
-      // Alternating seeded bends prevent the long flat stretches of value noise.
-      const phase = t / 0.018 + n * 3.17;
-      const knot = Math.floor(phase),
-        fraction = phase - knot;
-      const a =
-        (knot % 2 === 0 ? 1 : -1) *
-        (0.55 + (hash2(seed, n * 97 + 79, knot) / 4294967296) * 0.25);
-      const b =
-        ((knot + 1) % 2 === 0 ? 1 : -1) *
-        (0.55 + (hash2(seed, n * 97 + 79, knot + 1) / 4294967296) * 0.25);
-      const bend = a + (b - a) * fraction * fraction * (3 - 2 * fraction);
+      const bend =
+        (fractalNoise2D(bends, t * 64 + n * 17.3, n * 9.71, 3, 0.55) - 0.5) *
+        4.2;
       ridge.offsets[s] =
         ridge.width *
         ((centres(t * 12 + n * 13.7, n * 7.31) - 0.5) * 1.5 + bend);
