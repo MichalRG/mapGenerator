@@ -4,6 +4,7 @@ import { MAX_PATH_POINTS } from './paths';
 import { hash2 } from './prng';
 import { WORLD_MOUNTAIN_MIN } from './world-relief';
 import type { WorldRiverGrid } from './world-rivers';
+import type { WorldRiverLandIndex } from './world-river-land-index';
 
 export interface ShapedWorldRiverCourse {
   points: Point[];
@@ -18,6 +19,7 @@ export function shapeWorldRiverCourse(
   route: readonly number[],
   end: Point,
   accepts?: (points: readonly Point[]) => boolean,
+  landIndex?: WorldRiverLandIndex,
 ): ShapedWorldRiverCourse | null {
   if (route.length < 2) return null;
   const centers = route.map((cell) => {
@@ -143,7 +145,7 @@ export function shapeWorldRiverCourse(
               x: base[i].x + normal.x * middle * direction,
               y: base[i].y + normal.y * middle * direction,
             };
-            if (inside(grid, p) && drySegment(grid, base[i], p, -1))
+            if (inside(grid, p) && drySegment(grid, base[i], p, -1, landIndex))
               low = middle;
             else high = middle;
           }
@@ -252,6 +254,7 @@ export function shapeWorldRiverCourse(
           sample(positions[i]),
           points[i],
           wet && positions[i] > dryLength ? route[last] : -1,
+          landIndex,
         )
       ) {
         safe = false;
@@ -264,6 +267,7 @@ export function shapeWorldRiverCourse(
           points[i - 1],
           points[i],
           wet && positions[i] > dryLength ? route[last] : -1,
+          landIndex,
         )
       ) {
         safe = false;
@@ -285,7 +289,7 @@ export function shapeWorldRiverCourse(
       if (
         (wet && positions[i] >= dryLength) ||
         deviation > grid.cellSize / 8 ||
-        !drySegment(grid, a, b, -1)
+        !drySegment(grid, a, b, -1, landIndex)
       )
         knots.push(i);
     }
@@ -394,7 +398,9 @@ function drySegment(
   a: Point,
   b: Point,
   outlet: number,
+  landIndex?: WorldRiverLandIndex,
 ): boolean {
+  if (landIndex?.contains(a, b)) return true;
   const dx = b.x - a.x,
     dy = b.y - a.y;
   let column = Math.floor(a.x / grid.cellSize),

@@ -63,7 +63,7 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
 - **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
   loaded lazily, with editor input blocked until it closes.
 
-## World generation (G2 GN1/GN2/GN3/GN3b/GN3c/GN4)
+## World generation (G2 GN1/GN2/GN2b/GN3/GN3b/GN3c/GN4)
 
 Generate opens with **World** selected in the native **Generator** select; **Classic** retains the
 previous algorithm and seed output. Style remains the initially focused control. Both generators
@@ -80,8 +80,12 @@ World classifies the coastline independently using seeded style layouts, coastal
 existing nearest non-Sea target and ring-connectivity classifier. Land amount counts Land plus
 enclosed Water; closing a bay can cause a discrete jump in the closest attainable share.
 Coastal noise amplitude and frequency increase with Coastline; Soft coast is unchanged.
-Relief uses independently seeded Land anchors, directions and lengths, noisy tapered ridge crests,
-and gentle low-frequency hills. Few/Normal/Many request two/four/eight ridges, with longer ranges
+Relief uses independently seeded Land anchors, directions and lengths, winding tapered ridge crests,
+independently varying ridge widths, and domain-warped multi-octave hills. Climate fields and
+four-connected biome growth also use seeded domain warping at scales tied to the shorter map side.
+This shapes the final inland biome raster, including relief-derived boundaries, at small and
+maximum map sizes; it is not a rendering mask. Ridge-top Snow and Rocks follow the displaced
+high ground rather than straight constant-width corridors. Few/Normal/Many request two/four/eight ridges, with longer ranges
 above Few. Rocks and Hills retain their original ranked relief reservations. Default Temperate
 without Cold north restricts Snow to ridge-eligible heights; Mountains None then has no Snow or
 Rocks. Mountains None retains Hills and its decoration policy, including occasional
@@ -90,8 +94,11 @@ places without raised Land flanks; None cuts none. Passes never change terrain o
 All existing G1/S4/S7 decoration mappings, spacing and limits apply.
 
 **Rivers** offers None/Few/Some/Many, default Some, only in World. Some is omitted from
-normalized requests; None preserves the previous World rasters and ordered decorations when
-Settlements is also None.
+normalized requests; None emits no new rivers. With Settlements also None, no settlement roads
+or names are generated. The same request retains its terrain output, but regenerating an old World
+seed can produce different biomes and dependent decorations, rivers, settlements, roads and names.
+Opening an existing project preserves its saved rasters and objects without regeneration or migration.
+Classic output is unchanged.
 Seeded headwaters prefer high, wet or cold hills and ridges; these are preferences, not
 requirements. Few targets 2-4 main systems, Some 4-8 and Many 8-14 per map, independent
 of map dimensions and climate, including Arid. A main system ends at its own Sea or lake
@@ -251,12 +258,25 @@ is unchanged; canvas, PNG and SVG consume the same final rasters and items, incl
 partial-edge cells and existing coastline caps. No migration is required.
 
 The maximum-size budget is **10 seconds per 8192 x 8192 World run** from Generate/final confirmation
-to visible applied status; the **30-second worker timeout** is unchanged. On 2026-11-28, Apple M4 Pro
+to visible applied status; the **30-second worker timeout** is unchanged.
+GN2b candidate measurements on 2026-11-30, Apple M4 Pro, Node 20.19.4 and HeadlessChrome 158
+under `ng serve` at `127.0.0.1:4802`, seed 541923, 8192 x 8192, Decorations on:
+World defaults took **3.402 s fresh / 3.573 s repeat**; Pangaea, 70% Land, Many mountains,
+passes, rivers and settlements, and All roads took **6.946 s fresh / 6.809 s repeat**.
+Times run from dispatch/final confirmation to new applied success and two painted frames.
+The candidate production build reports **683.63 kB Initial total** and a **96.85 kB lazy generation
+worker**; the unchanged 600 kB warning budget is exceeded. The seed-42 maximum-size geometry
+fixture has 173662 biome-border cells, above the unchanged 131072 smoothing cap, so it uses the
+existing raster fallback. Aligned canvas, PNG and rasterized SVG coverage was checked separately
+on the 1024-unit seed-20261116 ridge fixture. These are candidate observations, not guarantees
+for other seeds, hardware or workloads.
+
+On 2026-11-28, Apple M4 Pro
 and HeadlessChrome 158.0.0.0 against `ng serve` (port 4801; configured port 4800 was occupied), seed 42,
 Decorations on and Classic Mountain style measured **0.973 s fresh / 1.148 s repeat** at World defaults
 (Continents, 40% Land, Normal/Some/Normal), and **1.877 s fresh / 1.999 s repeat** for Archipelago,
 70% Land, Many mountains, Many passes and Rugged coastline. These historical GN1 measurements
-do not establish GN2 performance. They include result
+do not establish GN2b performance. They include result
 application and the visible success frame, not just core generation. Other hardware and load can vary.
 
 GN2 candidate measurements on the same Apple M4 Pro and HeadlessChrome 158 under `ng serve`

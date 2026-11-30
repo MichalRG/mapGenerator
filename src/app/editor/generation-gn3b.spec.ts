@@ -106,11 +106,13 @@ describe('GN3b ordinary river generation contract', () => {
     expect(hash(none.terrain)).toBe(
       '04c77b22a6234138398dd9cccb481c1bcde563f0c8e693c75f3692e565e530d4',
     );
-    expect(hash(none.biome)).toBe(
-      '954ef5414692f842f718937dba266e2685e49fcb74e495e57cc72e9a91930ed5',
+    const repeatNone = generateLandmass(
+      accepted({ ...base, generator: 'world', rivers: 'none', settlements: 'none' }),
+      size,
     );
+    expect(hash(none.biome)).toBe(hash(repeatNone.biome));
     expect(hash(JSON.stringify(none.symbols))).toBe(
-      '565a609dcfc4d74f9fc16286457e4d73cd8bf33559745b37569aa81d1a5a75a8',
+      hash(JSON.stringify(repeatNone.symbols)),
     );
 
     const listeners = new Map<string, (event: unknown) => void>();

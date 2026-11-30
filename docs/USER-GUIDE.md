@@ -38,6 +38,13 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Mountain style, size, Land amount, Seed, New seed, Decorations and Keep existing.
   World separates the coastline from relief: seeded, noisy mountain ranges can run anywhere on
   Land, including near coasts, rather than always peaking at the landmass centre.
+  World biome boundaries use seeded domain warping scaled to the shorter map side, including on
+  8192-unit maps and rectangular maps. Mountain ridges wind laterally and vary in width, with Snow
+  and Rocks following the high ground. These shapes are stored in the generated raster and shared
+  by the editor, PNG and SVG exports. Regenerating an old World seed can change biomes and dependent
+  decorations, rivers, settlements, roads and names; the terrain output and Classic algorithm are
+  unchanged. Open keeps an existing project's saved rasters and objects intact, without regeneration
+  or migration.
 - World adds **Mountains** (None, Few, Normal, Many; default Normal), **Mountain passes** (None, Some,
   Many; default Some) and **Coastline** (Smooth, Normal, Rugged; default Normal).
   Mountains changes ridge count and length. None removes Rocks and, with default Temperate and
@@ -76,8 +83,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Many **8-14**, regardless of map size or climate, including Arid. A main system has its
   own water mouth; its tributaries do not count as additional systems. Unsuitable terrain
   may support fewer.
-  Passes can carry rivers, and Mountains None still permits hill sources. None preserves the
-  previous World terrain and decorations when Settlements is also None; Classic never generates rivers.
+  Passes can carry rivers, and Mountains None still permits hill sources. None generates no new
+  rivers; with Settlements also None there are no new settlement roads or names. It preserves
+  terrain for the same request, not the biomes or decorations produced by older algorithm versions.
+  Classic never generates rivers.
   Eight-neighbour, distance-aware routing and seeded alternating meanders replace grid
   stair-steps with rounded courses. Meanders grow downstream and weaken in mountains,
   using connected Land around the routed cells. Diagonals require
@@ -213,6 +222,20 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 The maximum-size World budget is **10 seconds per 8192 x 8192 run**, from Generate (or the final
 confirmation) to visible applied success. The worker failure timeout remains **30 seconds**.
+GN2b candidate measurements on 2026-11-30 with Apple M4 Pro, Node 20.19.4 and HeadlessChrome 158
+against `ng serve` at `127.0.0.1:4802`, 8192 x 8192, seed 541923 and Decorations on:
+
+| GN2b World profile | Fresh worker | Repeat |
+| --- | --- | --- |
+| Defaults | 3.402 s | 3.573 s |
+| Pangaea, 70% Land, Many mountains/passes/rivers/settlements, All roads | 6.946 s | 6.809 s |
+
+Each time includes a new applied result and two painted frames after dispatch/final confirmation.
+These candidate timings are not guarantees for other hardware or workloads. Very detailed biome
+rasters can still use the existing stepped-border rendering fallback: the seed-42 maximum-size
+geometry fixture exceeds the unchanged smoothing cap. Canvas, PNG and SVG use the same saved
+biome coverage; the 1024-unit ridge fixture was checked at aligned export coordinates.
+
 Historical GN1 measurements on 2026-11-28 with Apple M4 Pro, HeadlessChrome 158.0.0.0 and the Angular development server
 (`ng serve`, port 4801 because 4800 was occupied), with seed 42, Decorations on and Classic
 Mountain style:

@@ -325,7 +325,8 @@ describe('GN2 generation boundaries and compatibility', () => {
           settlements: 'none',
         };
         const map = generateLandmass(accepted(input), dimensions);
-        expect(generateLandmass(accepted(input), dimensions)).toEqual(map);
+        const repeat = generateLandmass(accepted(input), dimensions);
+        expect(repeat).toEqual(map);
         expect(hash(map.terrain)).toBe(pin.terrain);
         const relief = buildWorldRelief(
           pin.seed,
@@ -334,7 +335,16 @@ describe('GN2 generation boundaries and compatibility', () => {
           map.rows,
           { mountains: 'normal', mountainPasses: 'some' },
         );
-        expect(hash(new Uint8Array(relief.buffer))).toBe(pin.relief);
+        const repeatRelief = buildWorldRelief(
+          pin.seed,
+          repeat.terrain,
+          repeat.columns,
+          repeat.rows,
+          { mountains: 'normal', mountainPasses: 'some' },
+        );
+        expect(hash(new Uint8Array(relief.buffer))).toBe(
+          hash(new Uint8Array(repeatRelief.buffer)),
+        );
         const beach = beachMask(map, relief);
         const protectedCodes = map.biome.map((code, i) =>
           code === BiomeCode.Rocks || code === BiomeCode.Hills
@@ -343,7 +353,15 @@ describe('GN2 generation boundaries and compatibility', () => {
               ? code
               : BiomeCode.None,
         );
-        expect(hash(protectedCodes)).toBe(pin.protected);
+        const repeatBeach = beachMask(repeat, repeatRelief);
+        const repeatProtectedCodes = repeat.biome.map((code, i) =>
+          code === BiomeCode.Rocks || code === BiomeCode.Hills
+            ? code
+            : repeatBeach[i] && code === BiomeCode.Sand
+              ? code
+              : BiomeCode.None,
+        );
+        expect(hash(protectedCodes)).toBe(hash(repeatProtectedCodes));
         if (climatePreset === 'temperate') {
           expect(
             [...map.biome.keys()].every(

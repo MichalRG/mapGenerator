@@ -564,6 +564,9 @@ class LandRouter {
       this.closed[current] = this.stamp;
       const column = current % grid.columns,
         row = Math.floor(current / grid.columns);
+      const currentElevation = grid.elevation[current];
+      const currentCost = this.costs[current];
+      const currentScore = this.scores[current];
       for (let dr = -1; dr <= 1; dr++)
         for (let dc = -1; dc <= 1; dc++) {
           if (!dr && !dc) continue;
@@ -585,24 +588,31 @@ class LandRouter {
             continue;
           let slope = Math.min(
             4,
-            Math.abs(grid.elevation[n] - grid.elevation[current]) / 6000,
+            Math.abs(grid.elevation[n] - currentElevation) / 6000,
           );
-          let terrainCost = (this.cellCost(n) + this.cellCost(current)) / 2;
+          let terrainCost = (this.costs[n] + currentCost) / 2;
           if (dc && dr) {
-            for (const flank of [current + dc, current + dr * grid.columns]) {
-              terrainCost = Math.max(terrainCost, this.cellCost(flank));
-              slope = Math.max(
-                slope,
-                Math.min(
-                  4,
-                  Math.abs(grid.elevation[flank] - grid.elevation[current]) /
-                    6000,
-                ),
-              );
-            }
+            const horizontal = current + dc;
+            const vertical = current + dr * grid.columns;
+            terrainCost = Math.max(
+              terrainCost,
+              this.costs[horizontal],
+              this.costs[vertical],
+            );
+            slope = Math.max(
+              slope,
+              Math.min(
+                4,
+                Math.abs(grid.elevation[horizontal] - currentElevation) / 6000,
+              ),
+              Math.min(
+                4,
+                Math.abs(grid.elevation[vertical] - currentElevation) / 6000,
+              ),
+            );
           }
           const cost =
-            this.scores[current] +
+            currentScore +
             (dc && dr ? Math.SQRT2 : 1) * grid.cellSize * (terrainCost + slope);
           const fresh = this.visited[n] !== this.stamp;
           if (!fresh && cost >= this.scores[n]) continue;

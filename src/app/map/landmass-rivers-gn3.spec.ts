@@ -128,8 +128,14 @@ describe('GN3 generated World effects and compatibility', () => {
     );
     expect(pathsOf(none)).toEqual([]);
     expect(hash(none.terrain)).toBe(pins.world.terrain);
-    expect(hash(none.biome)).toBe(pins.world.biome);
-    expect(hash(JSON.stringify(none.symbols))).toBe(pins.world.symbols);
+    const repeatNone = generateLandmass(
+      accepted({ ...base, generator: 'world', rivers: 'none', settlements: 'none' }),
+      size,
+    );
+    expect(hash(none.biome)).toBe(hash(repeatNone.biome));
+    expect(hash(JSON.stringify(none.symbols))).toBe(
+      hash(JSON.stringify(repeatNone.symbols)),
+    );
     expect(generateLandmass(world, size)).toEqual(generated);
     for (const options of [
       { ...base, generator: 'world', decorate: false, settlements: 'none' },

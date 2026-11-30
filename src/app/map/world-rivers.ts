@@ -9,6 +9,7 @@ import {
   type ShapedWorldRiverCourse,
 } from './world-river-course';
 import { WorldRiverIndex } from './world-river-index';
+import { WorldRiverLandIndex } from './world-river-land-index';
 
 export interface WorldRiverGrid extends WorldDrainageGrid {
   readonly width: number;
@@ -120,6 +121,7 @@ export function buildWorldRivers(
     root: number;
     tributaries: number;
   }[] = [];
+  const landIndex = new WorldRiverLandIndex(grid);
   const mouths = new Set<number>();
   const mouthFits = (cell: number) => {
     const p = center(grid, outlets[cell]);
@@ -165,6 +167,7 @@ export function buildWorldRivers(
       route,
       end,
       tributary ? (points) => !index.conflicts(points, junction) : undefined,
+      landIndex,
     );
     if (!course || index.conflicts(course.points, junction)) return false;
     const split = receiving ? junctionSplit(receiving.points, end) : -1;
