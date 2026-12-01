@@ -71,6 +71,8 @@ class SvgLinearGradientToken implements CanvasGradient {
   }
 }
 
+class SvgRadialGradientToken extends SvgLinearGradientToken {}
+
 interface PathCommand {
   readonly op: 'M' | 'L' | 'Q' | 'C' | 'Z';
   readonly pts: readonly number[];
@@ -173,6 +175,7 @@ export class SvgRecordingContext {
   private subpathStart: [number, number] | null = null;
   private readonly imageIds = new Map<string, string>();
   private readonly shadeFilterIds = new Map<string, string>();
+  private readonly radialGradientIds = new Map<string, string>();
 
   constructor(
     private readonly writer: SvgDocumentWriter,
@@ -509,6 +512,12 @@ export class SvgRecordingContext {
     return new SvgLinearGradientToken([x0, y0, x1, y1], [...this.state.matrix]);
   }
 
+  createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): CanvasGradient {
+    if (!finite(x0, y0, r0, x1, y1, r1) || x0 !== x1 || y0 !== y1 || r0 !== 0 || r1 <= 0)
+      throw new Error('SVG radial gradients require concentric circles with zero inner radius and positive outer radius');
+    return new SvgRadialGradientToken([x1, y1, r1], [...this.state.matrix]);
+  }
+
   /** A repeating pattern anchored at the user-space origin; null for other repetitions or unknown images. */
   createPattern(image: unknown, repetition: string | null): SvgPatternToken | null {
     if (repetition !== 'repeat') return null;
@@ -607,7 +616,6 @@ export class SvgRecordingContext {
 
   private paint(value: Paint): string {
     if (value instanceof SvgLinearGradientToken) {
-      const id = this.writer.nextId('g');
       const [x1, y1, x2, y2] = value.axis;
       const children = [...value.stops].sort((a, b) => a.offset - b.offset)
         .map((stop) => svgElement('stop', [
@@ -615,14 +623,24 @@ export class SvgRecordingContext {
           ...(stop.opacity === undefined ? [] : [['stop-opacity', stop.opacity] satisfies SvgAttribute]),
         ])).join('');
       const attrs: SvgAttribute[] = [
-        ['id', id], ['gradientUnits', 'userSpaceOnUse'], ['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2],
+        ['gradientUnits', 'userSpaceOnUse'],
+        ...(value instanceof SvgRadialGradientToken
+          ? [['cx', x1], ['cy', y1], ['r', x2]] satisfies SvgAttribute[]
+          : [['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2]] satisfies SvgAttribute[]),
       ];
       const inverse = invert(this.state.matrix);
-      if (inverse) {
+      if (inverse && !(value instanceof SvgRadialGradientToken &&
+        value.matrix.every((component, index) => component === this.state.matrix[index]))) {
         const relative = multiply(inverse, value.matrix);
         if (!isIdentity(relative)) attrs.push(['gradientTransform', matrixText(relative)]);
       }
-      this.writer.addDefinition(svgElement('linearGradient', attrs, { children }));
+      const radial = value instanceof SvgRadialGradientToken;
+      const key = radial ? JSON.stringify([attrs, children]) : null;
+      const existing = key === null ? undefined : this.radialGradientIds.get(key);
+      if (existing) return `url(#${existing})`;
+      const id = this.writer.nextId('g');
+      this.writer.addDefinition(svgElement(radial ? 'radialGradient' : 'linearGradient', [['id', id], ...attrs], { children }));
+      if (key !== null) this.radialGradientIds.set(key, id);
       return `url(#${id})`;
     }
     return value instanceof SvgPatternToken ? `url(#${value.id})` : value;
