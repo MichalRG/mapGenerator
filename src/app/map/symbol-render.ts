@@ -1,4 +1,5 @@
 import type { PathCommand, SymbolShape } from './symbol-art';
+import { SYMBOL_FEATHER_STOPS } from './symbol-art';
 import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, symbolRotationRadians, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
@@ -31,6 +32,7 @@ export type SymbolContext = Pick<
   | 'drawImage'
   | 'globalAlpha'
   | 'createLinearGradient'
+  | 'createRadialGradient'
 > & {
   filter?: string;
   drawShadedImage?(
@@ -177,33 +179,44 @@ export function drawSymbol(
     }
     const alpha = ctx.globalAlpha;
     for (const shape of entry.art) {
-      if (shape.opacity !== undefined) ctx.globalAlpha = alpha * shape.opacity;
-      ctx.beginPath();
-      for (const command of shape.path) replay(ctx, command);
-      if (shape.fill !== null) {
-        const fill = colour ? colour(shape.fill) : shape.fill;
-        const shaded = symbol.shade ? shadedFill(fill, symbol.shade) : fill;
-        if (shape.fade) {
-          const gradient = ctx.createLinearGradient(0, shape.fade.from, 0, shape.fade.to);
-          const channels = shaded.startsWith('#')
-            ? [1, 3, 5].map((start) => parseInt(shaded.slice(start, start + 2), 16)).join(', ')
-            : shaded.slice(4, -1);
-          gradient.addColorStop(0, `rgba(${channels}, 1)`);
-          gradient.addColorStop(1, `rgba(${channels}, 0)`);
-          ctx.fillStyle = gradient;
-        } else {
-          ctx.fillStyle = shaded;
+      if (shape.feather) ctx.save();
+      try {
+        if (shape.feather) {
+          ctx.translate(shape.feather.x, shape.feather.y);
+          ctx.scale(shape.feather.width, shape.feather.height);
         }
-        ctx.fill();
+        if (shape.opacity !== undefined) ctx.globalAlpha = alpha * shape.opacity;
+        ctx.beginPath();
+        for (const command of shape.path) replay(ctx, command);
+        if (shape.fill !== null) {
+          const fill = colour ? colour(shape.fill) : shape.fill;
+          const shaded = symbol.shade ? shadedFill(fill, symbol.shade) : fill;
+          if (shape.feather || shape.fade) {
+            const gradient = shape.feather
+              ? ctx.createRadialGradient(0.5, 0.5, 0, 0.5, 0.5, 0.5)
+              : ctx.createLinearGradient(0, shape.fade!.from, 0, shape.fade!.to);
+            const channels = shaded.startsWith('#')
+              ? [1, 3, 5].map((start) => parseInt(shaded.slice(start, start + 2), 16)).join(', ')
+              : shaded.slice(4, -1);
+            const stops = shape.feather ? SYMBOL_FEATHER_STOPS : [{ offset: 0, alpha: 1 }, { offset: 1, alpha: 0 }];
+            for (const stop of stops) gradient.addColorStop(stop.offset, `rgba(${channels}, ${stop.alpha})`);
+            ctx.fillStyle = gradient;
+          } else {
+            ctx.fillStyle = shaded;
+          }
+          ctx.fill();
+        }
+        if (shape.stroke !== null) {
+          ctx.strokeStyle = colour ? colour(shape.stroke) : shape.stroke;
+          ctx.lineWidth = shape.width ?? DEFAULT_STROKE_WIDTH;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        if (shape.opacity !== undefined) ctx.globalAlpha = alpha;
+      } finally {
+        if (shape.feather) ctx.restore();
       }
-      if (shape.stroke !== null) {
-        ctx.strokeStyle = colour ? colour(shape.stroke) : shape.stroke;
-        ctx.lineWidth = shape.width ?? DEFAULT_STROKE_WIDTH;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.stroke();
-      }
-      if (shape.opacity !== undefined) ctx.globalAlpha = alpha;
     }
   } finally {
     ctx.restore();
@@ -238,6 +251,7 @@ export interface SymbolThumbnailPath {
   width: number;
   opacity?: number;
   fade?: SymbolShape['fade'];
+  feather?: SymbolShape['feather'];
 }
 
 function formatNumber(n: number): string {
@@ -258,5 +272,6 @@ export function symbolThumbnail(entry: SymbolCatalogEntry): SymbolThumbnailPath[
     width: shape.width ?? DEFAULT_STROKE_WIDTH,
     ...(shape.opacity === undefined ? {} : { opacity: shape.opacity }),
     ...(shape.fade === undefined ? {} : { fade: shape.fade }),
+    ...(shape.feather === undefined ? {} : { feather: shape.feather }),
   }));
 }

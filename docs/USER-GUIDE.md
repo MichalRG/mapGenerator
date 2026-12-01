@@ -315,7 +315,10 @@ final confirmation. These candidate measurements are not guarantees for other ha
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
   palm, a low rounded green shrub with overlapping leafy lobes, ink leaf strokes and a short ground
   shadow, spiky desert scrub and a pool ringed by palms. Weather offers drifting
-  translucent Fog wisps and an opaque puffy Cloud. Fog and the blending mountain artwork use partial
+  feathered, translucent Fog mist in overlapping horizontal banks with transparent edges and tips,
+  no ink outline, and visible terrain and symbols beneath. Existing Fog placements adopt the new
+  appearance automatically without file migration; the opaque puffy Cloud is unchanged.
+  Fog and the blending mountain artwork use partial
   transparency, including thumbnails; all artwork follows theme colours and centre-based symbol depth.
 - **Blending mountains** add four original vector designs: **Blended peak** has one peak and short
   foothill hatches; **Blended range** has three overlapping peaks; **Foothills** has low rounded humps

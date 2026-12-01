@@ -238,7 +238,7 @@ describe('S8 mountain body and ink coverage', () => {
 
   it('S8 non-blended catalogue artwork retains the pre-S8 vector paint contract', () => {
     const thumbnails = SYMBOL_CATALOG.filter(
-      (entry) => !mountainKinds.includes(entry.kind) &&
+      (entry) => entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
         !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind),
     ).map((entry) => [
       entry.kind,
@@ -255,9 +255,9 @@ describe('S8 mountain body and ink coverage', () => {
           .fade ?? null,
       ]),
     ]);
-    // Captured from a8ddc5462c8bffbc1d17fd2d0ced064e897904fe, excluding only the four S8 designs.
+    // Captured from a8ddc5462c8bffbc1d17fd2d0ced064e897904fe, excluding the four S8 designs and Fog.
     expect(
       createHash('sha256').update(JSON.stringify(thumbnails)).digest('hex'),
-    ).toBe('c9cf509cf1745a83a5662645f9a260ef05fe262416fa5c5c3ee626cbb00b65cb');
+    ).toBe('842aae448c3c8fc02a8bae62dd720cb467f5f078b0ed832f185c9d2777a1e4a1');
   });
 });

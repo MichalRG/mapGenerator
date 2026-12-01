@@ -17,6 +17,7 @@ import { symbolEntry } from '../../map/symbols';
 import { SYMBOL_CATEGORIES, type SymbolCategoryId } from '../../map/symbol-categories';
 import type { SymbolRandomisation } from '../../map/symbol-placement';
 import { symbolThumbnail } from '../../map/symbol-render';
+import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG, themeSymbolColor } from '../../map/themes';
 import { EditorStore } from '../editor-store';
@@ -89,6 +90,7 @@ export class Toolbar implements TextureMessageSink {
   /** Path kind and Path width show for all three path tools. */
   readonly pathToolActive = computed(() => this.store.activeTool().group === 'path');
   readonly symbolPreviewId = `symbol-preview-${nextSymbolPreviewId++}`;
+  readonly symbolFeatherStops = SYMBOL_FEATHER_STOPS;
   readonly symbolCategories = SYMBOL_CATEGORIES.map((category) => ({
     ...category,
     variants: category.kinds.map((kind) => {
@@ -97,7 +99,7 @@ export class Toolbar implements TextureMessageSink {
         kind, label: entry.label,
         paths: symbolThumbnail(entry).map((path, index) => ({
           ...path,
-          gradientId: path.fade ? `${this.symbolPreviewId}-${kind}-${index}` : null,
+          gradientId: path.fade || path.feather ? `${this.symbolPreviewId}-${kind}-${index}` : null,
         })),
       };
     }),

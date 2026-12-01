@@ -217,7 +217,7 @@ function svgPixel(doc: Document, use: Element, pixel: Pixel): Pixel {
 describe('R3 shared symbol paint', () => {
   it('R3 shades themed fills and isolated custom images by signed 28 percent while preserving ink strokes and alpha', () => {
     for (const theme of MAP_THEMES) {
-      for (const kind of ['conifer', 'cave', 'fog'] as const) {
+      for (const kind of ['conifer', 'cave'] as const) {
         const base: ShadedSymbol = {
           kind,
           x: 100,

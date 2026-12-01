@@ -229,6 +229,14 @@
                 <title>{{ item.label }}</title>
                 <defs>
                   @for (path of item.paths; track $index) {
+                    @if (path.feather) {
+                      <radialGradient [attr.id]="path.gradientId" gradientUnits="userSpaceOnUse"
+                        cx="0.5" cy="0.5" r="0.5">
+                        @for (stop of symbolFeatherStops; track stop.offset) {
+                          <stop [attr.offset]="stop.offset" [attr.stop-color]="path.fill" [attr.stop-opacity]="stop.alpha" />
+                        }
+                      </radialGradient>
+                    }
                     @if (path.fade) {
                       <linearGradient [attr.id]="path.gradientId" gradientUnits="userSpaceOnUse"
                         x1="0" [attr.y1]="path.fade.from" x2="0" [attr.y2]="path.fade.to">
@@ -241,7 +249,7 @@
                 @for (path of item.paths; track $index) {
                   <path
                     [attr.d]="path.d"
-                    [attr.transform]="openSymbolCategory() === 'markers' ? 'translate(32 32) scale(2.25) translate(-32 -32)' : null"
+                    [attr.transform]="path.feather ? 'translate(' + path.feather.x + ' ' + path.feather.y + ') scale(' + path.feather.width + ' ' + path.feather.height + ')' : openSymbolCategory() === 'markers' ? 'translate(32 32) scale(2.25) translate(-32 -32)' : null"
                     [attr.fill]="path.gradientId ? 'url(#' + path.gradientId + ')' : markerPreviewColor(path.fill)"
                     [attr.stroke]="markerPreviewColor(path.stroke)"
                     [attr.stroke-width]="path.width"

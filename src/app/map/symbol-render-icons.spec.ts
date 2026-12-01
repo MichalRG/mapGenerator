@@ -30,13 +30,13 @@ function recording(): Recording {
   const ctx = new Proxy({}, {
     get: (_target, key) => {
       if (key in state) return state[key];
-      if (key === 'createLinearGradient') return (...axis: number[]) => {
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return (...axis: number[]) => {
         const stops: { offset: number; color: string }[] = [];
         const gradient = { axis, stops };
         Object.defineProperty(gradient, 'addColorStop', {
           value: (offset: number, color: string) => stops.push({ offset, color }),
         });
-        log.push(['createLinearGradient', ...axis]);
+        log.push([String(key), ...axis]);
         return gradient;
       };
       return (...args: unknown[]) => {

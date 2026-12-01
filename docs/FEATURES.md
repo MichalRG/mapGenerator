@@ -1173,8 +1173,10 @@ kinds have no new compatibility restriction; this editor still opens valid v1 th
 S4 adds original vector art for a broad-leaved jungle tree with hanging fronds, a spreading palm,
 a low rounded bush with overlapping green leafy lobes, ink leaf strokes and a short ground shadow,
 spiky desert scrub and a pool ringed by palms. **Weather**, immediately after Sea,
-contains drifting Fog wisps and a puffy Cloud. Among the S4 additions, only Fog has partial transparency, applied separately
-to its fills and soft ink strokes, including in the unthemed palette thumbnail. All seven kinds use
+contains feathered, translucent Fog mist and a puffy Cloud. Fog uses overlapping horizontal banks
+that fade to transparent at both tips and long edges, without ink outlines, including in the
+unthemed palette thumbnail. Terrain and symbols remain visible beneath the mist. Existing Fog
+placements adopt this appearance automatically without file migration; Cloud is unchanged. All seven kinds use
 the existing theme mapping, centre depth, hit rules, four independent randomisation controls and
 canvas/PNG/tiles/vector-SVG pipeline. Weather is not another layer. Bushes and jungle trees support
 Scatter; Fog and Cloud scatter over Sea with **Only on land** off. Choosing Weather never changes

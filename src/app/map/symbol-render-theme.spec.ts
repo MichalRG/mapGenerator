@@ -26,8 +26,8 @@ function recording(): { log: Call[]; context: SymbolContext } {
   const context = new Proxy({}, {
     get(_target, key): unknown {
       if (key in state) return state[key];
-      if (key === 'createLinearGradient') return (...axis: number[]) => {
-        const gradient: GradientPaint = { axis: [axis[1], axis[3]], stops: [] };
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return (...axis: number[]) => {
+        const gradient: GradientPaint = { axis: key === 'createRadialGradient' ? axis : [axis[1], axis[3]], stops: [] };
         Object.defineProperty(gradient, 'addColorStop', {
           value: (offset: number, color: string) => {
             const parts = /^rgba?\(([^)]+)\)$/.exec(color)?.[1].split(',').map(Number);
@@ -38,7 +38,7 @@ function recording(): { log: Call[]; context: SymbolContext } {
             });
           },
         });
-        log.push(['createLinearGradient', ...axis]);
+        log.push([String(key), ...axis]);
         return gradient;
       };
       return (...args: unknown[]): void => {
@@ -90,7 +90,17 @@ describe('symbol colours per theme', () => {
       const expected: Call[] = [];
       for (const shape of entry.art) {
         const fade = (shape as SymbolShape & { fade?: { from: number; to: number } }).fade;
-        if (shape.fill !== null) expected.push(['set:fillStyle', fade ? {
+        const feather = (shape as SymbolShape & { feather?: unknown }).feather;
+        if (shape.fill !== null && feather) {
+          const paint = written[expected.length][1] as GradientPaint;
+          expect(paint.axis).toEqual([0.5, 0.5, 0, 0.5, 0.5, 0.5]);
+          expect(paint.stops.length).toBeGreaterThan(1);
+          expect(paint.stops.every((stop) => stop.color === shape.fill)).toBe(true);
+          expect(paint.stops[0].offset).toBe(0);
+          expect(paint.stops[0].alpha).toBeGreaterThan(0);
+          expect(paint.stops.at(-1)).toMatchObject({ offset: 1, alpha: 0 });
+          expected.push(['set:fillStyle', paint]);
+        } else if (shape.fill !== null) expected.push(['set:fillStyle', fade ? {
           axis: [fade.from, fade.to],
           stops: [
             { offset: 0, color: shape.fill, alpha: 1 },

@@ -27,9 +27,18 @@ export interface SymbolShape {
   readonly opacity?: number;
   /** Fill alpha fades from full to zero along the local design-space Y axis. */
   readonly fade?: { readonly from: number; readonly to: number };
+  /** Maps a unit-box path and its radial feather into the design box. */
+  readonly feather?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 }
 
 export type SymbolArt = readonly SymbolShape[];
+
+export const SYMBOL_FEATHER_STOPS = [
+  { offset: 0, alpha: 1 },
+  { offset: 0.35, alpha: 0.8 },
+  { offset: 0.7, alpha: 0.3 },
+  { offset: 1, alpha: 0 },
+] as const;
 
 /** The ink colour of every outline. */
 export const INK = '#2b2118';
@@ -384,9 +393,9 @@ const oasis: SymbolArt = [
 ];
 
 const fog: SymbolArt = [
-  { ...shape([M(3, 27), Q(13, 17, 27, 23), Q(44, 30, 61, 19), Q(54, 35, 34, 31), Q(16, 25, 3, 32), Z], SAIL, INK, 1), opacity: 0.18 },
-  { ...shape([M(5, 39), Q(21, 28, 35, 37), Q(47, 43, 59, 34), Q(58, 48, 38, 45), Q(18, 36, 5, 44), Z], SNOW, INK, 0.8), opacity: 0.3 },
-  { ...shape([M(10, 52), Q(27, 42, 40, 50), Q(49, 54, 58, 48), Q(48, 60, 32, 54), Q(19, 49, 10, 55), Z], SAIL, INK, 0.6), opacity: 0.2 },
+  { ...shape([M(0, 0), L(1, 0), L(1, 1), L(0, 1), Z], '#b8c2ca', null), opacity: 0.38, feather: { x: 2, y: 16, width: 58, height: 22 } },
+  { ...shape([M(0, 0), L(1, 0), L(1, 1), L(0, 1), Z], '#d2d9dc', null), opacity: 0.34, feather: { x: 8, y: 26, width: 54, height: 20 } },
+  { ...shape([M(0, 0), L(1, 0), L(1, 1), L(0, 1), Z], '#b8c2ca', null), opacity: 0.32, feather: { x: 3, y: 36, width: 54, height: 20 } },
 ];
 
 const cloud: SymbolArt = [

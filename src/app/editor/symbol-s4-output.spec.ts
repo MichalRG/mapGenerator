@@ -5,6 +5,7 @@ import type { SymbolShape } from '../map/symbol-art';
 import { drawSymbol, drawSymbols } from '../map/symbol-render';
 import { isSymbolKind, SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry, type PlacedSymbol } from '../map/symbols';
 import { MAP_THEMES, themeSymbolColor, type MapTheme } from '../map/themes';
+import { formatSvgNumber } from '../map/svg-writer';
 import { EditorStore } from './editor-store';
 import { MapCanvas } from './map-canvas/map-canvas';
 import { PngEncoder, snapshotProject } from './png-export';
@@ -36,11 +37,11 @@ interface Paint {
   color: string;
   width: number;
   alpha: number;
-  gradient?: { axis: (string | number)[]; stops: { offset: number; rgb: number[]; alpha: number }[] };
+  gradient?: { type?: 'radial'; axis: (string | number)[]; stops: { offset: number; rgb: number[]; alpha: number }[] };
 }
 class RecordedGradient implements CanvasGradient {
   readonly stops: NonNullable<Paint['gradient']>['stops'] = [];
-  constructor(readonly axis: (string | number)[]) {}
+  constructor(readonly axis: (string | number)[], readonly type?: 'radial') {}
   addColorStop(offset: number, color: string): void {
     const channels = /^#[0-9a-f]{6}$/i.test(color)
       ? [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).concat(1)
@@ -63,26 +64,82 @@ function world(path: readonly (string | number)[], matrix: Matrix): (string | nu
   }
   return out;
 }
+function rgb(color: string): number[] {
+  if (/^#[0-9a-f]{6}$/i.test(color))
+    return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const channels = /^rgba?\(([^)]+)\)$/.exec(color)?.[1].split(',').map(Number);
+  if (!channels) throw new Error(`Unsupported S4 RGB ${color}`);
+  return channels.slice(0, 3);
+}
+function colorOf(channels: number[]): string {
+  return channels.every(Number.isInteger)
+    ? '#' + channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')
+    : `rgb(${channels.join(', ')})`;
+}
+function matrixOf(element: Element, attribute: string): Matrix {
+  const values = element.getAttribute(attribute)?.match(/[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi)?.map(Number);
+  if (!values) return identity();
+  expect(values).toHaveLength(6);
+  return values as Matrix;
+}
 function paints(text: string): Paint[] {
   const xml = new DOMParser().parseFromString(text, 'image/svg+xml');
   expect(xml.documentElement.localName).toBe('svg');
   return Array.from(xml.querySelectorAll('path')).filter((element) => !element.closest('defs')).flatMap((element) => {
     const tokens = (element.getAttribute('d') ?? '').match(/[MLQCZ]|[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi) ?? [];
-    const transform = element.getAttribute('transform');
-    const matrix = transform ? transform.match(/[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi)!.map(Number) as Matrix : identity();
+    const matrix = matrixOf(element, 'transform');
     const path = world(tokens.map((token) => /^[MLQCZ]$/i.test(token) ? token.toUpperCase() : Number(token)), matrix);
     const result: Paint[] = [];
     for (const mode of ['fill', 'stroke']) {
-      const color = element.getAttribute(mode);
+      let color = element.getAttribute(mode);
       if (!color || color === 'none') continue;
+      let gradient: Paint['gradient'];
+      const id = /^url\(#([^)]+)\)$/.exec(color)?.[1];
+      if (id) {
+        const definition = xml.getElementById(id);
+        expect(definition, 'SVG fill resolves to its recorded gradient').not.toBeNull();
+        const radial = definition!.localName === 'radialGradient';
+        expect(['linearGradient', 'radialGradient']).toContain(definition!.localName);
+        expect(definition!.getAttribute('gradientUnits')).toBe('userSpaceOnUse');
+        const number = (key: string) => Number(definition!.getAttribute(key));
+        const localAxis = radial
+          ? [number('cx'), number('cy'), number('cx') + number('r'), number('cy'), number('cx'), number('cy') + number('r')]
+          : [number('x1'), number('y1'), number('x2'), number('y2')];
+        const stops = [...definition!.querySelectorAll('stop')].map((stop) => {
+          const color = stop.getAttribute('stop-color')!;
+          const rgba = /^rgba\(([^)]+)\)$/.exec(color)?.[1].split(',').map(Number);
+          const offset = stop.getAttribute('offset')!;
+          return {
+            offset: parseFloat(offset) / (offset.endsWith('%') ? 100 : 1),
+            rgb: rgb(color),
+            alpha: (rgba?.[3] ?? 1) * Number(stop.getAttribute('stop-opacity') ?? 1),
+          };
+        });
+        expect(stops.length).toBeGreaterThan(1);
+        gradient = {
+          ...(radial ? { type: 'radial' as const } : {}),
+          axis: world(world(localAxis, matrixOf(definition!, 'gradientTransform')), matrix), stops,
+        };
+        color = colorOf(stops[0].rgb);
+      }
       result.push({ path, mode, color, width: mode === 'fill' ? 0 : Number(element.getAttribute('stroke-width')) * Math.hypot(matrix[0], matrix[1]),
-        alpha: Number(element.getAttribute('opacity') ?? 1) * Number(element.getAttribute(`${mode}-opacity`) ?? 1) });
+        alpha: Number(element.getAttribute('opacity') ?? 1) * Number(element.getAttribute(`${mode}-opacity`) ?? 1),
+        ...(gradient ? { gradient } : {}) });
     }
     return result;
   });
 }
 function expected(symbols: readonly PlacedSymbol[], theme: MapTheme, scale = 1, origin = { x: 0, y: 0 }, alpha = 1): Paint[] {
   return symbols.flatMap((symbol) => {
+    // The independently tested Fog renderer is the reference for mounted/export transport.
+    if (symbol.kind === 'fog') {
+      const rec = recording();
+      rec.ctx.globalAlpha = alpha;
+      rec.ctx.translate(-origin.x, -origin.y);
+      rec.ctx.scale(scale, scale);
+      drawSymbol(rec.ctx, symbol, theme);
+      return rec.finish();
+    }
     const entry = symbolEntry(symbol.kind)!;
     const angle = (symbol.rotation ?? 0) * Math.PI / 180;
     const s = symbol.scale * scale;
@@ -117,18 +174,30 @@ function same(actual: Paint[], wanted: Paint[]): void {
   expect(actual).toHaveLength(wanted.length);
   actual.forEach((paint, i) => {
     const target = wanted[i];
-    expect([paint.mode, paint.color]).toEqual([target.mode, target.color]);
+    expect(paint.mode).toBe(target.mode);
+    rgb(paint.color).forEach((value, channel) => expect(value).toBeCloseTo(rgb(target.color)[channel], 5));
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
     expect(Boolean(paint.gradient)).toBe(Boolean(target.gradient));
     if (paint.gradient && target.gradient) {
+      expect(paint.gradient.type).toBe(target.gradient.type);
       expect(paint.gradient.axis).toHaveLength(target.gradient.axis.length);
       const actualAxis = paint.gradient.axis.map(Number), wantedAxis = target.gradient.axis.map(Number);
-      const dx = wantedAxis[2] - wantedAxis[0], dy = wantedAxis[3] - wantedAxis[1];
-      expect(actualAxis[2] - actualAxis[0]).toBeCloseTo(dx, 5);
-      expect(actualAxis[3] - actualAxis[1]).toBeCloseTo(dy, 5);
-      expect(((actualAxis[0] - wantedAxis[0]) * dx + (actualAxis[1] - wantedAxis[1]) * dy) /
-        Math.hypot(dx, dy)).toBeCloseTo(0, 5);
-      expect(paint.gradient.stops).toEqual(target.gradient.stops);
+      if (paint.gradient.type === 'radial') {
+        actualAxis.forEach((value, j) => expect(Math.abs(value - wantedAxis[j])).toBeLessThan(0.15));
+      } else {
+        const dx = wantedAxis[2] - wantedAxis[0], dy = wantedAxis[3] - wantedAxis[1];
+        expect(actualAxis[2] - actualAxis[0]).toBeCloseTo(dx, 5);
+        expect(actualAxis[3] - actualAxis[1]).toBeCloseTo(dy, 5);
+        expect(((actualAxis[0] - wantedAxis[0]) * dx + (actualAxis[1] - wantedAxis[1]) * dy) /
+          Math.hypot(dx, dy)).toBeCloseTo(0, 5);
+      }
+      expect(paint.gradient.stops).toHaveLength(target.gradient.stops.length);
+      paint.gradient.stops.forEach((stop, j) => {
+        const wanted = target.gradient!.stops[j];
+        expect(formatSvgNumber(stop.offset)).toBe(formatSvgNumber(wanted.offset));
+        expect(formatSvgNumber(stop.alpha)).toBe(formatSvgNumber(wanted.alpha));
+        stop.rgb.forEach((value, channel) => expect(value).toBeCloseTo(wanted.rgb[channel], 5));
+      });
     }
     expect(paint.width).toBeCloseTo(target.width, 2);
     expect(paint.path).toHaveLength(target.path.length);
@@ -159,9 +228,9 @@ function recording(canvas?: HTMLCanvasElement) {
   const paint = (mode: 'fill' | 'stroke') => {
     const value = state[`${mode}Style`];
     const gradient = value instanceof RecordedGradient
-      ? { axis: value.axis.slice(), stops: value.stops.map((stop) => ({ ...stop, rgb: stop.rgb.slice() })) } : undefined;
+      ? { ...(value.type ? { type: value.type } : {}), axis: value.axis.slice(), stops: value.stops.map((stop) => ({ ...stop, rgb: stop.rgb.slice() })) } : undefined;
     const color = gradient
-      ? '#' + gradient.stops[0].rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')
+      ? colorOf(gradient.stops[0].rgb)
       : String(value);
     recorded.push({
     path: path.slice(), mode, color,
@@ -206,6 +275,10 @@ function recording(canvas?: HTMLCanvasElement) {
     createPattern: () => null,
     createLinearGradient: (x0: number, y0: number, x1: number, y1: number) =>
       new RecordedGradient(world([x0, y0, x1, y1], matrix)),
+    createRadialGradient: (x0: number, y0: number, r0: number, x1: number, y1: number, r1: number) => {
+      expect([x0, y0, r0], 'mist uses supported concentric circles').toEqual([x1, y1, 0]);
+      return new RecordedGradient(world([x1, y1, x1 + r1, y1, x1, y1 + r1], matrix), 'radial');
+    },
     getLineDash: () => [],
     setLineDash: () => undefined,
     clip: () => undefined,
@@ -282,7 +355,8 @@ describe('S4 opacity depth and output contracts', () => {
     const seam = EXPORT_TILE_SIZES[0];
     const project = createMapProject({ width: seam + SYMBOL_DESIGN_SIZE * 2, height: SYMBOL_DESIGN_SIZE * 4 });
     project.settings.theme = theme;
-    project.symbols = selected.map((kind, i) => ({ ...placed(kind, seam, 100 + i * 4, 1.35), rotation: 30, mirror: true }));
+    project.symbols = selected.map((kind, i) => ({ ...placed(kind, seam, 100 + i * 4, 1.35), rotation: 30, mirror: true,
+      ...(kind === 'fog' ? { shade: -0.37123456789 } : {}) }));
     project.symbols.push(placed('mountain', seam, 110));
     const depth = [...project.symbols].sort((a, b) => a.y - b.y || a.x - b.x);
     store.loadProject(project);
@@ -301,6 +375,9 @@ describe('S4 opacity depth and output contracts', () => {
           ...paint,
           path: world(paint.path, [1 / ratio, 0, 0, 1 / ratio, 0, 0]),
           width: paint.width / ratio,
+          ...(paint.gradient ? { gradient: {
+            ...paint.gradient, axis: world(paint.gradient.axis, [1 / ratio, 0, 0, 1 / ratio, 0, 0]),
+          } } : {}),
         }));
       });
       same(livePaints, hidden ? [] : expected(depth, theme, view.scale, { x: -view.x, y: -view.y }));
@@ -348,6 +425,8 @@ describe('S4 opacity depth and output contracts', () => {
         expect(actual.length).toBeGreaterThan(0);
         if (['fog'].includes(entry.kind)) {
           expect(actual.every((paint) => paint.alpha > 0 && paint.alpha < incoming)).toBe(true);
+          expect(actual.every((paint) => paint.mode === 'fill' && paint.gradient?.type === 'radial'),
+            'Fog uses outline-free, all-edge feathered paint').toBe(true);
         } else if (['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'flying-dragon'].includes(entry.kind)) {
           expect(actual.map((paint) => paint.alpha)).toEqual(entry.art.flatMap((shape) =>
             [shape.fill, shape.stroke].filter((color) => color !== null).map(() => incoming * (shape.opacity ?? 1)),

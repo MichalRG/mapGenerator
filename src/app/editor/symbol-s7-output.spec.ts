@@ -422,7 +422,7 @@ afterAll(() => vi.unstubAllGlobals());
 describe('S7 paint and depth contracts', () => {
   it('S7 themed signed shade preserves stroke geometry and multiplies translucent alpha without leaking across shapes or depth ties', () => {
     const signatures = new Set<string>();
-    for (const kind of ['fog', ...kinds]) {
+    for (const kind of kinds) {
       const base = mountain(kind);
       const entry = symbolEntry(kind)!;
       if (kinds.includes(kind))

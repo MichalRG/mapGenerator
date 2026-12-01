@@ -329,7 +329,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
             const fill = p.getAttribute('fill');
             const id = /^url\(#([^)]+)\)$/.exec(fill ?? '')?.[1];
             if (id) {
-              const definition = all<SVGLinearGradientElement>('svg linearGradient', b).find((gradient) => gradient.id === id)!;
+              const definition = all<SVGElement>('svg linearGradient, svg radialGradient', b).find((gradient) => gradient.id === id)!;
               expect(definition, 'thumbnail gradient resolves inside its preview').toBeDefined();
               const stops = all<SVGStopElement>('stop', definition);
               const paints = stops.map((stop) => {
@@ -340,15 +340,35 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
                   alpha: (rgba?.[3] ?? 1) * Number(stop.getAttribute('stop-opacity') ?? 1),
                 };
               });
-              expect(paints.map((paint) => paint.colour)).toEqual([expected[j].fill, expected[j].fill]);
-              expect(stops.map((stop) => parseFloat(stop.getAttribute('offset')!) /
-                (stop.getAttribute('offset')!.endsWith('%') ? 100 : 1))).toEqual([0, 1]);
-              expect(paints.map((paint) => paint.alpha)).toEqual([1, 0]);
-              const fade = (expected[j] as typeof expected[number] & { fade?: { from: number; to: number } }).fade;
-              expect(fade).toBeDefined();
-              expect(['y1', 'y2'].map((key) => Number(definition.getAttribute(key))))
-                .toEqual([fade!.from, fade!.to]);
-              expect(Number(definition.getAttribute('x1'))).toBe(Number(definition.getAttribute('x2')));
+              if (definition.localName === 'radialGradient') {
+                expect(entries[i].kind, 'only Fog adds radial preview paint').toBe('fog');
+                expect(paints.length).toBeGreaterThan(1);
+                expect(paints.every((paint) => paint.colour === expected[j].fill)).toBe(true);
+                expect(paints[0].alpha).toBeGreaterThan(0);
+                expect(paints.at(-1)!.alpha).toBe(0);
+                expect(['cx', 'cy', 'r'].map((key) => Number(definition.getAttribute(key)))).toEqual([0.5, 0.5, 0.5]);
+                const feather = (expected[j] as typeof expected[number] & {
+                  feather?: { x: number; y: number; width: number; height: number };
+                }).feather;
+                expect(feather).toBeDefined();
+                const transform = p.getAttribute('transform');
+                expect(transform, 'unit-box mist is placed in its design-space bank').toBeTruthy();
+                const values = transform!.match(/[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi)!.map(Number);
+                const wanted = /matrix/.test(transform!)
+                  ? [feather!.width, 0, 0, feather!.height, feather!.x, feather!.y]
+                  : [feather!.x, feather!.y, feather!.width, feather!.height];
+                expect(values).toEqual(wanted);
+              } else {
+                expect(paints.map((paint) => paint.colour)).toEqual([expected[j].fill, expected[j].fill]);
+                expect(stops.map((stop) => parseFloat(stop.getAttribute('offset')!) /
+                  (stop.getAttribute('offset')!.endsWith('%') ? 100 : 1))).toEqual([0, 1]);
+                expect(paints.map((paint) => paint.alpha)).toEqual([1, 0]);
+                const fade = (expected[j] as typeof expected[number] & { fade?: { from: number; to: number } }).fade;
+                expect(fade).toBeDefined();
+                expect(['y1', 'y2'].map((key) => Number(definition.getAttribute(key))))
+                  .toEqual([fade!.from, fade!.to]);
+                expect(Number(definition.getAttribute('x1'))).toBe(Number(definition.getAttribute('x2')));
+              }
             } else expect(fill, `${entries[i].kind} #${j} fill`).toBe(expected[j].fill);
             expect(p.getAttribute('stroke'), `${entries[i].kind} #${j} stroke`).toBe(expected[j].stroke);
             expect(p.getAttribute('stroke-width'), `${entries[i].kind} #${j} stroke-width`).toBe(

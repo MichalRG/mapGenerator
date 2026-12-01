@@ -75,13 +75,13 @@ function recorder(throwOn?: string): Recorder {
           lineCap: state['lineCap'],
         });
       }
-      target['createLinearGradient'] = (...axis: number[]) => {
+      for (const factory of ['createLinearGradient', 'createRadialGradient']) target[factory] = (...axis: number[]) => {
         const stops: { offset: number; color: string }[] = [];
         const gradient = { axis, stops };
         Object.defineProperty(gradient, 'addColorStop', {
           value: (offset: number, color: string) => stops.push({ offset, color }),
         });
-        log.push(['createLinearGradient', ...axis]);
+        log.push([factory, ...axis]);
         return gradient;
       };
       if (name === throwOn) throw new Error('boom');

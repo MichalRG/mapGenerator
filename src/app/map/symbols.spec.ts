@@ -228,6 +228,8 @@ describe('symbol art invariants', () => {
         expect(art.every((s) => s.fill === INK && s.stroke === null), entry.kind).toBe(true);
       } else if (['double-ring'].includes(entry.kind)) {
         expect(art.every((s) => s.fill === null && s.stroke === INK), entry.kind).toBe(true);
+      } else if (entry.kind === 'fog') {
+        expect(art.every((s) => s.fill !== null && s.stroke === null), 'Fog is filled mist without ink outlines').toBe(true);
       } else {
         expect(art.some((s) => s.fill !== null), `${entry.kind} has a filled shape`).toBe(true);
         expect(art.some((s) => s.stroke === INK), `${entry.kind} has an INK stroke`).toBe(true);

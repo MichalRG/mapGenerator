@@ -105,7 +105,17 @@ describe('S4 visible palette and rejected Open', () => {
         if (label === 'Fog') expect(alpha.every((value) => value > 0 && value < 1)).toBe(true);
         else expect(alpha.every((value) => value === 1)).toBe(true);
         for (const [index, path] of paths.entries()) {
-          expect(path.getAttribute('fill')).toBe(entry.art[index].fill ?? 'none');
+          if (label === 'Fog') {
+            const id = /^url\(#([^)]+)\)$/.exec(path.getAttribute('fill') ?? '')?.[1];
+            expect(id, 'Fog uses a feathered fill').toBeDefined();
+            const gradient = [...button(label).querySelectorAll('radialGradient')].find((element) => element.id === id);
+            expect(gradient, 'Fog radial paint resolves inside its thumbnail').toBeDefined();
+            const stops = [...gradient!.querySelectorAll('stop')];
+            expect(stops.length).toBeGreaterThan(1);
+            expect(stops.every((stop) => stop.getAttribute('stop-color') === entry.art[index].fill)).toBe(true);
+            expect(Number(stops[0].getAttribute('stop-opacity') ?? 1)).toBeGreaterThan(0);
+            expect(Number(stops.at(-1)!.getAttribute('stop-opacity') ?? 1)).toBe(0);
+          } else expect(path.getAttribute('fill')).toBe(entry.art[index].fill ?? 'none');
           expect(path.getAttribute('stroke')).toBe(entry.art[index].stroke ?? 'none');
         }
       }
