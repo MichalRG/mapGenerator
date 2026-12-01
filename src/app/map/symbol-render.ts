@@ -1,5 +1,6 @@
 import type { PathCommand, SymbolShape } from './symbol-art';
 import { SYMBOL_FEATHER_STOPS } from './symbol-art';
+import { parchmentSymbolArt } from './parchment-symbol-art';
 import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, symbolRotationRadians, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
@@ -164,7 +165,9 @@ export function drawSymbol(
   }
   const entry = symbolEntry(symbol.kind);
   if (!entry) throw new Error('unknown symbol kind');
-  const colour = colourMapper(theme);
+  const art = theme === 'parchment' ? parchmentSymbolArt(entry.kind, entry.art) : entry.art;
+  const colour = theme === 'parchment' ? null : colourMapper(theme);
+  const shadeStrokes = theme === 'parchment' && !art.some((shape) => shape.fill !== null);
   ctx.save();
   try {
     const half = (SYMBOL_DESIGN_SIZE / 2) * symbol.scale;
@@ -178,7 +181,7 @@ export function drawSymbol(
       ctx.scale(symbol.scale, symbol.scale);
     }
     const alpha = ctx.globalAlpha;
-    for (const shape of entry.art) {
+    for (const shape of art) {
       if (shape.feather) ctx.save();
       try {
         if (shape.feather) {
@@ -207,7 +210,8 @@ export function drawSymbol(
           ctx.fill();
         }
         if (shape.stroke !== null) {
-          ctx.strokeStyle = colour ? colour(shape.stroke) : shape.stroke;
+          const stroke = colour ? colour(shape.stroke) : shape.stroke;
+          ctx.strokeStyle = shadeStrokes && symbol.shade ? shadedFill(stroke, symbol.shade) : stroke;
           ctx.lineWidth = shape.width ?? DEFAULT_STROKE_WIDTH;
           ctx.lineJoin = 'round';
           ctx.lineCap = 'round';

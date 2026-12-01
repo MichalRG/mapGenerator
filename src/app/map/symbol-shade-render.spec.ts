@@ -233,9 +233,33 @@ describe('R3 shared symbol paint', () => {
         drawSymbol(explicit.context, zero, theme);
         expect(explicit.paints).toEqual(neutral.paints);
         const art = symbolEntry(kind)!.art;
-        const mappedFills = art
-          .filter((shape) => shape.fill !== null)
-          .map((shape) => channels(themeSymbolColor(theme, shape.fill!)));
+        const mappedFills =
+          theme === 'parchment'
+            ? neutral.paints
+                .filter((paint) => paint.operation === 'fill')
+                .map((paint) => {
+                  const rgb = channels(paint.colour);
+                  expect(
+                    rgb[0] >= rgb[1] && rgb[1] > rgb[2],
+                    `${kind}: sepia wash`,
+                  ).toBe(true);
+                  expect(rgb[0] - rgb[2]).toBeLessThan(112);
+                  return rgb;
+                })
+            : art
+                .filter((shape) => shape.fill !== null)
+                .map((shape) => channels(themeSymbolColor(theme, shape.fill!)));
+        expect(mappedFills.length).toBeGreaterThan(0);
+        if (theme === 'parchment' && kind === 'conifer')
+          expect(
+            mappedFills.some(([r]) => r > 180),
+            'light foliage interior',
+          ).toBe(true);
+        if (theme === 'parchment' && kind === 'cave')
+          expect(
+            mappedFills.some(([r]) => r < 100),
+            'dark cave opening',
+          ).toBe(true);
         for (const shade of [-1, -0.37123456789, 0.6123456789, 1]) {
           const rec = recording();
           const shaded: ShadedSymbol = { ...base, shade };

@@ -29,6 +29,7 @@ const frames = vi.hoisted(() => {
 
 type Matrix = [number, number, number, number, number, number];
 interface MarkerPaint {
+  sepia?: boolean;
   path: (string | number)[];
   mode: string;
   color: string;
@@ -132,6 +133,7 @@ function expected(symbols: readonly PlacedSymbol[], theme: MapTheme,
       symbol.y * scale - origin.y - half * (b + d)];
     return symbolEntry(symbol.kind)!.art.flatMap((shape) =>
       (['fill', 'stroke'] as const).flatMap((mode) => shape[mode] === null ? [] : [{
+        sepia: theme === 'parchment' && symbol.kind === 'castle',
         path: world(shape.path.flat(), matrix), mode,
         color: themeSymbolColor(theme, shape[mode]!),
         width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
@@ -163,7 +165,18 @@ function same(actual: MarkerPaint[], wanted: MarkerPaint[]): void {
   expect(actual).toHaveLength(wanted.length);
   actual.forEach((paint, i) => {
     const target = wanted[i];
-    expect([paint.mode, paint.color]).toEqual([target.mode, target.color]);
+    expect(paint.mode).toBe(target.mode);
+    if (target.sepia) {
+      const channels = /^#[0-9a-f]{6}$/i.test(paint.color)
+        ? [1, 3, 5].map((j) => parseInt(paint.color.slice(j, j + 2), 16))
+        : /^rgba?\(([^)]+)\)$/.exec(paint.color)?.[1].split(',').slice(0, 3).map(Number);
+      expect(channels).toHaveLength(3);
+      const [r, g, b] = channels!;
+      expect(r).toBeGreaterThanOrEqual(g);
+      expect(g).toBeGreaterThanOrEqual(b);
+      expect(r - g).toBeLessThanOrEqual(2 * (g - b) + 12);
+      if (target.mode === 'stroke') expect(r).toBeLessThan(128);
+    } else expect(paint.color).toBe(target.color);
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
     expect(paint.width).toBeCloseTo(target.width, 2);
     expect(paint.path).toHaveLength(target.path.length);
@@ -261,6 +274,13 @@ describe('S5 mounted canvas and vector/raster output contracts', () => {
         same(livePaints, hidden ? [] : expected(ordered, theme, view.scale, { x: -view.x, y: -view.y }));
         await TestBed.inject(PngEncoder).encode(project, undefined, undefined, { format: 'png', scale: 2 });
         same(records.get(encoded.at(-1)!)!.paints(), hidden ? [] : expected(ordered, theme, 2));
+        const png = records.get(encoded.at(-1)!)!.paints().map((paint) => ({
+          ...paint, path: world(paint.path, [0.5, 0, 0, 0.5, 0, 0]), width: paint.width / 2,
+        }));
+        same(livePaints.map((paint) => ({
+          ...paint, path: world(paint.path, [1 / view.scale, 0, 0, 1 / view.scale, -view.x / view.scale, -view.y / view.scale]),
+          width: paint.width / view.scale,
+        })), png);
         const job = await TestBed.inject(TileEncoder).prepareSnapshot(snapshotProject(project), undefined, undefined,
           { format: 'png', scale: 1, tileSize: seam });
         try {
@@ -268,10 +288,14 @@ describe('S5 mounted canvas and vector/raster output contracts', () => {
           for (const tile of job.grid.tiles) {
             await job.encodeTile(tile);
             same(records.get(encoded.at(-1)!)!.paints(), hidden ? [] : expected(ordered, theme, 1, tile));
+            same(records.get(encoded.at(-1)!)!.paints().map((paint) => ({
+              ...paint, path: world(paint.path, [1, 0, 0, 1, tile.x, tile.y]),
+            })), png);
           }
         } finally { job.release(); }
         same(svgPaints(await text(await TestBed.inject(SvgEncoder).encode(project))),
           hidden ? [] : expected(ordered, theme));
+        same(svgPaints(await text(await TestBed.inject(SvgEncoder).encode(project))), png);
         expect(project.symbols).toEqual(saved);
       }
     }

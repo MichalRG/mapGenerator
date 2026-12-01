@@ -386,7 +386,8 @@ final confirmation. These candidate measurements are not guarantees for other ha
   in this session but do not change existing symbols or generated decorations. Scatter captures
   them at press; Undo/Redo restores the original sampled shades without rerolling.
   Built-in fills shift up to 28% toward black or white after theme colouring, leaving ink strokes
-  unchanged. Monochrome stays grey. Custom icons use whole-image brightness, including any painted
+  unchanged (stroke-only Parchment symbols shade their ink instead). Parchment changes ink wash
+  tone, not hue; Monochrome stays grey. Custom icons use whole-image brightness, including any painted
   outlines, without changing transparency or the source asset; themes still do not recolour icons.
 - **Edit an existing shade**: choose **Select symbol**, click a symbol or custom icon, then change
   its **Shade** slider. Release commits one undoable change to that symbol only, not a placement
@@ -655,7 +656,14 @@ Invalid style fields on Open leave your current map and Undo history intact.
 ## Look and layout
 
 - **Theme**: **Coloured**, **Parchment** (paper texture, inner coast shading and sea ripples) or
-  **Monochrome**.
+  **Monochrome**. Parchment automatically draws all placed built-in symbols in sepia ink and paper
+  tones. Trees and mountains have directional shadow hatching; blended mountains retain fading
+  bases, and Fog stays translucent and outline-free. Existing and generated placements update
+  immediately when switching themes, in the editor and PNG, tiled PNG and vector SVG exports.
+  Coloured and Monochrome artwork is unchanged. Imported Custom icons keep their colours and
+  brightness shading; palette previews stay unchanged, including theme-aware Marker previews.
+  Older Parchment projects acquire the ink appearance when opened, without changing their saved
+  symbol records or file version. No migration or per-symbol style setting is needed.
 - **Textures**: in Parchment and Monochrome, the Properties panel's **Textures** section imports your own
   PNG textures for Land and for Sea and water.
 - **Border frame** adds a decorative double frame with a paper margin; **Compass rose** adds a compass in

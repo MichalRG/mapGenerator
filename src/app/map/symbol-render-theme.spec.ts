@@ -4,10 +4,8 @@ import { SYMBOL_CATALOG, type PlacedSymbol } from './symbols';
 import { MAP_THEMES, greyscaleColor, themeSymbolColor, type MapTheme } from './themes';
 
 /**
- * Symbol colours per theme (owner Q1 and OQ1). Parchment: every art colour equal to INK, fill or
- * stroke, becomes the Parchment ink; everything else is drawn as in the art. Monochrome: INK becomes the
- * Monochrome ink and every other colour its luminance grey. Null fills and strokes stay skipped, and
- * shapes, transforms, widths, joins and caps do not change. The art is read from SYMBOL_CATALOG.
+ * Legacy paint stays exact in Coloured and Monochrome. Placed Parchment art uses sepia
+ * surfaces and linework, including additional tree and mountain hatching.
  */
 
 const drawSymbolT = drawSymbol as unknown as (ctx: SymbolContext, symbol: PlacedSymbol, theme?: MapTheme) => void;
@@ -117,12 +115,13 @@ describe('symbol colours per theme', () => {
     const inks = new Set<string>();
     let replaced = 0;
     for (const entry of SYMBOL_CATALOG) {
-      const base = logOf(entry.kind, 'coloured');
       const themed = logOf(entry.kind, 'parchment');
-      expect(themed.length, entry.kind).toBe(base.length);
-      base.forEach((call: Call, i: number) => {
-        if (isColour(call) && isInk(call[1])) {
-          inks.add(String(themed[i][1]).toLowerCase());
+      themed.forEach((call: Call) => {
+        if (call[0] === 'set:strokeStyle') {
+          const value = String(call[1]).toLowerCase();
+          const [r, g, b] = rgb(value);
+          expect(r >= g && g > b, `${entry.kind}: sepia stroke`).toBe(true);
+          if (value === themeSymbolColor('parchment', INK).toLowerCase()) inks.add(value);
           replaced++;
         }
       });
@@ -142,16 +141,24 @@ describe('symbol colours per theme', () => {
     expect(fills).not.toContain(INK);
   });
 
-  it('draws every non-INK fill and stroke, including the camp TRUNK stroke, as in the art in Parchment', () => {
+  it('draws Parchment surfaces accents and gradient stops in sepia instead of catalogue colours', () => {
     for (const entry of SYMBOL_CATALOG) {
-      const base = logOf(entry.kind, 'coloured');
-      const themed = logOf(entry.kind, 'parchment');
-      base.forEach((call: Call, i: number) => {
-        if (isColour(call) && !isInk(call[1])) expect(themed[i], `${entry.kind} call ${i}`).toEqual(call);
-      });
+      const paints = logOf(entry.kind, 'parchment').filter(isColour);
+      expect(paints.length, entry.kind).toBeGreaterThan(0);
+      for (const [, paint] of paints) {
+        const colors = typeof paint === 'string'
+          ? [paint] : (paint as GradientPaint).stops.map((stop) => stop.color);
+        for (const color of colors) {
+          const [r, g, b] = rgb(color);
+          expect(r >= g && g > b, `${entry.kind}: ${color} is sepia`).toBe(true);
+          expect(r - b, `${entry.kind}: no saturated orange`).toBeLessThan(112);
+          expect(r - g, `${entry.kind}: no saturated red`).toBeLessThanOrEqual(2 * (g - b) + 12);
+        }
+      }
     }
     const trunk = logOf('camp', 'parchment').filter((c: Call) => c[0] === 'set:strokeStyle').map((c: Call) => String(c[1]));
-    expect(trunk).toContain('#6b4a2b');
+    expect(trunk.length).toBeGreaterThan(0);
+    expect(trunk.every((color) => rgb(color)[0] < 160)).toBe(true);
   });
 
   it('draws every fill and stroke in Monochrome as a grey: INK as the Monochrome ink, the rest as luminance', () => {
@@ -188,6 +195,12 @@ describe('symbol colours per theme', () => {
       const base = logOf(entry.kind, 'coloured');
       for (const theme of MAP_THEMES) {
         const themed = logOf(entry.kind, theme);
+        if (theme === 'parchment') {
+          const transforms = (log: Call[]) => log.filter((c) => ['translate', 'scale', 'rotate'].includes(c[0]));
+          expect(transforms(themed), entry.kind).toEqual(transforms(base));
+          expect(themed.filter((c) => c[0] === 'save')).toHaveLength(themed.filter((c) => c[0] === 'restore').length);
+          continue;
+        }
         expect(themed.map((c: Call) => c[0]), `${entry.kind} ${theme}`).toEqual(base.map((c: Call) => c[0]));
         const rest = (log: Call[]): Call[] => log.filter((c: Call) => !isColour(c));
         expect(rest(themed), `${entry.kind} ${theme}`).toEqual(rest(base));

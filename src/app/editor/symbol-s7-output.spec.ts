@@ -36,6 +36,8 @@ const frames = vi.hoisted(() => {
 
 type Matrix = [number, number, number, number, number, number];
 interface MountainPaint {
+  sepia?: boolean;
+  hatches?: boolean;
   path: (string | number)[];
   mode: string;
   color: string;
@@ -285,6 +287,8 @@ function expected(
         return [
           {
             path: world(shape.path.flat(), matrix),
+            sepia: theme === 'parchment',
+            hatches: theme === 'parchment' && symbol.kind !== 'castle',
             mode,
             color: `rgb(${channels.join(', ')})`,
             width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
@@ -303,11 +307,15 @@ function expected(
   });
 }
 function same(actual: MountainPaint[], wanted: MountainPaint[]) {
+  if (wanted.some((paint) => paint.hatches)) actual = sourcePaints(actual, wanted);
   expect(actual).toHaveLength(wanted.length);
+  if (wanted.some((paint) => paint.sepia))
+    expect(actual.some((paint) => rgb(paint.color)[0] > rgb(paint.color)[2]), 'parchment includes warm brown ink').toBe(true);
   actual.forEach((paint, i) => {
     const target = wanted[i];
     expect(paint.mode).toBe(target.mode);
-    rgb(paint.color).forEach((value, channel) =>
+    if (target.sepia) sepia(rgb(paint.color), rgb(target.color));
+    else rgb(paint.color).forEach((value, channel) =>
       expect(value).toBeCloseTo(rgb(target.color)[channel], 2),
     );
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
@@ -325,7 +333,8 @@ function same(actual: MountainPaint[], wanted: MountainPaint[]) {
         const wantedStop = target.gradient!.stops[j];
         expect(stop.offset).toBeCloseTo(wantedStop.offset, 8);
         expect(stop.alpha).toBeCloseTo(wantedStop.alpha, 8);
-        rgb(stop.color).forEach((value, channel) => expect(value).toBeCloseTo(rgb(wantedStop.color)[channel], 2));
+        if (target.sepia) sepia(rgb(stop.color), rgb(wantedStop.color));
+        else rgb(stop.color).forEach((value, channel) => expect(value).toBeCloseTo(rgb(wantedStop.color)[channel], 2));
       });
     }
     expect(paint.width).toBeCloseTo(target.width, 2);
@@ -337,6 +346,38 @@ function same(actual: MountainPaint[], wanted: MountainPaint[]) {
       else expect(token).toBe(value);
     });
   });
+}
+function sepia([r, g, b]: number[], source: number[]): void {
+  expect(r).toBeGreaterThanOrEqual(g);
+  expect(g).toBeGreaterThanOrEqual(b);
+  expect(r - g).toBeLessThanOrEqual(2 * (g - b) + 12);
+  if (Math.max(...source) < 96) expect(r).toBeLessThan(128);
+}
+function sourcePaints(actual: MountainPaint[], wanted: MountainPaint[]): MountainPaint[] {
+  const remaining = actual.slice();
+  const extras: MountainPaint[] = [];
+  const source = wanted.map((target) => {
+    const index = remaining.findIndex((paint) => paint.mode === target.mode &&
+      paint.path.length === target.path.length && paint.path.every((token, j) =>
+        typeof token === 'number' && typeof target.path[j] === 'number'
+          ? Math.abs(token - Number(target.path[j])) < 0.15 : token === target.path[j]));
+    expect(index, 'every original non-hatch shape remains in depth order').toBeGreaterThanOrEqual(0);
+    extras.push(...remaining.splice(0, index));
+    return remaining.shift()!;
+  });
+  extras.push(...remaining);
+  for (const paint of extras) {
+    expect(paint.mode).toBe('stroke');
+    expect(paint.gradient).toBeUndefined();
+    expect(paint.width).toBeGreaterThan(0);
+    expect(paint.alpha).toBeGreaterThan(0);
+    expect(paint.alpha).toBeLessThanOrEqual(1);
+    expect(paint.path).not.toContain('Z');
+    expect(paint.path.filter((token) => typeof token === 'number').length).toBeGreaterThanOrEqual(4);
+    expect(paint.path.filter((token) => typeof token === 'number').every(Number.isFinite)).toBe(true);
+    sepia(rgb(paint.color), [0, 0, 0]);
+  }
+  return source;
 }
 function xmlPaints(xml: Document): MountainPaint[] {
   return Array.from(xml.querySelectorAll('path'))
@@ -448,6 +489,16 @@ describe('S7 paint and depth contracts', () => {
             rec.paints(),
             expected([{ ...base, shade }], theme, 1, { x: 0, y: 0 }, 0.6),
           );
+          if (theme === 'parchment') {
+            const shadedColor = (color: string) => `rgb(${rgb(color).map((value) =>
+              shade < 0 ? value * (1 + 0.28 * shade) : value + (255 - value) * 0.28 * shade).join(', ')})`;
+            same(rec.paints(), paints.map((paint) => ({
+              ...paint, color: paint.mode === 'fill' ? shadedColor(paint.color) : paint.color,
+              ...(paint.gradient ? { gradient: {
+                ...paint.gradient, stops: paint.gradient.stops.map((stop) => ({ ...stop, color: shadedColor(stop.color) })),
+              } } : {}),
+            })));
+          }
           expect(
             rec.paints().filter((paint) => paint.mode === 'stroke'),
           ).toEqual(paints.filter((paint) => paint.mode === 'stroke'));
@@ -637,6 +688,12 @@ describe('S7 mounted canvas and export paint parity', () => {
             records.get(encoded.at(-1)!)!.paints(),
             hidden ? [] : expected(ordered, theme),
           );
+          const png = records.get(encoded.at(-1)!)!.paints();
+          const inverse: Matrix = [1 / view.scale, 0, 0, 1 / view.scale, -view.x / view.scale, -view.y / view.scale];
+          same(live.map((paint) => ({
+            ...paint, path: world(paint.path, inverse), width: paint.width / view.scale,
+            ...(paint.gradient ? { gradient: { ...paint.gradient, axis: world(paint.gradient.axis, inverse) } } : {}),
+          })), png);
           const job = await TestBed.inject(TileEncoder).prepareSnapshot(
             snapshotProject(project),
             undefined,
@@ -651,6 +708,10 @@ describe('S7 mounted canvas and export paint parity', () => {
                 records.get(encoded.at(-1)!)!.paints(),
                 hidden ? [] : expected(ordered, theme, 1, tile),
               );
+              same(records.get(encoded.at(-1)!)!.paints().map((paint) => ({
+                ...paint, path: world(paint.path, [1, 0, 0, 1, tile.x, tile.y]),
+                ...(paint.gradient ? { gradient: { ...paint.gradient, axis: world(paint.gradient.axis, [1, 0, 0, 1, tile.x, tile.y]) } } : {}),
+              })), png);
             }
           } finally {
             job.release();
@@ -677,6 +738,7 @@ describe('S7 mounted canvas and export paint parity', () => {
           const paints = xmlPaints(xml);
           if (!hidden) expect(paints.length).toBeGreaterThan(0);
           same(paints, hidden ? [] : expected(ordered, theme));
+          same(paints, png);
           expect(project.symbols).toEqual(saved);
         }
       }

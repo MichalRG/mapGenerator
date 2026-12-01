@@ -32,6 +32,8 @@ const frames = vi.hoisted(() => {
 
 type Matrix = [number, number, number, number, number, number];
 interface Paint {
+  sepia?: boolean;
+  hatches?: boolean;
   path: (string | number)[];
   mode: string;
   color: string;
@@ -155,6 +157,8 @@ function expected(symbols: readonly PlacedSymbol[], theme: MapTheme, scale = 1, 
         const fade = mode === 'fill' ? (shape as SymbolShape & { fade?: { from: number; to: number } }).fade : undefined;
         return shape[mode] === null ? [] : [{
         path: world(shape.path.flat(), matrix), mode,
+        sepia: theme === 'parchment',
+        hatches: theme === 'parchment' && ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'conifer', 'conifer-group', 'deciduous', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'oasis'].includes(symbol.kind),
         color: themeSymbolColor(theme, shape[mode]!),
         width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
         alpha: alpha * opacity,
@@ -171,11 +175,15 @@ function expected(symbols: readonly PlacedSymbol[], theme: MapTheme, scale = 1, 
   });
 }
 function same(actual: Paint[], wanted: Paint[]): void {
+  if (wanted.some((paint) => paint.hatches)) actual = sourcePaints(actual, wanted);
   expect(actual).toHaveLength(wanted.length);
+  if (wanted.some((paint) => paint.sepia))
+    expect(actual.some((paint) => rgb(paint.color)[0] > rgb(paint.color)[2]), 'parchment includes warm brown ink').toBe(true);
   actual.forEach((paint, i) => {
     const target = wanted[i];
     expect(paint.mode).toBe(target.mode);
-    rgb(paint.color).forEach((value, channel) => expect(value).toBeCloseTo(rgb(target.color)[channel], 5));
+    if (target.sepia) sepia(rgb(paint.color), rgb(target.color));
+    else rgb(paint.color).forEach((value, channel) => expect(value).toBeCloseTo(rgb(target.color)[channel], 5));
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
     expect(Boolean(paint.gradient)).toBe(Boolean(target.gradient));
     if (paint.gradient && target.gradient) {
@@ -196,7 +204,8 @@ function same(actual: Paint[], wanted: Paint[]): void {
         const wanted = target.gradient!.stops[j];
         expect(formatSvgNumber(stop.offset)).toBe(formatSvgNumber(wanted.offset));
         expect(formatSvgNumber(stop.alpha)).toBe(formatSvgNumber(wanted.alpha));
-        stop.rgb.forEach((value, channel) => expect(value).toBeCloseTo(wanted.rgb[channel], 5));
+        if (target.sepia) sepia(stop.rgb, wanted.rgb);
+        else stop.rgb.forEach((value, channel) => expect(value).toBeCloseTo(wanted.rgb[channel], 5));
       });
     }
     expect(paint.width).toBeCloseTo(target.width, 2);
@@ -207,6 +216,38 @@ function same(actual: Paint[], wanted: Paint[]): void {
       else expect(token).toBe(value);
     });
   });
+}
+function sepia([r, g, b]: number[], source: number[]): void {
+  expect(r).toBeGreaterThanOrEqual(g);
+  expect(g).toBeGreaterThanOrEqual(b);
+  expect(r - g).toBeLessThanOrEqual(2 * (g - b) + 12);
+  if (Math.max(...source) < 96) expect(r).toBeLessThan(128);
+}
+function sourcePaints(actual: Paint[], wanted: Paint[]): Paint[] {
+  const remaining = actual.slice();
+  const extras: Paint[] = [];
+  const source = wanted.map((target) => {
+    const index = remaining.findIndex((paint) => paint.mode === target.mode &&
+      paint.path.length === target.path.length && paint.path.every((token, j) =>
+        typeof token === 'number' && typeof target.path[j] === 'number'
+          ? Math.abs(token - Number(target.path[j])) < 0.15 : token === target.path[j]));
+    expect(index, 'every original non-hatch shape remains in depth order').toBeGreaterThanOrEqual(0);
+    extras.push(...remaining.splice(0, index));
+    return remaining.shift()!;
+  });
+  extras.push(...remaining);
+  for (const paint of extras) {
+    expect(paint.mode).toBe('stroke');
+    expect(paint.gradient).toBeUndefined();
+    expect(paint.width).toBeGreaterThan(0);
+    expect(paint.alpha).toBeGreaterThan(0);
+    expect(paint.alpha).toBeLessThanOrEqual(1);
+    expect(paint.path).not.toContain('Z');
+    expect(paint.path.filter((token) => typeof token === 'number').length).toBeGreaterThanOrEqual(4);
+    expect(paint.path.filter((token) => typeof token === 'number').every(Number.isFinite)).toBe(true);
+    sepia(rgb(paint.color), [0, 0, 0]);
+  }
+  return source;
 }
 function recording(canvas?: HTMLCanvasElement) {
   const recorded: Paint[] = [];
@@ -386,16 +427,30 @@ describe('S4 opacity depth and output contracts', () => {
       }
       await TestBed.inject(PngEncoder).encode(project, undefined, undefined, { format: 'png', scale: 2 });
       same(records.get(encoded.at(-1)!)!.finish(), hidden ? [] : expected(depth, theme, 2));
+      const png = records.get(encoded.at(-1)!)!.finish().map((paint) => ({
+        ...paint, path: world(paint.path, [0.5, 0, 0, 0.5, 0, 0]), width: paint.width / 2,
+        ...(paint.gradient ? { gradient: { ...paint.gradient, axis: world(paint.gradient.axis, [0.5, 0, 0, 0.5, 0, 0]) } } : {}),
+      }));
+      const inverse: Matrix = [1 / view.scale, 0, 0, 1 / view.scale, -view.x / view.scale, -view.y / view.scale];
+      same(livePaints.map((paint) => ({
+        ...paint, path: world(paint.path, inverse), width: paint.width / view.scale,
+        ...(paint.gradient ? { gradient: { ...paint.gradient, axis: world(paint.gradient.axis, inverse) } } : {}),
+      })), png);
       const job = await TestBed.inject(TileEncoder).prepareSnapshot(snapshotProject(project), undefined, undefined, { format: 'png', scale: 1, tileSize: seam });
       try {
         expect(job.grid.tiles.map((tile) => tile.x)).toEqual([0, seam]);
         for (const tile of job.grid.tiles) {
           await job.encodeTile(tile);
           same(records.get(encoded.at(-1)!)!.finish(), hidden ? [] : expected(depth, theme, 1, tile));
+          same(records.get(encoded.at(-1)!)!.finish().map((paint) => ({
+            ...paint, path: world(paint.path, [1, 0, 0, 1, tile.x, tile.y]),
+            ...(paint.gradient ? { gradient: { ...paint.gradient, axis: world(paint.gradient.axis, [1, 0, 0, 1, tile.x, tile.y]) } } : {}),
+          })), png);
         }
       } finally { job.release(); }
       const svg = await text(await TestBed.inject(SvgEncoder).encode(project));
       same(paints(svg), hidden ? [] : expected(depth, theme));
+      same(paints(svg), png);
       if (!hidden && selected.includes('fog')) {
         const fog = expected([project.symbols.find((symbol) => ['fog'].includes(symbol.kind))!], theme);
         const xs = fog.flatMap((paint) => paint.path.filter((token): token is number => typeof token === 'number').filter((_value, i) => i % 2 === 0));
@@ -428,10 +483,11 @@ describe('S4 opacity depth and output contracts', () => {
           expect(actual.every((paint) => paint.mode === 'fill' && paint.gradient?.type === 'radial'),
             'Fog uses outline-free, all-edge feathered paint').toBe(true);
         } else if (['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'flying-dragon'].includes(entry.kind)) {
-          expect(actual.map((paint) => paint.alpha)).toEqual(entry.art.flatMap((shape) =>
+          expect((theme === 'parchment' ? sourcePaints(actual, expected([placed(entry.kind)], theme, 1, { x: 0, y: 0 }, incoming)) : actual).map((paint) => paint.alpha)).toEqual(entry.art.flatMap((shape) =>
             [shape.fill, shape.stroke].filter((color) => color !== null).map(() => incoming * (shape.opacity ?? 1)),
           ));
-        } else expect(actual.every((paint) => Math.abs(paint.alpha - incoming) < 0.0001)).toBe(true);
+        } else expect((theme === 'parchment' ? sourcePaints(actual, expected([placed(entry.kind)], theme, 1, { x: 0, y: 0 }, incoming)) : actual)
+          .every((paint) => Math.abs(paint.alpha - incoming) < 0.0001)).toBe(true);
         same(actual, expected([placed(entry.kind)], theme, 1, { x: 0, y: 0 }, incoming));
       }
       const failing = recording();

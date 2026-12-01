@@ -38,6 +38,7 @@ const frames = vi.hoisted(() => {
 
 type Matrix = [number, number, number, number, number, number];
 interface SettlementPaint {
+  sepia?: boolean;
   path: (string | number)[];
   mode: string;
   color: string;
@@ -270,6 +271,7 @@ function expected(
         return [
           {
             path: world(shape.path.flat(), matrix),
+            sepia: theme === 'parchment',
             mode,
             color: `rgb(${channels.join(', ')})`,
             width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
@@ -282,10 +284,18 @@ function expected(
 }
 function same(actual: SettlementPaint[], wanted: SettlementPaint[]): void {
   expect(actual).toHaveLength(wanted.length);
+  if (wanted.some((paint) => paint.sepia))
+    expect(actual.some((paint) => rgb(paint.color)[0] > rgb(paint.color)[2]), 'parchment includes warm brown ink').toBe(true);
   actual.forEach((paint, i) => {
     const target = wanted[i];
     expect(paint.mode).toBe(target.mode);
-    rgb(paint.color).forEach((value, channel) =>
+    if (target.sepia) {
+      const [r, g, b] = rgb(paint.color);
+      expect(r).toBeGreaterThanOrEqual(g);
+      expect(g).toBeGreaterThanOrEqual(b);
+      expect(r - g).toBeLessThanOrEqual(2 * (g - b) + 12);
+      if (Math.max(...rgb(target.color)) < 96) expect(r).toBeLessThan(128);
+    } else rgb(paint.color).forEach((value, channel) =>
       expect(value).toBeCloseTo(rgb(target.color)[channel], 2),
     );
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
@@ -380,6 +390,14 @@ describe('S6 themed vector output and pictorial depth', () => {
           const rec = recording(document.createElement('canvas'));
           drawSymbol(rec.ctx, { ...base, shade }, theme);
           same(rec.paints(), expected([{ ...base, shade }], theme));
+          if (theme === 'parchment') {
+            const shaded = neutral.paints().map((paint) => ({
+              ...paint,
+              color: paint.mode === 'fill' ? `rgb(${rgb(paint.color).map((value) =>
+                shade < 0 ? value * (1 + 0.28 * shade) : value + (255 - value) * 0.28 * shade).join(', ')})` : paint.color,
+            }));
+            same(rec.paints(), shaded);
+          }
           expect(
             rec.paints().map(({ color: _color, ...paint }) => paint),
           ).toEqual(
@@ -542,6 +560,11 @@ describe('S6 mounted canvas PNG tiles and SVG', () => {
             records.get(encoded.at(-1)!)!.paints(),
             hidden ? [] : expected(ordered, theme),
           );
+          const png = records.get(encoded.at(-1)!)!.paints();
+          same(live.map((paint) => ({
+            ...paint, path: world(paint.path, [1 / view.scale, 0, 0, 1 / view.scale, -view.x / view.scale, -view.y / view.scale]),
+            width: paint.width / view.scale,
+          })), png);
           const job = await TestBed.inject(TileEncoder).prepareSnapshot(
             snapshotProject(project),
             undefined,
@@ -556,6 +579,9 @@ describe('S6 mounted canvas PNG tiles and SVG', () => {
                 records.get(encoded.at(-1)!)!.paints(),
                 hidden ? [] : expected(ordered, theme, 1, tile),
               );
+              same(records.get(encoded.at(-1)!)!.paints().map((paint) => ({
+                ...paint, path: world(paint.path, [1, 0, 0, 1, tile.x, tile.y]),
+              })), png);
             }
           } finally {
             job.release();
@@ -586,6 +612,7 @@ describe('S6 mounted canvas PNG tiles and SVG', () => {
               ),
             ).toEqual([]);
           } else same(svgPaints(svg), expected(ordered, theme));
+          if (!hidden) same(svgPaints(svg), png);
           expect(project.symbols).toEqual(saved);
         }
       }

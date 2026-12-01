@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EXPORT_TILE_SIZES } from '../map/export-tile-choices';
 import { createMapProject } from '../map/map-project';
+import { INK } from '../map/symbol-art';
 import { drawSymbol, drawSymbols } from '../map/symbol-render';
 import {
   isSymbolKind,
@@ -48,6 +49,8 @@ const kinds = [
 ];
 type Matrix = [number, number, number, number, number, number];
 interface CreaturePaint {
+  sepia?: boolean;
+  inkDetail?: boolean;
   path: (string | number)[];
   mode: string;
   color: string;
@@ -260,6 +263,8 @@ function expected(
         return [
           {
             path: world(shape.path.flat(), matrix),
+            sepia: theme === 'parchment',
+            inkDetail: shape[mode] === INK,
             mode,
             color: `rgb(${channels.join(', ')})`,
             width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
@@ -272,10 +277,18 @@ function expected(
 }
 function same(actual: CreaturePaint[], wanted: CreaturePaint[]) {
   expect(actual).toHaveLength(wanted.length);
+  if (wanted.some((paint) => paint.sepia))
+    expect(actual.some((paint) => rgb(paint.color)[0] > rgb(paint.color)[2]), 'parchment includes warm brown ink').toBe(true);
   actual.forEach((paint, i) => {
     const target = wanted[i];
     expect(paint.mode).toBe(target.mode);
-    rgb(paint.color).forEach((value, j) =>
+    if (target.sepia) {
+      const [r, g, b] = rgb(paint.color);
+      expect(r).toBeGreaterThanOrEqual(g);
+      expect(g).toBeGreaterThanOrEqual(b);
+      expect(r - g).toBeLessThanOrEqual(2 * (g - b) + 12);
+      if (target.inkDetail) expect(r).toBeLessThan(128);
+    } else rgb(paint.color).forEach((value, j) =>
       expect(value).toBeCloseTo(rgb(target.color)[j], 2),
     );
     expect(paint.alpha).toBeCloseTo(target.alpha, 3);
@@ -360,6 +373,11 @@ describe('S9 creature fill shade', () => {
             rec.paints(),
             expected([{ ...base, shade }], theme, 1, { x: 0, y: 0 }, 0.6),
           );
+          if (theme === 'parchment') same(rec.paints(), paints.map((paint) => ({
+            ...paint,
+            color: paint.mode === 'fill' ? `rgb(${rgb(paint.color).map((value) =>
+              shade < 0 ? value * (1 + 0.28 * shade) : value + (255 - value) * 0.28 * shade).join(', ')})` : paint.color,
+          })));
           expect(
             rec.paints().filter((paint) => paint.mode === 'stroke'),
           ).toEqual(paints.filter((paint) => paint.mode === 'stroke'));
@@ -552,6 +570,11 @@ describe('S9 mounted and exported creature paint', () => {
             records.get(encoded.at(-1)!)!.paints(),
             hidden ? [] : expected(ordered, theme),
           );
+          const png = records.get(encoded.at(-1)!)!.paints();
+          same(live.map((paint) => ({
+            ...paint, path: world(paint.path, [1 / view.scale, 0, 0, 1 / view.scale, -view.x / view.scale, -view.y / view.scale]),
+            width: paint.width / view.scale,
+          })), png);
           const job = await TestBed.inject(TileEncoder).prepareSnapshot(
             snapshotProject(project),
             undefined,
@@ -566,6 +589,9 @@ describe('S9 mounted and exported creature paint', () => {
                 records.get(encoded.at(-1)!)!.paints(),
                 hidden ? [] : expected(ordered, theme, 1, tile),
               );
+              same(records.get(encoded.at(-1)!)!.paints().map((paint) => ({
+                ...paint, path: world(paint.path, [1, 0, 0, 1, tile.x, tile.y]),
+              })), png);
             }
           } finally {
             job.release();
@@ -581,6 +607,7 @@ describe('S9 mounted and exported creature paint', () => {
             'base map remains when Symbols is hidden',
           ).not.toBeNull();
           same(xmlPaints(xml), hidden ? [] : expected(ordered, theme));
+          same(xmlPaints(xml), png);
           expect(project.symbols).toEqual(saved);
           store.selectTool('place-symbol');
           await settle();

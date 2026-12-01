@@ -1,0 +1,113 @@
+import { INK, type PathCommand, type SymbolArt, type SymbolShape } from './symbol-art';
+import { MARKER_KINDS } from './settlement-markers';
+import type { SymbolKind } from './symbols';
+
+/** Prepared placed-symbol art; the source catalogue and palette previews stay untouched. */
+export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt): SymbolArt {
+  let prepared = cache.get(source);
+  if (!prepared) cache.set(source, (prepared = new Map()));
+  const cached = prepared.get(kind);
+  if (cached) return cached;
+  const marker = MARKER_KINDS.some((value) => value === kind);
+  const foliageFill = kind === 'flying-dragon' || kind === 'sea-serpent' ? '#8e7757' : PAPER;
+  const art: SymbolShape[] = [];
+  source.forEach((shape, index) => {
+    const strokes = hatches[kind]?.[index];
+    art.push({
+      ...shape,
+      fill: shape.fill === null ? null
+        : marker && shape.fill !== INK ? shape.fill
+        : paperFill(shape.fill, foliageFill),
+      stroke: shape.stroke === null ? null
+        : shape.stroke === INK ? SEPIA : ACCENT,
+    });
+    if (strokes) {
+      art.push({
+        path: strokes.flatMap(([x, y, endX, endY]): PathCommand[] =>
+          [['M', x, y], ['L', endX, endY]]),
+        fill: null,
+        stroke: SEPIA,
+        width: 0.9,
+      });
+    }
+  });
+  prepared.set(kind, art);
+  return art;
+}
+
+const SEPIA = '#3b2a1a';
+const ACCENT = '#796044';
+const PAPER = '#eee3c9';
+const cache = new WeakMap<SymbolArt, Map<SymbolKind, SymbolArt>>();
+const foliage = new Set(['#4f6b3a', '#5d7c45', '#6f8f4e']);
+
+function paperFill(color: string, foliageFill: string): string {
+  if (color === INK) return SEPIA;
+  if (foliage.has(color)) return foliageFill;
+  const [r, g, b] = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+  // Keep filled eyes, openings and deep shadows distinct from their paper surfaces.
+  if (Math.max(r, g, b) < 96) return '#69513a';
+  const light = Math.round(155 + (0.299 * r + 0.587 * g + 0.114 * b) * 0.36);
+  return '#' + [light, light - 15, light - 37]
+    .map((channel) => channel.toString(16).padStart(2, '0')).join('');
+}
+
+type Hatch = readonly [number, number, number, number];
+
+// Each band follows its own shadow face. Insert it before the next foreground silhouette.
+const hatches: Partial<Record<SymbolKind, Readonly<Record<number, readonly Hatch[]>>>> = {
+  conifer: {
+    1: [[38, 35, 41, 39], [40, 40, 44, 44], [37, 44, 40, 48], [45, 44, 48, 47]],
+    2: [[36, 24, 39, 28], [37, 29, 41, 33], [34, 32, 37, 36]],
+    3: [[34, 14, 37, 18], [34, 19, 37, 23]],
+  },
+  deciduous: {
+    1: [[39, 13, 42, 17], [44, 17, 47, 21], [45, 23, 49, 27],
+      [40, 25, 43, 29], [45, 30, 48, 34], [39, 33, 42, 37], [42, 38, 45, 41]],
+  },
+  'conifer-group': {
+    1: [[21, 14, 24, 18], [23, 23, 26, 27], [24, 32, 27, 36]],
+    2: [[48, 12, 51, 16], [50, 21, 53, 25], [51, 30, 54, 34]],
+    4: [[34, 19, 37, 23], [36, 28, 39, 32], [37, 37, 41, 41],
+      [35, 44, 39, 48], [42, 44, 45, 48]],
+  },
+  'deciduous-group': {
+    1: [[22, 12, 25, 16], [25, 20, 28, 24], [21, 27, 24, 31]],
+    2: [[51, 11, 54, 15], [54, 19, 57, 23], [50, 27, 53, 31]],
+    4: [[36, 23, 39, 27], [41, 28, 44, 32], [43, 35, 46, 39],
+      [36, 38, 39, 42], [39, 43, 42, 47]],
+  },
+  'jungle-tree': {
+    1: [[36, 13, 39, 17], [42, 12, 45, 16], [48, 14, 51, 18],
+      [53, 17, 56, 21], [33, 22, 36, 25]],
+    2: [[39, 28, 42, 31], [39, 34, 42, 38]],
+  },
+  'palm-tree': {
+    1: [[39, 19, 42, 16], [45, 19, 48, 16], [51, 20, 54, 19],
+      [40, 25, 43, 28], [45, 29, 48, 32]],
+  },
+  oasis: {
+    3: [[25, 18, 28, 21], [30, 18, 33, 22], [51, 24, 54, 27], [55, 24, 58, 28]],
+  },
+  mountain: {
+    3: [[36, 26, 40, 31], [38, 33, 43, 38], [39, 41, 44, 46],
+      [46, 44, 51, 50], [38, 49, 42, 53]],
+  },
+  'mountain-range': {
+    0: [[47, 29, 50, 34], [49, 37, 53, 43]],
+    1: [[21, 35, 24, 40], [22, 43, 26, 48]],
+    4: [[35, 27, 39, 32], [37, 34, 41, 39], [38, 42, 43, 47], [39, 50, 44, 55]],
+  },
+  'mountain-trio': {
+    1: [[30, 20, 33, 25], [31, 29, 35, 34], [32, 36, 36, 41]],
+    3: [[46, 31, 49, 36], [48, 39, 52, 44], [48, 46, 52, 49]],
+    5: [[23, 40, 26, 44], [25, 47, 29, 52], [25, 53, 29, 56]],
+  },
+  'snowy-peak': {
+    3: [[40, 35, 44, 40], [39, 41, 43, 46], [46, 44, 50, 49],
+      [38, 49, 42, 54], [47, 51, 51, 55]],
+  },
+  hill: {
+    2: [[38, 32, 42, 36], [41, 38, 45, 42], [40, 44, 44, 48], [46, 48, 50, 52]],
+  },
+};

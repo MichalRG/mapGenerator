@@ -243,8 +243,25 @@ describe('CL2 Bush palette and placed theme contract', () => {
       const fills = paths
         .map((path) => path.getAttribute('fill'))
         .filter((fill) => fill && fill !== 'none');
-      for (const shape of entry.art.filter((shape) => shape.fill))
-        expect(fills).toContain(themeSymbolColor(theme, shape.fill!));
+      if (theme === 'parchment') {
+        expect(fills.length).toBeGreaterThan(0);
+        for (const fill of fills) {
+          expect(fill).toMatch(/^#[0-9a-f]{6}$/i);
+          const [r, g, b] = [1, 3, 5].map((start) =>
+            parseInt(fill!.slice(start, start + 2), 16),
+          );
+          expect(r >= g && g > b, `Bush paper or sepia fill ${fill}`).toBe(
+            true,
+          );
+          expect(r - b).toBeLessThan(112);
+        }
+        expect(
+          fills.some((fill) => parseInt(fill!.slice(1, 3), 16) > 180),
+        ).toBe(true);
+      } else {
+        for (const shape of entry.art.filter((shape) => shape.fill))
+          expect(fills).toContain(themeSymbolColor(theme, shape.fill!));
+      }
       expect(
         paths.some(
           (path) =>

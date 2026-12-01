@@ -334,18 +334,18 @@ describe('S8 optional design-space fill fade', () => {
   it('S8 theme then fractional signed shade preserves RGB at both fade stops and leaves ink unchanged', () => {
     for (const fill of [specimen.fill!, INK])
       withArt([{ ...specimen, fill, opacity: 0.85 }], () => {
-        for (const theme of MAP_THEMES) {
+        for (const theme of MAP_THEMES.filter(
+          (theme) => theme !== 'parchment',
+        )) {
           for (const shade of [-0.37, 0, 0.61]) {
             const rec = recording();
             drawSymbol(rec.ctx, { ...placement, shade }, theme);
             const gradient = gradientOf(rec.paints[0].paint);
             const source =
               fill === INK
-                ? theme === 'parchment'
-                  ? [59, 42, 26]
-                  : theme === 'monochrome'
-                    ? [0, 0, 0]
-                    : [43, 33, 24]
+                ? theme === 'monochrome'
+                  ? [0, 0, 0]
+                  : [43, 33, 24]
                 : theme === 'monochrome'
                   ? [102, 102, 102]
                   : [128, 96, 64];
@@ -370,16 +370,60 @@ describe('S8 optional design-space fill fade', () => {
             expect(rec.paints[1]).toEqual({
               mode: 'stroke',
               alpha: 0.6 * 0.85,
-              paint:
-                theme === 'parchment'
-                  ? '#3b2a1a'
-                  : theme === 'monochrome'
-                    ? '#000000'
-                    : INK,
+              paint: theme === 'monochrome' ? '#000000' : INK,
             });
           }
         }
       });
+    const base = recording();
+    drawSymbol(base.ctx, { ...placement, kind: 'blended-peak' }, 'parchment');
+    expect(base.gradients.length).toBeGreaterThan(0);
+    for (const shade of [-0.37, 0, 0.61]) {
+      const rec = recording();
+      drawSymbol(
+        rec.ctx,
+        { ...placement, kind: 'blended-peak', shade },
+        'parchment',
+      );
+      expect(rec.gradients).toHaveLength(base.gradients.length);
+      rec.gradients.forEach((gradient, index) => {
+        const neutral = base.gradients[index];
+        expect(gradient.axis).toEqual(neutral.axis);
+        expect(
+          gradient.stops.map((stop) => [stop.offset, stop.channels[3]]),
+        ).toEqual([
+          [0, 1],
+          [1, 0],
+        ]);
+        gradient.stops.forEach((stop, stopIndex) => {
+          const rgb = neutral.stops[stopIndex].channels.slice(0, 3);
+          expect(
+            rgb[0] >= rgb[1] && rgb[1] > rgb[2],
+            'Parchment fade RGB is sepia',
+          ).toBe(true);
+          expect(rgb[0] - rgb[2]).toBeLessThan(112);
+          rgb.forEach((value, channel) =>
+            expect(stop.channels[channel]).toBeCloseTo(
+              shade < 0
+                ? value * (1 + 0.28 * shade)
+                : value + (255 - value) * 0.28 * shade,
+              8,
+            ),
+          );
+        });
+      });
+      expect(rec.paints.map(({ paint: _paint, ...rest }) => rest)).toEqual(
+        base.paints.map(({ paint: _paint, ...rest }) => rest),
+      );
+      expect(
+        rec.paints
+          .filter((paint) => paint.mode === 'fill')
+          .every((paint) => Math.abs(paint.alpha - 0.6 * 0.85) < 1e-10),
+      ).toBe(true);
+      expect(rec.paints.filter((paint) => paint.mode === 'stroke')).toEqual(
+        base.paints.filter((paint) => paint.mode === 'stroke'),
+      );
+    }
   });
 
   it('S8 a non-fading shape keeps flat fill stroke and scoped opacity without gradient paint', () => {

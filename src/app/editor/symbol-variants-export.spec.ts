@@ -14,6 +14,8 @@ import { SvgEncoder } from './svg-encoder';
 import { TileEncoder } from './tile-encoder';
 
 type VariantPaint = {
+  sepia?: boolean;
+  hatches?: boolean;
   path: (string | number)[];
   mode: 'fill' | 'stroke';
   color: string;
@@ -105,6 +107,8 @@ function expectedPaints(
       if (shape.fill !== null)
         result.push({
           path,
+          sepia: theme === 'parchment',
+          hatches: theme === 'parchment' && ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree'].includes(symbol.kind),
           mode: 'fill',
           color: themeSymbolColor(theme, shape.fill),
           width: 0,
@@ -112,6 +116,8 @@ function expectedPaints(
       if (shape.stroke !== null)
         result.push({
           path,
+          sepia: theme === 'parchment',
+          hatches: theme === 'parchment' && ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree'].includes(symbol.kind),
           mode: 'stroke',
           color: themeSymbolColor(theme, shape.stroke),
           width: (shape.width ?? 2) * symbol.scale,
@@ -119,6 +125,40 @@ function expectedPaints(
       return result;
     });
   });
+}
+function sepia(color: string, source: string): void {
+  const rgb = (value: string): number[] => /^#[0-9a-f]{6}$/i.test(value)
+    ? [1, 3, 5].map((j) => parseInt(value.slice(j, j + 2), 16))
+    : /^rgba?\(([^)]+)\)$/.exec(value)?.[1].split(',').slice(0, 3).map(Number) ?? [];
+  expect(rgb(color)).toHaveLength(3);
+  const [r, g, b] = rgb(color);
+  expect(r).toBeGreaterThanOrEqual(g);
+  expect(g).toBeGreaterThanOrEqual(b);
+  expect(r - g).toBeLessThanOrEqual(2 * (g - b) + 12);
+  if (Math.max(...rgb(source)) < 96) expect(r).toBeLessThan(128);
+}
+function same(actual: VariantPaint[], wanted: VariantPaint[]): VariantPaint[] {
+  const remaining = actual.slice();
+  const extras: VariantPaint[] = [];
+  for (const target of wanted) {
+    const index = remaining.findIndex((paint) => paint.mode === target.mode &&
+      paint.width === target.width && JSON.stringify(paint.path) === JSON.stringify(target.path));
+    expect(index, 'original source geometry stays exact and in depth order').toBeGreaterThanOrEqual(0);
+    extras.push(...remaining.splice(0, index));
+    const paint = remaining.shift()!;
+    if (target.sepia) sepia(paint.color, target.color);
+    else expect(paint.color).toBe(target.color);
+  }
+  extras.push(...remaining);
+  if (!wanted.some((paint) => paint.hatches)) expect(extras).toEqual([]);
+  for (const paint of extras) {
+    expect(paint.mode).toBe('stroke');
+    expect(paint.width).toBeGreaterThan(0);
+    expect(paint.path).not.toContain('Z');
+    expect(paint.path.filter((token) => typeof token === 'number').length).toBeGreaterThanOrEqual(4);
+    sepia(paint.color, '#000000');
+  }
+  return extras;
 }
 
 function recording(canvas?: HTMLCanvasElement): {
@@ -295,7 +335,7 @@ describe('S2 variant drawing and export contracts', () => {
       const loser = i === 2 ? symbols[0] : symbols[1];
       const rec = recording();
       drawSymbols(rec.ctx, symbols, 'coloured');
-      expect(rec.paints).toEqual(expectedPaints([loser, winner], 'coloured'));
+      same(rec.paints, expectedPaints([loser, winner], 'coloured'));
       const project = createMapProject({ width: 256, height: 256 });
       project.symbols = symbols.map((symbol) => ({ ...symbol }));
       const store = new EditorStore();
@@ -333,9 +373,8 @@ describe('S2 variant drawing and export contracts', () => {
         ];
         const expected = expectedPaints(depthOrder, theme);
         await TestBed.inject(PngEncoder).encode(project);
-        expect(records.get(encoded.at(-1)!)?.paints, `PNG ${theme}`).toEqual(
-          expected,
-        );
+        const png = records.get(encoded.at(-1)!)!.paints;
+        same(png, expected);
         const job = await TestBed.inject(TileEncoder).prepareSnapshot(
           snapshotProject(project),
           undefined,
@@ -350,10 +389,11 @@ describe('S2 variant drawing and export contracts', () => {
           expect(job.grid.tiles.map((tile) => tile.x)).toEqual([0, seam]);
           for (const tile of job.grid.tiles) {
             await job.encodeTile(tile);
-            expect(
-              records.get(encoded.at(-1)!)?.paints,
-              `tile ${tile.column} ${theme}`,
-            ).toEqual(expectedPaints(depthOrder, theme, tile.x, tile.y));
+            same(records.get(encoded.at(-1)!)!.paints,
+              expectedPaints(depthOrder, theme, tile.x, tile.y));
+            same(records.get(encoded.at(-1)!)!.paints.map((paint) => ({
+              ...paint, path: transformed(paint.path, { sx: 1, sy: 1, x: tile.x, y: tile.y }),
+            })), png);
           }
         } finally {
           job.release();
@@ -361,7 +401,8 @@ describe('S2 variant drawing and export contracts', () => {
         const text = await readBlob(
           await TestBed.inject(SvgEncoder).encode(project),
         );
-        expect(svgPaints(text), `SVG ${theme}`).toEqual(expected);
+        same(svgPaints(text), expected);
+        same(svgPaints(text), png);
         expect(project.symbols).toEqual(original);
         project.symbols.forEach((symbol, index) =>
           expect(symbol).toBe(original[index]),

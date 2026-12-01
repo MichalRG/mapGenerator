@@ -18,6 +18,8 @@ import { TileEncoder } from './tile-encoder';
 
 type SeaMatrix = [number, number, number, number, number, number];
 interface SeaPaint {
+  sepia?: boolean;
+  hatches?: boolean;
   path: (string | number)[];
   mode: 'fill' | 'stroke';
   color: string;
@@ -203,6 +205,8 @@ function expectedPaints(
       if (shape.fill !== null)
         result.push({
           path,
+          sepia: theme === 'parchment',
+          hatches: theme === 'parchment' && symbol.kind === 'mountain',
           mode: 'fill',
           color: color(theme, shape.fill),
           width: 0,
@@ -210,6 +214,8 @@ function expectedPaints(
       if (shape.stroke !== null)
         result.push({
           path,
+          sepia: theme === 'parchment',
+          hatches: theme === 'parchment' && symbol.kind === 'mountain',
           mode: 'stroke',
           color: color(theme, shape.stroke),
           width: rounded((shape.width ?? 2) * scale),
@@ -275,10 +281,33 @@ function assertPaints(
   expected: SeaPaint[],
   tolerance = 0.00002,
 ): void {
+  if (expected.some((paint) => paint.hatches)) {
+    const remaining = actual.slice();
+    const extras: SeaPaint[] = [];
+    actual = expected.map((target) => {
+      const index = remaining.findIndex((paint) => paint.mode === target.mode &&
+        paint.path.length === target.path.length && paint.path.every((token, j) =>
+          typeof token === 'number' && typeof target.path[j] === 'number'
+            ? Math.abs(token - Number(target.path[j])) <= tolerance : token === target.path[j]));
+      expect(index, 'original geometry and depth order survive added hatches').toBeGreaterThanOrEqual(0);
+      extras.push(...remaining.splice(0, index));
+      return remaining.shift()!;
+    });
+    extras.push(...remaining);
+    for (const paint of extras) {
+      expect(paint.mode).toBe('stroke');
+      expect(paint.width).toBeGreaterThan(0);
+      expect(paint.path).not.toContain('Z');
+      expect(paint.path.filter((token) => typeof token === 'number').length).toBeGreaterThanOrEqual(4);
+      sepia(paint.color, '#000000');
+    }
+  }
   expect(actual).toHaveLength(expected.length);
   actual.forEach((paint, index) => {
     const target = expected[index];
-    expect([paint.mode, paint.color]).toEqual([target.mode, target.color]);
+    expect(paint.mode).toBe(target.mode);
+    if (target.sepia) sepia(paint.color, target.color);
+    else expect(paint.color).toBe(target.color);
     expect(Math.abs(paint.width - target.width)).toBeLessThanOrEqual(tolerance);
     expect(paint.path).toHaveLength(target.path.length);
     paint.path.forEach((token, coordinate) => {
@@ -291,6 +320,17 @@ function assertPaints(
       else expect(token).toBe(wanted);
     });
   });
+}
+function sepia(color: string, source: string): void {
+  const rgb = (value: string): number[] => /^#[0-9a-f]{6}$/i.test(value)
+    ? [1, 3, 5].map((j) => parseInt(value.slice(j, j + 2), 16))
+    : /^rgba?\(([^)]+)\)$/.exec(value)?.[1].split(',').slice(0, 3).map(Number) ?? [];
+  expect(rgb(color)).toHaveLength(3);
+  const [r, g, b] = rgb(color);
+  expect(r).toBeGreaterThanOrEqual(g);
+  expect(g).toBeGreaterThanOrEqual(b);
+  expect(r - g).toBeLessThanOrEqual(2 * (g - b) + 12);
+  if (Math.max(...rgb(source)) < 96) expect(r).toBeLessThan(128);
 }
 
 describe('S3 Sea drawing and output contracts', () => {
@@ -436,6 +476,10 @@ describe('S3 Sea drawing and output contracts', () => {
           records.get(encoded.at(-1)!)!.paints,
           expectedPaints(depthOrder, theme, 2),
         );
+        const png = records.get(encoded.at(-1)!)!.paints.map((paint) => ({
+          ...paint, path: pathInWorld(paint.path, [0.5, 0, 0, 0.5, 0, 0]), width: rounded(paint.width / 2),
+        }));
+        assertPaints(live.paints, png);
         const job = await TestBed.inject(TileEncoder).prepareSnapshot(
           snapshotProject(project),
           undefined,
@@ -454,6 +498,9 @@ describe('S3 Sea drawing and output contracts', () => {
               records.get(encoded.at(-1)!)!.paints,
               expectedPaints(depthOrder, theme, 1, tile),
             );
+            assertPaints(records.get(encoded.at(-1)!)!.paints.map((paint) => ({
+              ...paint, path: pathInWorld(paint.path, [1, 0, 0, 1, tile.x, tile.y]),
+            })), png);
           }
           for (const symbol of symbols.slice(0, kinds.length)) {
             const ownPaint = expectedPaints([symbol], theme);
@@ -480,6 +527,7 @@ describe('S3 Sea drawing and output contracts', () => {
         );
         // SVG intentionally rounds serialized coordinates and matrices.
         assertPaints(svg, expected, 0.15);
+        assertPaints(svg, png, 0.15);
         expect(project.symbols).toEqual(original);
         project.symbols.forEach((symbol, index) =>
           expect(symbol).toBe(references[index]),
