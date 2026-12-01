@@ -8,7 +8,7 @@ import type { PaperLook } from '../map/paper-look';
 import type { PaperLookContext } from '../map/paper-look-render';
 import type { TextureFills } from '../map/texture-render';
 import type { MapTheme } from '../map/themes';
-import { biomeLookDrawing, loadBiomeLooks } from './biome-texture-drawing';
+import { biomeLookDrawing, loadBiomeLooks, shouldDrawBiomeLooks } from './biome-texture-drawing';
 import type { TextureSource } from './texture-images';
 import type { BiomeDrawing } from './png-export';
 import type { EditorStore } from './editor-store';
@@ -98,7 +98,7 @@ export class BiomeTextureCanvas {
       return false;
     try {
       const a2 = !!(look && fills?.land && hasLandArea(geometry));
-      if (a2 && !hasExplicitBiomeLooks(this.store.project)) return false;
+      if (!shouldDrawBiomeLooks(this.store.project, a2)) return false;
       const prepared = a2 ? ready.above : ready.plain;
       const paint = prepared.coverage.paint(
         ctx,

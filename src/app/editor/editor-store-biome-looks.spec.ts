@@ -13,9 +13,9 @@ import { EditorStore } from './editor-store';
 import type { GenerationClient } from './generation-client';
 
 type Look =
-  | { mode: 'built-in'; png?: MapTexture }
-  | { mode: 'manual'; color: string; png?: MapTexture }
-  | { mode: 'png'; png: MapTexture };
+  | { mode: 'built-in'; png?: MapTexture; overrideLandTexture?: true }
+  | { mode: 'manual'; color: string; png?: MapTexture; overrideLandTexture?: true }
+  | { mode: 'png'; png: MapTexture; overrideLandTexture?: true };
 type Edit =
   | { type: 'select'; mode: Look['mode'] }
   | { type: 'color'; color: string }
@@ -146,6 +146,7 @@ describe('T2 biome look project transactions', () => {
     expect(choice.biomeLooks()[BiomeCode.Forest]).toEqual({
       mode: 'built-in',
       png: newPng,
+      overrideLandTexture: true,
     });
     edit(BiomeCode.Forest, { type: 'select', mode: 'manual' });
     const manual = choice.biomeLooks()[BiomeCode.Forest];
@@ -154,6 +155,7 @@ describe('T2 biome look project transactions', () => {
       mode: 'manual',
       color:
         manual?.mode === 'manual' ? manual.color : 'missing Manual selection',
+      overrideLandTexture: true,
     });
     store.undo();
     expect(choice.biomeLooks()[BiomeCode.Forest]).toEqual(manual);
@@ -161,7 +163,7 @@ describe('T2 biome look project transactions', () => {
     edit(BiomeCode.Forest, { type: 'remove-png' });
     expect(
       choice.biomeLooks()[BiomeCode.Forest] ?? { mode: 'built-in' },
-    ).toEqual({ mode: 'built-in' });
+    ).toEqual({ mode: 'built-in', overrideLandTexture: true });
     expect(choice.biomeLooks()[BiomeCode.Sand]).toEqual({
       mode: 'png',
       png: image('Sand'),
@@ -170,10 +172,15 @@ describe('T2 biome look project transactions', () => {
   });
 
   it('T2 PNG history payloads consume the byte budget and evict an older entry without corrupting replay', () => {
-    const before: Look = { mode: 'built-in', png: image('Inactive original') };
+    const before: Look = {
+      mode: 'built-in',
+      png: image('Inactive original'),
+      overrideLandTexture: true,
+    };
     const after: Look = {
       mode: 'png',
       png: image('Replacement', replacementData),
+      overrideLandTexture: true,
     };
     const pushed = vi.spyOn(ProjectHistory.prototype, 'push');
     edit(BiomeCode.Forest, { type: 'select', mode: 'manual' });

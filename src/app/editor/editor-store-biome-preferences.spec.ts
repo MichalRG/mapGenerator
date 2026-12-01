@@ -54,6 +54,7 @@ describe('T3 undoable biome preferences', () => {
     expect(choice(store.project, biome)).toMatchObject({
       builtInVariant: 3,
       randomiseTexture: true,
+      overrideLandTexture: true,
     });
   }
 
@@ -92,6 +93,7 @@ describe('T3 undoable biome preferences', () => {
       mode: 'built-in',
       builtInVariant: 3,
       randomiseTexture: true,
+      overrideLandTexture: true,
     });
     store.setBiomeTextures(true);
     store.setBiomeTextures(false);
@@ -101,6 +103,7 @@ describe('T3 undoable biome preferences', () => {
     expect(choice(store.project, BiomeCode.Sand)).toEqual({
       mode: 'built-in',
       builtInVariant: 2,
+      overrideLandTexture: true,
     });
     expect(store.project.terrain).toEqual(terrain);
     expect(store.project.biome).toEqual(biomes);

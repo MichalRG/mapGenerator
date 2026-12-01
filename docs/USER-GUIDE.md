@@ -688,7 +688,8 @@ replacing your map. Older pre-T1 editors can reject enabled saves: turn it off b
 the new field, while still observing other file compatibility limits.
 
 Textures cover only visible Land, not Sea or inland Water. Imported land textures take priority
-where Parchment or Monochrome actually draws them, keeping their existing colour base and opacity.
+where Parchment or Monochrome actually draws them, keeping their existing colour base and opacity,
+unless you explicitly change that biome's built-in choice as described below.
 Where imported land cannot draw (for example a coastless map), built-ins still apply; Coloured
 continues to ignore imported textures. Paper grain and coast effects follow the biome fill, then
 coast ink, item layers and frame. Above the coastal-cell cap, built-ins stay visible on stepped
@@ -702,9 +703,8 @@ of a texture. Nearby unedited textures remain visible; release restores the sett
 Select a Biome brush to show its **Biome look** swatches in Properties. Choose **Built-in 1**, **Built-in 2**
 or **Built-in 3** for three distinct procedural treatments, or **Manual colour** (the brush icon) and
 commit a colour with the picker. Built-in 1 is the original texture and remains the default.
-Select **Land** to configure the three built-in looks for plain land (None); this does not change
-Land painting and does not offer Manual colour or PNG controls for None. Water, Sea and other tools
-do not show biome looks.
+Land, Water, Sea and other tools do not show biome looks or Randomise texture. Terrain brushes
+retain their ordinary controls: new Land gets Grass/Plains, and painting existing Land keeps its biome.
 Manual colour updates every area of that biome, including areas painted later, and works even with
 Biome textures off. Each biome keeps its own choice.
 
@@ -724,6 +724,14 @@ there is too little room for two joins. The result still repeats over a longer d
 Each biome remembers its built-in variant and checkbox through mode switches, PNG replacement or
 removal, and the map-wide toggle. You can set these preferences with Biome textures off; turn it on
 to see them. Each effective variant or checkbox edit is one Undo step.
+Changing a built-in variant, switching to built-in, or changing its randomisation checkbox explicitly
+chooses that biome's procedural look over a visible global Land texture. This updates existing areas
+without repainting and applies to later paint, while unedited biomes keep the global Land texture.
+You can make the choice with textures off; enabling textures applies it, and disabling them restores
+the off-state appearance without forgetting it. Returning to Built-in 1 with randomisation off still
+keeps your explicit choice. Clicking an already checked swatch does nothing. Undoing the first
+explicit edit restores global Land precedence; Redo reapplies it. Randomising a PNG or removing it
+does not itself create built-in precedence; an earlier explicit choice survives those actions.
 
 Every committed look change, colour, import and removal supports Undo and Redo. New and successful
 Generate start with default looks; Undo restores choices cleared by same-size Generate.
@@ -731,11 +739,13 @@ Explicit colours and enabled biome PNGs take priority over an A2 Land texture in
 Monochrome displays them in grey but keeps the original colours and PNG bytes for other themes.
 Canvas, PNG, tiles and SVG use the same appearance. Failed imports leave your map unchanged.
 
-Save retains inactive PNGs too, even with Biome textures off. Files containing biome choices or
-retained biome PNGs can require a T2-aware editor. To omit the new setting for an older reader,
-choose Built-in 1, disable Randomise texture and remove retained PNGs for every edited biome,
-including None via Land. Non-default T3 preferences require a T3-aware reader; existing files open
-without migration and file versions are unchanged.
+Save retains inactive PNGs and explicit built-in choices too, even with Biome textures off.
+Files containing biome choices or retained biome PNGs can require a T2-aware editor; non-default T3
+preferences require a T3-aware reader. Explicit precedence is saved independently for each biome
+and requires a TX1-capable reader. Built-in 1 is not a reset or downgrade control.
+Existing files open without migration or visual changes, including legacy non-default preferences
+and saved Land+None cells and preferences. File versions are unchanged. Invalid precedence fields
+are rejected on Open without replacing your current map.
 
 ## Undo and redo
 

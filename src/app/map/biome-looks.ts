@@ -7,6 +7,7 @@ export type BiomeTextureVariant = 1 | 2 | 3;
 export type BiomeLook = Readonly<{
   builtInVariant?: BiomeTextureVariant;
   randomiseTexture?: boolean;
+  overrideLandTexture?: true;
 }> &
   (
     | Readonly<{ mode: 'built-in'; png?: MapTexture }>
@@ -62,6 +63,7 @@ export function copyBiomeLooks(looks: BiomeLooks | undefined): BiomeLooks {
       !look ||
       (look.mode === 'built-in' &&
         !look.png &&
+        !look.overrideLandTexture &&
         (!look.builtInVariant || look.builtInVariant === 1) &&
         !look.randomiseTexture)
     )
@@ -71,6 +73,9 @@ export function copyBiomeLooks(looks: BiomeLooks | undefined): BiomeLooks {
         ? { builtInVariant: look.builtInVariant }
         : {}),
       ...(look.randomiseTexture ? { randomiseTexture: true } : {}),
+      ...(isPaintableBiome(biome) && look.overrideLandTexture
+        ? { overrideLandTexture: true as const }
+        : {}),
     };
     const png = look.png
       ? { png: { name: look.png.name, data: look.png.data } }

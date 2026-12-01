@@ -986,6 +986,7 @@ export class EditorStore
     const preferences = {
       ...(before.builtInVariant ? { builtInVariant: before.builtInVariant } : {}),
       ...(before.randomiseTexture ? { randomiseTexture: true } : {}),
+      ...(before.overrideLandTexture ? { overrideLandTexture: true as const } : {}),
     };
     let after: BiomeLook;
     switch (edit.type) {
@@ -1019,6 +1020,10 @@ export class EditorStore
       default: return false;
     }
     if (JSON.stringify(copyBiomeLooks({ [biome]: before })) === JSON.stringify(copyBiomeLooks({ [biome]: after }))) return false;
+    if (isPaintableBiome(biome) && after.mode === 'built-in' &&
+        (edit.type === 'select-built-in' || edit.type === 'select' ||
+          (edit.type === 'randomise' && before.mode === 'built-in')))
+      after = { ...after, overrideLandTexture: true };
     setProjectBiomeLooks(project, { ...project.settings.biomeLooks, [biome]: after });
     this.pushHistory({ type: 'biome-look', biome, before: copyBiomeLooks({ [biome]: before }), after: copyBiomeLooks({ [biome]: after }) });
     this.publishBiomeLooks();

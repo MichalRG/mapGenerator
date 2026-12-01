@@ -137,7 +137,7 @@ describe('T2 mounted biome Properties and Open', () => {
     ];
   }
 
-  it('T3 biome brushes and Land expose three accessible choices and retain randomisation while unrelated tools hide biome looks', async () => {
+  it('TX1 biome brushes retain three accessible choices while base terrain brushes hide biome looks and retain brush controls', async () => {
     await mount();
     expect(store.biomeTextures()).toBe(false);
     for (const entry of TOOLS.filter((t) => t.group === 'biome')) {
@@ -196,21 +196,12 @@ describe('T2 mounted biome Properties and Open', () => {
         .find((box) => /randomise texture/i.test(box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent ?? ''))?.checked).toBe(true);
     }
     await tool('land');
-    expect(radio(/^built.in 1$/i).checked).toBe(true);
-    radio(/^built.in 2$/i).click();
-    await settle();
-    expect(radio(/^built.in 2$/i).checked).toBe(true);
-    expect(radio(/^built.in 3$/i).disabled).toBe(false);
-    expect(panel().querySelector('fieldset')?.textContent).toMatch(/biome look/i);
-    const landRandomise = Array.from(panel().querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
-      .find((box) => /randomise texture/i.test(box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent ?? ''));
-    expect(landRandomise, 'Land exposes the named None texture preference').toBeDefined();
-    expect(landRandomise!.checked).toBe(false);
-    landRandomise!.click();
-    await settle();
-    expect(landRandomise!.checked).toBe(true);
+    expect(panel().querySelector('#brush-size')).not.toBeNull();
+    expect(Array.from(panel().querySelectorAll<HTMLInputElement>('input[type=radio]'))
+      .filter((r) => /built.in|manual|PNG/i.test(r.getAttribute('aria-label') ?? ''))).toEqual([]);
     expect(Array.from(panel().querySelectorAll<HTMLInputElement>('input[type=radio]'))
       .some((r) => /manual|PNG/i.test(r.getAttribute('aria-label') ?? ''))).toBe(false);
+    expect(panel().querySelector('[aria-label="Randomise texture"]')).toBeNull();
     expect(Array.from(panel().querySelectorAll('button'))
       .some((b) => /PNG|import|remove/i.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))).toBe(false);
     const reference = new EditorStore();
@@ -237,7 +228,7 @@ describe('T2 mounted biome Properties and Open', () => {
           .querySelector('[aria-label="Tools"] [aria-pressed=true]')
           ?.textContent?.trim(),
       ).toBe(store.activeTool().label);
-      if (id === 'water')
+      if (id === 'water' || id === 'sea')
         expect(panel().querySelector('#brush-size')).not.toBeNull();
       expect(
         Array.from(
@@ -246,6 +237,7 @@ describe('T2 mounted biome Properties and Open', () => {
           /built.in|manual colou?r/i.test(r.getAttribute('aria-label') ?? ''),
         ),
       ).toEqual([]);
+      expect(panel().querySelector('[aria-label="Randomise texture"]')).toBeNull();
     }
   });
 

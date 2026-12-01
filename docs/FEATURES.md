@@ -417,9 +417,9 @@ swatches in Properties. Native radios show one selected check and support keyboa
 Manual colour starts from the current theme's flat biome colour; commit the colour picker to update
 all existing and future areas of that biome, even with Biome textures off. Imported PNGs repeat at
 one image pixel per map unit with their original alpha when Biome textures is on. Off uses the
-normal theme flat for PNG and Built-in. Select **Land** to configure None's three built-ins without
-changing how Land paints. None has no Manual colour or PNG controls; other terrain and non-Biome
-tools have no look picker. Built-in 1 is the unchanged T1 texture and the default in every theme.
+normal theme flat for PNG and Built-in. Land, Water, Sea and non-Biome tools have no look picker or
+Randomise texture control; terrain brushes keep their ordinary painting controls and behavior.
+Built-in 1 is the unchanged T1 texture and the default in every theme.
 The other two choices use distinct procedural motifs for all eight land classes, without image assets.
 
 **Randomise texture**, off by default, reduces short repeating patterns for built-in and imported PNG
@@ -439,17 +439,28 @@ pixel dimensions. Failed or cancelled imports do not edit the document. Picker r
 the captured project and biome. Each committed choice, colour, import and removal is one Undo step.
 New and successful Generate reset looks; same-size Generate restores them with Undo.
 
-Explicit Manual and enabled PNG looks draw above drawable A2 Land in paper themes; default
-built-ins retain T1 precedence. Monochrome greys both explicit looks without altering saved originals.
+Explicit Manual and enabled PNG looks draw above drawable A2 Land in paper themes. An effective
+built-in variant edit, switch to built-in, or built-in randomisation edit also gives that biome
+precedence over global Land when Biome textures is on, including edits made with textures off.
+Existing areas update without repainting and future paint matches. Returning to Built-in 1 with
+randomisation off retains this explicit choice; reselecting a checked value creates no intent.
+Undoing the first explicit edit restores global Land precedence; Redo reapplies the choice.
+Unedited and legacy built-in preferences retain T1 precedence. PNG randomisation and automatic
+PNG-removal fallback do not create built-in precedence. Monochrome greys looks without altering saved originals.
 Canvas, PNG, tiles and self-contained SVG share the same clipped drawing and map-origin phase.
 Exports own snapshots; preparation and pattern failures are reported rather than silently flattened.
 
 Optional sparse `settings.biomeLooks` records save the mode, Manual colour only while selected,
-any retained PNG, `builtInVariant` when not 1, and `randomiseTexture` only when true. Each preference
-is omitted independently; default-only entries and the empty setting are omitted. Open validates active
+any retained PNG, `builtInVariant` when not 1, `randomiseTexture` only when true, and optional
+`overrideLandTexture: true` for explicitly chosen built-ins. The marker survives mode switches and
+PNG removal, but only affects active built-ins with textures on. Marked default entries are retained.
+Open validates the optional boolean marker and rejects it on None. Each other preference
+is omitted independently; unmarked default-only entries and the empty setting are omitted. Open validates active
 and inactive assets before replacing the project. Detail maps inherit independent records.
 File versions and the 16 MiB ceiling are unchanged. Files containing this setting can require a
-T2-aware reader; non-default T3 preferences require a T3-aware reader. Old files need no migration.
+T2-aware reader; non-default T3 preferences require a T3-aware reader. Override-bearing saves require
+a TX1-capable reader. Old files, including legacy Land+None cells and preferences, need no migration
+and keep their appearance.
 Variant and randomisation edits each support one-step Undo/Redo; reselecting a value adds no history.
 
 ## Biome textures (P3 T1)
@@ -468,13 +479,17 @@ reeds, Hills contour hatching, and None faint grain over the theme's Land colour
 their established palettes; Monochrome stays grey. There are no bundled biome images or per-map
 seeds. The generator and fallback classifier load on demand, with preparation shared per theme.
 Patterns repeat from map coordinate (0,0), independently of pan, zoom, reopening and export tiles.
+Drawable global Land takes priority over unedited built-ins in paper themes; explicit biome choices
+use the per-biome precedence described above. Disabling textures restores the off-state appearance
+without discarding those choices.
 
 Drawing order is the existing raster, outside fringe and visibility corrections, then textured
 inside fringe and smooth biome fills (current raster classes when smooth geometry is absent or
 capped), clipped to visible land and exact map bounds. Existing paper grain or imported A2 surface,
 inner shading, ripples, Soft coast and coast ink follow; item layers and frame keep their order.
-Where a paper theme actually draws imported A2 land over drawable land rings, it keeps its flat
-base and 0.4 opacity instead of any built-in biome pattern. Stored but inapplicable A2 land does
+Where a paper theme actually draws imported A2 land over drawable land rings, unedited biomes keep its
+flat base and 0.4 opacity instead of built-in biome patterns. Explicitly chosen built-ins draw
+selectively after that surface, like enabled biome PNGs. Stored but inapplicable A2 land does
 not suppress built-ins, including coastless or coastal-capped maps; Coloured never activates A2.
 Sea, inland Water, imported sea textures and frame-margin treatments are unchanged.
 

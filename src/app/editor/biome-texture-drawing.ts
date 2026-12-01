@@ -20,10 +20,21 @@ export async function prepareBiomeTextures(
   const { project, theme, visibility, geometry, look, loaded } = drawing;
   if (visibility?.land === false) return null;
   const a2 = !!(look && loaded?.land && hasLandArea(geometry));
-  if ((!projectBiomeTextures(project) || a2) && !hasExplicitBiomeLooks(project))
-    return null;
+  if (!shouldDrawBiomeLooks(project, a2)) return null;
   const prepared = await loadBiomeLooks(project, theme, source);
   return biomeLookDrawing(project, prepared, a2);
+}
+
+export function shouldDrawBiomeLooks(
+  project: MapProject,
+  globalLandDrawable: boolean,
+): boolean {
+  return hasExplicitBiomeLooks(project) ||
+    (projectBiomeTextures(project) &&
+      (!globalLandDrawable ||
+        Object.values(project.settings.biomeLooks ?? {}).some(
+          (choice) => choice.mode === 'built-in' && choice.overrideLandTexture,
+        )));
 }
 
 export async function loadBiomeLooks(
@@ -101,7 +112,8 @@ export async function loadBiomeLooks(
       );
     }
     tiles.set(biome, canvas);
-    if (choice.mode === 'png') explicit.set(biome, canvas);
+    if (choice.mode === 'png' || choice.overrideLandTexture)
+      explicit.set(biome, canvas);
   }
   return { tiles, explicit, colors };
 }
@@ -114,7 +126,7 @@ export function biomeLookDrawing(
   return {
     tiles: a2 ? new Map() : prepared.tiles,
     coverage: new BiomeTextureCoverage(project),
-    selective: hasExplicitBiomeLooks(project),
+    selective: a2 || hasExplicitBiomeLooks(project),
     colors: prepared.colors,
     ...(a2 ? { above: prepared.explicit } : {}),
   };

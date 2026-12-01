@@ -409,10 +409,15 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
     const item = raw[key];
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const field of Object.keys(item)) {
-      if (!['mode', 'color', 'png', 'builtInVariant', 'randomiseTexture'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
+      if (!['mode', 'color', 'png', 'builtInVariant', 'randomiseTexture', 'overrideLandTexture'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
     }
     const mode = own(item, 'mode'), color = own(item, 'color');
     const variant = own(item, 'builtInVariant'), randomise = own(item, 'randomiseTexture');
+    const overrideLandTexture = own(item, 'overrideLandTexture');
+    if (overrideLandTexture !== undefined && typeof overrideLandTexture !== 'boolean')
+      reject(`${at}.overrideLandTexture must be a boolean`);
+    if (biome === BiomeCode.None && overrideLandTexture !== undefined)
+      reject(`${at}.overrideLandTexture is not valid for None`);
     if (variant !== undefined && variant !== 1 && variant !== 2 && variant !== 3)
       reject(`${at}.builtInVariant must be an integer from 1 through 3`);
     if (randomise !== undefined && typeof randomise !== 'boolean')
@@ -437,6 +442,7 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
       ...look,
       ...(variant === 2 || variant === 3 ? { builtInVariant: variant } : {}),
       ...(randomise === true ? { randomiseTexture: true } : {}),
+      ...(overrideLandTexture === true ? { overrideLandTexture: true } : {}),
     };
   }
   const copy = copyBiomeLooks(looks);
