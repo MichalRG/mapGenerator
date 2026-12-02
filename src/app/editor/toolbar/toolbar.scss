@@ -16,13 +16,13 @@
 .menu-bar {
   grid-area: menu;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.125rem;
   padding: 0.25rem 0.5rem;
   border-bottom: 1px solid #1a1a1a;
   // Anchors the message banner (U1), which floats out of flow under the bar.
   position: relative;
-  // One row: labels never wrap and nothing shrinks; the message wraps in its banner instead.
   white-space: nowrap;
 
   > * {
@@ -59,6 +59,23 @@
 
 .menu-view {
   margin-left: auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.navigation-setting {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+
+  select {
+    width: auto;
+    font: inherit;
+    background: #3a3a3a;
+    color: inherit;
+    border: 1px solid #1a1a1a;
+  }
 }
 
 .menu-theme,

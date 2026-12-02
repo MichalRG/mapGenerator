@@ -779,7 +779,27 @@ are rejected on Open without replacing your current map.
 
 - **Pan**: the Pan tool, middle-mouse drag, or hold Space and drag with any tool.
 - **Zoom**: the mouse wheel (around the cursor) or Zoom in / Zoom out; **Reset view** fits the map.
+- **Touchpad navigation**, beside the zoom percentage, defaults to **Off**: wheel input zooms as before.
+  Turn it **On** to pan with two-finger horizontal, vertical or diagonal swipes in any tool, without
+  painting. Ctrl-wheel, including macOS pinch input, still zooms around the cursor.
+- **Zoom speed**, beside the percentage, offers **0.25x**, **0.5x**, **1x** (default), **1.5x** and **2x**.
+  Lower values make wheel and pinch zoom gentler. At 1x each upward step multiplies zoom by 1.25;
+  other speeds use 1.25 raised to that speed, and downward steps use the reciprocal. Zoom stays
+  between 5% and 1600%. Speed does not change panning or the Zoom in / Zoom out buttons.
 - The status bar shows the map coordinates under the pointer.
+
+Both choices are saved locally for the same browser origin/profile or Electron profile. They survive
+reloads/relaunches and New, Open and Generate, but are not stored in map files or shared between
+profiles. Missing or invalid saved values use their own defaults. If local storage cannot be read or
+written, a dismissible warning appears; valid changes still work for the current session. Selecting
+either option does not move the view, edit the map, change Undo/Redo, or affect exports. Canvas wheel
+navigation pauses while an editor modal is open. The top bar can wrap to keep controls reachable
+at smaller desktop widths.
+
+Browsers and Electron cannot distinguish a native three-finger touchpad gesture: macOS may consume
+it or deliver an ordinary primary-button drag. The macOS accessibility **Three Finger Drag** setting
+produces such a drag, which, without Space, pans only in **Pan** mode; in another tool it retains that
+tool's normal drag behavior. Use Touchpad navigation for detectable two-finger wheel panning instead.
 
 ## Saving and sharing
 

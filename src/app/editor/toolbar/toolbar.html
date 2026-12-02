@@ -42,6 +42,21 @@
     <button type="button" (click)="store.zoomIn()">Zoom in</button>
     <button type="button" (click)="store.resetView()">Reset view</button>
     <span class="zoom" data-testid="zoom">{{ store.zoomText() }}</span>
+    <div class="navigation-setting">
+      <label for="touchpad-navigation">Touchpad navigation</label>
+      <select id="touchpad-navigation" (change)="onTouchpadNavigation($event)">
+        <option value="false" [selected]="!navigation.touchpadNavigation()">Off</option>
+        <option value="true" [selected]="navigation.touchpadNavigation()">On</option>
+      </select>
+    </div>
+    <div class="navigation-setting">
+      <label for="zoom-speed">Zoom speed</label>
+      <select id="zoom-speed" (change)="onZoomSpeed($event)">
+        @for (speed of navigationZoomSpeeds; track speed) {
+          <option [value]="speed" [selected]="speed === navigation.zoomSpeed()">{{ speed }}x</option>
+        }
+      </select>
+    </div>
   </div>
 </nav>
 

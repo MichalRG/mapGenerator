@@ -58,6 +58,7 @@ import type { TextureFill, TextureFills } from '../../map/texture-render';
 import { TextureImages } from '../texture-images';
 import { TexturePatterns, texturePatternFill } from '../texture-patterns';
 import { EditorStore } from '../editor-store';
+import { NavigationPreferences } from '../navigation-preferences';
 import { CoastlineCapNotice } from '../coastline-cap-notice';
 import { CoastlineCanvasContext } from '../coastline-canvas-context';
 import { createCoastlineSchedule, defersStrokeCoastline, type CoastlineSchedule } from '../coastline-schedule';
@@ -110,6 +111,7 @@ export class MapCanvas {
   private legendFontRequest: { project: MapProject; font: string } | undefined;
   private readonly fontRequests = new WeakMap<MapProject, Set<string>>();
   private readonly store = inject(EditorStore);
+  private readonly navigation = inject(NavigationPreferences);
   private readonly desktop = inject(DesktopBridge);
   // Decoded imported icons (A1), keyed by data URL; the symbol layer redraws when one becomes ready.
   private readonly images = inject(IconImages);
@@ -1399,10 +1401,28 @@ export class MapCanvas {
     // Defence in depth: the dialog backdrop already covers the canvas while the dialog is open.
     if (this.store.modalDialogOpen()) return;
     e.preventDefault();
+    if (this.navigation.touchpadNavigation() && !e.ctrlKey) {
+      const mode = e.deltaMode;
+      const dx = e.deltaX;
+      const dy = e.deltaY;
+      if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) return;
+      const host = this.container().nativeElement;
+      let xUnit: number;
+      let yUnit: number;
+      switch (mode) {
+        case 0: xUnit = yUnit = 1; break;
+        case 1: xUnit = yUnit = 16; break;
+        case 2: xUnit = host.clientWidth; yUnit = host.clientHeight; break;
+        default: return;
+      }
+      this.store.panBy(-dx * xUnit, -dy * yUnit);
+      return;
+    }
     if (!Number.isFinite(e.deltaY) || e.deltaY === 0) return;
     const p = this.localPoint(e);
     if (!p) return;
-    this.store.zoomAt(p, e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+    const factor = ZOOM_STEP ** this.navigation.zoomSpeed();
+    this.store.zoomAt(p, e.deltaY < 0 ? factor : 1 / factor);
   }
 
   private isOtherPointer(e: PointerEvent): boolean {

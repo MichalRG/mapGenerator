@@ -21,6 +21,7 @@ import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG, themeSymbolColor } from '../../map/themes';
 import { EditorStore } from '../editor-store';
+import { NavigationPreferences, NAVIGATION_ZOOM_SPEEDS } from '../navigation-preferences';
 import { ExportDialog } from '../export-dialog/export-dialog';
 import { GenerateDialog } from '../generate-dialog/generate-dialog';
 import { NewMapDialog } from '../new-map-dialog/new-map-dialog';
@@ -79,6 +80,29 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 })
 export class Toolbar implements TextureMessageSink {
   readonly store = inject(EditorStore);
+  readonly navigation = inject(NavigationPreferences);
+  readonly navigationZoomSpeeds = NAVIGATION_ZOOM_SPEEDS;
+
+  onTouchpadNavigation(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const value = select.value === 'true' ? true : select.value === 'false' ? false : null;
+    const result = this.navigation.setTouchpadNavigation(value);
+    select.value = String(this.navigation.touchpadNavigation());
+    if (result === 'session-only') {
+      this.message.set('Could not save Touchpad navigation in local storage. The change applies only to this session.');
+    }
+  }
+
+  onZoomSpeed(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const value = this.navigationZoomSpeeds.find((speed) => String(speed) === select.value);
+    const result = this.navigation.setZoomSpeed(value);
+    select.value = String(this.navigation.zoomSpeed());
+    if (result === 'session-only') {
+      this.message.set('Could not save Zoom speed in local storage. The change applies only to this session.');
+    }
+  }
+
   onLegendChange(event: Event): void {
     this.store.applyLegendEdit({ type: 'visibility', visible: (event.target as HTMLInputElement).checked });
   }
@@ -246,6 +270,9 @@ export class Toolbar implements TextureMessageSink {
   private readToken = 0;
 
   constructor() {
+    if (this.navigation.storageReadFailed()) {
+      this.message.set('Could not read navigation preferences from local storage. Unreadable settings use their defaults.');
+    }
     effect(() => {
       this.store.activeToolId();
       untracked(() => this.openSymbolCategory.set(null));
