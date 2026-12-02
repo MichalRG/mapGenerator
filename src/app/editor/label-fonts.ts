@@ -95,7 +95,10 @@ export function prepareExportLabelFonts(
   project: MapProject,
 ): Promise<readonly LoadedLabelFontFace[]> {
   return prepareLabelFonts(
-    projectHiddenLayers(project).includes('labels') ? [] : project.labels,
+    [
+      ...(projectHiddenLayers(project).includes('labels') ? [] : project.labels),
+      ...(project.legend?.visible ? [{ font: project.legend.titleFont, bold: false, italic: false }] : []),
+    ],
   );
 }
 

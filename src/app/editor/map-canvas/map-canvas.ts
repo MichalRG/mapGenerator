@@ -12,6 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
+import { copyLegend, clampLegendPosition, MAX_LEGEND_SIZE, type MapLegend } from '../../map/map-legend';
+import { layoutLegend, type LegendLayout } from '../../map/legend-layout';
+import { drawLegend } from '../../map/legend-render';
+import { measureLegendText } from '../legend-text-measure';
 import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
@@ -100,6 +104,10 @@ const TERRAIN_AREAS: readonly TerrainArea[] = ['land', 'water'];
   },
 })
 export class MapCanvas {
+  private legendSubscription: Subscription | undefined;
+  private legendPreview: MapLegend | undefined;
+  private legendDrag: { start: Point; before: MapLegend; layout: LegendLayout; resize: boolean } | undefined;
+  private legendFontRequest: { project: MapProject; font: string } | undefined;
   private readonly fontRequests = new WeakMap<MapProject, Set<string>>();
   private readonly store = inject(EditorStore);
   private readonly desktop = inject(DesktopBridge);
@@ -225,6 +233,7 @@ export class MapCanvas {
     regions: null,
     compass: null,
     margin: null,
+    legend: null,
     frame: null,
   };
   private readonly removers: (() => void)[] = [];
@@ -281,6 +290,12 @@ export class MapCanvas {
 
     // Subscribed here, not in init(), so a replacement also resets interaction under jsdom.
     this.replacedSubscription = this.store.projectReplaced.subscribe(() => this.onProjectReplaced());
+    this.legendSubscription = this.store.legendChanged.subscribe(() => {
+      this.cancelLegendGesture();
+      this.prepareVisibleLabelFonts();
+      this.itemLayer?.batchDraw();
+      this.overlayLayer?.batchDraw();
+    });
     // Also here, so a theme switch is a safe no-op under jsdom, where no layers exist.
     this.themeSubscription = this.store.themeChanged.subscribe(() => this.onThemeChanged());
     this.softCoastSubscription = this.store.softCoastChanged.subscribe(() => this.onSoftCoastChanged());
@@ -667,7 +682,105 @@ export class MapCanvas {
   }
 
   /** The on-screen-only marks above everything: selection outlines, draft markers, path handles. */
+  private drawLegendLayer(ctx: CanvasRenderingContext2D): void {
+    this.prepareLegendFont();
+    const legend = this.legendPreview ?? this.store.project.legend;
+    if (!legend?.visible) return;
+    try {
+      drawLegend(ctx, legend, layoutLegend(legend, measureLegendText), this.store.project, this.store.theme());
+    } catch (error: unknown) {
+      this.store.reportCanvasProblem(error instanceof Error ? error.message : 'The legend could not be drawn.');
+    }
+  }
+
+  private prepareLegendFont(): void {
+    const project = this.store.project;
+    const legend = project.legend;
+    if (this.destroyed || !legend?.visible) {
+      this.legendFontRequest = undefined;
+      return;
+    }
+    const style = { font: legend.titleFont, bold: false, italic: false };
+    if (!isBundledLabelFont(style)) return;
+    if (this.legendFontRequest?.project === project && this.legendFontRequest.font === legend.titleFont) return;
+    const request = this.legendFontRequest = { project, font: legend.titleFont };
+    const needed = (): boolean => !this.destroyed && this.legendFontRequest === request &&
+      this.store.project === project && project.legend?.visible === true && project.legend.titleFont === request.font;
+    void prepareLabelFonts([style]).then(() => {
+      if (needed()) {
+        this.cancelLegendGesture();
+        this.itemLayer?.batchDraw();
+        this.overlayLayer?.batchDraw();
+      }
+    }, (error: unknown) => {
+      if (needed()) this.store.reportCanvasProblem(error instanceof Error ? error.message : String(error));
+    });
+  }
+
+  private legendHitBounds(legend: MapLegend, layout: LegendLayout): { left: number; top: number; right: number; bottom: number; grip: number } {
+    const project = this.store.project;
+    const left = Math.max(0, legend.x), top = Math.max(0, legend.y);
+    const right = Math.min(project.width, legend.x + layout.width);
+    const bottom = Math.min(project.height, legend.y + layout.height);
+    const grip = Math.min(12 / this.store.view().scale, (right - left) / 3, (bottom - top) / 3);
+    return { left, top, right, bottom, grip };
+  }
+
+  private drawLegendHandles(ctx: CanvasRenderingContext2D): void {
+    const legend = this.legendPreview ?? this.store.project.legend;
+    if (!legend?.visible || !this.store.legendEditing()) return;
+    const bounds = this.legendHitBounds(legend, layoutLegend(legend, measureLegendText));
+    ctx.save();
+    ctx.strokeStyle = '#b67919';
+    ctx.fillStyle = '#ffd34d';
+    ctx.lineWidth = 1 / this.store.view().scale;
+    ctx.setLineDash([]);
+    ctx.strokeRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+    ctx.fillRect(bounds.right - bounds.grip, bounds.bottom - bounds.grip, bounds.grip, bounds.grip);
+    ctx.restore();
+  }
+
+  private beginLegendGesture(point: Point): boolean {
+    const legend = this.store.project.legend;
+    if (!legend?.visible || !this.store.legendEditing()) return false;
+    const layout = layoutLegend(legend, measureLegendText);
+    const bounds = this.legendHitBounds(legend, layout);
+    if (point.x < bounds.left || point.x > bounds.right || point.y < bounds.top || point.y > bounds.bottom) return false;
+    this.legendDrag = {
+      start: point, before: copyLegend(legend), layout,
+      resize: point.x >= bounds.right - bounds.grip && point.y >= bounds.bottom - bounds.grip,
+    };
+    this.legendPreview = copyLegend(legend);
+    this.hoverName.set(null);
+    return true;
+  }
+
+  private previewLegendGesture(point: Point): void {
+    const drag = this.legendDrag;
+    if (!drag) return;
+    const dx = point.x - drag.start.x, dy = point.y - drag.start.y;
+    const preview = copyLegend(drag.before);
+    if (drag.resize) {
+      const width = Math.min(MAX_LEGEND_SIZE, Math.max(drag.layout.minWidth, drag.layout.width + dx));
+      const height = Math.min(MAX_LEGEND_SIZE, Math.max(drag.layout.minHeight, drag.layout.height + dy));
+      preview.width = width === drag.layout.width ? drag.before.width : width;
+      preview.height = height === drag.layout.height ? drag.before.height : height;
+    } else Object.assign(preview, clampLegendPosition(this.store.project, drag.before.x + dx, drag.before.y + dy));
+    this.legendPreview = preview;
+    this.itemLayer?.batchDraw();
+    this.overlayLayer?.batchDraw();
+  }
+
+  private cancelLegendGesture(): void {
+    if (!this.legendDrag && !this.legendPreview) return;
+    this.legendDrag = undefined;
+    this.legendPreview = undefined;
+    this.itemLayer?.batchDraw();
+    this.overlayLayer?.batchDraw();
+  }
+
   private drawOverlayLayer(ctx: CanvasRenderingContext2D): void {
+    this.drawLegendHandles(ctx);
     const selected = this.store.project.paths[this.store.selectedPathIndex()];
     const band = selected?.kind === 'river' ? buildRiverBand(selected) : null;
     if (band) {
@@ -854,6 +967,7 @@ export class MapCanvas {
   }
 
   private prepareVisibleLabelFonts(): void {
+    this.prepareLegendFont();
     if (this.destroyed || this.store.isLayerHidden('labels')) return;
     const project = this.store.project;
     let requested = this.fontRequests.get(project);
@@ -1111,6 +1225,7 @@ export class MapCanvas {
     });
     const itemLayer = layers.items;
     const draws: Record<ItemGroupId, (ctx: CanvasRenderingContext2D) => void> = {
+      legend: (c) => this.drawLegendLayer(c),
       paths: (c) => this.drawPathLayer(c),
       symbols: (c) => this.drawSymbolLayer(c),
       labels: (c) => this.drawLabelLayer(c),
@@ -1294,6 +1409,7 @@ export class MapCanvas {
       return;
     }
     const mapPoint = screenToMap(this.store.view(), p);
+    if (this.beginLegendGesture(mapPoint)) return;
     const tool = this.store.activeToolId();
     switch (tool) {
       case 'place-symbol':
@@ -1350,6 +1466,15 @@ export class MapCanvas {
   private onDoubleClick(e: MouseEvent): void {
     if (this.store.modalDialogOpen()) return;
     if (e.button !== 0 || this.spacePan.held) return;
+    if (this.store.legendEditing()) {
+      const point = this.localPoint(e);
+      const legend = this.store.project.legend;
+      if (point && legend?.visible) {
+        const bounds = this.legendHitBounds(legend, layoutLegend(legend, measureLegendText));
+        const map = screenToMap(this.store.view(), point);
+        if (map.x >= bounds.left && map.x <= bounds.right && map.y >= bounds.top && map.y <= bounds.bottom) return;
+      }
+    }
     if (this.store.activeToolId() !== 'draw-path') return;
     if (this.store.freehandEnabled()) return;
     this.store.finishPath();
@@ -1376,6 +1501,22 @@ export class MapCanvas {
 
   private onPointerEnd(e: PointerEvent): void {
     if (!this.isOtherPointer(e)) {
+      if (this.legendDrag) {
+        if (e.type === 'pointerup' && e.button === 0 && e.isPrimary !== false && !this.store.modalDialogOpen()) {
+          const p = this.localPoint(e);
+          if (p) this.previewLegendGesture(screenToMap(this.store.view(), p));
+          const drag = this.legendDrag;
+          const preview = this.legendPreview;
+          this.cancelLegendGesture();
+          if (drag && preview) {
+            this.store.applyLegendEdit(drag.resize
+              ? { type: 'size', width: preview.width, height: preview.height }
+              : { type: 'position', x: preview.x, y: preview.y });
+          }
+        } else this.cancelLegendGesture();
+        this.stopInteraction();
+        return;
+      }
       if (this.freehandDrawing && e.type === 'pointerup') {
         if (e.isPrimary === false || e.button !== 0) return;
         const p = this.localPoint(e);
@@ -1416,6 +1557,11 @@ export class MapCanvas {
       this.lastScreen = p;
     }
     const mapPoint = screenToMap(this.store.view(), p);
+    if (this.legendDrag) {
+      if (!(e.buttons & 1) || !this.store.legendEditing()) this.stopInteraction();
+      else this.previewLegendGesture(mapPoint);
+      return;
+    }
     this.store.setPointer(mapPoint);
     if (this.stroking) this.store.extendStroke(mapPoint);
     if (this.scattering) this.store.extendScatterStroke(mapPoint);
@@ -1485,6 +1631,7 @@ export class MapCanvas {
   }
 
   private stopInteraction(): void {
+    this.cancelLegendGesture();
     this.hoverName.set(null);
     this.freehandDrawing = false;
     this.store.cancelFreehandPath();
@@ -1520,6 +1667,8 @@ export class MapCanvas {
   }
 
   private teardown(): void {
+    this.cancelLegendGesture();
+    this.legendSubscription?.unsubscribe();
     this.destroyed = true;
     this.deferredBiomeMask.reset();
     this.strokeCellsSubscription?.unsubscribe();

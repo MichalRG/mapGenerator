@@ -1,4 +1,8 @@
 import { Injectable } from '@angular/core';
+import { copyLegend } from '../map/map-legend';
+import { layoutLegend, type LegendLayout } from '../map/legend-layout';
+import { drawLegend } from '../map/legend-render';
+import { measureLegendText } from './legend-text-measure';
 import type { BiomeCode } from '../map/catalog';
 import { copyBiomeLooks, hasExplicitBiomeLooks } from '../map/biome-looks';
 import type { BiomeTextureCoverage } from '../map/biome-texture-render';
@@ -137,6 +141,7 @@ export function snapshotProject(project: MapProject): MapProject {
     settings: { ...project.settings },
   };
   const settings = copy.settings;
+  if (project.legend) copy.legend = copyLegend(project.legend);
   if (settings.biomeLooks) settings.biomeLooks = copyBiomeLooks(settings.biomeLooks);
   if (settings.hiddenLayers) settings.hiddenLayers = settings.hiddenLayers.slice();
   if (settings.lockedLayers) settings.lockedLayers = settings.lockedLayers.slice();
@@ -154,6 +159,7 @@ export function snapshotProject(project: MapProject): MapProject {
  * snapshot, its theme and visibility, the loaded icons and textures, and the coastline and paper look.
  */
 export interface MapDrawing {
+  readonly legendLayout?: LegendLayout;
   readonly biomes?: BiomeDrawing | null;
   readonly project: MapProject;
   readonly theme: MapTheme;
@@ -248,7 +254,7 @@ export function releaseCanvas(canvas: HTMLCanvasElement): void {
 }
 
 /** The coastline geometry and the paper look of the project, with the export error texts. */
-export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry: CoastlineGeometry; look: PaperLook | null; regionOutlines?: readonly RegionOutline[] } {
+export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry: CoastlineGeometry; look: PaperLook | null; regionOutlines?: readonly RegionOutline[]; legendLayout?: LegendLayout } {
   let regions: { regionOutlines?: readonly RegionOutline[] } = {};
   try {
     if (!projectHiddenLayers(project).includes('regions') && project.regions.length > 0) {
@@ -257,10 +263,11 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
   } catch {
     throw new Error('the regions could not be drawn');
   }
+  const legend = project.legend?.visible ? { legendLayout: layoutLegend(project.legend, measureLegendText) } : {};
   let geometry: CoastlineGeometry;
   try {
     // D3b: above the coastal-cell cap every export draws the raster only, like the canvas.
-    if (exceedsCoastlineCap(project)) return { geometry: emptyCoastline(project.width, project.height), look: null, ...regions };
+    if (exceedsCoastlineCap(project)) return { geometry: emptyCoastline(project.width, project.height), look: null, ...regions, ...legend };
     geometry = buildCoastline(project, theme);
   } catch {
     throw new Error('the coastline could not be drawn');
@@ -271,7 +278,7 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
   } catch {
     throw new Error(PAPER_FAILED);
   }
-  return { geometry, look, ...regions };
+  return { geometry, look, ...regions, ...legend };
 }
 
 /**
@@ -429,6 +436,9 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
         }
         break;
     }
+  }
+  if (project.legend?.visible && drawing.legendLayout) {
+    drawLegend(ctx, project.legend, drawing.legendLayout, project, theme);
   }
   if (frame) {
     try {
