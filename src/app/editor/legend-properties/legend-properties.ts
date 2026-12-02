@@ -109,7 +109,7 @@ export class LegendProperties {
     if (text !== undefined && !isLabelText(prospective)) {
       event.preventDefault();
       this.invalidPastes.add(field);
-      this.message.set('Use nonblank single-line text of at most 100 characters.');
+      this.message.set('Use nonblank single-line text of at most 100 UTF-16 code units.');
     }
   }
 }

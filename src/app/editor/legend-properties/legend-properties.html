@@ -2,9 +2,9 @@
   <section aria-label="Legend properties">
     <h3>Legend</h3>
     <label for="legend-style">Legend style</label>
-    <select id="legend-style" [value]="store.legend()?.style" (change)="selectStyle($event)">
+    <select id="legend-style" (change)="selectStyle($event)">
       @for (style of styles; track style) {
-        <option [value]="style">{{ style === 'aged' ? 'Aged parchment' : style === 'torn' ? 'Torn parchment' : 'Double frame' }}</option>
+        <option [value]="style" [selected]="store.legend()?.style === style">{{ style === 'aged' ? 'Aged parchment' : style === 'torn' ? 'Torn parchment' : 'Double frame' }}</option>
       }
     </select>
     <label for="legend-title">Legend title</label>
@@ -12,9 +12,9 @@
       (input)="editTitle($event)" (change)="commitTitle()" (blur)="commitTitle()" (paste)="paste($event, 'title')"
       (beforeinput)="beforeInput($event, 'title')" (drop)="drop($event, 'title')" />
     <label for="legend-font">Legend title font</label>
-    <select id="legend-font" [value]="store.legend()?.titleFont" (change)="selectFont($event)">
+    <select id="legend-font" (change)="selectFont($event)">
       @for (font of fonts; track font.id) {
-        <option [value]="font.id">{{ font.label }}</option>
+        <option [value]="font.id" [selected]="store.legend()?.titleFont === font.id">{{ font.label }}</option>
       }
     </select>
     <button type="button" [attr.aria-pressed]="store.legendEditing()" (click)="store.setLegendEditing(!store.legendEditing())">
@@ -26,11 +26,11 @@
     <h4>Entries</h4>
     @for (row of rows; track $index; let index = $index) {
       <div class="entry">
-        <select [attr.aria-label]="'Entry ' + (index + 1) + ' symbol'" [value]="row.kind" (change)="chooseKind($event, index)">
+        <select [attr.aria-label]="'Entry ' + (index + 1) + ' symbol'" (change)="chooseKind($event, index)">
           @for (category of categories; track category.label) {
             <optgroup [label]="category.label">
               @for (symbol of category.symbols; track symbol.kind) {
-                <option [value]="symbol.kind">{{ symbol.label }}</option>
+                <option [value]="symbol.kind" [selected]="row.kind === symbol.kind">{{ symbol.label }}</option>
               }
             </optgroup>
           }
@@ -47,11 +47,11 @@
       </div>
     }
     <label for="legend-new-symbol">New entry symbol</label>
-    <select id="legend-new-symbol" [value]="newKind" (change)="chooseKind($event)">
+    <select id="legend-new-symbol" (change)="chooseKind($event)">
       @for (category of categories; track category.label) {
         <optgroup [label]="category.label">
           @for (symbol of category.symbols; track symbol.kind) {
-            <option [value]="symbol.kind">{{ symbol.label }}</option>
+            <option [value]="symbol.kind" [selected]="newKind === symbol.kind">{{ symbol.label }}</option>
           }
         </optgroup>
       }
