@@ -2677,7 +2677,7 @@ PNG anchoring through pan and non-unit zoom. These tests use mounted DOM state a
 recording contexts as interaction, geometry and paint-operation evidence, not
 browser-pixel parity or packaged-font rendering evidence.
 
-## Map legend (LG1)
+## Map legend (LG1 / LG2)
 
 Each project may hold one optional root `legend` record: `visible`, `style` (`aged`, `torn`,
 `double-frame`), `title`, `titleFont`, map-space `x`/`y`, requested `width`/`height`, and ordered
@@ -2687,7 +2687,9 @@ Deferred Legend Properties provides style, title/font, a grouped built-in symbol
 add/replace/reorder/remove, and a position/size editing button. Selectors display saved style,
 title font and ordered row kinds after edits, Undo/Redo and Open; row choices remain drafts until
 Save entry. New entry symbol defaults to City and retains its local choice while the panel stays
-mounted, independently of the file. Rows use 22-map-unit Serif lettering with a 30-map-unit title.
+mounted, independently of the file. Rows default to 22-map-unit Serif lettering with a
+30-map-unit title. **Title size** and **Entry size** independently accept finite values from
+8 through 96 map units, including fractions. Entry size also scales ordinary and compact icons.
 Icons clear the measured row capital height, with compact markers scaled by their painted height,
 not their empty design box. Symbols retain neutral transforms; artwork follows the theme through
 `drawSymbol`. Custom icons and path samples are not supported. Symbol-placement settings and user
@@ -2700,10 +2702,20 @@ determine the derived content floor; panel size is the maximum of that floor and
 size. A native untransformed measurement context is shared by editor and export preparation.
 Bundled title fonts load independently of the Labels layer and refit without a document edit.
 
-Movement uses map-space pointer deltas and keeps a usable part of a fixed minimum footprint
-reachable. The anchor ranges do not depend on font or content. Resizing stops at the current
-content floor; a clipped bottom-right grip stays within the visible map intersection. The panel
-may exceed map dimensions and is clipped to the map in all outputs, not shrunk. Gesture previews
+**Columns** offers Auto and fixed 1, 2, 3 or 4. New panels use Auto; absent `columns` in an old
+record means 1. Fixed columns contain consecutive entries with balanced row counts and extra rows
+on the left; unused columns are omitted. Auto packs measured rows into the requested height and
+adds as many columns as needed, including more than four. Its height floor fits the title and
+the tallest single row, plus padding and the decorative minimum. Width grows to fit all columns
+and contracts as height increases without overwriting requested dimensions.
+
+Movement uses map-space pointer deltas. Anchors accept finite x from -1,000,000 through
+map width + 1,000,000 and y from -1,000,000 through map height + 1,000,000, inclusively.
+The panel can sit wholly outside any map edge and remains visible over the editor workspace.
+Fit frames only the map; entering **Edit position / size** reveals an offscreen panel by panning
+at the current zoom, without a document edit. Finishing removes handles, not artwork.
+Exports alone clip the panel to map bounds, including inside decorative margins; a wholly off-map
+panel contributes no export artwork. Resizing uses the shared content floor. Gesture previews
 are separate from project data and are committed once on primary release; cancellation, blur,
 history, replacement, tool changes and dialogs discard previews. Pan gestures retain precedence.
 
@@ -2714,10 +2726,13 @@ including through generation history. New, resized Generate and Detail produce n
 parent of a Detail remains unchanged. Existing discard prompts include legend-only changes.
 
 `project-file.ts` omits the optional field when absent, preserves v3/v4 selection, and rejects
-unknown/missing nested keys, invalid style/font/coordinates/sizes/text, over-limit rows and
+unknown keys, missing required nested keys, invalid style/font/coordinates/sizes/text, over-limit rows and
 non-built-in kinds with field/index errors before installation. Visible and hidden records
 round-trip through the existing Web and Desktop routes. Supported old files require no migration;
 files with legend data require an LG1-capable reader (older readers reject the unknown field).
+LG2 `columns`, `titleSize` and `entrySize` are independently optional and strictly validated.
+Missing sizes retain 30/22; opening and saving does not add omitted fields. Explicit LG2 fields
+or off-map coordinates may be rejected by pre-LG2 readers; file-version selection is unchanged.
 
 The fixed canvas `legend` group follows every reorderable item and precedes `frame`; it is not
 a reorderable or lockable layer. Export snapshots own entry copies. `buildMapLayers` prepares

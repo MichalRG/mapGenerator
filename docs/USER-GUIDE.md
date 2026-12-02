@@ -830,19 +830,31 @@ and press **Add entry**. Duplicate symbols are allowed. Change a row's symbol or
 show the saved row order and selections after Undo/Redo and Open; unsaved row drafts are discarded.
 Style and title-font choices take effect immediately and display the saved choice. **New entry
 symbol** starts at City and keeps your choice while the same Properties panel remains open;
-it is not saved in the file. Row lettering is 22 map units against a 30-map-unit title, and
+it is not saved in the file. Row lettering defaults to 22 map units against a 30-map-unit title, and
 icons are sized to be at least as tall as the row capitals, including small settlement markers.
 These controls do not place map symbols or change symbol-placement preferences. Titles and row
 labels must be nonblank single-line text of at most 100 UTF-16 code units, without control
 characters; the panel accepts at most 50 entries. Invalid edits show a message and do not change
-the document or history.
+the document or history. **Title size** and **Entry size** accept 8 through 96 map units,
+including fractions. Entry size also scales the icons; Title size changes only the title.
+
+**Columns** offers **Auto**, **1**, **2**, **3**, and **4**. New legends use Auto. Fixed choices
+fill top to bottom, then left to right, with balanced row counts and extra rows on the left.
+Auto flows entries into more columns when you shorten the panel, widening it rather than
+extending it downward. Increasing its height flows entries back into fewer columns and releases
+the extra width. Auto is not limited to four columns. The minimum height fits the title and
+one tallest row, with padding; all modes keep text and icons untruncated.
 
 Press **Edit position / size** to drag the panel or its gold resize corner at any zoom. Space and
-middle-button panning still work. The panel grows to fit its full title, icons and row text;
-resizing inward stops at the content floor. Shorter content can shrink it to the requested size.
-Requested dimensions may be up to 8192 map units per axis, independently of map size. Oversized
-or partly off-map panels are clipped, not shrunk; a reachable portion and resize grip remain on
-the map. Press **Finish position / size** to return to ordinary map interactions.
+middle-button panning still work. You can move the panel partly or wholly beyond any map edge;
+it stays visible and draggable over the surrounding editor workspace. **Reset view** (Fit)
+still frames only the map. If the panel is offscreen after Open, Fit or navigation, enter
+**Edit position / size** to reveal a grabbable part at the current zoom without changing the map.
+Press **Finish position / size** to remove handles and return to ordinary map interactions;
+the artwork remains visible. Resizing stops at the current content floor. Requested dimensions
+may be up to 8192 map units per axis, independently of map size. Saved x positions accept
+-1,000,000 through map width + 1,000,000; y accepts -1,000,000 through map height + 1,000,000,
+including the endpoints.
 
 The legend draws above all item layers, but below border-frame lines, and has no Layers row.
 Uncheck **Legend** to hide it and its editing handles without losing its contents or position.
@@ -851,12 +863,16 @@ resizes are individual Undo/Redo steps; a drag is one step and unchanged edits a
 
 Save/Open preserve visible and hidden legends in browser and desktop files. Supported older files
 open without migration and clear any previous legend; files containing legend data require an
-LG1-capable reader, with unchanged v3/v4 selection. Malformed legend fields are rejected without
+LG1-capable reader, with unchanged v3/v4 selection. Old legends without Columns open with **1**
+and without lettering sizes use **30** and **22**; Save preserves those omissions. Explicit LG2
+fields or off-map positions may require an LG2-capable reader. Malformed legend fields are rejected without
 replacing the current map or history. New, size-changing Generate and Detail maps start without
 a legend; the parent is unchanged. Same-size Generate keeps the entire legend with either Keep
 existing choice. Legend-only edits participate in the existing unsaved-changes prompts.
 
-Canvas, PNG/JPEG, tiled PNG and SVG use the same clipped, fitted panel and themed rows. Tile
+The editor and PNG/JPEG, tiled PNG and SVG share panel layout and themed rows. Exports clip
+artwork to map bounds even with decorative margins: partly off-map panels are clipped, and
+wholly off-map panels leave no marks. The editor also shows artwork outside the map. Tile
 boundaries do not restart the panel; editor handles are never exported. An export uses the state
 captured when it starts. A missing or hidden legend adds no artwork or legend-only font to exports.
 

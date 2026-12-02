@@ -8,7 +8,7 @@ export type LegendContext = SymbolContext & Pick<CanvasRenderingContext2D,
 
 export function drawLegend(
   ctx: LegendContext, legend: MapLegend, layout: LegendLayout,
-  map: { width: number; height: number }, theme: MapTheme,
+  map: { width: number; height: number } | null, theme: MapTheme,
 ): void {
   if (!legend.visible) return;
   const { x, y } = legend;
@@ -16,9 +16,11 @@ export function drawLegend(
   const palette = mapThemePalette(theme);
   ctx.save();
   try {
-    ctx.beginPath();
-    ctx.rect(0, 0, map.width, map.height);
-    ctx.clip();
+    if (map) {
+      ctx.beginPath();
+      ctx.rect(0, 0, map.width, map.height);
+      ctx.clip();
+    }
     ctx.fillStyle = palette.parchment;
     ctx.strokeStyle = palette.ink;
     ctx.lineWidth = 2;

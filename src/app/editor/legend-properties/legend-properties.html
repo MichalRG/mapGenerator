@@ -17,6 +17,20 @@
         <option [value]="font.id" [selected]="store.legend()?.titleFont === font.id">{{ font.label }}</option>
       }
     </select>
+    <label for="legend-columns">Columns</label>
+    <select id="legend-columns" (change)="selectColumns($event)">
+      @for (choice of columns; track choice) {
+        <option [value]="choice" [selected]="(store.legend()?.columns ?? defaultColumns) === choice">{{ choice === 'auto' ? 'Auto' : choice }}</option>
+      }
+    </select>
+    <label for="legend-title-size">Title size</label>
+    <input id="legend-title-size" type="number" step="any" [min]="minTextSize" [max]="maxTextSize"
+      [value]="store.legend()?.titleSize ?? defaultTitleSize"
+      (input)="editNumber('titleSize')" (change)="commitNumber($event, 'titleSize')" (blur)="commitNumber($event, 'titleSize')" />
+    <label for="legend-entry-size">Entry size</label>
+    <input id="legend-entry-size" type="number" step="any" [min]="minTextSize" [max]="maxTextSize"
+      [value]="store.legend()?.entrySize ?? defaultEntrySize"
+      (input)="editNumber('entrySize')" (change)="commitNumber($event, 'entrySize')" (blur)="commitNumber($event, 'entrySize')" />
     <button type="button" [attr.aria-pressed]="store.legendEditing()" (click)="store.setLegendEditing(!store.legendEditing())">
       {{ store.legendEditing() ? 'Finish position / size' : 'Edit position / size' }}
     </button>

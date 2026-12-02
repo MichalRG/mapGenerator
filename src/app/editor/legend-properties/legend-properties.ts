@@ -1,6 +1,6 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { LABEL_FONT_CATALOG, isLabelText } from '../../map/labels';
-import { LEGEND_STYLES, MAX_LEGEND_ENTRIES, type LegendEdit, type LegendEntry } from '../../map/map-legend';
+import { LEGEND_STYLES, LEGEND_COLUMNS, LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_TITLE_SIZE, LEGEND_DEFAULT_ENTRY_SIZE, LEGEND_MIN_TEXT_SIZE, LEGEND_MAX_TEXT_SIZE, MAX_LEGEND_ENTRIES, type LegendEdit, type LegendEntry } from '../../map/map-legend';
 import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
 import { symbolEntry, type SymbolKind } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
@@ -14,6 +14,12 @@ export class LegendProperties {
   readonly store = inject(EditorStore);
   readonly fonts = LABEL_FONT_CATALOG;
   readonly styles = LEGEND_STYLES;
+  readonly columns = LEGEND_COLUMNS;
+  readonly defaultColumns = LEGEND_DEFAULT_COLUMNS;
+  readonly defaultTitleSize = LEGEND_DEFAULT_TITLE_SIZE;
+  readonly defaultEntrySize = LEGEND_DEFAULT_ENTRY_SIZE;
+  readonly minTextSize = LEGEND_MIN_TEXT_SIZE;
+  readonly maxTextSize = LEGEND_MAX_TEXT_SIZE;
   readonly limit = MAX_LEGEND_ENTRIES;
   readonly categories = SYMBOL_CATEGORIES.map((category) => ({
     label: category.label,
@@ -25,6 +31,7 @@ export class LegendProperties {
   newKind: SymbolKind = 'city';
   rows: LegendEntry[] = [];
   private invalidPastes = new Set<string>();
+  private numberDrafts = new Set<string>();
 
   constructor() {
     effect(() => {
@@ -34,6 +41,7 @@ export class LegendProperties {
       this.rows = legend?.entries.map((entry) => ({ ...entry })) ?? [];
       this.newLabel = '';
       this.invalidPastes.clear();
+      this.numberDrafts.clear();
       this.message.set('');
     });
   }
@@ -100,6 +108,27 @@ export class LegendProperties {
 
   selectFont(event: Event): void {
     this.apply({ type: 'font', titleFont: (event.target as HTMLSelectElement).value });
+  }
+
+  selectColumns(event: Event): void {
+    const input = event.target as HTMLSelectElement;
+    const columns = LEGEND_COLUMNS.find((choice) => String(choice) === input.value);
+    if (columns !== undefined) this.apply({ type: 'columns', columns });
+    else this.message.set('legend.columns must be auto, 1, 2, 3 or 4');
+    input.value = String(this.store.legend()?.columns ?? LEGEND_DEFAULT_COLUMNS);
+  }
+
+  editNumber(field: 'titleSize' | 'entrySize'): void {
+    this.numberDrafts.add(field);
+  }
+
+  commitNumber(event: Event, field: 'titleSize' | 'entrySize'): void {
+    if (!this.numberDrafts.delete(field)) return;
+    const input = event.target as HTMLInputElement;
+    const size = input.valueAsNumber;
+    this.apply(field === 'titleSize' ? { type: 'title-size', titleSize: size } : { type: 'entry-size', entrySize: size });
+    input.value = String(this.store.legend()?.[field] ??
+      (field === 'titleSize' ? LEGEND_DEFAULT_TITLE_SIZE : LEGEND_DEFAULT_ENTRY_SIZE));
   }
 
   private validateInsertion(event: Event, text: string | undefined, field: string): void {
