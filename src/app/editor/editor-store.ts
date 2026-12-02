@@ -1,4 +1,5 @@
 import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
+import { copyLegend, createLegend, legendValidationError, type MapLegend, type LegendEdit, type LegendEditResult } from '../map/map-legend';
 import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
 import { copyBiomeLooks, isBiomeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
@@ -794,6 +795,63 @@ export class EditorStore
   }
   // A signal, so computed values such as coordinateText follow a replaced project.
   private readonly projectState = signal<MapProject>(createMapProject());
+  private readonly legendState = signal<Readonly<MapLegend> | undefined>(undefined);
+  readonly legend = this.legendState.asReadonly();
+  private readonly legendEditingState = signal(false);
+  readonly legendEditing = this.legendEditingState.asReadonly();
+  private readonly legendSubject = new Subject<void>();
+  readonly legendChanged = this.legendSubject.asObservable();
+
+  setLegendEditing(active: boolean): void {
+    const next = active && this.project.legend?.visible === true;
+    if (this.legendEditingState() === next) return;
+    this.legendEditingState.set(next);
+    this.legendSubject.next();
+  }
+
+  applyLegendEdit(change: LegendEdit): LegendEditResult {
+    const before = this.project.legend;
+    if (!before && (change.type !== 'visibility' || !change.visible)) return { status: 'unchanged' };
+    const after = before ? copyLegend(before) : createLegend(this.project);
+    const indexOk = (index: number): boolean => Number.isInteger(index) && index >= 0 && index < after.entries.length;
+    const rejected = (field: string, error: string): LegendEditResult => ({ status: 'rejected', field, error });
+    switch (change.type) {
+      case 'visibility': after.visible = change.visible; break;
+      case 'style':
+        if (change.style !== 'aged' && change.style !== 'torn' && change.style !== 'double-frame') return rejected('legend.style', 'Choose an existing legend style.');
+        after.style = change.style; break;
+      case 'title': after.title = change.title; break;
+      case 'font':
+        if (!isLabelFont(change.titleFont)) return rejected('legend.titleFont', 'Choose an existing label font.');
+        after.titleFont = change.titleFont; break;
+      case 'entry-add': after.entries.push({ ...change.entry }); break;
+      case 'entry-replace':
+        if (!indexOk(change.index)) return rejected('legend.entries', 'The legend entry no longer exists.');
+        after.entries[change.index] = { ...change.entry }; break;
+      case 'entry-remove':
+        if (!indexOk(change.index)) return rejected('legend.entries', 'The legend entry no longer exists.');
+        after.entries.splice(change.index, 1); break;
+      case 'entry-move':
+        if (!indexOk(change.from) || !indexOk(change.to)) return rejected('legend.entries', 'The legend entry no longer exists.');
+        after.entries.splice(change.to, 0, after.entries.splice(change.from, 1)[0]); break;
+      case 'position': after.x = change.x; after.y = change.y; break;
+      case 'size': after.width = change.width; after.height = change.height; break;
+    }
+    const error = legendValidationError(after, this.project);
+    if (error) return rejected(error.split(' ')[0], error);
+    if (before && JSON.stringify(before) === JSON.stringify(after)) return { status: 'unchanged' };
+    this.project.legend = after;
+    this.pushHistory({ type: 'legend-edit', before, after });
+    this.syncHistory();
+    this.publishLegend();
+    return { status: 'changed' };
+  }
+
+  private publishLegend(): void {
+    this.legendState.set(this.project.legend && copyLegend(this.project.legend));
+    if (!this.project.legend?.visible) this.legendEditingState.set(false);
+    this.legendSubject.next();
+  }
   private readonly documentRevisionState = signal(0);
   readonly documentRevision = this.documentRevisionState.asReadonly();
   private readonly documentDirtyState = signal(false);
@@ -1542,6 +1600,7 @@ export class EditorStore
   });
 
   selectTool(id: ToolId): void {
+    this.setLegendEditing(false);
     const tool = ALL_TOOLS.find((t) => t.id === id);
     if (!tool) return;
     if (tool.id !== this.activeToolId()) this.cancelFreehandPath();
@@ -2778,6 +2837,7 @@ export class EditorStore
 
   /** Finishes a draft and ends every interaction before one undo or redo step. */
   private prepareHistoryStep(): void {
+    this.setLegendEditing(false);
     this.cancelFreehandPath();
     this.endScatterStroke();
     this.finishRegion();
@@ -3195,6 +3255,7 @@ export class EditorStore
   }
 
   private replaceProject(project: MapProject, dirty = false): void {
+    this.legendEditingState.set(false);
     this.drawRegionStyleState.set({
       kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR, borderStyle: defaultRegionBorder(DEFAULT_REGION_KIND),
     });
@@ -3233,6 +3294,7 @@ export class EditorStore
     this.dialogGenerationClearedOnTopState.set(false);
     this.dialogGenerationAppliedState.set(false);
     this.projectState.set(project);
+    this.publishLegend();
     // The icons follow the new project; the active choice returns to the last built-in kind (A1).
     this.iconsState.set([...projectAssets(project)]);
     this.activeIconIdState.set(null);
@@ -3295,6 +3357,9 @@ export class EditorStore
       this.placesRevisionState.update((value) => value + 1);
     }
     switch (effect.type) {
+      case 'legend':
+        this.publishLegend();
+        return;
       case 'biome-looks':
         this.publishBiomeLooks();
         return;

@@ -47,6 +47,7 @@ export interface MapSettings {
 }
 
 export interface MapProject {
+  legend?: import('./map-legend').MapLegend;
   version: 1;
   width: number;
   height: number;

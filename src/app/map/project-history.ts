@@ -1,4 +1,5 @@
 import type { Point } from './coordinates';
+import { copyLegend, type MapLegend } from './map-legend';
 import type { BiomeCode } from './catalog';
 import { copyBiomeLooks, setProjectBiomeLooks, type BiomeLooks } from './biome-looks';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
@@ -15,6 +16,7 @@ import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols'
  */
 
 export type HistoryEntry =
+  | { type: 'legend-edit'; before: MapLegend | undefined; after: MapLegend | undefined }
   | { type: 'biome-look'; biome: BiomeCode; before: BiomeLooks; after: BiomeLooks }
   | { type: 'stroke'; patch: EditPatch }
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
@@ -92,6 +94,7 @@ export function packCells(terrain: Uint8Array, biome: Uint8Array): Uint8Array {
 
 /** What an undo or redo changed, or null for an empty stack. Metadata effects do not redraw the map. */
 export type HistoryEffect =
+  | { type: 'legend' }
   | { type: 'biome-looks' }
   | { type: 'region'; rect: CellRect }
   | { type: 'symbols' }
@@ -115,6 +118,8 @@ function copyPath(p: PlacedPath): PlacedPath {
 // Entries own copies, so later mutations of project.symbols or of the pushed object never alter history.
 function copyEntry(entry: HistoryEntry): HistoryEntry {
   switch (entry.type) {
+    case 'legend-edit':
+      return { ...entry, before: entry.before && copyLegend(entry.before), after: entry.after && copyLegend(entry.after) };
     case 'biome-look':
       return { ...entry, before: copyBiomeLooks(entry.before), after: copyBiomeLooks(entry.after) };
     case 'symbol-scatter':
@@ -199,6 +204,12 @@ function hasRemovalFields(entry: GenerateHistoryEntry): boolean {
 
 function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 'redo'): HistoryEffect {
   switch (entry.type) {
+    case 'legend-edit': {
+      const value = direction === 'undo' ? entry.before : entry.after;
+      if (value) project.legend = copyLegend(value);
+      else delete project.legend;
+      return { type: 'legend' };
+    }
     case 'biome-look': {
       const looks = { ...project.settings.biomeLooks };
       delete looks[entry.biome];
@@ -426,6 +437,9 @@ function sumBytes<T>(items: readonly T[] | undefined, cost: (item: T) => number)
 export function historyEntryBytes(entry: HistoryEntry): number {
   let total = ENTRY_BYTES;
   switch (entry.type) {
+    case 'legend-edit':
+      total += CHAR_BYTES * (JSON.stringify(entry.before ?? null).length + JSON.stringify(entry.after ?? null).length);
+      break;
     case 'biome-look':
       total += CHAR_BYTES * (JSON.stringify(entry.before).length + JSON.stringify(entry.after).length);
       break;

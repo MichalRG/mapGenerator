@@ -1,3 +1,4 @@
+import { copyLegend, legendValidationError, type MapLegend } from './map-legend';
 import {
   MAX_ICONS,
   MAX_ICON_DATA_TOTAL,
@@ -104,6 +105,7 @@ const FILE_KEYS = [
   'paths',
   'labels',
   'regions',
+  'legend',
   'settings',
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
@@ -253,6 +255,7 @@ export function serializeProject(project: MapProject): string {
       }
       return copy;
     }),
+    ...(project.legend ? { legend: copyLegend(project.legend) } : {}),
     settings: serializeSettings(project),
   };
   return JSON.stringify(file);
@@ -896,6 +899,12 @@ function parseOrReject(text: string): MapProject {
   if (assets.length > 0) project.assets = assets;
   // Likewise the textures slot (A2): an explicit {} is normalised away.
   if (textures.land || textures.sea) project.textures = textures;
+  if (Object.hasOwn(obj, 'legend')) {
+    const rawLegend = own(obj, 'legend');
+    const error = legendValidationError(rawLegend, project);
+    if (error) reject(error);
+    project.legend = copyLegend(rawLegend as MapLegend);
+  }
   return project;
 }
 
