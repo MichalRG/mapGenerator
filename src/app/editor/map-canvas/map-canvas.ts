@@ -290,8 +290,9 @@ export class MapCanvas {
 
     // Subscribed here, not in init(), so a replacement also resets interaction under jsdom.
     this.replacedSubscription = this.store.projectReplaced.subscribe(() => this.onProjectReplaced());
-    this.legendSubscription = this.store.legendChanged.subscribe(() => {
+    this.legendSubscription = this.store.legendChanged.subscribe((change) => {
       this.cancelLegendGesture();
+      if (change === 'edit-activated') this.revealLegend();
       this.prepareVisibleLabelFonts();
       this.itemLayer?.batchDraw();
       this.overlayLayer?.batchDraw();
@@ -687,7 +688,7 @@ export class MapCanvas {
     const legend = this.legendPreview ?? this.store.project.legend;
     if (!legend?.visible) return;
     try {
-      drawLegend(ctx, legend, layoutLegend(legend, measureLegendText), this.store.project, this.store.theme());
+      drawLegend(ctx, legend, layoutLegend(legend, measureLegendText), null, this.store.theme());
     } catch (error: unknown) {
       this.store.reportCanvasProblem(error instanceof Error ? error.message : 'The legend could not be drawn.');
     }
@@ -718,12 +719,35 @@ export class MapCanvas {
   }
 
   private legendHitBounds(legend: MapLegend, layout: LegendLayout): { left: number; top: number; right: number; bottom: number; grip: number } {
-    const project = this.store.project;
-    const left = Math.max(0, legend.x), top = Math.max(0, legend.y);
-    const right = Math.min(project.width, legend.x + layout.width);
-    const bottom = Math.min(project.height, legend.y + layout.height);
+    const left = legend.x, top = legend.y;
+    const right = legend.x + layout.width;
+    const bottom = legend.y + layout.height;
     const grip = Math.min(12 / this.store.view().scale, (right - left) / 3, (bottom - top) / 3);
     return { left, top, right, bottom, grip };
+  }
+
+  private revealLegend(): void {
+    const legend = this.store.project.legend;
+    const stage = this.stage;
+    if (!legend?.visible || !stage) return;
+    try {
+      const layout = layoutLegend(legend, measureLegendText);
+      const view = this.store.view();
+      const left = legend.x * view.scale + view.x;
+      const top = legend.y * view.scale + view.y;
+      const right = left + layout.width * view.scale;
+      const bottom = top + layout.height * view.scale;
+      const visibleLeft = Math.max(0, left), visibleTop = Math.max(0, top);
+      const visibleRight = Math.min(stage.width(), right), visibleBottom = Math.min(stage.height(), bottom);
+      const grip = Math.min(12, layout.width * view.scale / 3, layout.height * view.scale / 3);
+      if (visibleRight - visibleLeft >= 8 && visibleBottom - visibleTop >= 8 &&
+        (visibleLeft + 4 < right - grip || visibleTop + 4 < bottom - grip)) return;
+      const insetX = Math.min(24, stage.width() / 4);
+      const insetY = Math.min(24, stage.height() / 4);
+      this.store.panBy(insetX - left, insetY - top);
+    } catch (error: unknown) {
+      this.store.reportCanvasProblem(error instanceof Error ? error.message : 'The legend could not be measured.');
+    }
   }
 
   private drawLegendHandles(ctx: CanvasRenderingContext2D): void {
@@ -761,10 +785,11 @@ export class MapCanvas {
     const dx = point.x - drag.start.x, dy = point.y - drag.start.y;
     const preview = copyLegend(drag.before);
     if (drag.resize) {
-      const width = Math.min(MAX_LEGEND_SIZE, Math.max(drag.layout.minWidth, drag.layout.width + dx));
+      const minWidth = drag.before.columns === 'auto' ? 1 : drag.layout.minWidth;
+      const width = Math.min(MAX_LEGEND_SIZE, Math.max(minWidth, drag.layout.width + dx));
       const height = Math.min(MAX_LEGEND_SIZE, Math.max(drag.layout.minHeight, drag.layout.height + dy));
-      preview.width = width === drag.layout.width ? drag.before.width : width;
-      preview.height = height === drag.layout.height ? drag.before.height : height;
+      preview.width = dx === 0 || width === drag.layout.width ? drag.before.width : width;
+      preview.height = dy === 0 || height === drag.layout.height ? drag.before.height : height;
     } else Object.assign(preview, clampLegendPosition(this.store.project, drag.before.x + dx, drag.before.y + dy));
     this.legendPreview = preview;
     this.itemLayer?.batchDraw();

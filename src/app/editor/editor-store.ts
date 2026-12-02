@@ -1,5 +1,5 @@
 import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
-import { copyLegend, createLegend, legendValidationError, type MapLegend, type LegendEdit, type LegendEditResult } from '../map/map-legend';
+import { copyLegend, createLegend, legendValidationError, LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_TITLE_SIZE, LEGEND_DEFAULT_ENTRY_SIZE, type MapLegend, type LegendEdit, type LegendEditResult } from '../map/map-legend';
 import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
 import { copyBiomeLooks, isBiomeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
@@ -799,14 +799,14 @@ export class EditorStore
   readonly legend = this.legendState.asReadonly();
   private readonly legendEditingState = signal(false);
   readonly legendEditing = this.legendEditingState.asReadonly();
-  private readonly legendSubject = new Subject<void>();
+  private readonly legendSubject = new Subject<'edit-activated' | void>();
   readonly legendChanged = this.legendSubject.asObservable();
 
   setLegendEditing(active: boolean): void {
     const next = active && this.project.legend?.visible === true;
     if (this.legendEditingState() === next) return;
     this.legendEditingState.set(next);
-    this.legendSubject.next();
+    this.legendSubject.next(next ? 'edit-activated' : undefined);
   }
 
   applyLegendEdit(change: LegendEdit): LegendEditResult {
@@ -824,6 +824,15 @@ export class EditorStore
       case 'font':
         if (!isLabelFont(change.titleFont)) return rejected('legend.titleFont', 'Choose an existing label font.');
         after.titleFont = change.titleFont; break;
+      case 'columns':
+        if (change.columns === (after.columns ?? LEGEND_DEFAULT_COLUMNS)) return { status: 'unchanged' };
+        after.columns = change.columns; break;
+      case 'title-size':
+        if (change.titleSize === (after.titleSize ?? LEGEND_DEFAULT_TITLE_SIZE)) return { status: 'unchanged' };
+        after.titleSize = change.titleSize; break;
+      case 'entry-size':
+        if (change.entrySize === (after.entrySize ?? LEGEND_DEFAULT_ENTRY_SIZE)) return { status: 'unchanged' };
+        after.entrySize = change.entrySize; break;
       case 'entry-add': after.entries.push({ ...change.entry }); break;
       case 'entry-replace':
         if (!indexOk(change.index)) return rejected('legend.entries', 'The legend entry no longer exists.');
