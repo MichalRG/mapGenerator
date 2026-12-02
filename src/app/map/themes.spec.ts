@@ -83,13 +83,13 @@ const NOT_THEMES: unknown[] = [
 
 describe('map theme ids', () => {
   it('lists coloured, parchment and monochrome in that order, with Coloured as the default', () => {
-    expect([...MAP_THEMES]).toEqual(['coloured', 'parchment', 'monochrome']);
+    expect([...MAP_THEMES]).toEqual(['coloured', 'parchment', 'parchment-tinted', 'monochrome']);
     expect(DEFAULT_MAP_THEME).toBe('coloured');
   });
 
   it('labels the three themes Coloured, Parchment and Monochrome in MAP_THEMES order', () => {
     expect(MAP_THEME_CATALOG.map((e) => e.id)).toEqual([...MAP_THEMES]);
-    expect(MAP_THEME_CATALOG.map((e) => e.label)).toEqual(['Coloured', 'Parchment', 'Monochrome']);
+    expect(MAP_THEME_CATALOG.map((e) => e.label)).toEqual(['Coloured', 'Parchment', 'Parchment (tinted)', 'Monochrome']);
   });
 
   it('finds the catalog entry of each id with mapThemeEntry', () => {

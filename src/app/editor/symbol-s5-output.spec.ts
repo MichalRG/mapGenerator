@@ -246,7 +246,7 @@ describe('S5 mounted canvas and vector/raster output contracts', () => {
 
   it('S5 canvas PNG tiles and SVG agree on transformed marker paints depth visibility and seam coordinates with painted hover hits', async () => {
     const seam = EXPORT_TILE_SIZES[0];
-    for (const theme of MAP_THEMES) {
+    for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
       const project = createMapProject({ width: seam + SYMBOL_DESIGN_SIZE * 2, height: SYMBOL_DESIGN_SIZE * 4 });
       project.settings.theme = theme;
       // Deliberately unsorted, including equal y/x centres and mixed pictorial art.

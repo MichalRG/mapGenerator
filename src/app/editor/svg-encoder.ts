@@ -6,7 +6,7 @@ import { drawPaperGrain } from '../map/paper-look-render';
 import type { SymbolIcon } from '../map/symbol-render';
 import { isCustomSymbol } from '../map/symbols';
 import { SVG_TOO_LARGE, SVG_UNTITLED_TITLE } from '../map/svg-export';
-import { SvgRecordingContext, type SvgImageSource, type SvgTextMeasure } from '../map/svg-recording-context';
+import { SvgRecordingContext, type SvgImageSource, type SvgTextBaselineMeasure, type SvgTextMeasure } from '../map/svg-recording-context';
 import { SvgDocumentWriter, isSafeImageHref } from '../map/svg-writer';
 import type { MapTexture, TextureDrawable } from '../map/textures';
 import { projectTheme, type MapTheme } from '../map/themes';
@@ -44,7 +44,7 @@ function canvasDataUrl(canvas: HTMLCanvasElement): string | null {
 }
 
 /** A hidden canvas context that measures text in the same browser fonts as the PNG; null when none exists. */
-function textMeasure(): SvgTextMeasure {
+function textMeasurements(): { width: SvgTextMeasure; middleBaseline: SvgTextBaselineMeasure } {
   let ctx: CanvasRenderingContext2D | null = null;
   try {
     ctx = document.createElement('canvas').getContext('2d') ?? null;
@@ -52,7 +52,7 @@ function textMeasure(): SvgTextMeasure {
     ctx = null;
   }
   const measuring = ctx;
-  return (text, font, letterSpacing) => {
+  const width: SvgTextMeasure = (text, font, letterSpacing) => {
     if (!measuring) return null;
     try {
       measuring.font = font;
@@ -67,6 +67,19 @@ function textMeasure(): SvgTextMeasure {
       return null;
     }
   };
+  const middleBaseline: SvgTextBaselineMeasure = (text, font) => {
+    if (!measuring) return null;
+    measuring.font = font;
+    measuring.textBaseline = 'middle';
+    const run = measuring.measureText(text);
+    let offset = -run.alphabeticBaseline;
+    if (!Number.isFinite(offset)) {
+      measuring.textBaseline = 'alphabetic';
+      offset = measuring.measureText(text).actualBoundingBoxAscent - run.actualBoundingBoxAscent;
+    }
+    return Number.isFinite(offset) ? offset : null;
+  };
+  return { width, middleBaseline };
 }
 
 /**
@@ -136,7 +149,13 @@ export class SvgEncoder {
           images.set(tile, { href, width: tile.width, height: tile.height });
         }
       }
-      const recorder = new SvgRecordingContext(writer, (image) => images.get(image) ?? null, textMeasure());
+      const measurements = textMeasurements();
+      // Canvas middle is not SVG central. Resolve TH2 to the measured alphabetic baseline;
+      // legacy themes retain their deterministic SVG payloads.
+      const recorder = new SvgRecordingContext(
+        writer, (image) => images.get(image) ?? null, measurements.width,
+        theme === 'parchment-tinted' ? measurements.middleBaseline : undefined,
+      );
       // The recorder implements the members of MapLayersContext that the shared drawing uses; its
       // createPattern returns its own pattern token instead of a CanvasPattern.
       const ctx = recorder as unknown as MapLayersContext;

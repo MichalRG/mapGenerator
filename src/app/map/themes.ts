@@ -5,13 +5,14 @@ import { INK } from './symbol-art';
 import type { PathKind } from './paths';
 
 /**
- * Map themes (P1 THEME T1): three original palettes that recolour the map drawing (terrain raster,
+ * Map themes: palettes that recolour the map drawing (terrain raster,
  * biomes, coastline fringe and outline, paths and built-in symbols) on the canvas and in Export PNG.
- * Label colours, on-screen highlights, brush swatches and palette thumbnails are not themed.
+ * Tinted Parchment also mutes chromatic label presets. On-screen highlights, brush swatches and
+ * palette thumbnails retain their existing preview policy.
  * Pure module: no DOM, Angular, Konva, Path2D or Image.
  */
 
-export const MAP_THEMES = ['coloured', 'parchment', 'monochrome'] as const;
+export const MAP_THEMES = ['coloured', 'parchment', 'parchment-tinted', 'monochrome'] as const;
 export type MapTheme = (typeof MAP_THEMES)[number];
 export const DEFAULT_MAP_THEME: MapTheme = 'coloured';
 
@@ -23,6 +24,7 @@ export interface MapThemeEntry {
 export const MAP_THEME_CATALOG: readonly MapThemeEntry[] = [
   { id: 'coloured', label: 'Coloured' },
   { id: 'parchment', label: 'Parchment' },
+  { id: 'parchment-tinted', label: 'Parchment (tinted)' },
   { id: 'monochrome', label: 'Monochrome' },
 ];
 
@@ -94,6 +96,7 @@ const MONOCHROME: MapThemePalette = {
 const PALETTES: ReadonlyMap<MapTheme, MapThemePalette> = new Map<MapTheme, MapThemePalette>([
   ['coloured', COLOURED],
   ['parchment', PARCHMENT],
+  ['parchment-tinted', { ...PARCHMENT, river: '#526f68' }],
   ['monochrome', MONOCHROME],
 ]);
 
@@ -108,6 +111,15 @@ export function pathThemeColor(kind: PathKind, theme?: MapTheme): string {
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** A deterministic, darker wash that retains the source hue with reduced saturation. */
+export function mutedColor(hex: string): string {
+  if (!HEX.test(hex)) return hex;
+  const channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+  const light = 0.299 * channels[0] + 0.587 * channels[1] + 0.114 * channels[2];
+  return '#' + channels.map((channel) =>
+    Math.round((0.55 * channel + 0.45 * light) * 0.78).toString(16).padStart(2, '0')).join('');
+}
 
 /** Rec. 601 luminance grey as '#rrggbb' (lower case). A string that is not '#rrggbb' is returned unchanged. */
 export function greyscaleColor(hex: string): string {

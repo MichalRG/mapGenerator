@@ -1,6 +1,6 @@
 import type { RegionOutline } from './region-geometry';
 import { DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, regionPaletteColor, type RegionColor, type PlacedRegion } from './regions';
-import { greyscaleColor, mapThemePalette, type MapTheme } from './themes';
+import { greyscaleColor, mapThemePalette, mutedColor, type MapTheme } from './themes';
 
 export type RegionContext = Pick<OffscreenCanvasRenderingContext2D,
   'save' | 'restore' | 'beginPath' | 'moveTo' | 'bezierCurveTo' | 'closePath' |
@@ -8,7 +8,7 @@ export type RegionContext = Pick<OffscreenCanvasRenderingContext2D,
   'lineCap' | 'lineJoin' | 'setLineDash'>;
 
 export function drawRegion(ctx: RegionContext, region: PlacedRegion, outline: RegionOutline, theme: MapTheme): void {
-  const rawFill = region.fillColor ?? regionPaletteColor(region.color);
+  const rawFill = region.fillColor ?? regionThemeFillColor(region.color, theme);
   const fill = theme === 'monochrome' ? greyscaleColor(rawFill) : rawFill;
   const stroke = region.borderColor
     ? theme === 'monochrome' ? greyscaleColor(region.borderColor) : region.borderColor
@@ -50,10 +50,15 @@ export function drawRegion(ctx: RegionContext, region: PlacedRegion, outline: Re
 }
 
 export function regionThemeBorderColor(color: RegionColor, theme: MapTheme): string {
-  const raw = regionPaletteColor(color);
-  const fill = theme === 'monochrome' ? greyscaleColor(raw) : raw;
+  const fill = regionThemeFillColor(color, theme);
   const ink = mapThemePalette(theme).ink;
   return '#' + [1, 3, 5].map((offset) =>
     Math.round(0.65 * parseInt(ink.slice(offset, offset + 2), 16) +
       0.35 * parseInt(fill.slice(offset, offset + 2), 16)).toString(16).padStart(2, '0')).join('');
+}
+
+export function regionThemeFillColor(color: RegionColor, theme: MapTheme): string {
+  const raw = regionPaletteColor(color);
+  if (theme === 'parchment-tinted') return mutedColor(raw);
+  return theme === 'monochrome' ? greyscaleColor(raw) : raw;
 }

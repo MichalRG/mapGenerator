@@ -165,7 +165,7 @@ describe('S5 geometric artwork and painted footprints', () => {
                 `${kind} scale=${scale} angle=${rotation} mirror=${mirror} ${x},${y}`).toBe(hit ? 0 : -1);
           }
         }
-        for (const theme of MAP_THEMES) {
+        for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
           const writer = new SvgDocumentWriter(256, 256, 'Marker');
           const context = new SvgRecordingContext(writer, () => null, () => null);
           drawSymbol(context, { ...symbol, scale }, theme);

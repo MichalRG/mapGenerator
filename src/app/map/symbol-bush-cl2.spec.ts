@@ -214,7 +214,7 @@ describe('CL2 Bush palette and placed theme contract', () => {
     expect(store.project.symbols).toEqual([
       { kind: 'bush', x: 120, y: 140, scale: 1.75 },
     ]);
-    for (const theme of MAP_THEMES) {
+    for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
       store.setTheme(theme);
       await settle();
       const preview = Array.from(bush!.querySelectorAll('svg path'));

@@ -15,7 +15,7 @@
       <input type="radio" name="region-color" [value]="color.id"
         [disabled]="readOnly()"
         [attr.aria-label]="color.label" [title]="color.label"
-        [checked]="region.color === color.id" [style.--swatch]="swatch(color.fill)"
+        [checked]="region.color === color.id" [style.--swatch]="swatch(color.id)"
         (change)="onColor($event)" />
     }
   </fieldset>

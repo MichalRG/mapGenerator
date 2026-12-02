@@ -165,9 +165,10 @@ export function drawSymbol(
   }
   const entry = symbolEntry(symbol.kind);
   if (!entry) throw new Error('unknown symbol kind');
-  const art = theme === 'parchment' ? parchmentSymbolArt(entry.kind, entry.art) : entry.art;
-  const colour = theme === 'parchment' ? null : colourMapper(theme);
-  const shadeStrokes = theme === 'parchment' && !art.some((shape) => shape.fill !== null);
+  const paper = theme === 'parchment' || theme === 'parchment-tinted';
+  const art = paper ? parchmentSymbolArt(entry.kind, entry.art, theme) : entry.art;
+  const colour = paper ? null : colourMapper(theme);
+  const shadeStrokes = paper && !art.some((shape) => shape.fill !== null);
   ctx.save();
   try {
     const half = (SYMBOL_DESIGN_SIZE / 2) * symbol.scale;

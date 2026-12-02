@@ -1,7 +1,7 @@
 import { labelArc, labelBannerLayout, labelCharWidthEstimate, type LabelArc, type LabelLayoutMetrics, type LabelMetricsResolver } from './label-geometry';
 import { effectiveLabelBackground, labelColorEntry, labelCssFont, labelFontEntry, type LabelColorEntry, type PlacedLabel } from './labels';
 import { drawLabelBanner, type LabelBannerContext } from './label-banner-render';
-import { DEFAULT_MAP_THEME, type MapTheme } from './themes';
+import { DEFAULT_MAP_THEME, mutedColor, type MapTheme } from './themes';
 
 /**
  * Label text drawing shared by the canvas and the PNG export.
@@ -35,8 +35,10 @@ export const LABEL_HALO_WIDTH_RATIO = 0.16;
 export function drawLabel(ctx: LabelContext, label: PlacedLabel, metrics?: LabelLayoutMetrics, theme: MapTheme = DEFAULT_MAP_THEME): void {
   // Checked before save(), like drawPath, so an invalid label touches no context member.
   if (!labelFontEntry(label.font)) throw new Error('unknown label font');
-  const color = labelColorEntry(label.color);
-  if (!color) throw new Error('unknown label color');
+  const preset = labelColorEntry(label.color);
+  if (!preset) throw new Error('unknown label color');
+  const color = theme === 'parchment-tinted' && ['red', 'blue', 'green'].includes(label.color)
+    ? { ...preset, fill: mutedColor(preset.fill) } : preset;
   const arc = labelArc(label, metrics);
   if (arc) {
     drawCurvedLabel(ctx, label, color, arc, metrics);

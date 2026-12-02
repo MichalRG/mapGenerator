@@ -22,7 +22,7 @@ import { drawCoastline, drawVisibleCoastline } from '../../map/coastline-render'
 import type { BiomeTextureCanvas } from '../biome-texture-canvas';
 import { hasExplicitBiomeLooks, type BiomeLooks } from '../../map/biome-looks';
 import { importedTextureReferences } from '../../map/textures';
-import type { PaperLook } from '../../map/paper-look';
+import { paperTheme, type PaperLook } from '../../map/paper-look';
 import { drawPaperGrain } from '../../map/paper-look-render';
 import { ZOOM_STEP, screenToMap, type Point } from '../../map/coordinates';
 import { hitTestLabel, labelArc, labelBounds, labelOutline } from '../../map/label-geometry';
@@ -586,7 +586,7 @@ export class MapCanvas {
     if (this.destroyed) return false;
     const project = this.store.project;
     const theme = this.store.theme();
-    const paper = theme === 'parchment' || theme === 'monochrome';
+    const paper = paperTheme(theme) !== null;
     let changed = false;
     for (const area of TEXTURE_AREAS) {
       const state = this.texturePatternState[area];

@@ -273,16 +273,18 @@ describe('PngEncoder with a theme', () => {
   });
 
   it('draws different raster bytes for different themes', async () => {
-    const bytes: Uint8ClampedArray[] = [];
+    const bytes = new Map<string, Uint8ClampedArray>();
     for (const theme of MAP_THEMES) {
       fake = recording(true);
       await encoder.encode(coastal(theme));
-      bytes.push(fake.images[0].data);
+      bytes.set(theme, fake.images[0].data);
     }
     const differs = (a: Uint8ClampedArray, b: Uint8ClampedArray): boolean => a.some((v, i) => v !== b[i]);
-    expect(differs(bytes[0], bytes[1])).toBe(true);
-    expect(differs(bytes[0], bytes[2])).toBe(true);
-    expect(differs(bytes[1], bytes[2])).toBe(true);
+    expect(differs(bytes.get('coloured')!, bytes.get('parchment')!)).toBe(true);
+    expect(differs(bytes.get('coloured')!, bytes.get('monochrome')!)).toBe(true);
+    expect(differs(bytes.get('parchment')!, bytes.get('monochrome')!)).toBe(true);
+    expect(bytes.has('parchment-tinted')).toBe(true);
+    expect(differs(bytes.get('parchment-tinted')!, bytes.get('parchment')!)).toBe(false);
   });
 
   it('strokes the coastline outline in the ink of the project theme', async () => {

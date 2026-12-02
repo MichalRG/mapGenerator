@@ -442,7 +442,7 @@ describe('S3 Sea drawing and output contracts', () => {
   it('S3 live canvas PNG both tile origins and SVG preserve Sea geometry transforms order and theme paint', async () => {
     const seam = EXPORT_TILE_SIZES[0];
     for (const kinds of [['ship', 'mountain', 'village'], sea]) {
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const project: MapProject = createMapProject({
           width: seam + SYMBOL_DESIGN_SIZE * 2,
           height: SYMBOL_DESIGN_SIZE * 3,

@@ -378,7 +378,7 @@ describe('K1 public banner export boundaries', () => {
     const map = project();
     const choices = map.labels.map((entry) => ({ ...entry }));
     const fills: unknown[][] = [];
-    for (const theme of MAP_THEMES) {
+    for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
       setProjectTheme(map, theme);
       await new PngEncoder().encode(map);
       const record = encoded.at(-1)!;

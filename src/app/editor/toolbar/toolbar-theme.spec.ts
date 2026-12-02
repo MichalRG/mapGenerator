@@ -81,7 +81,7 @@ describe('Toolbar Theme control', () => {
       const options = Array.from(select().options);
       expect(options.map((o) => o.value)).toEqual([...MAP_THEMES]);
       expect(options.map((o) => o.textContent?.trim())).toEqual(MAP_THEME_CATALOG.map((e) => e.label));
-      expect(options.map((o) => o.textContent?.trim())).toEqual(['Coloured', 'Parchment', 'Monochrome']);
+      expect(options.map((o) => o.textContent?.trim())).toEqual(['Coloured', 'Parchment', 'Parchment (tinted)', 'Monochrome']);
     });
 
     it('is a plain select, not a button, link or ARIA menu control, and sits outside .menu-actions', () => {

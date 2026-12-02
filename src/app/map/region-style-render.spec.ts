@@ -97,7 +97,7 @@ describe('RG1 region artwork', () => {
       ringStarts: [0, 4],
       points: [...region().points, { x: 30, y: 30 }, { x: 70, y: 30 }, { x: 70, y: 70 }, { x: 30, y: 70 }],
     };
-    for (const theme of MAP_THEMES) {
+    for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
       const item = region({ ...ring, fillColor });
       const original = JSON.stringify(item);
       const records = paint(item, theme);

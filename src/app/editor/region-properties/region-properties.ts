@@ -1,11 +1,10 @@
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import {
-  REGION_KIND_CATALOG, REGION_COLOR_CATALOG, REGION_BORDER_STYLES, regionPaletteColor,
+  REGION_KIND_CATALOG, REGION_COLOR_CATALOG, REGION_BORDER_STYLES, regionPaletteColor, type RegionColor,
   DEFAULT_REGION_BORDER_WIDTH, MIN_REGION_BORDER_WIDTH, MAX_REGION_BORDER_WIDTH,
   DEFAULT_REGION_FILL_OPACITY, MIN_REGION_FILL_OPACITY, MAX_REGION_FILL_OPACITY,
 } from '../../map/regions';
-import { regionThemeBorderColor } from '../../map/region-render';
-import { greyscaleColor } from '../../map/themes';
+import { regionThemeBorderColor, regionThemeFillColor } from '../../map/region-render';
 import { EditorStore } from '../editor-store';
 
 @Component({
@@ -38,7 +37,8 @@ export class RegionProperties {
     if (!style) return '#000000';
     return (part === 'border'
       ? style.borderColor ?? regionThemeBorderColor(style.color, this.store.theme())
-      : style.fillColor ?? regionPaletteColor(style.color)).toLowerCase();
+      : style.fillColor ?? (this.store.theme() === 'parchment-tinted'
+        ? regionThemeFillColor(style.color, this.store.theme()) : regionPaletteColor(style.color))).toLowerCase();
   }
 
   onMode(event: Event, part: 'border' | 'fill'): void {
@@ -65,8 +65,8 @@ export class RegionProperties {
     control.value = String(part === 'width' ? this.width() : this.opacity());
   }
 
-  swatch(fill: string): string {
-    return this.store.theme() === 'monochrome' ? greyscaleColor(fill) : fill;
+  swatch(color: RegionColor): string {
+    return regionThemeFillColor(color, this.store.theme());
   }
 
   onKind(event: Event): void {

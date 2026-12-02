@@ -4,7 +4,7 @@ import { buildLandDistance, traceIsolines, type IsoLine } from './distance-field
 import type { MapProject } from './map-project';
 import { hash2 } from './prng';
 import { buildShadingLines, type PaperShadingLines } from './shading-lines';
-import { isMapTheme, mapThemePalette } from './themes';
+import { mapThemePalette } from './themes';
 
 /**
  * The paper look of the Parchment theme and its grey Monochrome version (P1 THEME T2): a paper grain
@@ -84,8 +84,9 @@ export interface PaperLook extends PaperShadingLines {
 
 export type PaperLookSource = Pick<MapProject, 'width' | 'height' | 'columns' | 'rows' | 'terrain'>;
 
-function paperTheme(theme: unknown): PaperTheme | null {
-  return isMapTheme(theme) && theme !== 'coloured' ? theme : null;
+export function paperTheme(theme?: unknown): PaperTheme | null {
+  if (theme === 'parchment' || theme === 'parchment-tinted') return 'parchment';
+  return theme === 'monochrome' ? 'monochrome' : null;
 }
 
 /** The grain of a paper theme; null for Coloured, an omitted theme or an unknown value. */

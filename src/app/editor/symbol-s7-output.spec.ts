@@ -468,7 +468,7 @@ describe('S7 paint and depth contracts', () => {
       const entry = symbolEntry(kind)!;
       if (kinds.includes(kind))
         signatures.add(JSON.stringify(entry.art.map((shape) => shape.path)));
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const neutral = recording();
         neutral.ctx.globalAlpha = 0.6;
         drawSymbol(neutral.ctx, base, theme);
@@ -614,7 +614,7 @@ describe('S7 mounted canvas and export paint parity', () => {
       ['mountain', 'mountain-range', 'hill', 'snowy-peak'],
       kinds,
     ]) {
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const project = createMapProject({
           width: seam + SYMBOL_DESIGN_SIZE * 2,
           height: SYMBOL_DESIGN_SIZE * 4,

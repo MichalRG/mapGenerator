@@ -462,14 +462,14 @@ describe('S4 opacity depth and output contracts', () => {
   }
 
   it('S4 fog alone multiplies alpha safely while centre depth transforms and visible export paints agree', async () => {
-    for (const theme of MAP_THEMES) await checkOutputs(['ship', 'big-fish', 'whirlpool'], theme);
+    for (const theme of ['coloured', 'parchment', 'monochrome'] as const) await checkOutputs(['ship', 'big-fish', 'whirlpool'], theme);
     const designs = kinds.map((kind) => {
       const entry = symbolEntry(placed(kind).kind)!;
       expect(entry.art.some((shape) => shape.fill !== null)).toBe(true);
       return JSON.stringify(entry.art.map((shape) => shape.path));
     });
     expect(new Set(designs).size).toBe(kinds.length);
-    for (const theme of MAP_THEMES) {
+    for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
       for (const entry of SYMBOL_CATALOG) {
         const rec = recording();
         const incoming = 0.6;

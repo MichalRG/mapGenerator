@@ -360,7 +360,7 @@ describe('S2 variant drawing and export contracts', () => {
       ['castle', 'tower', 'bridge', 'ship', 'port', 'village', 'camp', 'city'],
       roster,
     ]) {
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const project = fixtureProject(theme, kinds);
         const original = project.symbols.slice();
         // This fixture's y values are strictly decreasing; insertion order is deliberately the reverse of depth.

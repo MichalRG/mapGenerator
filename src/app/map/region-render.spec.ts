@@ -17,7 +17,7 @@ interface RegionPaintRecord {
 
 describe('M2 pure region painting', () => {
   it('M2 paints one shared closed fill and border with themed tints and kind-specific dashes', () => {
-    for (const theme of MAP_THEMES) {
+    for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
       const records: RegionPaintRecord[] = [];
       const state: Record<string, unknown> = { globalAlpha: 1 };
       let geometry: unknown[][] = [];

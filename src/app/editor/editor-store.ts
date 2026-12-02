@@ -1753,6 +1753,9 @@ export class EditorStore
   }
 
   private sameRegionStyle(a: RegionStyle, b: RegionStyle): boolean {
+    if (this.theme() === 'parchment-tinted' &&
+        ((a.fillColor === undefined) !== (b.fillColor === undefined) ||
+         (a.borderColor === undefined) !== (b.borderColor === undefined))) return false;
     if ((a.fillColor !== undefined && b.fillColor === undefined) ||
         (a.borderColor !== undefined && b.borderColor === undefined)) return false;
     return a.kind === b.kind && a.color === b.color && a.borderStyle === b.borderStyle &&
@@ -2234,7 +2237,8 @@ export class EditorStore
     if (changed) {
       const overrides = this.pathOverrides();
       if (kind === 'river' || overrides.lineStyle === defaultPathLineStyle(kind)) delete overrides.lineStyle;
-      if (overrides.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete overrides.color;
+      if (this.theme() !== 'parchment-tinted' &&
+          overrides.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete overrides.color;
       this.loadPathOverrides(overrides);
     }
     this.applyPathStyle({ kind }, changed);
@@ -2273,7 +2277,8 @@ export class EditorStore
   setPathColor(input: unknown): void {
     if (!isPathColor(input)) return;
     this.endPathDrag();
-    const color = input.toLowerCase() === pathThemeColor(this.activePathKind(), this.theme()).toLowerCase() ? undefined : input;
+    const color = this.theme() !== 'parchment-tinted' &&
+      input.toLowerCase() === pathThemeColor(this.activePathKind(), this.theme()).toLowerCase() ? undefined : input;
     const changed = this.pathColorState()?.toLowerCase() !== color?.toLowerCase();
     this.pathColorState.set(color);
     this.pathColorModeState.set(color ? 'custom' : 'theme');
@@ -2318,7 +2323,8 @@ export class EditorStore
     const after: PlacedPath = { ...copyPath(path), ...style, kind, width };
     if (style.kind !== undefined && style.kind !== path.kind) {
       if (kind === 'river' || after.lineStyle === defaultPathLineStyle(kind)) delete after.lineStyle;
-      if (after.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete after.color;
+      if (this.theme() !== 'parchment-tinted' &&
+          after.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete after.color;
     }
     if (after.lineStyle === undefined) delete after.lineStyle;
     if (after.color === undefined) delete after.color;

@@ -1,7 +1,7 @@
 import { TerrainCode } from './catalog';
 import { LABEL_FONT_CATALOG } from './labels';
 import type { CompassLayout, FrameLayout } from './map-decorations';
-import type { PaperGrain } from './paper-look';
+import { paperTheme, type PaperGrain } from './paper-look';
 import { drawPaperGrain, type PaperLookContext } from './paper-look-render';
 import type { TextureFill } from './texture-render';
 import { TEXTURE_OPACITY } from './textures';
@@ -149,14 +149,14 @@ export function drawFrameMargin(
 ): void {
   if (!layout) return;
   const paper = mapThemePalette(theme).terrainColors[TerrainCode.Land];
-  const paperTheme = theme === 'parchment' || theme === 'monochrome';
-  const grainy = paperTheme && !!grain && !!grain.grain;
+  const paperLook = paperTheme(theme) !== null;
+  const grainy = paperLook && !!grain && !!grain.grain;
   ctx.save();
   try {
     ctx.fillStyle = paper;
     bandPath(ctx, layout);
     ctx.fill('evenodd');
-    if (paperTheme && typeof landTexture === 'function') {
+    if (paperLook && typeof landTexture === 'function') {
       // A2: the land texture takes the place of the grain on the margin paper, at the texture blend.
       ctx.clip('evenodd');
       ctx.globalAlpha = TEXTURE_OPACITY;

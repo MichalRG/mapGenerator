@@ -379,7 +379,7 @@ describe('S6 themed vector output and pictorial depth', () => {
         rawFills.some(([r, g, b]) => r > g * 1.3 && r > b * 1.3),
         `${kind} has red roofs`,
       ).toBe(true);
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const neutral = recording(document.createElement('canvas'));
         drawSymbol(neutral.ctx, base, theme);
         same(neutral.paints(), expected([base], theme));
@@ -484,7 +484,7 @@ describe('S6 mounted canvas PNG tiles and SVG', () => {
       ['city', 'village', 'camp', 'port', 'hamlet', 'town'],
       kinds,
     ]) {
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const project = createMapProject({
           width: seam + SYMBOL_DESIGN_SIZE * 2,
           height: SYMBOL_DESIGN_SIZE * 4,

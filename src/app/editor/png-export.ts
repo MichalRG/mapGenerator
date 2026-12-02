@@ -21,7 +21,7 @@ import { projectHiddenLayers, terrainVisibility, type TerrainVisibility } from '
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type DecorationContext } from '../map/map-decorations-render';
 import type { MapProject } from '../map/map-project';
-import { buildPaperLook, type PaperLook } from '../map/paper-look';
+import { buildPaperLook, paperTheme, type PaperLook } from '../map/paper-look';
 import { drawPaperGrain, type PaperLookContext } from '../map/paper-look-render';
 import { drawPaths, type GradientPathContext } from '../map/path-render';
 import { buildPlacedRegionOutline, type RegionOutline } from '../map/region-geometry';
@@ -92,7 +92,7 @@ export type LoadedTextures = Partial<Record<TextureArea, TextureDrawable>>;
  * of the first failing area. Null when the theme is Coloured or the project has no textures.
  */
 export async function loadTextures(project: MapProject, theme: MapTheme, source: TextureSource | undefined): Promise<LoadedTextures | null> {
-  if (theme !== 'parchment' && theme !== 'monochrome') return null;
+  if (!paperTheme(theme)) return null;
   const areas = TEXTURE_AREAS.filter((area) => projectTexture(project, area) !== undefined);
   if (areas.length === 0) return null;
   const loads = areas.map((area) => {

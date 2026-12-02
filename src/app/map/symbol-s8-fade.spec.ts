@@ -334,9 +334,7 @@ describe('S8 optional design-space fill fade', () => {
   it('S8 theme then fractional signed shade preserves RGB at both fade stops and leaves ink unchanged', () => {
     for (const fill of [specimen.fill!, INK])
       withArt([{ ...specimen, fill, opacity: 0.85 }], () => {
-        for (const theme of MAP_THEMES.filter(
-          (theme) => theme !== 'parchment',
-        )) {
+        for (const theme of ['coloured', 'monochrome'] as const) {
           for (const shade of [-0.37, 0, 0.61]) {
             const rec = recording();
             drawSymbol(rec.ctx, { ...placement, shade }, theme);

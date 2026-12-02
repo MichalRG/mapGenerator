@@ -1,14 +1,19 @@
 import { INK, type PathCommand, type SymbolArt, type SymbolShape } from './symbol-art';
 import { MARKER_KINDS } from './settlement-markers';
 import type { SymbolKind } from './symbols';
+import { SYMBOL_CATEGORIES } from './symbol-categories';
+import { mutedColor } from './themes';
 
 /** Prepared placed-symbol art; the source catalogue and palette previews stay untouched. */
-export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt): SymbolArt {
-  let prepared = cache.get(source);
-  if (!prepared) cache.set(source, (prepared = new Map()));
+export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: 'parchment' | 'parchment-tinted' = 'parchment'): SymbolArt {
+  const tinted = theme === 'parchment-tinted' && !mountains.has(kind);
+  const artCache = tinted ? tintedCache : cache;
+  let prepared = artCache.get(source);
+  if (!prepared) artCache.set(source, (prepared = new Map()));
   const cached = prepared.get(kind);
   if (cached) return cached;
   const marker = MARKER_KINDS.some((value) => value === kind);
+  const neutral = tinted && neutralKinds.has(kind);
   const foliageFill = kind === 'flying-dragon' || kind === 'sea-serpent' ? '#8e7757' : PAPER;
   const art: SymbolShape[] = [];
   source.forEach((shape, index) => {
@@ -16,9 +21,13 @@ export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt): SymbolA
     art.push({
       ...shape,
       fill: shape.fill === null ? null
+        : neutral ? neutralFill(shape.fill)
+        : tinted ? tintedFill(shape.fill, foliageFill)
         : marker && shape.fill !== INK ? shape.fill
         : paperFill(shape.fill, foliageFill),
       stroke: shape.stroke === null ? null
+        : neutral ? NEUTRAL_INK
+        : tinted && shape.stroke === '#7d9bb0' ? mutedColor(shape.stroke)
         : shape.stroke === INK ? SEPIA : ACCENT,
     });
     if (strokes) {
@@ -39,7 +48,26 @@ const SEPIA = '#3b2a1a';
 const ACCENT = '#796044';
 const PAPER = '#eee3c9';
 const cache = new WeakMap<SymbolArt, Map<SymbolKind, SymbolArt>>();
+const tintedCache = new WeakMap<SymbolArt, Map<SymbolKind, SymbolArt>>();
+const mountains = new Set<SymbolKind>(SYMBOL_CATEGORIES.filter((c) => c.id === 'mountains').flatMap((c) => [...c.kinds]));
+const neutralKinds = new Set<SymbolKind>(SYMBOL_CATEGORIES.filter((c) =>
+  c.id === 'settlements' || c.id === 'fortifications' || c.id === 'markers').flatMap((c) => [...c.kinds]));
+const NEUTRAL_INK = '#292929';
 const foliage = new Set(['#4f6b3a', '#5d7c45', '#6f8f4e']);
+
+function neutralFill(color: string): string {
+  const channels = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+  return color === INK || Math.max(...channels) < 96 ? NEUTRAL_INK : PAPER;
+}
+
+function tintedFill(color: string, foliageFill: string): string {
+  if (color === INK) return SEPIA;
+  const channels = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+  // Paper highlights and deep details keep their TH1 roles instead of gaining colour.
+  if (Math.min(...channels) > 175 || Math.max(...channels) < 96 ||
+      Math.max(...channels) - Math.min(...channels) < 12) return paperFill(color, foliageFill);
+  return mutedColor(color);
+}
 
 function paperFill(color: string, foliageFill: string): string {
   if (color === INK) return SEPIA;

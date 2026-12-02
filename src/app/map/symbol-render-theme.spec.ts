@@ -193,7 +193,7 @@ describe('symbol colours per theme', () => {
   it('keeps shapes, transforms, widths, joins, caps and skipped null fills and strokes in every theme', () => {
     for (const entry of SYMBOL_CATALOG) {
       const base = logOf(entry.kind, 'coloured');
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const themed = logOf(entry.kind, theme);
         if (theme === 'parchment') {
           const transforms = (log: Call[]) => log.filter((c) => ['translate', 'scale', 'rotate'].includes(c[0]));

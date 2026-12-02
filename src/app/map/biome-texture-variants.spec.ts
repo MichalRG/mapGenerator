@@ -67,9 +67,10 @@ describe('T3 procedural texture choices', () => {
   it('T3 Built-in 1 preserves all pinned T1 pixel buffers and the omitted-variant default', () => {
     for (const theme of MAP_THEMES) {
       const defaults = build(theme);
+      const reference = String(theme) === 'parchment-tinted' ? legacy.parchment : legacy[theme as keyof typeof legacy];
       for (const [code, tile] of build(theme, 1)) {
-        expect(digest(tile.data), `${theme}/${code}`).toBe(legacy[theme][code]);
-        expect(digest(defaults.get(code)!.data)).toBe(legacy[theme][code]);
+        expect(digest(tile.data), `${theme}/${code}`).toBe(reference[code]);
+        expect(digest(defaults.get(code)!.data)).toBe(reference[code]);
       }
     }
   });

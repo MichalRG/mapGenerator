@@ -655,7 +655,7 @@ Invalid style fields on Open leave your current map and Undo history intact.
 
 ## Look and layout
 
-- **Theme**: **Coloured**, **Parchment** (paper texture, inner coast shading and sea ripples) or
+- **Theme**: **Coloured**, **Parchment**, **Parchment (tinted)** or
   **Monochrome**. Parchment automatically draws all placed built-in symbols in sepia ink and paper
   tones. Trees and mountains have directional shadow hatching; blended mountains retain fading
   bases, and Fog stays translucent and outline-free. Existing and generated placements update
@@ -664,7 +664,18 @@ Invalid style fields on Open leave your current map and Undo history intact.
   brightness shading; palette previews stay unchanged, including theme-aware Marker previews.
   Older Parchment projects acquire the ink appearance when opened, without changing their saved
   symbol records or file version. No migration or per-symbol style setting is needed.
-- **Textures**: in Parchment and Monochrome, the Properties panel's **Textures** section imports your own
+  **Parchment (tinted)** keeps the same tan paper ground, blue-grey sea and paper effects as Parchment,
+  but adds dim olive/green trees, khaki bushes, blue sea accents and natural creature colours.
+  Mountains stay sepia-hatched, while cities, castles, towers and markers use near-black ink on
+  light paper. Shade works as in Parchment; Custom icons remain unchanged. Inherited rivers use
+  muted blue-teal, region presets and Red/Blue/Green text use muted colours, and banners keep
+  Parchment artwork. Explicit path colours and independent custom region fill/border colours
+  remain exact, even if they match a preset or current inherited colour; reset them with their
+  existing Theme colour, Palette colour or Theme default controls. Switching enables no options.
+  Save records `parchment-tinted` without changing the file version; Open restores the theme and
+  explicit colours. Older projects open unchanged, but older editors that do not recognize this
+  theme reject files saved with it. Saving under a legacy theme keeps its original colour normalization.
+- **Textures**: in both Parchment choices and Monochrome, the Properties panel's **Textures** section imports your own
   PNG textures for Land and for Sea and water.
 - **Border frame** adds a decorative double frame with a paper margin; **Compass rose** adds a compass in
   the bottom-right corner.

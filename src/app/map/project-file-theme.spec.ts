@@ -25,7 +25,7 @@ const KEY_ORDER = [
   'settings',
 ];
 
-const THEME_ERROR = 'settings.theme must be one of coloured, parchment, monochrome';
+const THEME_ERROR = 'settings.theme must be one of coloured, parchment, parchment-tinted, monochrome';
 
 function projectWith(theme: MapTheme): MapProject {
   const project = createMapProject({ width: 20, height: 8 });

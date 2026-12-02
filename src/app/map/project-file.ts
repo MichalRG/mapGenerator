@@ -238,7 +238,8 @@ export function serializeProject(project: MapProject): string {
       points: p.points.map((q) => ({ x: q.x, y: q.y })),
       ...(p.geometry ? { geometry: p.geometry } : {}),
       ...(p.kind !== 'river' && p.lineStyle && p.lineStyle !== defaultPathLineStyle(p.kind) ? { lineStyle: p.lineStyle } : {}),
-      ...(p.color && p.color.toLowerCase() !== pathThemeColor(p.kind, projectTheme(project)).toLowerCase() ? { color: p.color } : {}),
+      ...(p.color && (projectTheme(project) === 'parchment-tinted' ||
+        p.color.toLowerCase() !== pathThemeColor(p.kind, projectTheme(project)).toLowerCase()) ? { color: p.color } : {}),
     })),
     // The ten fields in their fixed order, then curve only for a curved label.
     labels: project.labels.map((l) => copyPlacedLabel(l)),
@@ -246,8 +247,10 @@ export function serializeProject(project: MapProject): string {
       const copy = copyPlacedRegion(region);
       if (copy.borderWidth === DEFAULT_REGION_BORDER_WIDTH) delete copy.borderWidth;
       if (copy.fillOpacity === DEFAULT_REGION_FILL_OPACITY) delete copy.fillOpacity;
-      if (copy.fillColor?.toLowerCase() === regionPaletteColor(copy.color).toLowerCase()) delete copy.fillColor;
-      if (copy.borderColor?.toLowerCase() === regionThemeBorderColor(copy.color, projectTheme(project)).toLowerCase()) delete copy.borderColor;
+      if (projectTheme(project) !== 'parchment-tinted') {
+        if (copy.fillColor?.toLowerCase() === regionPaletteColor(copy.color).toLowerCase()) delete copy.fillColor;
+        if (copy.borderColor?.toLowerCase() === regionThemeBorderColor(copy.color, projectTheme(project)).toLowerCase()) delete copy.borderColor;
+      }
       return copy;
     }),
     settings: serializeSettings(project),
@@ -811,7 +814,8 @@ function parseOrReject(text: string): MapProject {
     theme = rawTheme;
   }
   for (const path of paths) {
-    if (path.color?.toLowerCase() === pathThemeColor(path.kind, theme).toLowerCase()) delete path.color;
+    if (theme !== 'parchment-tinted' &&
+        path.color?.toLowerCase() === pathThemeColor(path.kind, theme).toLowerCase()) delete path.color;
   }
   const description = own(settings, 'description');
   if (description !== undefined && !isNoteDescription(description)) {

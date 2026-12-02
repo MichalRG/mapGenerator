@@ -32,6 +32,9 @@ export type SvgImageResolver = (image: unknown) => SvgImageSource | null;
 /** Measures text in the given canvas font and letter spacing; null when no measurement is available. */
 export type SvgTextMeasure = (text: string, font: string, letterSpacing: string) => number | null;
 
+/** Measures the Canvas middle-to-alphabetic baseline offset in the given font. */
+export type SvgTextBaselineMeasure = (text: string, font: string) => number | null;
+
 /** The pattern value createPattern returns; assigning it to fillStyle or strokeStyle fills with url(#id). */
 export class SvgPatternToken {
   constructor(readonly id: string) {}
@@ -181,6 +184,7 @@ export class SvgRecordingContext {
     private readonly writer: SvgDocumentWriter,
     private readonly resolveImage: SvgImageResolver,
     private readonly measure: SvgTextMeasure,
+    private readonly measureMiddleBaseline?: SvgTextBaselineMeasure,
   ) {}
 
   // ---- paint state ------------------------------------------------------------------------------
@@ -680,9 +684,11 @@ export class SvgRecordingContext {
     if (!finite(x, y)) return;
     const s = this.state;
     const font = parseFont(s.font) ?? parseFont(DEFAULT_FONT);
+    const offset = s.textBaseline === 'middle' ? this.measureMiddleBaseline?.(text, s.font) : null;
+    const measuredBaseline = typeof offset === 'number' && Number.isFinite(offset);
     const attrs: SvgAttribute[] = [
       ['x', x],
-      ['y', y],
+      ['y', measuredBaseline ? y + offset : y],
     ];
     if (!isIdentity(s.matrix)) attrs.push(['transform', matrixText(s.matrix, font?.family.startsWith('"FMG ') ?? false)]);
     if (font) {
@@ -694,7 +700,7 @@ export class SvgRecordingContext {
     if (Number.isFinite(spacing) && spacing !== 0) attrs.push(['letter-spacing', spacing]);
     const anchor = TEXT_ANCHORS[s.textAlign];
     if (anchor) attrs.push(['text-anchor', anchor]);
-    const baseline = BASELINES[s.textBaseline];
+    const baseline = measuredBaseline ? undefined : BASELINES[s.textBaseline];
     if (baseline) attrs.push(['dominant-baseline', baseline]);
     attrs.push(['xml:space', 'preserve']);
     if (stroked) attrs.push(['fill', 'none'], ...this.strokeAttributes(false));

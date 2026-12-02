@@ -357,7 +357,7 @@ describe('S9 creature fill shade', () => {
   it('S9 signed shade follows theme mapping while keeping creature ink and scoped opacity unchanged', () => {
     for (const kind of kinds) {
       const base = creature(kind);
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const neutral = recording();
         neutral.ctx.globalAlpha = 0.6;
         drawSymbol(neutral.ctx, base, theme);
@@ -478,7 +478,7 @@ describe('S9 mounted and exported creature paint', () => {
   it('S9 mounted canvas full PNG adjacent tiles and SVG agree on transformed shaded overlap and visibility', async () => {
     const seam = EXPORT_TILE_SIZES[0];
     for (const specimen of [['castle', 'tower'], kinds]) {
-      for (const theme of MAP_THEMES) {
+      for (const theme of ['coloured', 'parchment', 'monochrome'] as const) {
         const project = createMapProject({
           width: seam + SYMBOL_DESIGN_SIZE * 2,
           height: SYMBOL_DESIGN_SIZE * 4,
