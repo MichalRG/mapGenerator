@@ -1,0 +1,65 @@
+@if (store.legend()?.visible) {
+  <section aria-label="Legend properties">
+    <h3>Legend</h3>
+    <label for="legend-style">Legend style</label>
+    <select id="legend-style" [value]="store.legend()?.style" (change)="selectStyle($event)">
+      @for (style of styles; track style) {
+        <option [value]="style">{{ style === 'aged' ? 'Aged parchment' : style === 'torn' ? 'Torn parchment' : 'Double frame' }}</option>
+      }
+    </select>
+    <label for="legend-title">Legend title</label>
+    <input id="legend-title" [value]="title" [attr.aria-invalid]="message() ? true : null"
+      (input)="editTitle($event)" (change)="commitTitle()" (blur)="commitTitle()" (paste)="paste($event, 'title')"
+      (beforeinput)="beforeInput($event, 'title')" (drop)="drop($event, 'title')" />
+    <label for="legend-font">Legend title font</label>
+    <select id="legend-font" [value]="store.legend()?.titleFont" (change)="selectFont($event)">
+      @for (font of fonts; track font.id) {
+        <option [value]="font.id">{{ font.label }}</option>
+      }
+    </select>
+    <button type="button" [attr.aria-pressed]="store.legendEditing()" (click)="store.setLegendEditing(!store.legendEditing())">
+      {{ store.legendEditing() ? 'Finish position / size' : 'Edit position / size' }}
+    </button>
+    @if (store.legendEditing()) {
+      <p>Drag the panel to move it. Drag the gold corner to resize. Space or middle button pans.</p>
+    }
+    <h4>Entries</h4>
+    @for (row of rows; track $index; let index = $index) {
+      <div class="entry">
+        <select [attr.aria-label]="'Entry ' + (index + 1) + ' symbol'" [value]="row.kind" (change)="chooseKind($event, index)">
+          @for (category of categories; track category.label) {
+            <optgroup [label]="category.label">
+              @for (symbol of category.symbols; track symbol.kind) {
+                <option [value]="symbol.kind">{{ symbol.label }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+        <input [attr.aria-label]="'Entry ' + (index + 1) + ' label'" [value]="row.label"
+          (input)="inputLabel($event, index)" (paste)="paste($event, 'row-' + index)"
+          (beforeinput)="beforeInput($event, 'row-' + index)" (drop)="drop($event, 'row-' + index)" />
+        <div class="actions">
+          <button type="button" (click)="saveRow(index)">Save entry</button>
+          <button type="button" [disabled]="index === 0" (click)="apply({type: 'entry-move', from: index, to: index - 1})">Earlier</button>
+          <button type="button" [disabled]="index === rows.length - 1" (click)="apply({type: 'entry-move', from: index, to: index + 1})">Later</button>
+          <button type="button" (click)="apply({type: 'entry-remove', index: index})">Remove entry</button>
+        </div>
+      </div>
+    }
+    <label for="legend-new-symbol">New entry symbol</label>
+    <select id="legend-new-symbol" [value]="newKind" (change)="chooseKind($event)">
+      @for (category of categories; track category.label) {
+        <optgroup [label]="category.label">
+          @for (symbol of category.symbols; track symbol.kind) {
+            <option [value]="symbol.kind">{{ symbol.label }}</option>
+          }
+        </optgroup>
+      }
+    </select>
+    <label for="legend-new-label">Entry label</label>
+    <input id="legend-new-label" [value]="newLabel" (input)="inputLabel($event)" (paste)="paste($event, 'new')"
+      (beforeinput)="beforeInput($event, 'new')" (drop)="drop($event, 'new')" />
+    <button type="button" [disabled]="rows.length >= limit" (click)="add()">Add entry</button>
+    <p role="alert" aria-live="polite">{{ message() || (rows.length >= limit ? 'The legend has reached its 50-entry limit.' : '') }}</p>
+  </section>
+}

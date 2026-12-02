@@ -772,7 +772,8 @@ are rejected on Open without replacing your current map.
 ## Undo and redo
 
 - **Undo** and **Redo** (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y) cover every edit: strokes, symbols,
-  paths, labels, regions, notes, generation and layer settings, up to 100 steps.
+  paths, labels, regions, notes, generation and legend edits, up to 100 steps.
+  Layer visibility, locks and ordering are not undoable.
 
 ## Navigation
 
@@ -814,6 +815,44 @@ are rejected on Open without replacing your current map.
   New opens the same default size picker and discard confirmation as the toolbar. A changed-size
   generated document has no source file association; first Save asks for a new destination.
 - The window title shows a bullet when the map has unsaved changes; closing asks Save, Don't Save or Cancel.
+
+## Map legend
+
+Check **Legend** in the menu bar to create one aged parchment panel, titled **Legend** in Serif,
+with no entries. Its Properties section offers **Aged parchment**, **Torn parchment**, and
+**Double frame**, an editable title and the existing label fonts, including bundled offline fonts.
+The legend remains visible when Labels is hidden. Icons follow the current theme, including
+Parchment ink and Parchment (tinted) artwork.
+
+Choose a built-in symbol from the grouped **New entry symbol** list, enter an **Entry label**,
+and press **Add entry**. Duplicate symbols are allowed. Change a row's symbol or label and press
+**Save entry**; **Earlier**, **Later**, and **Remove entry** affect that row only. These controls
+do not place map symbols or change symbol-placement preferences. Titles and row labels must be
+nonblank single-line text of at most 100 UTF-16 code units, without control characters; the panel
+accepts at most 50 entries. Invalid edits show a message and do not change the document or history.
+
+Press **Edit position / size** to drag the panel or its gold resize corner at any zoom. Space and
+middle-button panning still work. The panel grows to fit its full title, icons and row text;
+resizing inward stops at the content floor. Shorter content can shrink it to the requested size.
+Requested dimensions may be up to 8192 map units per axis, independently of map size. Oversized
+or partly off-map panels are clipped, not shrunk; a reachable portion and resize grip remain on
+the map. Press **Finish position / size** to return to ordinary map interactions.
+
+The legend draws above all item layers, but below border-frame lines, and has no Layers row.
+Uncheck **Legend** to hide it and its editing handles without losing its contents or position.
+Showing it restores the same panel. Creation, visibility, styles, lettering, rows, moves and
+resizes are individual Undo/Redo steps; a drag is one step and unchanged edits add none.
+
+Save/Open preserve visible and hidden legends in browser and desktop files. Supported older files
+open without migration and clear any previous legend; files containing legend data require an
+LG1-capable reader, with unchanged v3/v4 selection. Malformed legend fields are rejected without
+replacing the current map or history. New, size-changing Generate and Detail maps start without
+a legend; the parent is unchanged. Same-size Generate keeps the entire legend with either Keep
+existing choice. Legend-only edits participate in the existing unsaved-changes prompts.
+
+Canvas, PNG/JPEG, tiled PNG and SVG use the same clipped, fitted panel and themed rows. Tile
+boundaries do not restart the panel; editor handles are never exported. An export uses the state
+captured when it starts. A missing or hidden legend adds no artwork or legend-only font to exports.
 
 ## Not included
 

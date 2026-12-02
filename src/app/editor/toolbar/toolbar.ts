@@ -45,6 +45,7 @@ import { TextureProperties } from '../texture-properties/texture-properties';
 import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
 import { ScatterProperties } from './scatter-properties';
 import { PathProperties } from './path-properties';
+import { LegendProperties } from '../legend-properties/legend-properties';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -69,7 +70,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -78,6 +79,9 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 })
 export class Toolbar implements TextureMessageSink {
   readonly store = inject(EditorStore);
+  onLegendChange(event: Event): void {
+    this.store.applyLegendEdit({ type: 'visibility', visible: (event.target as HTMLInputElement).checked });
+  }
   readonly groups = [
     group('View', 'view'),
     group('Terrain', 'terrain'),

@@ -807,7 +807,7 @@ describe('Toolbar file actions inside the App (2D context forced to null)', () =
     for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
       if (box.closest('[aria-label="Properties"]') &&
           (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture') continue;
-      expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures'], `unexpected checkbox #${box.id}`).toContain(box.id);
+      expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures', 'map-legend'], `unexpected checkbox #${box.id}`).toContain(box.id);
       expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
     }
     expect(all('[role="menu"], [role="menuitem"]')).toEqual([]);

@@ -2677,6 +2677,54 @@ PNG anchoring through pan and non-unit zoom. These tests use mounted DOM state a
 recording contexts as interaction, geometry and paint-operation evidence, not
 browser-pixel parity or packaged-font rendering evidence.
 
+## Map legend (LG1)
+
+Each project may hold one optional root `legend` record: `visible`, `style` (`aged`, `torn`,
+`double-frame`), `title`, `titleFont`, map-space `x`/`y`, requested `width`/`height`, and ordered
+`{kind, label}` entries. No legend is created by default. The menu-bar **Legend** checkbox creates
+the default aged card with Serif title **Legend**, then shows/hides the same retained panel.
+Deferred Legend Properties provides style, title/font, a grouped built-in symbol chooser, row
+add/replace/reorder/remove, and a position/size editing button. Rows use a fixed readable Serif
+font and neutral symbol transforms; their artwork follows the theme through `drawSymbol`.
+Custom icons and path samples are not supported. Symbol-placement settings and user Layers are
+unchanged.
+
+Titles and labels share `isLabelText`: nonblank single-line text, at most 100 UTF-16 code units,
+with the same forbidden characters as map labels. There are at most 50 rows. Requested dimensions
+are finite, positive and at most 8192 per axis. Text ink extents, overhang, ascent and descent
+determine the derived content floor; panel size is the maximum of that floor and the requested
+size. A native untransformed measurement context is shared by editor and export preparation.
+Bundled title fonts load independently of the Labels layer and refit without a document edit.
+
+Movement uses map-space pointer deltas and keeps a usable part of a fixed minimum footprint
+reachable. The anchor ranges do not depend on font or content. Resizing stops at the current
+content floor; a clipped bottom-right grip stays within the visible map intersection. The panel
+may exceed map dimensions and is clipped to the map in all outputs, not shrunk. Gesture previews
+are separate from project data and are committed once on primary release; cancellation, blur,
+history, replacement, tool changes and dialogs discard previews. Pan gestures retain precedence.
+
+Creation and all completed legend changes share document Undo/Redo and dirty tracking, including
+the absent state. Rejected or unchanged edits preserve revision and Redo. Hidden records retain
+all data and lose their hit targets. Same-size generation retains the legend with Keep on or off,
+including through generation history. New, resized Generate and Detail produce no legend; the
+parent of a Detail remains unchanged. Existing discard prompts include legend-only changes.
+
+`project-file.ts` omits the optional field when absent, preserves v3/v4 selection, and rejects
+unknown/missing nested keys, invalid style/font/coordinates/sizes/text, over-limit rows and
+non-built-in kinds with field/index errors before installation. Visible and hidden records
+round-trip through the existing Web and Desktop routes. Supported old files require no migration;
+files with legend data require an LG1-capable reader (older readers reject the unknown field).
+
+The fixed canvas `legend` group follows every reorderable item and precedes `frame`; it is not
+a reorderable or lockable layer. Export snapshots own entry copies. `buildMapLayers` prepares
+one map-space layout, even on the raster-only coastline-cap path, and `drawMapLayers` paints it
+before frame lines. PNG, PNG tiles and SVG share deterministic vector art and clipping; editor
+affordances are excluded. Absent/hidden legends skip measurement, paint and legend-only font
+embedding. Text is emitted through the SVG recorder's escaping rather than raw markup.
+
+Implementation: `map-legend.ts`, `legend-layout.ts`, `legend-render.ts`, `legend-text-measure.ts`,
+`project-history.ts`, `editor-store.ts`, `map-canvas/`, `legend-properties/`, and `toolbar/`.
+
 ## Not yet activated
 
 | Slice | Feature | Status |

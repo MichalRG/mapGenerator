@@ -32,6 +32,9 @@
     <label for="map-soft-coast">Soft coast</label>
     <input type="checkbox" id="map-biome-textures" [checked]="store.biomeTextures()" (change)="onBiomeTexturesChange($event)" />
     <label for="map-biome-textures">Biome textures</label>
+    <input type="checkbox" id="map-legend" [checked]="store.legend()?.visible === true"
+      (change)="onLegendChange($event)" />
+    <label for="map-legend">Legend</label>
   </div>
   <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileChosen($event)" />
   <div class="menu-view">
@@ -70,6 +73,11 @@
 </aside>
 
 <aside class="properties" aria-label="Properties">
+  @defer (when store.legend()?.visible) {
+    @if (store.legend()?.visible) {
+      <app-legend-properties />
+    }
+  }
   @defer (when activeBiome() !== null) {
     <app-biome-look-properties [biome]="activeBiome()" />
   }
