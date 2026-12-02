@@ -1,8 +1,6 @@
 import type { LegendLayout } from './legend-layout';
-import { LEGEND_ICON_SIZE } from './legend-layout';
 import type { MapLegend } from './map-legend';
 import { drawSymbol, type SymbolContext } from './symbol-render';
-import { SYMBOL_DESIGN_SIZE } from './symbols';
 import { mapThemePalette, type MapTheme } from './themes';
 
 export type LegendContext = SymbolContext & Pick<CanvasRenderingContext2D,
@@ -69,7 +67,7 @@ export function drawLegend(
     ctx.font = layout.title.font;
     ctx.fillText(layout.title.text, layout.title.x, layout.title.y);
     layout.rows.forEach((row, index) => {
-      drawSymbol(ctx, { kind: legend.entries[index].kind, ...row.icon, scale: LEGEND_ICON_SIZE / SYMBOL_DESIGN_SIZE }, theme);
+      drawSymbol(ctx, { kind: legend.entries[index].kind, ...row.icon }, theme);
       ctx.font = row.text.font;
       ctx.fillText(row.text.text, row.text.x, row.text.y);
     });

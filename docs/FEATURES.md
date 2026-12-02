@@ -2684,10 +2684,14 @@ Each project may hold one optional root `legend` record: `visible`, `style` (`ag
 `{kind, label}` entries. No legend is created by default. The menu-bar **Legend** checkbox creates
 the default aged card with Serif title **Legend**, then shows/hides the same retained panel.
 Deferred Legend Properties provides style, title/font, a grouped built-in symbol chooser, row
-add/replace/reorder/remove, and a position/size editing button. Rows use a fixed readable Serif
-font and neutral symbol transforms; their artwork follows the theme through `drawSymbol`.
-Custom icons and path samples are not supported. Symbol-placement settings and user Layers are
-unchanged.
+add/replace/reorder/remove, and a position/size editing button. Selectors display saved style,
+title font and ordered row kinds after edits, Undo/Redo and Open; row choices remain drafts until
+Save entry. New entry symbol defaults to City and retains its local choice while the panel stays
+mounted, independently of the file. Rows use 22-map-unit Serif lettering with a 30-map-unit title.
+Icons clear the measured row capital height, with compact markers scaled by their painted height,
+not their empty design box. Symbols retain neutral transforms; artwork follows the theme through
+`drawSymbol`. Custom icons and path samples are not supported. Symbol-placement settings and user
+Layers are unchanged.
 
 Titles and labels share `isLabelText`: nonblank single-line text, at most 100 UTF-16 code units,
 with the same forbidden characters as map labels. There are at most 50 rows. Requested dimensions

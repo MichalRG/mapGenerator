@@ -93,7 +93,7 @@ export function legendValidationError(value: unknown, map: { width: number; heig
     if (!record(row)) return `${at} must be an object`;
     for (const key of Object.keys(row)) if (key !== 'kind' && key !== 'label') return `${at} has an unknown key ${key}`;
     if (!SYMBOL_CATEGORIES.some((category) => category.kinds.some((kind) => kind === row['kind']))) return `${at}.kind must be a built-in symbol kind`;
-    if (!isLabelText(row['label'])) return `${at}.label must be nonblank single-line text of at most 100 characters`;
+    if (!isLabelText(row['label'])) return `${at}.label must be nonblank single-line text of at most 100 UTF-16 code units`;
   }
   for (const axis of ['x', 'y'] as const) {
     const range = legendAnchorRange(axis === 'x' ? map.width : map.height, axis === 'x' ? LEGEND_MIN_WIDTH : LEGEND_MIN_HEIGHT);

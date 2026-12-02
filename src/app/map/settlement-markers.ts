@@ -1,4 +1,5 @@
 import type { PathCommand, SymbolArt, SymbolShape } from './symbol-art';
+import type { SymbolKind } from './symbols';
 
 export const MARKER_KINDS = [
   'dot',
@@ -8,6 +9,18 @@ export const MARKER_KINDS = [
   'star-circle',
   'square-dot',
 ] as const;
+
+export function settlementMarkerArtworkHeight(kind: SymbolKind): number | undefined {
+  switch (kind) {
+    case 'dot': return DOT * 2;
+    case 'big-dot': return BIG_DOT * 2;
+    case 'ringed-dot': return OUTER_RING * 2 + STROKE;
+    case 'double-ring': return OUTER_DOUBLE * 2 + STROKE;
+    case 'star-circle': return CAPITAL * 2 + STROKE;
+    case 'square-dot': return SQUARE_HALF * 2;
+    default: return undefined;
+  }
+}
 
 export function createSettlementMarkerArt(
   ink: string,

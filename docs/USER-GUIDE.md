@@ -826,10 +826,16 @@ Parchment ink and Parchment (tinted) artwork.
 
 Choose a built-in symbol from the grouped **New entry symbol** list, enter an **Entry label**,
 and press **Add entry**. Duplicate symbols are allowed. Change a row's symbol or label and press
-**Save entry**; **Earlier**, **Later**, and **Remove entry** affect that row only. These controls
-do not place map symbols or change symbol-placement preferences. Titles and row labels must be
-nonblank single-line text of at most 100 UTF-16 code units, without control characters; the panel
-accepts at most 50 entries. Invalid edits show a message and do not change the document or history.
+**Save entry**; **Earlier**, **Later**, and **Remove entry** affect that row only. The controls
+show the saved row order and selections after Undo/Redo and Open; unsaved row drafts are discarded.
+Style and title-font choices take effect immediately and display the saved choice. **New entry
+symbol** starts at City and keeps your choice while the same Properties panel remains open;
+it is not saved in the file. Row lettering is 22 map units against a 30-map-unit title, and
+icons are sized to be at least as tall as the row capitals, including small settlement markers.
+These controls do not place map symbols or change symbol-placement preferences. Titles and row
+labels must be nonblank single-line text of at most 100 UTF-16 code units, without control
+characters; the panel accepts at most 50 entries. Invalid edits show a message and do not change
+the document or history.
 
 Press **Edit position / size** to drag the panel or its gold resize corner at any zoom. Space and
 middle-button panning still work. The panel grows to fit its full title, icons and row text;
