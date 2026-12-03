@@ -62,6 +62,13 @@ import {
   type Coastline,
 } from '../map/generation-options';
 import {
+  MAP_GENERATOR_VERSION,
+  copyGenerationOptions,
+  copyGenerationProvenance,
+  sameGenerationProvenance,
+  type GenerationProvenance,
+} from '../map/generation-provenance';
+import {
   TEMPERATE_SHARES,
   isClimatePreset,
   isClimateAreaCount,
@@ -446,6 +453,14 @@ export interface GenerateDialogState {
   setGenerationLandAmount(input: unknown): void;
   /** Accepts only a boolean. */
   setGenerationDecorate(input: unknown): void;
+  /**
+   * Sets every remembered control from validated options (a preset or a map's provenance); Classic
+   * options leave the World-only controls as they are. The seed and the map size are not
+   * remembered controls. Returns false, changing nothing, for invalid options.
+   */
+  applyGenerationOptions(options: unknown): boolean;
+  /** The current project's generation provenance, or null when it has none. */
+  readonly generationProvenance: Signal<GenerationProvenance | null>;
   /** True exactly when the top undo step is a generation started from the dialog (owner S5b Q5). */
   readonly dialogGenerationOnTop: Signal<boolean>;
   /** True after a dialog request resolved 'applied'; cleared when a request starts, on open and on New/Open. */
@@ -1133,6 +1148,11 @@ export class EditorStore
     return true;
   }
 
+  private publishGenerationProvenance(): void {
+    const provenance = this.project.settings.generation;
+    this.generationProvenanceState.set(provenance ? copyGenerationProvenance(provenance) : null);
+  }
+
   private publishBiomeLooks(emit = true): void {
     this.biomeLooksState.set(copyBiomeLooks(this.project.settings.biomeLooks));
     if (emit) this.biomeLooksSubject.next();
@@ -1571,6 +1591,9 @@ export class EditorStore
   readonly generationLandAmount = this.generationLandAmountState.asReadonly();
   private readonly generationDecorateState = signal(DEFAULT_DECORATE);
   readonly generationDecorate = this.generationDecorateState.asReadonly();
+  private readonly generationProvenanceState = signal<GenerationProvenance | null>(
+    this.project.settings.generation ? copyGenerationProvenance(this.project.settings.generation) : null);
+  readonly generationProvenance = this.generationProvenanceState.asReadonly();
   // Set only after a dialog-origin generation pushes its entry; every other push, undo, redo, New and Open clears it.
   private readonly dialogGenerationOnTopState = signal(false);
   readonly dialogGenerationOnTop = this.dialogGenerationOnTopState.asReadonly();
@@ -3076,6 +3099,37 @@ export class EditorStore
     if (typeof input === 'boolean') this.generationDecorateState.set(input);
   }
 
+  applyGenerationOptions(input: unknown): boolean {
+    const validated = validateGenerationOptions(input);
+    if (!validated.ok) return false;
+    const options = validated.options;
+    this.generationStyleState.set(options.style);
+    this.generationLandAmountState.set(options.landAmount);
+    this.generationDecorateState.set(options.decorate);
+    this.generationMountainStyleState.set(options.mountainStyle ?? 'classic');
+    if (options.generator !== 'world') {
+      // World-only choices stay remembered, so switching back to World restores them.
+      this.generationGeneratorState.set('classic');
+      return true;
+    }
+    this.generationGeneratorState.set('world');
+    this.generationMountainsState.set(options.mountains);
+    this.generationMountainPassesState.set(options.mountainPasses);
+    this.generationCoastlineState.set(options.coastline);
+    this.generationRiversState.set(options.rivers ?? DEFAULT_WORLD_RIVERS);
+    this.generationSettlementsState.set(options.settlements ?? DEFAULT_WORLD_SETTLEMENTS);
+    this.generationSettlementStyleState.set(options.settlementStyle ?? DEFAULT_WORLD_SETTLEMENT_STYLE);
+    this.generationRoadsState.set(options.roads ?? DEFAULT_WORLD_ROADS);
+    this.generationNameSettlementsState.set(options.nameSettlements ?? DEFAULT_WORLD_NAME_SETTLEMENTS);
+    const preset = options.climatePreset ?? 'temperate';
+    this.generationClimatePresetState.set(preset);
+    this.generationDesertAreasState.set(options.desertAreas ?? 'some');
+    this.generationSwampAreasState.set(options.swampAreas ?? 'some');
+    this.generationColdNorthState.set(options.coldNorth ?? preset === 'cold');
+    this.generationCustomSharesState.set(Object.freeze({ ...(options.customShares ?? TEMPERATE_SHARES) }));
+    return true;
+  }
+
   setGenerationKeepExisting(input: unknown): void {
     if (typeof input === 'boolean') this.generationKeepExistingState.set(input);
   }
@@ -3161,6 +3215,7 @@ export class EditorStore
     target.symbols = admitted.symbols;
     target.paths = admitted.paths.map(copyPlacedPath);
     target.labels = admitted.labels.map(copyPlacedLabel);
+    target.settings.generation = { generatorVersion: MAP_GENERATOR_VERSION, options: copyGenerationOptions(options) };
     this.replaceProject(target, true);
     this.generationMessageState.set(admitted.message);
     this.dialogGenerationAppliedState.set(true);
@@ -3208,7 +3263,7 @@ export class EditorStore
     }
 
     try {
-      const outcome = this.applyGeneration(project, checked, fromDialog, clearItems);
+      const outcome = this.applyGeneration(project, checked, fromDialog, clearItems, options);
       if (fromDialog) this.dialogGenerationAppliedState.set(true);
       return outcome;
     } catch {
@@ -3229,6 +3284,7 @@ export class EditorStore
     checked: CheckedGenerationResult,
     fromDialog: boolean,
     clearItems: boolean,
+    options: GenerationOptions,
   ): GenerationOutcome {
     // First, so a draft finished here is its own earlier step and is removed with the other items.
     this.prepareHistoryStep();
@@ -3239,6 +3295,10 @@ export class EditorStore
     const after = packCells(checked.terrain, checked.biome);
     const biomeLooks = copyBiomeLooks(project.settings.biomeLooks);
     const clearingLooks = Object.keys(biomeLooks).length > 0;
+    const oldProvenance = project.settings.generation;
+    const newProvenance: GenerationProvenance = { generatorVersion: MAP_GENERATOR_VERSION, options: copyGenerationOptions(options) };
+    const provenanceChanged = !sameGenerationProvenance(oldProvenance, newProvenance);
+    // An identical result changes nothing, including the settings (so provenance is not updated).
     if (!clearingLooks && !removing && accepted.length === 0 && paths.length === 0 && labels.length === 0 && sameBytes(before, after)) {
       this.generationMessageState.set(message);
       return 'applied';
@@ -3257,6 +3317,7 @@ export class EditorStore
     }
     try {
       delete project.settings.biomeLooks;
+      if (provenanceChanged) project.settings.generation = copyGenerationProvenance(newProvenance);
       project.terrain.set(checked.terrain);
       project.biome.set(checked.biome);
       if (removing) {
@@ -3273,7 +3334,8 @@ export class EditorStore
       for (const s of accepted) project.symbols.push({ kind: s.kind, x: s.x, y: s.y, scale: s.scale });
       this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted,
         ...(paths.length ? { paths, pathInsertIndex } : {}),
-        ...(labels.length ? { labels, labelInsertIndex } : {}), ...removed, ...(clearingLooks ? { biomeLooks } : {}) });
+        ...(labels.length ? { labels, labelInsertIndex } : {}), ...removed, ...(clearingLooks ? { biomeLooks } : {}),
+        ...(provenanceChanged ? { provenance: { before: oldProvenance ?? null, after: newProvenance } } : {}) });
       // A dialog generation on top lets the next dialog Generate skip the confirmation (owner S5b Q5);
       // the cleared marker says the top step is a dialog generation made with keepExisting === false,
       // whether or not it had items to remove, so a keep-off Generate may skip asking (owner S5d Q4).
@@ -3282,6 +3344,8 @@ export class EditorStore
       this.dialogGenerationClearedOnTopState.set(fromDialog && clearItems);
     } catch (error) {
       setProjectBiomeLooks(project, biomeLooks);
+      if (oldProvenance) project.settings.generation = oldProvenance;
+      else delete project.settings.generation;
       for (let i = 0; i < before.length; i++) {
         project.terrain[i] = before[i] >> 3;
         project.biome[i] = before[i] & 7;
@@ -3294,6 +3358,7 @@ export class EditorStore
     }
     this.syncHistory();
     if (clearingLooks) this.publishBiomeLooks(false);
+    if (provenanceChanged) this.publishGenerationProvenance();
     this.regionSubject.next({ minCol: 0, minRow: 0, maxCol: project.columns - 1, maxRow: project.rows - 1 });
     if (accepted.length > 0 || (removing && oldSymbols.length > 0)) this.symbolsSubject.next();
     if (paths.length > 0 || (removing && oldPaths.length > 0)) this.pathsSubject.next();
@@ -3376,6 +3441,7 @@ export class EditorStore
     this.softCoastState.set(projectSoftCoast(project));
     this.biomeTexturesState.set(projectBiomeTextures(project));
     this.publishBiomeLooks(false);
+    this.publishGenerationProvenance();
     // The layer visibility follows the new project silently (L1); projectReplaced tells the canvas.
     this.hiddenLayersState.set(projectHiddenLayers(project));
     // The locks follow the new project silently too (L2).
@@ -3472,6 +3538,7 @@ export class EditorStore
         return;
       case 'generate':
         if (effect.biomeLooks) this.publishBiomeLooks(false);
+        if (effect.provenance) this.publishGenerationProvenance();
         this.regionSubject.next(effect.rect);
         if (effect.symbols) this.symbolsSubject.next();
         if (effect.paths) this.pathsSubject.next();

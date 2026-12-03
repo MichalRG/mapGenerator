@@ -57,6 +57,8 @@ export function buildDetailProject(source: MapProject, options: DetailOptions): 
     detailOf: { parentTitle: source.settings.name.trim() ? source.settings.name : 'Untitled map', ...area, scale },
   };
   delete project.settings.detailSeed;
+  // A detail map is not the output of its parent's generation options.
+  delete project.settings.generation;
   if (source.settings.biomeLooks) project.settings.biomeLooks = copyBiomeLooks(source.settings.biomeLooks);
   if (options.addCoastlineDetail) project.settings.detailSeed = options.seed;
   return project;

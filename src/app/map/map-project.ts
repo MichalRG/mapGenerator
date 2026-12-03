@@ -44,6 +44,8 @@ export interface MapSettings {
    * the default Labels, Symbols, Paths, Regions (see setProjectLayerOrder in layer-order.ts).
    */
   layerOrder?: ItemLayer[];
+  /** How the map was last generated from the Generate dialog or generateMap; kept through later edits. */
+  generation?: import('./generation-provenance').GenerationProvenance;
 }
 
 export interface MapProject {

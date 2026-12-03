@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { createMapProject } from '../../map/map-project';
 import { EditorStore, type MapDetailsChoice } from '../editor-store';
 import { MapDetailsDialog } from './map-details-dialog';
 
@@ -120,5 +121,14 @@ describe('M1 Map details dialog', () => {
     close.click();
     await settle(fixture);
     expect(details.mapDetailsOpen()).toBe(false);
+  });
+
+  it('shows the generation seed and generator version only when the map has provenance', async () => {
+    expect(root.textContent).not.toContain('Generated with seed');
+    const project = createMapProject({ width: 32, height: 32 });
+    project.settings.generation = { generatorVersion: 1, options: { seed: 42, style: 'islands', landAmount: 0.4, decorate: true } };
+    store.loadProject(project);
+    await settle(fixture);
+    expect(root.textContent?.replace(/\s+/g, ' ')).toContain('Generated with seed 42 (generator v1)');
   });
 });

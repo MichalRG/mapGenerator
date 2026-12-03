@@ -1,6 +1,7 @@
 import { BiomeCode, TerrainCode } from '../map/catalog';
 import { createMapProject, type MapProject } from '../map/map-project';
 import { serializeProject } from '../map/project-file';
+import { MAP_GENERATOR_VERSION } from '../map/generation-provenance';
 import { EditorStore, type GenerationOutcome } from './editor-store';
 import type { GenerationClientRequest } from './generation-client';
 
@@ -133,7 +134,7 @@ describe('Z1 changed-size generation transactions', () => {
       expect(await pending).toBe('applied');
       expect(store.project).not.toBe(source);
       expect({ width: store.project.width, height: store.project.height }).toEqual(target);
-      expect(store.project.settings).toEqual(targetGrid.settings);
+      expect(store.project.settings).toEqual({ ...targetGrid.settings, generation: { generatorVersion: MAP_GENERATOR_VERSION, options: OPTIONS } });
       expect(store.project.symbols).toEqual(result(target).symbols);
       expect(observed).toEqual([{ project: store.project, dirty: true, undo: false, redo: false }]);
     } finally {

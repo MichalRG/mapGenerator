@@ -22,11 +22,18 @@ import {
   normalizeSeed,
   type GenerationOptions,
 } from '../../map/generation-options';
+import { MAP_GENERATOR_VERSION, type GenerationProvenance } from '../../map/generation-provenance';
 import { hasPaintedTerrain, hasPlacedItems } from '../../map/map-content';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
 import type { ClimateShares } from '../../map/world-climate-options';
 import { EditorStore } from '../editor-store';
+import {
+  GenerationPresets,
+  MAX_GENERATION_PRESETS,
+  MAX_GENERATION_PRESET_NAME_LENGTH,
+  normalizePresetName,
+} from '../generation-presets';
 import { MapSizePicker } from '../map-size-picker/map-size-picker';
 import { SeedSource } from '../seed-source';
 
@@ -63,6 +70,7 @@ interface PendingGenerate {
 })
 export class GenerateDialog {
   readonly store = inject(EditorStore);
+  readonly presets = inject(GenerationPresets);
   private readonly seedSource = inject(SeedSource);
   private readonly injector = inject(Injector);
 
@@ -100,6 +108,23 @@ export class GenerateDialog {
     { id: 'snow', label: 'Snow' },
   ];
 
+  readonly maxPresetNameLength = MAX_GENERATION_PRESET_NAME_LENGTH;
+  readonly presetLimitHint = `Delete a preset first (${MAX_GENERATION_PRESETS} max).`;
+  /** The name of the preset chosen in the Presets select, or '' for none. */
+  readonly selectedPreset = signal('');
+  /** The inline Save as… name while it is shown, or null while it is hidden. */
+  readonly presetNameDraft = signal<string | null>(null);
+  readonly presetMessage = signal('');
+  /** Set when applied settings were made with another generator version. */
+  readonly versionNote = signal('');
+  /** True when the draft name is new and no more presets fit. */
+  readonly presetLimitReached = computed(() => {
+    const name = normalizePresetName(this.presetNameDraft());
+    return name !== null && this.presets.presets().length >= MAX_GENERATION_PRESETS && !this.presets.find(name);
+  });
+  readonly canSavePreset = computed(() =>
+    !this.locked() && normalizePresetName(this.presetNameDraft()) !== null && !this.presetLimitReached());
+
   /** The seed shown in the Seed field: a fresh one from the seed source for every opening. */
   readonly seed = signal(normalizeSeed(this.seedSource.next(), MIN_SEED));
   readonly initialSize = signal<MapSize>({ width: this.store.project.width, height: this.store.project.height });
@@ -133,6 +158,8 @@ export class GenerateDialog {
   private readonly generateButton = viewChild.required<ElementRef<HTMLButtonElement>>('generateButton');
   private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');
   private readonly backButton = viewChild<ElementRef<HTMLButtonElement>>('backButton');
+  private readonly presetNameInput = viewChild<ElementRef<HTMLInputElement>>('presetNameInput');
+  private readonly saveAsButton = viewChild<ElementRef<HTMLButtonElement>>('saveAsButton');
 
   constructor() {
     afterNextRender(() => this.focusInitial());
@@ -280,12 +307,125 @@ export class GenerateDialog {
     this.seedInput().nativeElement.value = String(this.seed());
   }
 
+  onPresetSelect(event: Event): void {
+    this.selectedPreset.set((event.target as HTMLSelectElement).value);
+  }
+
+  applyPreset(): void {
+    if (this.locked()) return;
+    const preset = this.presets.find(this.selectedPreset());
+    if (!preset) return;
+    this.applySettings(preset);
+    this.presetMessage.set('');
+  }
+
+  useMapSettings(): void {
+    if (this.locked()) return;
+    const provenance = this.store.generationProvenance();
+    if (!provenance) return;
+    this.applySettings(provenance);
+    this.presetMessage.set('');
+  }
+
+  startSavePreset(): void {
+    if (this.locked()) return;
+    this.presetNameDraft.set(this.selectedPreset());
+    this.presetMessage.set('');
+    this.afterRender(() => this.presetNameInput()?.nativeElement.focus());
+  }
+
+  onPresetName(event: Event): void {
+    this.presetNameDraft.set((event.target as HTMLInputElement).value);
+  }
+
+  onPresetNameKeydown(event: KeyboardEvent): void {
+    if (event.isComposing) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.savePreset();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.cancelSavePreset();
+    }
+  }
+
+  savePreset(): void {
+    if (!this.canSavePreset()) return;
+    const name = normalizePresetName(this.presetNameDraft());
+    if (name === null) return;
+    const result = this.presets.save(name, this.readOptions());
+    if (result === 'invalid' || result === 'full') return;
+    this.selectedPreset.set(name);
+    this.presetNameDraft.set(null);
+    this.presetMessage.set(result === 'saved' ? `Preset "${name}" saved.` : 'Preset kept for this session only.');
+    this.afterRender(() => this.saveAsButton()?.nativeElement.focus());
+  }
+
+  cancelSavePreset(): void {
+    this.presetNameDraft.set(null);
+    this.afterRender(() => this.saveAsButton()?.nativeElement.focus());
+  }
+
+  deletePreset(): void {
+    if (this.locked()) return;
+    const name = this.selectedPreset();
+    const result = this.presets.remove(name);
+    if (result === 'invalid') return;
+    this.selectedPreset.set('');
+    this.presetMessage.set(result === 'saved' ? `Preset "${name}" deleted.` : 'Preset deleted for this session only.');
+  }
+
   generate(): void {
     if (this.locked()) return;
     const result = this.sizePicker()?.readSize();
     if (!result?.ok) return;
     (document.activeElement as HTMLElement | null)?.blur();
-    // Values typed into the number boxes without a change event are committed at the press.
+    const options = this.readOptions();
+    const keepExisting = this.store.generationKeepExisting();
+    const project = this.store.project;
+    const revision = this.store.documentRevision();
+    if (result.size.width !== project.width || result.size.height !== project.height) {
+      if (this.store.documentDirty()) {
+        this.pendingConfirm.set({ options, keepExisting, size: result.size, project, revision });
+        this.afterRender(() => this.backButton()?.nativeElement.focus());
+      } else {
+        void this.store.generateMapFromDialog(options, keepExisting, result.size);
+      }
+      return;
+    }
+    // A locked layer that this request would change blocks it before any confirmation (L2): the store
+    // answers 'locked' at once and its message shows in the status line.
+    if (this.store.generationLockedLayers(options, keepExisting).length > 0) {
+      void this.store.generateMapFromDialog(options, keepExisting);
+      return;
+    }
+    // Trying several seeds in a row asks only once: the markers say the top step is our own generation.
+    // Keep off also asks when items would disappear, and skips only after a keep-off dialog generation.
+    const ask = keepExisting
+      ? !this.store.dialogGenerationOnTop() && hasPaintedTerrain(project)
+      : !this.store.dialogGenerationClearedOnTop() && (hasPaintedTerrain(project) || hasPlacedItems(project));
+    if (ask) {
+      this.pendingConfirm.set({ options, keepExisting, project, revision });
+      this.afterRender(() => this.backButton()?.nativeElement.focus());
+      return;
+    }
+    void this.store.generateMapFromDialog(options, keepExisting);
+  }
+
+  /** Sets the remembered controls and the Seed field from a preset or provenance; the size is kept. */
+  private applySettings(settings: GenerationProvenance): void {
+    if (!this.store.applyGenerationOptions(settings.options)) return;
+    this.seed.set(settings.options.seed);
+    this.seedInput().nativeElement.value = String(this.seed());
+    const land = String(this.store.generationLandAmount());
+    this.landSlider().nativeElement.value = land;
+    this.landBox().nativeElement.value = land;
+    this.versionNote.set(settings.generatorVersion === MAP_GENERATOR_VERSION ? ''
+      : `Made with generator version ${settings.generatorVersion}; the result may differ.`);
+  }
+
+  /** The options the controls describe now, after committing values typed without a change event. */
+  private readOptions(): GenerationOptions {
     this.commitSeed(this.seedInput().nativeElement.value);
     this.commitLandAmount(this.landBox().nativeElement.value);
     const shared = {
@@ -321,35 +461,7 @@ export class GenerateDialog {
         options.coldNorth = this.store.generationColdNorth();
     }
     if (this.store.generationMountainStyle() === 'blended') options.mountainStyle = 'blended';
-    const keepExisting = this.store.generationKeepExisting();
-    const project = this.store.project;
-    const revision = this.store.documentRevision();
-    if (result.size.width !== project.width || result.size.height !== project.height) {
-      if (this.store.documentDirty()) {
-        this.pendingConfirm.set({ options, keepExisting, size: result.size, project, revision });
-        this.afterRender(() => this.backButton()?.nativeElement.focus());
-      } else {
-        void this.store.generateMapFromDialog(options, keepExisting, result.size);
-      }
-      return;
-    }
-    // A locked layer that this request would change blocks it before any confirmation (L2): the store
-    // answers 'locked' at once and its message shows in the status line.
-    if (this.store.generationLockedLayers(options, keepExisting).length > 0) {
-      void this.store.generateMapFromDialog(options, keepExisting);
-      return;
-    }
-    // Trying several seeds in a row asks only once: the markers say the top step is our own generation.
-    // Keep off also asks when items would disappear, and skips only after a keep-off dialog generation.
-    const ask = keepExisting
-      ? !this.store.dialogGenerationOnTop() && hasPaintedTerrain(project)
-      : !this.store.dialogGenerationClearedOnTop() && (hasPaintedTerrain(project) || hasPlacedItems(project));
-    if (ask) {
-      this.pendingConfirm.set({ options, keepExisting, project, revision });
-      this.afterRender(() => this.backButton()?.nativeElement.focus());
-      return;
-    }
-    void this.store.generateMapFromDialog(options, keepExisting);
+    return options;
   }
 
   confirmReplace(): void {

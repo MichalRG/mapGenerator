@@ -58,8 +58,24 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Classic hides all World-only controls. Switching back to World restores their choices.
   Generator and World choices survive reopening, New and Open for this editor session, but are
   not saved and do not edit the map by themselves. Generate captures them before confirmation;
-  controls are disabled during confirmation and generation. Project files retain only the final
-  terrain, biomes and items, so no file migration is needed.
+  controls are disabled during confirmation and generation. Project files store the final
+  terrain, biomes and items plus the generation settings described below; no file migration is needed.
+- **Generation settings are saved with the map.** Every applied Generate result (same size or
+  resized, and the `generateMap` API) records the generator version and every option, seed
+  included, in the project file. Undo of that generation restores the previous settings; later
+  manual edits keep them. **Map details** shows "Generated with seed S (generator vN)". In the
+  Generate dialog, **Use this map's settings** (shown only for maps that have them) sets every
+  option and the Seed field back to those values, so pressing Generate at the same size rebuilds
+  the same terrain. A result identical to the current map changes nothing, including the settings.
+- **Presets** (in the Generate dialog, under Keep existing) save named sets of options, seed
+  included: choose **Save as…**, type a name (1–40 characters, trimmed) and press **Save**; saving
+  with an existing name replaces that preset. Pick a preset and press **Apply** to set every
+  option and the Seed field, or **Delete** to remove it. Presets never change the map size. Up to
+  **20** presets are kept in this browser profile or desktop app (`localStorage`), never in map
+  files; at 20, Save is disabled for a new name with "Delete a preset first (20 max)." If storage
+  is unavailable the preset is "kept for this session only". When applied settings were made
+  with another generator version the dialog says "Made with generator version N; the result may
+  differ."
 - World **Climate preset** offers Temperate (default), Arid, Lush, Cold, Swampy and Custom.
   Target percentages for Plains (Grass), Forest, inland Sand/Desert, Swamp and Snow are:
 
@@ -645,7 +661,8 @@ Invalid style fields on Open leave your current map and Undo history intact.
 
 ## Describing the world
 
-- **Map details…** edits the map **Title** and a multi-line **Description**.
+- **Map details…** edits the map **Title** and a multi-line **Description**. For a generated map it
+  also shows the read-only line "Generated with seed S (generator vN)".
 - **Place notes**: when a symbol, label or region is selected, the Properties panel shows its **Name** and
   **Description**. Notes are saved with the project but never drawn on the map or in exports.
 - **Places…** opens a panel listing every named place (symbols, labels and regions), sorted by name, with

@@ -2,6 +2,7 @@ import type { Point } from './coordinates';
 import { copyLegend, type MapLegend } from './map-legend';
 import type { BiomeCode } from './catalog';
 import { copyBiomeLooks, setProjectBiomeLooks, type BiomeLooks } from './biome-looks';
+import { copyGenerationProvenance, type GenerationProvenance } from './generation-provenance';
 import { MAX_HISTORY, applyPatch, type EditPatch } from './history';
 import { copyPlacedLabel, effectiveLabelBackground, type PlacedLabel } from './labels';
 import { setProjectDescription, type CellRect, type MapProject } from './map-project';
@@ -61,6 +62,8 @@ export interface GenerateHistoryEntry extends GenerateRemovedItems {
   paths?: PlacedPath[];
   pathInsertIndex?: number;
   biomeLooks?: BiomeLooks;
+  /** The generation provenance before and after this step; null means none. */
+  provenance?: { before: GenerationProvenance | null; after: GenerationProvenance | null };
   type: 'generate';
   before: Uint8Array;
   after: Uint8Array;
@@ -75,6 +78,7 @@ export interface GenerateHistoryEntry extends GenerateRemovedItems {
  */
 export interface GenerateHistoryEffect {
   biomeLooks?: boolean;
+  provenance?: boolean;
   type: 'generate';
   rect: CellRect;
   symbols: boolean;
@@ -186,6 +190,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       if (entry.removedLabels) copy.removedLabels = entry.removedLabels.map(copyPlacedLabel);
       if (entry.removedRegions) copy.removedRegions = entry.removedRegions.map(copyPlacedRegion);
       if (entry.biomeLooks) copy.biomeLooks = copyBiomeLooks(entry.biomeLooks);
+      if (entry.provenance) copy.provenance = copyProvenancePair(entry.provenance);
       return copy;
     }
   }
@@ -196,6 +201,13 @@ function insertCopies<T>(target: T[], index: number, items: readonly T[], copy: 
   const tail = target.splice(index);
   for (const item of items) target.push(copy(item));
   for (const item of tail) target.push(item);
+}
+
+function copyProvenancePair(pair: NonNullable<GenerateHistoryEntry['provenance']>): NonNullable<GenerateHistoryEntry['provenance']> {
+  return {
+    before: pair.before ? copyGenerationProvenance(pair.before) : null,
+    after: pair.after ? copyGenerationProvenance(pair.after) : null,
+  };
 }
 
 function hasRemovalFields(entry: GenerateHistoryEntry): boolean {
@@ -308,6 +320,11 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         ? { type: 'labels', backgroundIndex: entry.index } : { type: 'labels' };
     case 'generate': {
       if (entry.biomeLooks) setProjectBiomeLooks(project, direction === 'undo' ? entry.biomeLooks : undefined);
+      if (entry.provenance) {
+        const provenance = direction === 'undo' ? entry.provenance.before : entry.provenance.after;
+        if (provenance) project.settings.generation = copyGenerationProvenance(provenance);
+        else delete project.settings.generation;
+      }
       const packed = direction === 'undo' ? entry.before : entry.after;
       const removedSymbols = entry.removedSymbols ?? [];
       const removedPaths = entry.removedPaths ?? [];
@@ -352,6 +369,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         symbols: entry.symbols.length > 0 || removedSymbols.length > 0,
       };
       if (entry.biomeLooks) effect.biomeLooks = true;
+      if (entry.provenance) effect.provenance = true;
       if (hasRemovalFields(entry)) {
         effect.paths = removedPaths.length > 0;
         effect.labels = removedLabels.length > 0;
@@ -493,6 +511,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       break;
     case 'generate':
       if (entry.biomeLooks) total += CHAR_BYTES * JSON.stringify(entry.biomeLooks).length;
+      if (entry.provenance) total += CHAR_BYTES * JSON.stringify(entry.provenance).length;
       total +=
         entry.before.byteLength +
         entry.after.byteLength +

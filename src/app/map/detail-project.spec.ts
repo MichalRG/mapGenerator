@@ -22,6 +22,14 @@ function sameProjectBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 describe('DT1 editable detail construction', () => {
+  it('does not carry the source generation provenance into the detail map', () => {
+    const source = createMapProject({ width: 256, height: 256 });
+    source.settings.generation = { generatorVersion: 1, options: { seed: 42, style: 'islands', landAmount: 0.4, decorate: true } };
+    const detail = buildDetailProject(source, projectOptions());
+    expect(Object.hasOwn(detail.settings, 'generation')).toBe(false);
+    expect(source.settings.generation?.options.seed).toBe(42);
+  });
+
   it('DT1 copies boundary anchors scales and clamps item sizes and preserves notes without aliasing', () => {
     const source = createMapProject({ width: 256, height: 256 });
     source.symbols.push(

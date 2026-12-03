@@ -218,6 +218,45 @@
     />
   </div>
 
+  <div class="field">
+    <label for="generate-preset">Presets</label>
+    <span class="pair preset-row">
+      <select id="generate-preset" [disabled]="locked()" (change)="onPresetSelect($event)">
+        <option value="" [selected]="selectedPreset() === ''">Choose a preset…</option>
+        @for (preset of presets.presets(); track preset.name) {
+          <option [value]="preset.name" [selected]="selectedPreset() === preset.name">{{ preset.name }}</option>
+        }
+      </select>
+      <button type="button" [disabled]="locked() || !selectedPreset()" (click)="applyPreset()">Apply</button>
+      <button type="button" #saveAsButton [disabled]="locked() || presetNameDraft() !== null" (click)="startSavePreset()">Save as…</button>
+      <button type="button" [disabled]="locked() || !selectedPreset()" (click)="deletePreset()">Delete</button>
+    </span>
+  </div>
+  @if (presetNameDraft() !== null) {
+    <div class="field">
+      <label for="generate-preset-name">Preset name</label>
+      <span class="pair preset-row">
+        <input id="generate-preset-name" #presetNameInput type="text" [maxLength]="maxPresetNameLength"
+          [value]="presetNameDraft()" [disabled]="locked()" aria-describedby="generate-preset-hint"
+          (input)="onPresetName($event)" (keydown)="onPresetNameKeydown($event)" />
+        <button type="button" [disabled]="!canSavePreset()" (click)="savePreset()">Save</button>
+        <button type="button" (click)="cancelSavePreset()">Cancel</button>
+      </span>
+    </div>
+    <p id="generate-preset-hint" class="hint">{{ presetLimitReached() ? presetLimitHint : 'Saves every option below and the seed, not the map size.' }}</p>
+  }
+  @if (store.generationProvenance()) {
+    <div class="use-map">
+      <button type="button" [disabled]="locked()" (click)="useMapSettings()">Use this map's settings</button>
+    </div>
+  }
+  @if (presetMessage()) {
+    <p class="hint" role="status" aria-live="polite">{{ presetMessage() }}</p>
+  }
+  @if (versionNote()) {
+    <p class="hint" role="status" aria-live="polite">{{ versionNote() }}</p>
+  }
+
   @if (confirming()) {
     <div class="confirm">
       <p>{{ confirmText() }}</p>

@@ -4,6 +4,9 @@
   @if (store.project.settings.detailOf; as detail) {
     <p>Detail of {{ detail.parentTitle }} ({{ detail.x }}, {{ detail.y }}, {{ detail.width }} x {{ detail.height }}, {{ detail.scale }}x)</p>
   }
+  @if (store.generationProvenance(); as generation) {
+    <p class="provenance">Generated with seed {{ generation.options.seed }} (generator v{{ generation.generatorVersion }})</p>
+  }
   <div class="field">
     <label for="map-title">Title</label>
     <input id="map-title" type="text" [maxLength]="maxTitleLength" [value]="store.mapTitle()"

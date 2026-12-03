@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { BiomeCode, TerrainCode } from '../map/catalog';
 import type { GenerationOptions } from '../map/generation-options';
+import { MAP_GENERATOR_VERSION } from '../map/generation-provenance';
 import { generateLandmass } from '../map/landmass';
 import { CELL_SIZE, createMapProject } from '../map/map-project';
 import { parseProjectFile, serializeProject } from '../map/project-file';
@@ -258,7 +259,10 @@ describe('G1 worker and editor compatibility', () => {
       target.height,
     ]);
     expect(store.project.symbols).toEqual(VARIANTS);
-    expect(store.project.settings).toEqual(createMapProject(target).settings);
+    expect(store.project.settings).toEqual({
+      ...createMapProject(target).settings,
+      generation: { generatorVersion: MAP_GENERATOR_VERSION, options: OPTIONS },
+    });
     expect(store.canUndo()).toBe(false);
     expect(store.canRedo()).toBe(false);
     expect(store.documentDirty()).toBe(true);

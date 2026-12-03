@@ -12,6 +12,7 @@ import {
   type MapAsset,
 } from './assets';
 import { base64Length, decodeBase64, encodeBase64 } from './base64';
+import { copyGenerationProvenance, validateGenerationProvenance } from './generation-provenance';
 import { copyBiomeLooks, isBiomeColor, isTextureBiome, type BiomeLook } from './biome-looks';
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import {
@@ -144,7 +145,7 @@ const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
-const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description']);
+const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -172,6 +173,7 @@ function serializeSettings(project: MapProject): MapSettings {
   if (!isDefaultLayerOrder(order)) settings.layerOrder = order;
   if (project.settings.detailOf) settings.detailOf = { ...project.settings.detailOf };
   if (project.settings.detailSeed !== undefined) settings.detailSeed = project.settings.detailSeed;
+  if (project.settings.generation) settings.generation = copyGenerationProvenance(project.settings.generation);
   return settings;
 }
 
@@ -878,6 +880,12 @@ function parseOrReject(text: string): MapProject {
   if (seed !== undefined) {
     if (typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed > 4294967295) reject('settings.detailSeed must be an unsigned 32-bit integer');
     parsedSettings.detailSeed = seed;
+  }
+  const generation = own(settings, 'generation');
+  if (generation !== undefined) {
+    const checked = validateGenerationProvenance(generation);
+    if (!checked.ok) reject(`settings.generation ${checked.reason}`);
+    parsedSettings.generation = checked.provenance;
   }
 
   const project: MapProject = {

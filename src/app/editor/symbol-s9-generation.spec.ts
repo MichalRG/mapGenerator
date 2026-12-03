@@ -34,6 +34,7 @@ const sharedLabels = [
   'Seed',
   'Decorations',
   'Keep existing symbols, paths, labels and regions',
+  'Presets',
 ];
 const worldLabels = [
   'Settlements',

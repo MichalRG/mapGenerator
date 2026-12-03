@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BiomeCode, TerrainCode } from '../../map/catalog';
 import { fitView } from '../../map/coordinates';
+import { MAP_GENERATOR_VERSION } from '../../map/generation-provenance';
 import { createMapProject, DEFAULT_MAP_HEIGHT, DEFAULT_MAP_WIDTH, type MapProject } from '../../map/map-project';
 import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { rasterDisplay } from '../../map/raster-display';
@@ -242,7 +243,9 @@ describe('Z1 Generate map size acceptance', () => {
       call.resolve(generated(size, false));
       await until(() => !store.generating());
       expect(store.project).toBe(before.project);
-      expect(store.project.settings).toEqual(settings);
+      expect(store.project.settings).toEqual({
+        ...settings, generation: { generatorVersion: MAP_GENERATOR_VERSION, options: call.request.options },
+      });
       expect(store.project.symbols.length).toBe(keep ? 1 : 0);
       expect(store.canUndo()).toBe(true);
       store.undo();
@@ -330,7 +333,10 @@ describe('Z1 Generate map size acceptance', () => {
     await until(() => !store.generating());
     expect(store.project).not.toBe(source.project);
     expect({ width: store.project.width, height: store.project.height }).toEqual(size);
-    expect(store.project.settings).toEqual(createMapProject(size).settings);
+    expect(store.project.settings).toEqual({
+      ...createMapProject(size).settings,
+      generation: { generatorVersion: MAP_GENERATOR_VERSION, options: calls.at(-1)!.request.options },
+    });
     expect(Array.from(store.project.terrain)).toEqual(Array.from(result.terrain));
     expect(Array.from(store.project.biome)).toEqual(Array.from(result.biome));
     expect(store.project.symbols).toEqual(result.symbols);

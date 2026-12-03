@@ -62,7 +62,8 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   menu bar and rendered only while it is open (a lazy chunk). Only one modal dialog is open at a time.
   X2 adds **Layout** (Single image or Tiles), **Tile size**, an **8x** scale in Tiles and **Cancel** during a
   tiled export. X3 adds **SVG** as a third **Format**.
-- **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**;
+- **Map details dialog** (M1): **Title** and multi-line **Description**, opened with **Map details…**,
+  plus a read-only generation seed line for generated maps;
   loaded lazily, with editor input blocked until it closes.
 
 ## World generation (G2 GN1/GN2/GN2b/GN3/GN3b/GN3c/GN4)
@@ -75,8 +76,24 @@ and Keep existing, with the existing locks, confirmation, capacity, undo and rep
 World adds native **Mountains** (None/Few/Normal/Many, default Normal), **Mountain passes**
 (None/Some/Many, default Some) and **Coastline** (Smooth/Normal/Rugged, default Normal).
 Classic hides these controls and sends no World-only fields. Choices are session preferences,
-remembered across reopening, New and Open without history or saved generation metadata.
-Submission snapshots all applicable choices; confirmation and generation disable the controls.
+remembered across reopening, New and Open without history. Submission snapshots all applicable
+choices; confirmation and generation disable the controls.
+
+### Generation presets and provenance
+
+Every applied generation (dialog same-size or resized, and `generateMap`) stores
+`settings.generation = { generatorVersion, options }` in the project: `MAP_GENERATOR_VERSION`
+(`src/app/map/generation-provenance.ts`, bump it whenever the same seed and options would produce
+different terrain) and the options exactly as validated, seed included. It is part of the
+generation's undo step, survives later edits, is written after the other settings keys, accepted
+in file versions 2 and later and validated with `validateGenerationOptions` (bad values reject the
+file). A result identical to the current map is still a no-op. Detail maps do not inherit it.
+**Map details** shows "Generated with seed S (generator vN)". The Generate dialog's **Presets** row
+(select, **Apply**, **Save as…** with an inline 1–40 character name, **Delete**) keeps up to 20 named
+option sets, seed included, in `localStorage` key `fmg.generation.presets`
+(`src/app/editor/generation-presets.ts`), never in map files; invalid stored entries are skipped.
+**Use this map's settings** appears for maps with provenance. Applying a preset or provenance sets
+every remembered control and the Seed field, never the size, and notes a different generator version.
 
 World classifies the coastline independently using seeded style layouts, coastal noise and the
 existing nearest non-Sea target and ring-connectivity classifier. Land amount counts Land plus
@@ -224,7 +241,7 @@ The capital and other settlements precede decorations; a downstream-connected ri
 uses path room first, then complete main links, then tracks. A clipped settlement gets neither
 its label nor any dependent road. Full path or label layers do not remove settlements.
 The generation status reports omissions. Save/Open use ordinary existing symbols, paths and
-labels with no generator metadata or migration. Canvas, PNG and SVG use the existing shared
+labels with no per-item generator metadata or migration. Canvas, PNG and SVG use the existing shared
 renderers, depth ordering, road styles and label placement.
 
 World also offers **Climate preset**: Temperate (default), Arid, Lush, Cold, Swampy and Custom.

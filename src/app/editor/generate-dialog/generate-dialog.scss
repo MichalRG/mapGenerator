@@ -33,3 +33,19 @@ input[type='checkbox'] {
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
 }
+
+.preset-row {
+  flex-wrap: wrap;
+
+  select,
+  input[type='text'] {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+}
+
+.use-map {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
