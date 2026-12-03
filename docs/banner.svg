@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title description">
+  <title id="title">Fantasy Map Generator: Build a world. Make it yours.</title>
+  <desc id="description">Decorative fantasy coastline with mountains, forests, a river, a settlement and a compass rose.</desc>
+  <defs>
+    <linearGradient id="sea" x2="1" y2="1">
+      <stop stop-color="#122b36"/>
+      <stop offset="1" stop-color="#244b55"/>
+    </linearGradient>
+    <linearGradient id="land" x2="0.8" y2="1">
+      <stop stop-color="#eee0b7"/>
+      <stop offset="1" stop-color="#c5b27d"/>
+    </linearGradient>
+    <path id="tree" d="M0-24 10-10H6L15 3H4V12H-4V3H-15L-6-10H-10Z"/>
+    <g id="mountain">
+      <path d="M-36 24 0-40 36 24Z" fill="#b5ac86"/>
+      <path d="M0-40 5 24H36Z" fill="#8f9478"/>
+      <path d="M-12-19 0-40 12-19 3-24-2-16-6-24Z" fill="#f3e8c9"/>
+    </g>
+  </defs>
+  <rect width="1200" height="420" rx="20" fill="url(#sea)"/>
+  <g fill="none" stroke="#8bb4ac" stroke-width="1.5" opacity=".16">
+    <path d="M0 302Q90 274 180 302T360 302T540 302T720 302"/>
+    <path d="M0 328Q90 300 180 328T360 328T540 328T720 328"/>
+    <path d="M0 354Q90 326 180 354T360 354T540 354T720 354"/>
+    <path d="M0 380Q90 352 180 380T360 380T540 380T720 380"/>
+  </g>
+  <path d="M815 0 797 35 825 66 780 90 796 118 747 145 760 179 710 201 742 229 706 260 734 291 700 322 747 346 728 383 766 420H1180Q1200 420 1200 400V20Q1200 0 1180 0Z" fill="none" stroke="#9bbeb2" stroke-width="22" opacity=".16"/>
+  <path d="M815 0 797 35 825 66 780 90 796 118 747 145 760 179 710 201 742 229 706 260 734 291 700 322 747 346 728 383 766 420H1180Q1200 420 1200 400V20Q1200 0 1180 0Z" fill="url(#land)" stroke="#374b44" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="none" stroke="#786f4e" opacity=".2">
+    <path d="M865 35Q930 75 880 130T930 240 870 360"/>
+    <path d="M900 15Q965 80 915 140T965 255 905 400"/>
+    <path d="M1050 120Q1125 145 1080 225T1135 375"/>
+  </g>
+  <g stroke="#485448" stroke-width="2" stroke-linejoin="round">
+    <use href="#mountain" transform="translate(883 110) scale(.8)"/>
+    <use href="#mountain" transform="translate(937 104)"/>
+    <use href="#mountain" transform="translate(986 128) scale(.72)"/>
+  </g>
+  <path d="M946 143C924 168 971 182 953 208S978 245 953 266 939 305 970 328 938 370 909 420" fill="none" stroke="#587e85" stroke-width="7" stroke-linecap="round"/>
+  <path d="M810 272Q851 240 885 275T1017 303" fill="none" stroke="#6b6549" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>
+  <g fill="#62755b" stroke="#405547" stroke-width="1.5" stroke-linejoin="round">
+    <use href="#tree" transform="translate(828 184)"/>
+    <use href="#tree" transform="translate(855 199) scale(.85)"/>
+    <use href="#tree" transform="translate(802 214) scale(.9)"/>
+    <use href="#tree" transform="translate(868 225)"/>
+    <use href="#tree" transform="translate(1101 229)"/>
+    <use href="#tree" transform="translate(1135 247) scale(.85)"/>
+    <use href="#tree" transform="translate(1083 264) scale(.9)"/>
+    <use href="#tree" transform="translate(1115 284)"/>
+  </g>
+  <g transform="translate(1026 300)" stroke="#495247" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M-31 16V-21H-16V-7H16V-21H31V16Z" fill="#eee1b9"/>
+    <path d="M-36-21-24-39-11-21M11-21 24-39 36-21" fill="#866d50"/>
+    <path d="M-6 16V3Q0-8 6 3V16" fill="#756d51"/>
+  </g>
+  <g transform="translate(1114 83)" stroke="#506052" stroke-width="1.5">
+    <circle r="35" fill="none" opacity=".5"/>
+    <path d="M0-48 9-9 0 0-9 9ZM48 0 9 9 0 0-9-9Z" fill="#506052"/>
+    <path d="M0 48-9 9 0 0 9-9ZM-48 0-9-9 0 0 9 9Z" fill="#f4e8c8"/>
+    <text y="-57" text-anchor="middle" fill="#405344" stroke="none" font-family="Georgia, serif" font-size="17">N</text>
+  </g>
+  <g fill="#f4ead1">
+    <text x="64" y="89" font-family="Arial, sans-serif" font-size="13" letter-spacing="3" fill="#b6cebd">DRAW YOUR NEXT ADVENTURE</text>
+    <text x="60" y="162" font-family="Georgia, serif" font-size="58" font-weight="bold">Fantasy Map</text>
+    <text x="60" y="226" font-family="Georgia, serif" font-size="58" font-weight="bold">Generator</text>
+    <path d="M64 253H162" stroke="#d4b77a" stroke-width="3"/>
+    <text x="64" y="292" font-family="Arial, sans-serif" font-size="22">Build a world. Make it yours.</text>
+    <text x="64" y="350" font-family="Arial, sans-serif" font-size="12" letter-spacing="2" fill="#b6cebd">LOCAL-FIRST  /  SEEDED WORLDS  /  YOUR FILES</text>
+  </g>
+  <rect x="18" y="18" width="1164" height="384" rx="10" fill="none" stroke="#dfcf9e" opacity=".3"/>
+</svg>
