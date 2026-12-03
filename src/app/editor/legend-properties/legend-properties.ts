@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { LABEL_FONT_CATALOG, isLabelText } from '../../map/labels';
 import { LEGEND_STYLES, LEGEND_COLUMNS, LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_TITLE_SIZE, LEGEND_DEFAULT_ENTRY_SIZE, LEGEND_MIN_TEXT_SIZE, LEGEND_MAX_TEXT_SIZE, MAX_LEGEND_ENTRIES, type LegendEdit, type LegendEntry } from '../../map/map-legend';
 import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
@@ -36,7 +36,8 @@ export class LegendProperties {
   constructor() {
     effect(() => {
       this.store.documentRevision();
-      const legend = this.store.legend();
+      this.store.project;
+      const legend = untracked(() => this.store.legend());
       this.title = legend?.title ?? '';
       this.rows = legend?.entries.map((entry) => ({ ...entry })) ?? [];
       this.newLabel = '';

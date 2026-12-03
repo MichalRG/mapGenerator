@@ -11,8 +11,7 @@ export function drawLegend(
   map: { width: number; height: number } | null, theme: MapTheme,
 ): void {
   if (!legend.visible) return;
-  const { x, y } = legend;
-  const { width, height } = layout;
+  const { x, y, width, height } = layout;
   const palette = mapThemePalette(theme);
   ctx.save();
   try {

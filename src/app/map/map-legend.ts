@@ -58,7 +58,7 @@ export const LEGEND_MAX_TEXT_SIZE = 96;
 export function createLegend(map: { width: number; height: number }): MapLegend {
   return {
     visible: true, style: 'aged', title: 'Legend', titleFont: 'serif',
-    ...clampLegendPosition(map, Math.min(24, map.width / 4), Math.min(24, map.height / 4)),
+    x: Math.min(24, map.width / 4), y: Math.min(24, map.height / 4),
     width: 300, height: 160, entries: [], columns: 'auto',
   };
 }
@@ -77,15 +77,6 @@ export function copyLegend(legend: MapLegend): MapLegend {
 
 export function legendAnchorRange(length: number): { min: number; max: number } {
   return { min: -1_000_000, max: length + 1_000_000 };
-}
-
-export function clampLegendPosition(map: { width: number; height: number }, x: number, y: number): { x: number; y: number } {
-  const horizontal = legendAnchorRange(map.width);
-  const vertical = legendAnchorRange(map.height);
-  return {
-    x: Math.max(horizontal.min, Math.min(horizontal.max, x)),
-    y: Math.max(vertical.min, Math.min(vertical.max, y)),
-  };
 }
 
 export function legendValidationError(value: unknown, map: { width: number; height: number }): string | undefined {

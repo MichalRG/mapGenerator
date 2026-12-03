@@ -4,6 +4,7 @@ import type { LabelFont } from '../../map/labels';
 import { createMapProject, type MapProject } from '../../map/map-project';
 import type { SymbolKind } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
+import * as legendMeasurement from '../legend-text-measure';
 import { MapCanvas } from './map-canvas';
 
 const frames = vi.hoisted(() => {
@@ -220,7 +221,12 @@ describe('LG1 public mounted legend editing', () => {
     );
     await TestBed.configureTestingModule({
       imports: [MapCanvas],
-      providers: [EditorStore],
+      providers: [
+        EditorStore,
+        ...('LEGEND_TEXT_MEASURE' in legendMeasurement
+          ? [{ provide: legendMeasurement.LEGEND_TEXT_MEASURE, useValue: legendMeasurement.measureLegendText }]
+          : []),
+      ],
     }).compileComponents();
     store = TestBed.inject(EditorStore);
   });
@@ -400,14 +406,15 @@ describe('LG1 public mounted legend editing', () => {
     expect(text.some((run) => run.value === 'Cities')).toBe(true);
   });
 
-  it('LG1 clipped oversized panels stay movable pan still works and hidden panels have no hit targets', async () => {
+  it('LG3 clipped oversized panels stay pinned while pan and hidden hit targets retain their behavior', async () => {
     await mount({ width: 900, height: 800, x: -20, y: -20 });
     store.selectTool('place-symbol');
     const controls = editing();
     const before = structuredClone(legend());
     const scale = store.view().scale;
     gesture({ x: 25, y: 25 }, [{ x: 30 * scale, y: 20 * scale }]);
-    expect(legend()).toEqual({ ...before, x: 10, y: 0 });
+    expect(legend()).toEqual({ ...before, x: 0, y: 0 });
+    expect(store.canUndo()).toBe(false);
     const moved = structuredClone(legend());
     const view = { ...store.view() };
     gesture({ x: 25, y: 25 }, [{ x: 20, y: 10 }], 1);

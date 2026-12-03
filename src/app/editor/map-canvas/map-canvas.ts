@@ -12,10 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
-import { copyLegend, clampLegendPosition, MAX_LEGEND_SIZE, type MapLegend } from '../../map/map-legend';
+import { copyLegend, MAX_LEGEND_SIZE, type MapLegend } from '../../map/map-legend';
 import { layoutLegend, type LegendLayout } from '../../map/legend-layout';
 import { drawLegend } from '../../map/legend-render';
-import { measureLegendText } from '../legend-text-measure';
+import { LEGEND_TEXT_MEASURE, measureLegendText } from '../legend-text-measure';
 import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
@@ -690,7 +690,7 @@ export class MapCanvas {
     const legend = this.legendPreview ?? this.store.project.legend;
     if (!legend?.visible) return;
     try {
-      drawLegend(ctx, legend, layoutLegend(legend, measureLegendText), null, this.store.theme());
+      drawLegend(ctx, legend, layoutLegend(legend, this.legendTextMeasure, this.store.project), this.store.project, this.store.theme());
     } catch (error: unknown) {
       this.store.reportCanvasProblem(error instanceof Error ? error.message : 'The legend could not be drawn.');
     }
@@ -712,6 +712,7 @@ export class MapCanvas {
     void prepareLabelFonts([style]).then(() => {
       if (needed()) {
         this.cancelLegendGesture();
+        this.store.refitLegendAfterFontLoad(project, request.font);
         this.itemLayer?.batchDraw();
         this.overlayLayer?.batchDraw();
       }
@@ -720,10 +721,12 @@ export class MapCanvas {
     });
   }
 
-  private legendHitBounds(legend: MapLegend, layout: LegendLayout): { left: number; top: number; right: number; bottom: number; grip: number } {
-    const left = legend.x, top = legend.y;
-    const right = legend.x + layout.width;
-    const bottom = legend.y + layout.height;
+  private readonly legendTextMeasure = inject(LEGEND_TEXT_MEASURE, { optional: true }) ?? measureLegendText;
+
+  private legendHitBounds(layout: LegendLayout): { left: number; top: number; right: number; bottom: number; grip: number } {
+    const left = layout.x, top = layout.y;
+    const right = Math.min(this.store.project.width, left + layout.width);
+    const bottom = Math.min(this.store.project.height, top + layout.height);
     const grip = Math.min(12 / this.store.view().scale, (right - left) / 3, (bottom - top) / 3);
     return { left, top, right, bottom, grip };
   }
@@ -733,12 +736,13 @@ export class MapCanvas {
     const stage = this.stage;
     if (!legend?.visible || !stage) return;
     try {
-      const layout = layoutLegend(legend, measureLegendText);
+      const layout = layoutLegend(legend, this.legendTextMeasure, this.store.project);
       const view = this.store.view();
-      const left = legend.x * view.scale + view.x;
-      const top = legend.y * view.scale + view.y;
-      const right = left + layout.width * view.scale;
-      const bottom = top + layout.height * view.scale;
+      const bounds = this.legendHitBounds(layout);
+      const left = bounds.left * view.scale + view.x;
+      const top = bounds.top * view.scale + view.y;
+      const right = bounds.right * view.scale + view.x;
+      const bottom = bounds.bottom * view.scale + view.y;
       const visibleLeft = Math.max(0, left), visibleTop = Math.max(0, top);
       const visibleRight = Math.min(stage.width(), right), visibleBottom = Math.min(stage.height(), bottom);
       const grip = Math.min(12, layout.width * view.scale / 3, layout.height * view.scale / 3);
@@ -755,8 +759,11 @@ export class MapCanvas {
   private drawLegendHandles(ctx: CanvasRenderingContext2D): void {
     const legend = this.legendPreview ?? this.store.project.legend;
     if (!legend?.visible || !this.store.legendEditing()) return;
-    const bounds = this.legendHitBounds(legend, layoutLegend(legend, measureLegendText));
+    const bounds = this.legendHitBounds(layoutLegend(legend, this.legendTextMeasure, this.store.project));
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+    ctx.clip();
     ctx.strokeStyle = '#b67919';
     ctx.fillStyle = '#ffd34d';
     ctx.lineWidth = 1 / this.store.view().scale;
@@ -769,8 +776,8 @@ export class MapCanvas {
   private beginLegendGesture(point: Point): boolean {
     const legend = this.store.project.legend;
     if (!legend?.visible || !this.store.legendEditing()) return false;
-    const layout = layoutLegend(legend, measureLegendText);
-    const bounds = this.legendHitBounds(legend, layout);
+    const layout = layoutLegend(legend, this.legendTextMeasure, this.store.project);
+    const bounds = this.legendHitBounds(layout);
     if (point.x < bounds.left || point.x > bounds.right || point.y < bounds.top || point.y > bounds.bottom) return false;
     this.legendDrag = {
       start: point, before: copyLegend(legend), layout,
@@ -792,7 +799,13 @@ export class MapCanvas {
       const height = Math.min(MAX_LEGEND_SIZE, Math.max(drag.layout.minHeight, drag.layout.height + dy));
       preview.width = dx === 0 || width === drag.layout.width ? drag.before.width : width;
       preview.height = dy === 0 || height === drag.layout.height ? drag.before.height : height;
-    } else Object.assign(preview, clampLegendPosition(this.store.project, drag.before.x + dx, drag.before.y + dy));
+    } else {
+      preview.x = drag.before.x + dx;
+      preview.y = drag.before.y + dy;
+    }
+    const { x, y } = layoutLegend(preview, this.legendTextMeasure, this.store.project);
+    preview.x = x;
+    preview.y = y;
     this.legendPreview = preview;
     this.itemLayer?.batchDraw();
     this.overlayLayer?.batchDraw();
@@ -1515,7 +1528,7 @@ export class MapCanvas {
       const point = this.localPoint(e);
       const legend = this.store.project.legend;
       if (point && legend?.visible) {
-        const bounds = this.legendHitBounds(legend, layoutLegend(legend, measureLegendText));
+        const bounds = this.legendHitBounds(layoutLegend(legend, this.legendTextMeasure, this.store.project));
         const map = screenToMap(this.store.view(), point);
         if (map.x >= bounds.left && map.x <= bounds.right && map.y >= bounds.top && map.y <= bounds.bottom) return;
       }

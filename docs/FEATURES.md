@@ -2680,7 +2680,7 @@ PNG anchoring through pan and non-unit zoom. These tests use mounted DOM state a
 recording contexts as interaction, geometry and paint-operation evidence, not
 browser-pixel parity or packaged-font rendering evidence.
 
-## Map legend (LG1 / LG2)
+## Map legend (LG1 / LG2 / LG3)
 
 Each project may hold one optional root `legend` record: `visible`, `style` (`aged`, `torn`,
 `double-frame`), `title`, `titleFont`, map-space `x`/`y`, requested `width`/`height`, and ordered
@@ -2712,15 +2712,20 @@ adds as many columns as needed, including more than four. Its height floor fits 
 the tallest single row, plus padding and the decorative minimum. Width grows to fit all columns
 and contracts as height increases without overwriting requested dimensions.
 
-Movement uses map-space pointer deltas. Anchors accept finite x from -1,000,000 through
-map width + 1,000,000 and y from -1,000,000 through map height + 1,000,000, inclusively.
-The panel can sit wholly outside any map edge and remains visible over the editor workspace.
-Fit frames only the map; entering **Edit position / size** reveals an offscreen panel by panning
-at the current zoom, without a document edit. Finishing removes handles, not artwork.
-Exports alone clip the panel to map bounds, including inside decorative margins; a wholly off-map
-panel contributes no export artwork. Resizing uses the shared content floor. Gesture previews
-are separate from project data and are committed once on primary release; cancellation, blur,
-history, replacement, tool changes and dialogs discard previews. Pan gestures retain precedence.
+Movement uses map-space pointer deltas. The fitted panel stays inside the map while moving or
+resizing, flush against any edge or corner without a margin. Each anchor axis is clamped from zero
+through the map extent minus the fitted panel extent. An oversized axis is pinned to zero; its
+overflow is clipped without shrinking the layout or changing content. The visible panel and resize
+grip remain editable; clipped overflow has no legend hit targets. Editor and exports clip all
+artwork, including decorative ink at flush edges and inside export margins.
+Fit frames only the map; entering **Edit position / size** reveals a panned-away panel at the
+current zoom without a document edit. Finishing removes handles, not artwork.
+Resizing uses the shared content floor and fits the current Auto reflow, committing size and
+position together in one history step. Content and lettering growth shift the anchor only as far
+as needed, within the same undoable edit. Bundled-font settlement refits without a separate history
+step, revision or dirty change. Gesture previews are separate from project data and committed once
+on primary release; cancellation, blur, history, replacement, tool changes and dialogs discard
+previews. Unchanged gestures preserve Redo. Pan gestures retain precedence.
 
 Creation and all completed legend changes share document Undo/Redo and dirty tracking, including
 the absent state. Rejected or unchanged edits preserve revision and Redo. Hidden records retain
@@ -2731,7 +2736,13 @@ parent of a Detail remains unchanged. Existing discard prompts include legend-on
 `project-file.ts` omits the optional field when absent, preserves v3/v4 selection, and rejects
 unknown keys, missing required nested keys, invalid style/font/coordinates/sizes/text, over-limit rows and
 non-built-in kinds with field/index errors before installation. Visible and hidden records
-round-trip through the existing Web and Desktop routes. Supported old files require no migration;
+use the existing Web and Desktop routes. Valid legacy off-map coordinates open clamped, including
+hidden records, without a history entry or dirty change solely for normalization. The next Save
+writes the fitted x/y, preserving requested dimensions and optional-field omissions. Save captures
+request-time content and waits for bundled title fonts, including hidden legends, before fitting.
+Legacy input validation still accepts finite x from -1,000,000 through map width + 1,000,000
+and y from -1,000,000 through map height + 1,000,000, inclusively; malformed fields are not repaired
+by placement. Supported old files require no migration;
 files with legend data require an LG1-capable reader (older readers reject the unknown field).
 LG2 `columns`, `titleSize` and `entrySize` are independently optional and strictly validated.
 Missing sizes retain 30/22; opening and saving does not add omitted fields. Explicit LG2 fields
@@ -2741,7 +2752,7 @@ The fixed canvas `legend` group follows every reorderable item and precedes `fra
 a reorderable or lockable layer. Export snapshots own entry copies. `buildMapLayers` prepares
 one map-space layout, even on the raster-only coastline-cap path, and `drawMapLayers` paints it
 before frame lines. PNG, PNG tiles and SVG share deterministic vector art and clipping; editor
-affordances are excluded. Absent/hidden legends skip measurement, paint and legend-only font
+affordances are excluded. Absent/hidden legends skip export measurement, paint and legend-only font
 embedding. Text is emitted through the SVG recorder's escaping rather than raw markup.
 
 Implementation: `map-legend.ts`, `legend-layout.ts`, `legend-render.ts`, `legend-text-measure.ts`,

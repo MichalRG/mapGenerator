@@ -1,5 +1,7 @@
 import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
 import { copyLegend, createLegend, legendValidationError, LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_TITLE_SIZE, LEGEND_DEFAULT_ENTRY_SIZE, type MapLegend, type LegendEdit, type LegendEditResult } from '../map/map-legend';
+import { layoutLegend, type LegendTextMeasure } from '../map/legend-layout';
+import { LEGEND_TEXT_MEASURE } from './legend-text-measure';
 import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
 import { copyBiomeLooks, isBiomeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
@@ -780,6 +782,34 @@ export class EditorStore
     CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState,
     DesktopDocumentState
 {
+  private readonly legendTextMeasure = this.injectLegendTextMeasure();
+
+  private injectLegendTextMeasure(): LegendTextMeasure | null {
+    try {
+      assertInInjectionContext(EditorStore);
+    } catch {
+      return null;
+    }
+    return inject(LEGEND_TEXT_MEASURE, { optional: true });
+  }
+
+  private fitLegend(legend: MapLegend, map: MapSize): void {
+    if (!this.legendTextMeasure) return;
+    const { x, y } = layoutLegend(legend, this.legendTextMeasure, map);
+    legend.x = x;
+    legend.y = y;
+  }
+
+  refitLegendAfterFontLoad(project: MapProject, font: LabelFont): void {
+    if (this.project !== project || project.legend?.titleFont !== font) return;
+    try {
+      this.fitLegend(project.legend, project);
+      this.publishLegend();
+    } catch (error: unknown) {
+      this.reportCanvasProblem(error instanceof Error ? error.message : 'The legend could not be measured.');
+    }
+  }
+
   private readonly placementSeedValue = this.seedSource(SYMBOL_PLACEMENT_SEED_SOURCE)();
   private readonly placementPrng = createPrng(this.placementSeedValue);
   private readonly scatterPrng = new ScatterRandomCursor(createPrng(this.placementSeedValue ^ 0x73636174).next);
@@ -848,6 +878,11 @@ export class EditorStore
     }
     const error = legendValidationError(after, this.project);
     if (error) return rejected(error.split(' ')[0], error);
+    try {
+      this.fitLegend(after, this.project);
+    } catch (error: unknown) {
+      return rejected('legend', error instanceof Error ? error.message : 'The legend could not be measured.');
+    }
     if (before && JSON.stringify(before) === JSON.stringify(after)) return { status: 'unchanged' };
     this.project.legend = after;
     this.pushHistory({ type: 'legend-edit', before, after });
@@ -3264,6 +3299,11 @@ export class EditorStore
   }
 
   private replaceProject(project: MapProject, dirty = false): void {
+    if (project.legend) {
+      const error = legendValidationError(project.legend, project);
+      if (error) throw new Error(error);
+      this.fitLegend(project.legend, project);
+    }
     this.legendEditingState.set(false);
     this.drawRegionStyleState.set({
       kind: DEFAULT_REGION_KIND, color: DEFAULT_REGION_COLOR, borderStyle: defaultRegionBorder(DEFAULT_REGION_KIND),
@@ -3367,6 +3407,13 @@ export class EditorStore
     }
     switch (effect.type) {
       case 'legend':
+        if (this.project.legend) {
+          try {
+            this.fitLegend(this.project.legend, this.project);
+          } catch (error: unknown) {
+            this.reportCanvasProblem(error instanceof Error ? error.message : 'The legend could not be measured.');
+          }
+        }
         this.publishLegend();
         return;
       case 'biome-looks':

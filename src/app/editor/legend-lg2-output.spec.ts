@@ -1,4 +1,5 @@
 import { EXPORT_TILE_SIZES } from '../map/export-tile-choices';
+import { layoutLegend, type LegendTextMeasure } from '../map/legend-layout';
 import type { MapLegend } from '../map/map-legend';
 import { createMapProject } from '../map/map-project';
 import { SvgRecordingContext } from '../map/svg-recording-context';
@@ -12,6 +13,11 @@ type Lg2Legend = MapLegend & {
   entrySize?: number;
 };
 type Op = [string, ...unknown[]];
+const measure: LegendTextMeasure = (text, font) => {
+  const size = Number(/([\d.]+)px/.exec(font)![1]);
+  const width = text.length * size / 2;
+  return { width, left: 0, right: width, ascent: size * 0.75, descent: size / 4 };
+};
 type Clip = { path: Op[]; matrix: number[] };
 type Paint = {
   operation: string;
@@ -404,11 +410,21 @@ describe('LG2 public encoder contracts', () => {
     expect(normalized(svg!)).toEqual(normalized(png.record));
   });
 
-  it('LG2 all encoders clip partly and wholly off-map artwork inside decorative output bounds', async () => {
-    for (const outside of [false, true]) {
+  it('LG3 PNG adjacent tiles and SVG fit legacy and oversized panels with all ink map-clipped', async () => {
+    for (const scenario of ['partly-outside', 'wholly-outside', 'oversized']) {
       const map = project();
-      if (outside)
+      if (scenario === 'wholly-outside')
         Object.assign(map.legend!, { x: map.width + 200, y: map.height + 200 });
+      if (scenario === 'oversized')
+        Object.assign(map.legend!, { width: map.width + 100, height: map.height + 100 });
+      const input = structuredClone(map.legend!);
+      const dimensions = layoutLegend(input, measure);
+      const placed = {
+        ...input,
+        x: Math.max(0, Math.min(input.x, Math.max(0, map.width - dimensions.width))),
+        y: Math.max(0, Math.min(input.y, Math.max(0, map.height - dimensions.height))),
+      };
+      const expected = layoutLegend(placed, measure);
       await new PngEncoder().encode(map);
       const outputs = [encoded.at(-1)!.record];
       const tiles = await new TileEncoder().prepareSnapshot(
@@ -440,6 +456,10 @@ describe('LG2 public encoder contracts', () => {
           map.legend!.title,
           ...map.legend!.entries.map((entry) => entry.label),
         ]);
+        expect.soft(runs.map((run) => run.args)).toEqual(
+          [expected.title, ...expected.rows.map((row) => row.text)]
+            .map((run) => [run.text, run.x, run.y]),
+        );
         for (const run of runs)
           expect(
             run.clips.some((clip) =>
@@ -455,8 +475,10 @@ describe('LG2 public encoder contracts', () => {
           paint.path.some(
             (op) =>
               op[0] === 'rect' &&
-              op[1] === map.legend!.x &&
-              op[2] === map.legend!.y,
+              op[1] === placed.x &&
+              op[2] === placed.y &&
+              op[3] === expected.width &&
+              op[4] === expected.height,
           ),
         );
         expect(panelStart, 'the legend panel was drawn').toBeGreaterThanOrEqual(
@@ -485,15 +507,8 @@ describe('LG2 public encoder contracts', () => {
             (paint) => paint.fill === '#ffd34d' || paint.stroke === '#b67919',
           ),
         ).toBe(false);
-        if (outside)
-          expect(
-            runs.every(
-              (run) =>
-                Number(run.args[1]) > map.width &&
-                Number(run.args[2]) > map.height,
-            ),
-          ).toBe(true);
       }
+      expect(map.legend, 'encoders never mutate the captured legend').toEqual(input);
       expect(Number(doc.documentElement.getAttribute('width'))).toBe(map.width);
       expect(Number(doc.documentElement.getAttribute('height'))).toBe(
         map.height,

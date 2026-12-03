@@ -866,9 +866,12 @@ the extra width. Auto is not limited to four columns. The minimum height fits th
 one tallest row, with padding; all modes keep text and icons untruncated.
 
 Press **Edit position / size** to drag the panel or its gold resize corner at any zoom. Space and
-middle-button panning still work. You can move the panel partly or wholly beyond any map edge;
-it stays visible and draggable over the surrounding editor workspace. **Reset view** (Fit)
-still frames only the map. If the panel is offscreen after Open, Fit or navigation, enter
+middle-button panning still work. The fitted panel stays inside the map during dragging and resizing,
+and can sit flush against every edge or corner with no extra margin. If the panel is larger than
+the map on an axis, it stays at the top or left edge on that axis and its overflow is clipped;
+the layout and content are not shrunk. Use the resize grip in the visible corner of the panel.
+Clipped artwork outside the map cannot start a legend gesture. **Reset view** (Fit)
+still frames only the map. If the panel is offscreen after navigation, enter
 **Edit position / size** to reveal a grabbable part at the current zoom without changing the map.
 Press **Finish position / size** to remove handles and return to ordinary map interactions;
 the artwork remains visible. Resizing stops at the current content floor. Requested dimensions
@@ -880,8 +883,16 @@ The legend draws above all item layers, but below border-frame lines, and has no
 Uncheck **Legend** to hide it and its editing handles without losing its contents or position.
 Showing it restores the same panel. Creation, visibility, styles, lettering, rows, moves and
 resizes are individual Undo/Redo steps; a drag is one step and unchanged edits add none.
+When columns, lettering, title or entries make the panel grow past an edge, it shifts back inside
+as part of that same edit. Undo/Redo restores the property and position together. Auto resizing
+previews and commits the same fitted placement. When a bundled title font finishes loading,
+placement adjusts without an extra history step or marking the document dirty.
 
-Save/Open preserve visible and hidden legends in browser and desktop files. Supported older files
+Save/Open preserve visible and hidden legends in browser and desktop files. Valid LG2 files with
+partly or wholly off-map legends open at the nearest fitted in-map position, without an Undo step
+or an unsaved-changes mark solely for normalization. The next Save writes that position, including
+for hidden legends, without changing requested size or adding omitted options. Save captures the
+map when requested and waits for bundled title fonts before fitting its saved copy. Supported older files
 open without migration and clear any previous legend; files containing legend data require an
 LG1-capable reader, with unchanged v3/v4 selection. Old legends without Columns open with **1**
 and without lettering sizes use **30** and **22**; Save preserves those omissions. Explicit LG2
@@ -890,9 +901,9 @@ replacing the current map or history. New, size-changing Generate and Detail map
 a legend; the parent is unchanged. Same-size Generate keeps the entire legend with either Keep
 existing choice. Legend-only edits participate in the existing unsaved-changes prompts.
 
-The editor and PNG/JPEG, tiled PNG and SVG share panel layout and themed rows. Exports clip
-artwork to map bounds even with decorative margins: partly off-map panels are clipped, and
-wholly off-map panels leave no marks. The editor also shows artwork outside the map. Tile
+The editor and PNG/JPEG, tiled PNG and SVG share fitted placement, panel layout and themed rows.
+All clip artwork to map bounds, including oversized panels and decorative ink at flush edges;
+no legend ink appears in the workspace or export margins. Tile
 boundaries do not restart the panel; editor handles are never exported. An export uses the state
 captured when it starts. A missing or hidden legend adds no artwork or legend-only font to exports.
 

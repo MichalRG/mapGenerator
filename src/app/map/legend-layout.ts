@@ -2,6 +2,7 @@ import { labelCssFont } from './labels';
 import { LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_ENTRY_SIZE, LEGEND_DEFAULT_TITLE_SIZE, LEGEND_MIN_HEIGHT, LEGEND_MIN_WIDTH, type MapLegend } from './map-legend';
 import { settlementMarkerArtworkHeight } from './settlement-markers';
 import { SYMBOL_DESIGN_SIZE } from './symbols';
+import type { MapSize } from './map-size';
 
 export interface LegendInk {
   width: number;
@@ -18,6 +19,8 @@ export interface LegendTextRun {
   y: number;
 }
 export interface LegendLayout {
+  x: number;
+  y: number;
   width: number;
   height: number;
   minWidth: number;
@@ -28,7 +31,7 @@ export interface LegendLayout {
 export const LEGEND_ROW_FONT = '22px serif';
 export const LEGEND_ICON_SIZE = 40;
 
-export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure): LegendLayout {
+export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure, map?: MapSize): LegendLayout {
   const pad = 24;
   const gap = 12;
   const entrySize = legend.entrySize ?? LEGEND_DEFAULT_ENTRY_SIZE;
@@ -82,10 +85,12 @@ export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure): Leg
     pad * 2 + columnWidths.reduce((sum, width) => sum + width, 0) + Math.max(0, groups.length - 1) * gap);
   const width = Math.max(legend.width, minWidth);
   const height = Math.max(legend.height, minHeight);
+  const x = map ? Math.max(0, Math.min(legend.x, Math.max(0, map.width - width))) : legend.x;
+  const y = map ? Math.max(0, Math.min(legend.y, Math.max(0, map.height - height))) : legend.y;
   const rows: LegendLayout['rows'] = [];
-  let left = legend.x + pad;
+  let left = x + pad;
   groups.forEach((group, column) => {
-    let top = legend.y + pad + titleHeight + gap;
+    let top = y + pad + titleHeight + gap;
     group.forEach((index) => {
       const ink = measured[index];
       const rowHeight = rowHeights[index] - gap;
@@ -103,11 +108,11 @@ export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure): Leg
     left += columnWidths[column] + gap;
   });
   return {
-    width, height, minWidth, minHeight, rows,
+    x, y, width, height, minWidth, minHeight, rows,
     title: {
       text: legend.title, font: titleFont,
-      x: legend.x + (width - inkWidth(title)) / 2 + Math.max(0, title.left),
-      y: legend.y + pad + title.ascent,
+      x: x + (width - inkWidth(title)) / 2 + Math.max(0, title.left),
+      y: y + pad + title.ascent,
     },
   };
 }

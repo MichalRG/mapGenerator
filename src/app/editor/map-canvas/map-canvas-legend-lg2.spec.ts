@@ -5,6 +5,7 @@ import type { MapLegend } from '../../map/map-legend';
 import { createMapProject } from '../../map/map-project';
 import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { EditorStore } from '../editor-store';
+import * as legendMeasurement from '../legend-text-measure';
 import { PngEncoder } from '../png-export';
 import { MapCanvas } from './map-canvas';
 
@@ -207,7 +208,12 @@ describe('LG2 public mounted workspace gestures', () => {
     );
     await TestBed.configureTestingModule({
       imports: [MapCanvas],
-      providers: [EditorStore],
+      providers: [
+        EditorStore,
+        ...('LEGEND_TEXT_MEASURE' in legendMeasurement
+          ? [{ provide: legendMeasurement.LEGEND_TEXT_MEASURE, useValue: measure }]
+          : []),
+      ],
     }).compileComponents();
     store = TestBed.inject(EditorStore);
   });
@@ -288,7 +294,10 @@ describe('LG2 public mounted workspace gestures', () => {
   }
   function grip(value = store.project.legend!): { x: number; y: number } {
     const box = layoutLegend(value, measure);
-    return { x: value.x + box.width - 1, y: value.y + box.height - 1 };
+    return {
+      x: Math.min(512, value.x + box.width) - 1,
+      y: Math.min(512, value.y + box.height) - 1,
+    };
   }
   function titlePaint(): TextPaint {
     const run = [...texts]
@@ -325,16 +334,21 @@ describe('LG2 public mounted workspace gestures', () => {
     };
   }
 
-  it('LG2 dragging beyond all four edges remains grabbable and commits one reversible map-space move', async () => {
+  it('LG3 dragging beyond edges and corners previews and commits one reversible flush move', async () => {
     await mount();
     for (const position of [
       { x: -340, y: 40 },
       { x: 550, y: 40 },
       { x: 60, y: -200 },
       { x: 60, y: 550 },
+      { x: -340, y: -200 },
+      { x: 550, y: -200 },
+      { x: -340, y: 550 },
+      { x: 550, y: 550 },
     ]) {
       await load(legacy());
       store.zoomAt({ x: viewport.width / 2, y: viewport.height / 2 }, 1 / 3);
+      store.panBy(17, -11);
       store.setLegendEditing(true);
       const before = structuredClone(store.project.legend!);
       const terrain = store.project.terrain.slice();
@@ -344,9 +358,23 @@ describe('LG2 public mounted workspace gestures', () => {
         x: from.x + position.x - before.x,
         y: from.y + position.y - before.y,
       };
-      drag(from, to);
+      const fitted = layoutLegend(before, measure);
+      const expected = {
+        x: Math.max(0, Math.min(position.x, Math.max(0, 512 - fitted.width))),
+        y: Math.max(0, Math.min(position.y, Math.max(0, 512 - fitted.height))),
+      };
+      pointer('pointerdown', from);
+      texts = [];
+      pointer('pointermove', to);
       await pump();
-      expect(store.project.legend).toEqual({ ...before, ...position });
+      expect(store.project.legend).toEqual(before);
+      const preview = titlePaint();
+      expect.soft(preview.x).toBeCloseTo(fitted.title.x + expected.x - before.x);
+      expect.soft(preview.y).toBeCloseTo(fitted.title.y + expected.y - before.y);
+      pointer('pointerup', to);
+      await pump();
+      expect(titlePaint()).toEqual(preview);
+      expect(store.project.legend).toEqual({ ...before, ...expected });
       expect(store.view()).toEqual(view);
       expect(store.project.terrain).toEqual(terrain);
       expect(store.project.symbols).toEqual([]);
@@ -354,24 +382,26 @@ describe('LG2 public mounted workspace gestures', () => {
       expect(store.project.legend).toEqual(before);
       expect(store.canUndo()).toBe(false);
       store.redo();
-      expect(store.project.legend).toEqual({ ...before, ...position });
+      expect(store.project.legend).toEqual({ ...before, ...expected });
       store.setLegendEditing(true);
       drag(body(), { x: body().x + 10, y: body().y + 10 });
       expect(store.project.legend).toMatchObject({
-        x: position.x + 10,
-        y: position.y + 10,
+        x: Math.min(expected.x + 10, Math.max(0, 512 - fitted.width)),
+        y: Math.min(expected.y + 10, Math.max(0, 512 - fitted.height)),
       });
     }
   });
 
-  it('LG2 off-map artwork survives Finish while handles and hidden legend hit targets do not', async () => {
+  it('LG3 normalized artwork is map-clipped before and after Finish without hidden hit targets', async () => {
     await mount({ ...legacy(), x: -340 });
     store.zoomAt({ x: viewport.width / 2, y: viewport.height / 2 }, 1 / 3);
     store.selectTool('place-symbol');
     store.setLegendEditing(true);
     await pump();
     const run = titlePaint();
-    expect(run.x).toBeLessThan(0);
+    expect.soft(store.project.legend!.x).toBe(0);
+    expect.soft(run.x).toBeGreaterThanOrEqual(0);
+    expect.soft(run.clips).toContainEqual({ x: 0, y: 0, width: 512, height: 512 });
     expect(
       run.clips.every(
         (clip) =>
@@ -380,7 +410,7 @@ describe('LG2 public mounted workspace gestures', () => {
           run.y >= clip.y &&
           run.y <= clip.y + clip.height,
       ),
-      'editor title is not clipped by the map',
+      'the normalized title is inside its clip',
     ).toBe(true);
     expect(grips.length).toBeGreaterThan(0);
     texts = [];
@@ -388,6 +418,7 @@ describe('LG2 public mounted workspace gestures', () => {
     store.setLegendEditing(false);
     await pump();
     const finished = titlePaint();
+    expect(finished.clips).toContainEqual({ x: 0, y: 0, width: 512, height: 512 });
     expect(finished.text).toBe(legacy().title);
     expect(
       finished.clips.every(
@@ -414,12 +445,13 @@ describe('LG2 public mounted workspace gestures', () => {
     ).toBe(false);
     expect(grips).toEqual([]);
     const inside = body();
+    const symbolCount = store.project.symbols.length;
     pointer('pointerdown', inside);
     pointer('pointerup', inside);
-    expect(store.project.symbols).toHaveLength(1);
+    expect(store.project.symbols).toHaveLength(symbolCount + 1);
   });
 
-  it('LG2 edit activation recovers an offscreen opened legend after Fit or navigation without document edits', async () => {
+  it('LG3 legacy Open is in-map after Fit and panned-away editing recovery does not edit the document', async () => {
     await mount();
     const text = JSON.stringify({
       ...JSON.parse(serializeProject(store.project)),
@@ -430,6 +462,11 @@ describe('LG2 public mounted workspace gestures', () => {
     if (!opened.ok) throw new Error(opened.error);
     store.loadProject(opened.project);
     await pump();
+    const fitted = layoutLegend(legacy(), measure);
+    const expected = { x: Math.max(0, 512 - fitted.width), y: 0 };
+    expect(store.project.legend).toMatchObject(expected);
+    expect(store.canUndo()).toBe(false);
+    expect(store.documentDirty()).toBe(false);
     for (const navigate of [
       () => store.resetView(),
       () => store.panBy(3000, -2500),
@@ -441,13 +478,13 @@ describe('LG2 public mounted workspace gestures', () => {
       store.setLegendEditing(true);
       await pump();
       expect(store.view().scale).toBe(oldView.scale);
-      expect(store.view()).not.toEqual(oldView);
+      if (oldView.x > viewport.width) expect(store.view()).not.toEqual(oldView);
       expect(checkpoint()).toEqual(before);
       const start = usableBody();
-      drag(start, { x: start.x + 8, y: start.y + 8 });
-      expect(store.project.legend!.x).toBeCloseTo(5008.25);
+      drag(start, { x: start.x - 8, y: start.y + 8 });
+      expect(store.project.legend!.x).toBeCloseTo(Math.max(0, expected.x - 8));
       store.undo();
-      expect(store.project.legend!.x).toBe(5000.25);
+      expect(store.project.legend!.x).toBe(expected.x);
     }
     store.setLegendEditing(false);
     store.resetView();
@@ -467,12 +504,14 @@ describe('LG2 public mounted workspace gestures', () => {
     expect(checkpoint()).toEqual(before);
   });
 
-  it('LG2 vertical Auto resize previews reflow and commits only requested height with one Undo', async () => {
+  it('LG3 vertical Auto resize fits the preview and commits size and anchor in one history step', async () => {
     const value: Lg2Legend = {
       ...legacy(),
       columns: 'auto',
+      x: 200,
+      y: 12,
       width: 170,
-      height: 600,
+      height: 480,
       entries: Array.from({ length: 8 }, (_, index) => ({
         kind: 'conifer',
         label: `Forest ${index}`,
@@ -506,24 +545,34 @@ describe('LG2 public mounted workspace gestures', () => {
     expect(new Set(previewRows.map((run) => run.x)).size).toBe(
       value.entries.length,
     );
+    const resized = { ...original, height: floor };
+    const fitted = layoutLegend(resized, measure);
+    const expected = {
+      ...resized,
+      x: Math.max(0, Math.min(original.x, 512 - fitted.width)),
+      y: Math.max(0, Math.min(original.y, 512 - fitted.height)),
+    };
+    const preview = titlePaint();
+    const expectedTitle = layoutLegend(expected, measure).title;
+    expect.soft(preview.x).toBeCloseTo(expectedTitle.x);
+    expect.soft(preview.y).toBeCloseTo(expectedTitle.y);
     pointer('pointerup', finish);
-    expect(store.project.legend).toMatchObject({
-      width: original.width,
-      height: floor,
-    });
+    await pump();
+    expect(titlePaint()).toEqual(preview);
+    expect(store.project.legend).toEqual(expected);
     const short = layoutLegend(store.project.legend!, measure);
     expect(short.height).toBe(floor);
     store.undo();
     expect(store.project.legend).toEqual(original);
     expect(store.canUndo()).toBe(false);
     store.redo();
-    expect(store.project.legend!.width).toBe(original.width);
+    expect(store.project.legend).toEqual(expected);
     store.setLegendEditing(true);
     const next = grip();
     const screenGrip = mapToScreen(store.view(), next);
     store.panBy(viewport.width - 24 - screenGrip.x, 0);
     drag(next, { x: next.x, y: next.y + original.height - floor });
-    expect(store.project.legend).toEqual(original);
+    expect(store.project.legend).toEqual({ ...original, x: expected.x, y: expected.y });
     expect(layoutLegend(store.project.legend!, measure).width).toBeLessThan(
       short.width,
     );

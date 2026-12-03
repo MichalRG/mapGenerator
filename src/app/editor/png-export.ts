@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { copyLegend } from '../map/map-legend';
 import { layoutLegend, type LegendLayout } from '../map/legend-layout';
 import { drawLegend } from '../map/legend-render';
-import { measureLegendText } from './legend-text-measure';
+import { measureLegendText } from './native-legend-text-measure';
 import type { BiomeCode } from '../map/catalog';
 import { copyBiomeLooks, hasExplicitBiomeLooks } from '../map/biome-looks';
 import type { BiomeTextureCoverage } from '../map/biome-texture-render';
@@ -263,7 +263,7 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
   } catch {
     throw new Error('the regions could not be drawn');
   }
-  const legend = project.legend?.visible ? { legendLayout: layoutLegend(project.legend, measureLegendText) } : {};
+  const legend = project.legend?.visible ? { legendLayout: layoutLegend(project.legend, measureLegendText, project) } : {};
   let geometry: CoastlineGeometry;
   try {
     // D3b: above the coastal-cell cap every export draws the raster only, like the canvas.

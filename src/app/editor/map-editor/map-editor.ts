@@ -4,11 +4,12 @@ import { MapCanvas } from '../map-canvas/map-canvas';
 import { isPathCancelKey, isPathFinishKey, isSymbolDeleteKey, shortcutAction } from '../shortcuts';
 import { Toolbar } from '../toolbar/toolbar';
 import { DesktopBridge } from '../desktop-bridge';
+import { LEGEND_TEXT_MEASURE, measureLegendText } from '../legend-text-measure';
 
 @Component({
   selector: 'app-map-editor',
   imports: [Toolbar, MapCanvas],
-  providers: [EditorStore],
+  providers: [EditorStore, { provide: LEGEND_TEXT_MEASURE, useValue: measureLegendText }],
   templateUrl: './map-editor.html',
   styleUrl: './map-editor.scss',
   host: {

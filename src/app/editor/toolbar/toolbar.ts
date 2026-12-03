@@ -39,7 +39,10 @@ import type { DesktopFiles, DesktopSaveOutcome } from '../desktop-session';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
-import { PngEncoder } from '../png-export';
+import { PngEncoder, snapshotProject } from '../png-export';
+import { layoutLegend } from '../../map/legend-layout';
+import { LEGEND_TEXT_MEASURE } from '../legend-text-measure';
+import { isBundledLabelFont, prepareLabelFonts } from '../label-fonts';
 import { TextureImages } from '../texture-images';
 import { TEXTURE_MESSAGE_SINK, type TextureMessageSink } from '../texture-message';
 import { TextureProperties } from '../texture-properties/texture-properties';
@@ -222,6 +225,7 @@ export class Toolbar implements TextureMessageSink {
   }
 
   private readonly downloader = inject(FileDownload);
+  private readonly legendTextMeasure = inject(LEGEND_TEXT_MEASURE, { optional: true });
   private readonly desktop = inject(DesktopBridge);
   private readonly destroyRef = inject(DestroyRef);
   private desktopFiles?: Promise<DesktopFiles>;
@@ -282,8 +286,16 @@ export class Toolbar implements TextureMessageSink {
         this.openSymbolCategory.set(null);
       }
     });
-    const paletteReplacement = this.store.projectReplaced.subscribe(() => this.openSymbolCategory.set(null));
-    this.destroyRef.onDestroy(() => paletteReplacement.unsubscribe());
+    const paletteReplacement = this.store.projectReplaced.subscribe(() => {
+      this.openSymbolCategory.set(null);
+      this.documentEpoch++;
+      this.readToken++;
+    });
+    this.destroyRef.onDestroy(() => {
+      this.alive = false;
+      this.readToken++;
+      paletteReplacement.unsubscribe();
+    });
     // A problem the canvas reports through the store (D2) replaces the menu-bar alert text.
     effect(() => {
       const problem = this.store.canvasMessage();
@@ -313,14 +325,7 @@ export class Toolbar implements TextureMessageSink {
         });
       });
       this.desktop.ready();
-      const replaced = this.store.projectReplaced.subscribe(() => {
-        this.documentEpoch++;
-        this.readToken++;
-      });
       this.destroyRef.onDestroy(() => {
-        this.alive = false;
-        this.readToken++;
-        replaced.unsubscribe();
         offMenu();
         offClose();
         void controls.then((control) => control?.destroy());
@@ -566,16 +571,41 @@ export class Toolbar implements TextureMessageSink {
 
   save(): void {
     if (this.desktop.available) { void this.saveDesktop(); return; }
+    const project = this.store.project, epoch = this.documentEpoch;
+    const current = (): boolean => this.alive && this.store.project === project && this.documentEpoch === epoch;
+    const failed = (error: unknown): void => {
+      if (current()) this.message.set(`Could not save file: ${sentence(reason(error))}`);
+    };
     try {
-      const project = this.store.project;
-      const blob = new Blob([serializeProject(project)], { type: 'application/json' });
-      if (blob.size > MAX_PROJECT_FILE_BYTES) {
-        throw new Error(oversizedProjectSaveReason(project, blob.size));
-      }
-      this.downloader.download(blob, projectFileName(project.settings.name, 'json'));
+      const name = projectFileName(project.settings.name, 'json');
+      const deliver = (blob: Blob): void => {
+        if (current()) this.downloader.download(blob, name);
+      };
+      const blob = this.projectSaveBlob(project);
+      if (blob instanceof Promise) void blob.then(deliver).catch(failed);
+      else deliver(blob);
     } catch (e) {
-      this.message.set(`Could not save file: ${sentence(reason(e))}`);
+      failed(e);
     }
+  }
+
+  private projectSaveBlob(project: MapProject): Blob | Promise<Blob> {
+    const captured = project.legend && this.legendTextMeasure ? snapshotProject(project) : project;
+    const serialize = (): Blob => {
+      if (captured.legend && this.legendTextMeasure) {
+        const { x, y } = layoutLegend(captured.legend, this.legendTextMeasure, captured);
+        captured.legend.x = x;
+        captured.legend.y = y;
+      }
+      const blob = new Blob([serializeProject(captured)], { type: 'application/json' });
+      if (blob.size > MAX_PROJECT_FILE_BYTES) throw new Error(oversizedProjectSaveReason(captured, blob.size));
+      return blob;
+    };
+    if (captured.legend && this.legendTextMeasure) {
+      const style = { font: captured.legend.titleFont, bold: false, italic: false };
+      if (isBundledLabelFont(style)) return prepareLabelFonts([style]).then(serialize);
+    }
+    return serialize();
   }
 
   saveDesktop(saveAs = false): Promise<DesktopSaveOutcome> {
@@ -590,12 +620,15 @@ export class Toolbar implements TextureMessageSink {
     };
     try {
       const project = this.store.project, revision = this.store.documentRevision(), epoch = this.documentEpoch;
-      const blob = new Blob([serializeProject(project)], { type: 'application/json' });
-      if (blob.size > MAX_PROJECT_FILE_BYTES) throw new Error(oversizedProjectSaveReason(project, blob.size));
-      const snapshot = { blob, name: projectFileName(project.settings.name, 'json'), revision,
-        current: () => this.alive && this.store.project === project && this.documentEpoch === epoch };
-      this.saving = this.files().then((files) => files.save(snapshot, saveAs))
-        .catch(failed).finally(() => { this.saving = undefined; });
+      const current = (): boolean => this.alive && this.store.project === project && this.documentEpoch === epoch;
+      const name = projectFileName(project.settings.name, 'json');
+      const blob = this.projectSaveBlob(project);
+      this.saving = Promise.resolve(blob).then(async (blob): Promise<DesktopSaveOutcome> => {
+        if (!current()) return 'stale';
+        const files = await this.files();
+        return files.save({ blob, name, revision, current }, saveAs);
+      }).catch((error: unknown) => current() ? failed(error) : 'stale')
+        .finally(() => { this.saving = undefined; });
       return this.saving;
     } catch (error) {
       return Promise.resolve(failed(error));
