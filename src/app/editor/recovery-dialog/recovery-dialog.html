@@ -1,0 +1,14 @@
+<div class="backdrop"></div>
+<section #section class="dialog" role="dialog" aria-modal="true" aria-labelledby="recovery-title" aria-describedby="recovery-text">
+  <header class="title">
+    <h2 id="recovery-title">Recover unsaved map?</h2>
+  </header>
+  <p id="recovery-text">
+    Unsaved changes to <strong data-testid="recovery-name">{{ name() }}</strong> were saved automatically on
+    <span data-testid="recovery-time">{{ savedAtText() }}</span>.
+  </p>
+  <div class="actions">
+    <button type="button" (click)="restoreRequested.emit()">Restore</button>
+    <button type="button" (click)="discardRequested.emit()">Discard</button>
+  </div>
+</section>

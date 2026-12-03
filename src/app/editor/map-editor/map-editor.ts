@@ -5,11 +5,13 @@ import { isPathCancelKey, isPathFinishKey, isSymbolDeleteKey, shortcutAction } f
 import { Toolbar } from '../toolbar/toolbar';
 import { DesktopBridge } from '../desktop-bridge';
 import { LEGEND_TEXT_MEASURE, measureLegendText } from '../legend-text-measure';
+import { Autosave } from '../autosave';
+import { RecoveryDialog } from '../recovery-dialog/recovery-dialog';
 
 @Component({
   selector: 'app-map-editor',
-  imports: [Toolbar, MapCanvas],
-  providers: [EditorStore, { provide: LEGEND_TEXT_MEASURE, useValue: measureLegendText }],
+  imports: [Toolbar, MapCanvas, RecoveryDialog],
+  providers: [EditorStore, Autosave, { provide: LEGEND_TEXT_MEASURE, useValue: measureLegendText }],
   templateUrl: './map-editor.html',
   styleUrl: './map-editor.scss',
   host: {
@@ -18,7 +20,13 @@ import { LEGEND_TEXT_MEASURE, measureLegendText } from '../legend-text-measure';
 })
 export class MapEditor {
   readonly store = inject(EditorStore);
+  // Optional so the editor's key handling can be built without the component's providers.
+  readonly autosave = inject(Autosave, { optional: true });
   private readonly desktop = inject(DesktopBridge);
+
+  constructor() {
+    void this.autosave?.start();
+  }
 
   onKeydown(e: KeyboardEvent): void {
     if (this.desktop.available && e.metaKey && e.key.toLowerCase() === 'z') return;

@@ -4,3 +4,9 @@
   <span data-testid="status">{{ store.statusText() }}</span>
   <span data-testid="coordinates">{{ store.coordinateText() }}</span>
 </footer>
+@if (autosave; as autosave) {
+  @if (store.recoveryDialogOpen() && autosave.snapshot(); as snapshot) {
+    <app-recovery-dialog [name]="snapshot.name" [savedAt]="snapshot.savedAt"
+      (restoreRequested)="autosave.restore()" (discardRequested)="autosave.discard()" />
+  }
+}

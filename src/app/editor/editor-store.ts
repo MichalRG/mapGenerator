@@ -1476,6 +1476,21 @@ export class EditorStore
   }
 
   readonly generateDialogOpen = this.generateDialogOpenState.asReadonly();
+  private readonly recoveryDialogOpenState = signal(false);
+  readonly recoveryDialogOpen = this.recoveryDialogOpenState.asReadonly();
+
+  /** The autosave "Recover unsaved map?" dialog; it opens only while no other modal dialog is open. */
+  openRecoveryDialog(): boolean {
+    if (this.modalDialogOpen()) return false;
+    this.cancelFreehandPath();
+    this.endScatterStroke();
+    this.recoveryDialogOpenState.set(true);
+    return true;
+  }
+
+  closeRecoveryDialog(): void {
+    this.recoveryDialogOpenState.set(false);
+  }
   private readonly exportDialogOpenState = signal(false);
   private readonly detailDialogOpenState = signal(false);
   readonly detailDialogOpen = this.detailDialogOpenState.asReadonly();
@@ -1496,7 +1511,7 @@ export class EditorStore
   }
 
   readonly exportDialogOpen = this.exportDialogOpenState.asReadonly();
-  readonly modalDialogOpen = computed(() => this.newDialogOpenState() || this.generateDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState());
+  readonly modalDialogOpen = computed(() => this.newDialogOpenState() || this.generateDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState() || this.recoveryDialogOpenState());
   private readonly exportFormatState = signal<ExportDialogFormat>(DEFAULT_EXPORT_FORMAT);
   readonly exportFormat = this.exportFormatState.asReadonly();
   private readonly exportQualityState = signal(DEFAULT_EXPORT_QUALITY);
@@ -2903,7 +2918,7 @@ export class EditorStore
 
   openGenerateDialog(): void {
     // Only one modal dialog at a time (X1).
-    if (this.newDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    if (this.newDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState() || this.recoveryDialogOpenState()) return;
     this.cancelFreehandPath();
     this.endScatterStroke();
     this.dialogGenerationAppliedState.set(false);
@@ -2915,7 +2930,7 @@ export class EditorStore
   }
 
   openExportDialog(): void {
-    if (this.newDialogOpenState() || this.generateDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState()) return;
+    if (this.newDialogOpenState() || this.generateDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState() || this.recoveryDialogOpenState()) return;
     this.cancelFreehandPath();
     this.endScatterStroke();
     this.exportDialogOpenState.set(true);
@@ -3296,6 +3311,11 @@ export class EditorStore
   /** Installs an already validated project as-is, with a fresh undo history. */
   loadProject(project: MapProject): void {
     this.replaceProject(project);
+  }
+
+  /** Installs a recovered autosave snapshot like loadProject, but as an unsaved (dirty) document. */
+  restoreProject(project: MapProject): void {
+    this.replaceProject(project, true);
   }
 
   private replaceProject(project: MapProject, dirty = false): void {

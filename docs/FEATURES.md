@@ -645,6 +645,21 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
 
+## Autosave and recovery
+
+`Autosave` (`src/app/editor/autosave.ts`, provided and started by `MapEditor`) keeps one snapshot of an
+unsaved document — `{ name, savedAt (ISO), text }`, where `text` is exactly `serializeProject(project)` —
+in IndexedDB (`src/app/editor/autosave-storage.ts`: database `fmg-autosave`, store `snapshots`, key
+`current`; injectable as `AUTOSAVE_STORAGE`). It writes 3 s after the last change of `documentRevision`,
+and at most 30 s after the first unsaved change. The snapshot is deleted when the document becomes clean
+(Save, or New/Open with no unsaved changes) and on Discard. On start a stored snapshot opens the modal
+**Recover unsaved map?** dialog (`src/app/editor/recovery-dialog/`, counted in `modalDialogOpen`) with
+**Restore** and **Discard**; nothing is written or deleted until the choice. Restore parses the text with
+`parseProjectFile` and installs it with `EditorStore.restoreProject` as a dirty document; a failure shows
+*The recovered map could not be restored: <reason>* in the message banner and deletes the snapshot.
+Storage failures (no IndexedDB, quota, blocked) are swallowed: autosave becomes a no-op. The project
+file format, Save/Open and undo history are unchanged.
+
 ## Core modules
 
 These modules are pure TypeScript with no Angular, Konva or DOM dependency. All were added in S1a

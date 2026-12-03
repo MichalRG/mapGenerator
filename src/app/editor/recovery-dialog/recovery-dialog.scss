@@ -1,0 +1,4 @@
+@use '../modal-dialog' as modal;
+@include modal.dialog-shell;
+@include modal.dialog-actions;
+p { margin: 0; overflow-wrap: anywhere; }

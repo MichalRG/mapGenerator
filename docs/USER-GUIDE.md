@@ -815,6 +815,19 @@ tool's normal drag behavior. Use Touchpad navigation for detectable two-finger w
   per side and 100 million pixels; use Tiles for scales that do not fit. Coastline detail is capped
   separately (see the limits in FEATURES.md). Project-file and SVG complexity limits still apply.
 
+## Autosave and recovery
+
+- While a map has unsaved changes, the editor keeps one automatic copy of it in the browser's (or the
+  desktop app's) local storage: 3 seconds after your last change, and at least every 30 seconds while
+  you keep editing. It is not a project file and does not replace **Save**.
+- After a crash, a closed tab or a quit app, the next start shows **Recover unsaved map?** with the
+  map's name and when it was saved. **Restore** loads it as an unsaved map (save it to keep it);
+  **Discard** deletes the copy and keeps the empty map. Nothing else happens until you choose.
+  A restored map is not linked to its original file, so the first Save asks where to save it.
+- The copy is deleted when you save, when New or Open leaves no unsaved changes, and on Discard.
+  There is one copy per browser profile or desktop app, so with several tabs open the last edited
+  map wins. If local storage is unavailable, autosave silently does nothing.
+
 ## Detail maps
 
 - **Detail map…** creates a new, separately editable map of part of the world at **2x** or **4x**
