@@ -182,5 +182,9 @@ features or delivery commitments.**
 No project-wide source license is currently declared. Public availability is not a general grant of
 permission to reuse or redistribute the code or artwork.
 
+Built-in symbols are rendered from [vector path data](src/app/map/symbol-art.ts), with
+[parchment styling](src/app/map/parchment-symbol-art.ts) derived from the same shapes, rather than a
+third-party icon pack. The app favicon is an [original compass design](public/favicon.svg).
+
 Bundled fonts have their own licenses and notices; see [font provenance and notices](public/fonts/README.md).
 Use only imported icons and textures that you have permission to use and share.

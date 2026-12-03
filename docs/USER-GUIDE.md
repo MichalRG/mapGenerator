@@ -909,7 +909,8 @@ captured when it starts. A missing or hidden legend adds no artwork or legend-on
 
 ## Not included
 
-- Advanced generation (heightmaps, erosion, climate, realistic rivers).
+- Heightmap import/export and erosion simulation. World already includes relief, climate presets and
+  generated river networks.
 - Asset packs as ZIP files or folders (single icons and textures can be imported).
 - Cloud accounts, synchronisation and public maps.
 - Windows and Linux desktop builds, code signing, auto-update, recent files and file associations.
