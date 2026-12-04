@@ -8,6 +8,7 @@ import type { PaperLook } from './paper-look';
 import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } from './paper-look-render';
 import { drawPaperArea, drawPaperSurface, drawWaterTextures, hasTextureFills, waterTextureParts, type TextureFills, type WaterTextureFills } from './texture-render';
 import { mapThemePalette, type MapTheme } from './themes';
+import type { SoftCoastStyle } from './map-project';
 
 export type { PaperLookContext } from './paper-look-render';
 
@@ -193,11 +194,25 @@ function contourPath(ctx: CoastlineContext, geometry: CoastlineGeometry): void {
   }
 }
 
+const SOFT_COAST_STROKES: readonly (readonly [number, number])[] = [[24, 0.04], [18, 0.06], [12, 0.09], [6, 0.14]];
+
+/** The [width, opacity] soft coast strokes: width scales the widths, strength the opacities (capped at 1). */
+export function softCoastStrokes(
+  style: SoftCoastStyle | undefined, base: readonly (readonly [number, number])[] = SOFT_COAST_STROKES,
+): (readonly [number, number])[] {
+  if (!style) return base.map(([width, opacity]) => [width, opacity] as const);
+  return base.map(([width, opacity]) => [
+    Math.round(width * style.width * 1e4) / 1e4,
+    Math.min(1, Math.round(opacity * style.strength * 1e4) / 1e4),
+  ] as const);
+}
+
 function drawSoftCoast(
   ctx: CoastlineContext, geometry: CoastlineGeometry, theme: MapTheme | undefined, land = true, water = true,
 ): void {
   if (!geometry.softCoast || geometry.contours.length === 0) return;
   const palette = mapThemePalette(theme);
+  const strokes = softCoastStrokes(geometry.softCoastStyle);
   for (const outside of [false, true]) {
     if (outside ? !water : !land) continue;
     const color = outside ? palette.terrainColors[TerrainCode.Water] : palette.ink;
@@ -212,7 +227,7 @@ function drawSoftCoast(
       ctx.lineJoin = 'round';
       ctx.lineCap = 'butt';
       contourPath(ctx, geometry);
-      for (const [width, opacity] of [[24, 0.04], [18, 0.06], [12, 0.09], [6, 0.14]]) {
+      for (const [width, opacity] of strokes) {
         ctx.strokeStyle = `rgba(${rgb.join(',')},${opacity})`;
         ctx.lineWidth = width;
         ctx.stroke();

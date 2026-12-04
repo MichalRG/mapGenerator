@@ -51,8 +51,8 @@ describe('B2 Soft coast map control and transactions', () => {
   });
 
   function box(): HTMLInputElement {
-    const input = root.querySelector<HTMLInputElement>('nav.menu-bar #map-soft-coast');
-    expect(input, 'Soft coast is available with the map settings').not.toBeNull();
+    const input = root.querySelector<HTMLInputElement>('[aria-label="Properties"] fieldset.coast #map-soft-coast');
+    expect(input, 'Soft coast is available in the Coast fieldset of the Properties panel').not.toBeNull();
     return input!;
   }
 
@@ -74,7 +74,8 @@ describe('B2 Soft coast map control and transactions', () => {
     expect(box().type).toBe('checkbox');
     expect(box().disabled).toBe(false);
     expect(box().tabIndex).toBeGreaterThanOrEqual(0);
-    expect(root.querySelector('nav.menu-bar label[for=map-soft-coast]')?.textContent?.trim()).toBe('Soft coast');
+    expect(root.querySelector('[aria-label="Properties"] label[for=map-soft-coast]')?.textContent?.trim()).toBe('Soft coast');
+    expect(root.querySelector('nav.menu-bar #map-soft-coast')).toBeNull();
     expect(root.querySelector('nav.menu-bar #map-theme')).not.toBeNull();
     expect(root.querySelector('nav.menu-bar #map-frame')).not.toBeNull();
     expect(root.querySelector('nav.menu-bar #map-compass')).not.toBeNull();
@@ -196,5 +197,147 @@ describe('B2 Soft coast map control and transactions', () => {
       expect(store.documentRevision()).toBe(revision);
       expect(box().checked).toBe(true);
     }
+  });
+
+  function slider(key: 'strength' | 'width'): HTMLInputElement | null {
+    return root.querySelector<HTMLInputElement>(`[aria-label="Properties"] fieldset.coast #soft-coast-${key}`);
+  }
+
+  function valueText(key: 'strength' | 'width'): string | undefined {
+    return root.querySelector(`[aria-label="Properties"] fieldset.coast .soft-coast-${key}-value`)?.textContent?.trim();
+  }
+
+  it('shows the Coast fieldset only for the Land, Water and Sea brushes and never in the menu bar', async () => {
+    for (const tool of ['land', 'water', 'sea'] as const) {
+      store.selectTool(tool);
+      await settle(fixture);
+      const fieldset = root.querySelector('[aria-label="Properties"] fieldset.coast');
+      expect(fieldset, tool).not.toBeNull();
+      expect(fieldset!.querySelector('legend')?.textContent?.trim()).toBe('Coast');
+      expect(box().checked).toBe(false);
+      expect(slider('strength'), `${tool}: no sliders while off`).toBeNull();
+    }
+    for (const tool of ['grass', 'forest', 'place-symbol', 'draw-path', 'add-label'] as const) {
+      store.selectTool(tool);
+      await settle(fixture);
+      expect(root.querySelector('fieldset.coast'), tool).toBeNull();
+    }
+    expect(root.querySelector('nav.menu-bar #map-soft-coast')).toBeNull();
+  });
+
+  it('shows Strength and Width while on and commits slider values on release only', async () => {
+    box().click();
+    await settle(fixture);
+    for (const key of ['strength', 'width'] as const) {
+      const input = slider(key)!;
+      expect(input, key).not.toBeNull();
+      expect(input.type).toBe('range');
+      expect([input.min, input.max, input.step]).toEqual(['25', '300', '5']);
+      expect(input.value).toBe('100');
+      expect(root.querySelector(`label[for=soft-coast-${key}]`)?.textContent?.trim()).toBe(key === 'strength' ? 'Strength' : 'Width');
+      expect(valueText(key)).toBe('100 %');
+    }
+    const revision = store.documentRevision();
+    const strength = slider('strength')!;
+    strength.value = '200';
+    strength.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(fixture);
+    expect(valueText('strength')).toBe('200 %');
+    expect(store.softCoastStrength()).toBe(1);
+    expect(store.documentRevision()).toBe(revision);
+    strength.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(fixture);
+    expect(store.softCoastStrength()).toBe(2);
+    expect(store.documentRevision()).toBe(revision + 1);
+    expect(store.project.settings.softCoastStyle).toEqual({ strength: 2, width: 1 });
+    const width = slider('width')!;
+    width.value = '50';
+    width.dispatchEvent(new Event('input', { bubbles: true }));
+    width.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(fixture);
+    expect(valueText('width')).toBe('50 %');
+    expect(store.project.settings.softCoastStyle).toEqual({ strength: 2, width: 0.5 });
+    box().click();
+    await settle(fixture);
+    expect(slider('strength')).toBeNull();
+  });
+
+  it('remembers strength and width while off, validates them and loads them on New and Open', async () => {
+    expect(store.setSoftCoastStrength(1.5)).toBe(false);
+    expect(store.setSoftCoast(true)).toBe(true);
+    const seen: boolean[] = [];
+    const subscription = store.softCoastChanged.subscribe((enabled) => seen.push(enabled));
+    try {
+      store.selectTool('land');
+      store.beginStroke({ x: 20, y: 20 });
+      store.endStroke();
+      expect(store.canUndo()).toBe(true);
+      const undoable = store.canUndo(), redoable = store.canRedo();
+      expect(store.markDocumentSaved(store.documentRevision())).toBe(true);
+      expect(store.setSoftCoastStrength(1.5)).toBe(true);
+      expect(store.documentDirty()).toBe(true);
+      expect(store.setSoftCoastStrength(1.5)).toBe(false);
+      for (const invalid of [0.2, 3.05, 1.234, '1.5', NaN, null]) expect(store.setSoftCoastStrength(invalid)).toBe(false);
+      expect(store.setSoftCoastWidth(0.75)).toBe(true);
+      expect([store.canUndo(), store.canRedo()]).toEqual([undoable, redoable]);
+      expect(seen).toEqual([true, true]);
+    } finally { subscription.unsubscribe(); }
+    expect(store.setSoftCoast(false)).toBe(true);
+    expect(Object.hasOwn(store.project.settings, 'softCoastStyle')).toBe(false);
+    expect(store.softCoastStrength()).toBe(1.5);
+    expect(store.setSoftCoast(true)).toBe(true);
+    expect(store.project.settings.softCoastStyle).toEqual({ strength: 1.5, width: 0.75 });
+
+    const file = JSON.parse(serializeProject(createMapProject({ width: 128, height: 128 })));
+    file.settings.softCoast = true;
+    file.settings.softCoastStyle = { strength: 2.5, width: 0.5 };
+    await open(JSON.stringify(file));
+    expect([store.softCoastStrength(), store.softCoastWidth()]).toEqual([2.5, 0.5]);
+    file.settings.softCoastStyle.width = 10;
+    await open(JSON.stringify(file));
+    expect(root.querySelector('nav.menu-bar [role=alert]')?.textContent).toContain('settings.softCoastStyle.width');
+    expect([store.softCoastStrength(), store.softCoastWidth()]).toEqual([2.5, 0.5]);
+    store.newProject();
+    expect([store.softCoast(), store.softCoastStrength(), store.softCoastWidth()]).toEqual([false, 1, 1]);
+  });
+
+  it('drops a drag preview on release at the stored value, blur, the Soft coast toggle and store changes', async () => {
+    box().click();
+    await settle(fixture);
+    const drag = async (key: 'strength' | 'width', value: string) => {
+      slider(key)!.value = value;
+      slider(key)!.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle(fixture);
+    };
+    await drag('strength', '150');
+    await drag('strength', '100');
+    slider('strength')!.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    await settle(fixture);
+    expect(store.setSoftCoastStrength(2.5)).toBe(true);
+    await settle(fixture);
+    expect(valueText('strength')).toBe('250 %');
+    expect(slider('strength')!.value).toBe('250');
+
+    await drag('width', '200');
+    slider('width')!.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+    expect(valueText('width')).toBe('100 %');
+    expect(slider('width')!.value).toBe('100');
+
+    await drag('width', '200');
+    box().click();
+    await settle(fixture);
+    box().click();
+    await settle(fixture);
+    expect(valueText('width')).toBe('100 %');
+
+    await drag('width', '200');
+    const file = JSON.parse(serializeProject(createMapProject({ width: 128, height: 128 })));
+    file.settings.softCoast = true;
+    file.settings.softCoastStyle = { strength: 1, width: 0.5 };
+    await open(JSON.stringify(file));
+    expect(valueText('width')).toBe('50 %');
+    expect(slider('width')!.value).toBe('50');
+    expect(slider('width')!.getAttribute('aria-valuetext')).toBe('50 %');
   });
 });

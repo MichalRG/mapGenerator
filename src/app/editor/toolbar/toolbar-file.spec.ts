@@ -807,7 +807,9 @@ describe('Toolbar file actions inside the App (2D context forced to null)', () =
     for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
       if (box.closest('[aria-label="Properties"]') &&
           (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture') continue;
-      expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-legend', 'map-scale-bar'], `unexpected checkbox #${box.id}`).toContain(box.id);
+      // The Soft coast checkbox sits in the Coast fieldset of the Properties panel.
+      if (box.matches('[aria-label="Properties"] fieldset.coast #map-soft-coast')) continue;
+      expect(['map-frame', 'map-compass', 'map-legend', 'map-scale-bar'], `unexpected checkbox #${box.id}`).toContain(box.id);
       expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
     }
     expect(all('[role="menu"], [role="menuitem"]')).toEqual([]);

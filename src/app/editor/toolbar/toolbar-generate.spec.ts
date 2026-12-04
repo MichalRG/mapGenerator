@@ -147,7 +147,9 @@ describe('Generate… menu button and dialog', () => {
     for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
       if (box.closest('[aria-label="Properties"]') &&
           (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture') continue;
-      expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-legend', 'map-scale-bar'], `unexpected checkbox #${box.id}`).toContain(box.id);
+      // The Soft coast checkbox sits in the Coast fieldset of the Properties panel.
+      if (box.matches('[aria-label="Properties"] fieldset.coast #map-soft-coast')) continue;
+      expect(['map-frame', 'map-compass', 'map-legend', 'map-scale-bar'], `unexpected checkbox #${box.id}`).toContain(box.id);
       expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
     }
   }
@@ -374,7 +376,8 @@ describe('Generate… menu button and dialog', () => {
       await open();
       expect(all('aside.properties button').length).toBe(0);
       for (const box of all<HTMLInputElement>('aside.properties input[type="checkbox"]'))
-        expect(box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()).toBe('Randomise texture');
+        expect(box.matches('fieldset.coast #map-soft-coast') ||
+          (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture', `unexpected checkbox #${box.id}`).toBe(true);
       expect(all('aside.tools input').length).toBe(0);
     });
 

@@ -62,6 +62,7 @@ export function buildDetailProject(source: MapProject, options: DetailOptions): 
   // A detail map is not the output of its parent's generation options.
   delete project.settings.generation;
   if (source.settings.biomeLooks) project.settings.biomeLooks = copyBiomeLooks(source.settings.biomeLooks);
+  if (source.settings.softCoastStyle) project.settings.softCoastStyle = { ...source.settings.softCoastStyle };
   if (options.addCoastlineDetail) project.settings.detailSeed = options.seed;
   // The detail spans only area.width of the parent's width, and its map units are scaled up.
   const mapScale = projectMapScale(source);

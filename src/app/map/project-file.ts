@@ -39,7 +39,7 @@ import { projectBorderFrame, projectCompassRose } from './map-decorations';
 import { isWaterTextureVariant, projectWaterTextures, WATER_TEXTURE_VARIANTS, type WaterTextureVariant } from './water-textures';
 import { MAX_SCALE_DISTANCE, MAX_SCALE_UNIT_LENGTH, MIN_SCALE_DISTANCE, isScaleDistance, isScaleUnit, projectMapScale, projectScaleBar } from './map-scale';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE, GRID_SHAPES, isGridShape, isGridSize, projectGrid } from './map-grid';
-import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
+import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectSoftCoastStyle, isDefaultSoftCoastStyle, isSoftCoastMultiplier, MIN_SOFT_COAST_MULTIPLIER, MAX_SOFT_COAST_MULTIPLIER, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
 import { itemNotes, isNoteName, isNoteDescription, MAX_NOTE_NAME_LENGTH, MAX_NOTE_DESCRIPTION_LENGTH, type PlaceNotes } from './place-notes';
 import {
   MAX_PATHS,
@@ -148,7 +148,7 @@ const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
-const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures']);
+const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'softCoastStyle']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -168,7 +168,11 @@ function serializeSettings(project: MapProject): MapSettings {
   }
   const grid = projectGrid(project);
   if (grid) settings.grid = { shape: grid.shape, size: grid.size };
-  if (projectSoftCoast(project)) settings.softCoast = true;
+  if (projectSoftCoast(project)) {
+    settings.softCoast = true;
+    const style = projectSoftCoastStyle(project);
+    if (!isDefaultSoftCoastStyle(style)) settings.softCoastStyle = { strength: style.strength, width: style.width };
+  }
   if (projectBiomeTextures(project)) settings.biomeTextures = true;
   const looks = copyBiomeLooks(project.settings.biomeLooks);
   if (Object.keys(looks).length) settings.biomeLooks = looks;
@@ -445,6 +449,25 @@ function parseGrid(raw: unknown): MapSettings['grid'] {
   const size = own(raw, 'size');
   if (!isGridSize(size)) reject(`settings.grid.size must be a whole number from ${MIN_GRID_SIZE} to ${MAX_GRID_SIZE}`);
   return { shape, size };
+}
+
+function parseSoftCoastStyle(raw: unknown, softCoast: boolean): MapSettings['softCoastStyle'] {
+  if (raw === undefined) return undefined;
+  if (!softCoast) reject('settings.softCoastStyle requires settings.softCoast to be true');
+  if (!isPlainObject(raw)) reject('settings.softCoastStyle must be an object');
+  for (const key of Object.keys(raw)) {
+    if (key !== 'strength' && key !== 'width') reject(`settings.softCoastStyle has an unknown key ${quoteKey(key)}`);
+  }
+  const values: Record<'strength' | 'width', number> = { strength: 1, width: 1 };
+  for (const key of ['strength', 'width'] as const) {
+    const value = own(raw, key);
+    if (!isSoftCoastMultiplier(value)) {
+      reject(`settings.softCoastStyle.${key} must be a number from ${MIN_SOFT_COAST_MULTIPLIER} to ${MAX_SOFT_COAST_MULTIPLIER} with at most two decimals`);
+    }
+    values[key] = value;
+  }
+  // 100 %/100 % is the default look and is normalised away like an explicit false.
+  return isDefaultSoftCoastStyle(values) ? undefined : values;
 }
 
 function parseWaterTextures(raw: unknown): MapSettings['waterTextures'] {
@@ -891,6 +914,7 @@ function parseOrReject(text: string): MapProject {
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
   const rawSoftCoast = own(settings, 'softCoast');
   if (rawSoftCoast !== undefined && typeof rawSoftCoast !== 'boolean') reject('settings.softCoast must be a boolean');
+  const softCoastStyle = parseSoftCoastStyle(own(settings, 'softCoastStyle'), rawSoftCoast === true);
   const rawBiomeTextures = own(settings, 'biomeTextures');
   if (rawBiomeTextures !== undefined && typeof rawBiomeTextures !== 'boolean') reject('settings.biomeTextures must be a boolean');
   const mapScale = parseMapScale(own(settings, 'mapScale'));
@@ -910,6 +934,7 @@ function parseOrReject(text: string): MapProject {
   if (mapScale && rawScaleBar === true) parsedSettings.scaleBar = true;
   if (grid) parsedSettings.grid = grid;
   if (rawSoftCoast === true) parsedSettings.softCoast = true;
+  if (softCoastStyle) parsedSettings.softCoastStyle = softCoastStyle;
   if (rawBiomeTextures === true) parsedSettings.biomeTextures = true;
   const biomeLooks = parseBiomeLooks(own(settings, 'biomeLooks'));
   if (biomeLooks) parsedSettings.biomeLooks = biomeLooks;

@@ -128,7 +128,8 @@ describe('Toolbar Theme control', () => {
       expect(alerts().length).toBe(0);
       expect(root.querySelectorAll('aside.properties button').length).toBe(0);
       for (const box of Array.from(root.querySelectorAll<HTMLInputElement>('aside.properties input[type="checkbox"]')))
-        expect(box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()).toBe('Randomise texture');
+        expect(box.matches('fieldset.coast #map-soft-coast') ||
+          (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture', `unexpected checkbox #${box.id}`).toBe(true);
     });
 
     it('follows a theme set through the store', async () => {

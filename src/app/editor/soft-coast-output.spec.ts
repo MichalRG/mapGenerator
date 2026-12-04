@@ -3,7 +3,7 @@ import { buildCoastlineLayers, countCoastalCells, MAX_COASTAL_CELLS } from '../m
 import { COASTLINE_WIDTH, drawVisibleCoastline } from '../map/coastline-render';
 import { EXPORT_TILE_SIZES } from '../map/export-tile-choices';
 import { setProjectLayerHidden, type TerrainVisibility } from '../map/layers';
-import { CELL_SIZE, createMapProject, type MapProject } from '../map/map-project';
+import { CELL_SIZE, createMapProject, setProjectSoftCoastStyle, type MapProject } from '../map/map-project';
 import { parseProjectFile, serializeProject } from '../map/project-file';
 import { SvgRecordingContext } from '../map/svg-recording-context';
 import { MAP_THEMES, setProjectTheme, type MapTheme } from '../map/themes';
@@ -191,6 +191,39 @@ describe('B2 Soft coast encoder contracts', () => {
       expect(enabled.some((s) => Number(s.width) > COASTLINE_WIDTH)).toBe(true);
     }
   }, 30000);
+
+  it('PNG tiles and SVG draw the same strength- and width-adjusted soft coast as the canvas, up to 300 %', async () => {
+    const harness = installOutputRecorder();
+    const theme: MapTheme = 'coloured';
+    for (const [style, widest] of [[{ strength: 2, width: 1.5 }, 36], [{ strength: 3, width: 3 }, 72]] as const) {
+      const project = coast(theme);
+      const plain = expected(project, theme, { land: true, water: true });
+      setProjectSoftCoastStyle(project, style);
+      const wanted = expected(project, theme, { land: true, water: true });
+      expect(wanted).not.toEqual(plain);
+      expect(Math.max(...wanted.map((s) => Number(s.width)))).toBe(widest);
+      await new PngEncoder().encode(project, undefined, undefined, { format: 'png', scale: 2 });
+      expect(harness.outputs.at(-1)!.strokes, 'PNG').toEqual(wanted);
+      // Every tile replays the whole map-space coast under its own translation, so a band of half-width
+      // widest / 2 that crosses the seam is drawn on both sides of it, never cut at a tile edge.
+      const job = await new TileEncoder().prepareSnapshot(snapshotProject(project), undefined, undefined,
+        { format: 'png', scale: 2, tileSize: EXPORT_TILE_SIZES[0] });
+      try {
+        const [left, right] = job.grid.tiles;
+        expect(left.x + left.width).toBe(right.x);
+        const seam = right.x / 2;
+        expect(wanted.some((s) => Number(s.width) === widest &&
+          s.path.some(([op, x]) => op === 'lineTo' && Math.abs(Number(x) - seam) <= widest / 2))).toBe(true);
+        for (const tile of job.grid.tiles) {
+          await job.encodeTile(tile);
+          expect(harness.outputs.at(-1)!.translations).toContainEqual([-tile.x + 0, -tile.y + 0]);
+          expect(harness.outputs.at(-1)!.strokes, `tile at ${tile.x}`).toEqual(wanted);
+        }
+      } finally { job.release(); }
+      await new SvgEncoder().encode(project);
+      expect(harness.svgs.at(-1)!.strokes, 'SVG').toEqual(wanted);
+    }
+  });
 
   it('B2 retains inclusive coastal-count eligibility and enables a large sparse shore', () => {
     for (const theme of MAP_THEMES) {

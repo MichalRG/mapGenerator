@@ -26,13 +26,14 @@ function previewImage(theme: MapTheme, terrain: WaterTextureTerrain, variant: Wa
   const key = `${theme}:${terrain}:${variant}`;
   const cached = previews.get(key);
   if (cached) return cached;
-  let url: string;
+  // Typed string, but returns null where canvas encoding is unavailable (jsdom).
+  let url: string | null;
   try {
     url = waterTextureCanvas(theme, terrain, variant).toDataURL('image/png');
   } catch {
     return null;
   }
-  if (!url.startsWith('data:image/png')) return null;
+  if (!url?.startsWith('data:image/png')) return null;
   const image = `url("${url}")`;
   previews.set(key, image);
   return image;

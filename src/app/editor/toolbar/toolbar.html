@@ -29,8 +29,6 @@
     <label for="map-frame">Border frame</label>
     <input type="checkbox" id="map-compass" [checked]="store.compassRose()" (change)="onCompassRoseChange($event)" />
     <label for="map-compass">Compass rose</label>
-    <input type="checkbox" id="map-soft-coast" [checked]="store.softCoast()" (change)="onSoftCoastChange($event)" />
-    <label for="map-soft-coast">Soft coast</label>
     <input type="checkbox" id="map-legend" [checked]="store.legend()?.visible === true"
       (change)="onLegendChange($event)" />
     <label for="map-legend">Legend</label>
@@ -108,6 +106,9 @@
   }
   @defer (when activeBiome() !== null) {
     <app-biome-look-properties [biome]="activeBiome()" />
+  }
+  @if (coastToolActive()) {
+    <app-coast-properties />
   }
   @if (waterTextureTerrain(); as terrain) {
     <app-water-texture-properties [terrain]="terrain" />

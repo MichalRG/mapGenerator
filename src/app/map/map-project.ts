@@ -33,6 +33,11 @@ export interface MapSettings {
   /** The square or hex grid overlay (see setProjectGrid in map-grid.ts). */
   grid?: import('./map-grid').MapGrid;
   softCoast?: true;
+  /**
+   * Soft coast strength and width multipliers. The key exists only while softCoast is on and at least
+   * one value differs from 1 (see setProjectSoftCoastStyle).
+   */
+  softCoastStyle?: SoftCoastStyle;
   biomeTextures?: true;
   biomeLooks?: import('./biome-looks').BiomeLooks;
   /** Built-in Sea and lake textures. The key exists only while on (see setProjectWaterTextures in water-textures.ts). */
@@ -97,7 +102,49 @@ export function projectSoftCoast(project: { settings?: MapSettings }): boolean {
 
 export function setProjectSoftCoast(project: Pick<MapProject, 'settings'>, enabled: boolean): void {
   if (enabled) project.settings.softCoast = true;
-  else delete project.settings.softCoast;
+  else {
+    delete project.settings.softCoast;
+    delete project.settings.softCoastStyle;
+  }
+}
+
+/** Soft coast multipliers: strength scales the stroke opacities, width the stroke widths. */
+export interface SoftCoastStyle {
+  readonly strength: number;
+  readonly width: number;
+}
+
+export const MIN_SOFT_COAST_MULTIPLIER = 0.25;
+export const MAX_SOFT_COAST_MULTIPLIER = 3;
+export const DEFAULT_SOFT_COAST_STYLE: SoftCoastStyle = Object.freeze({ strength: 1, width: 1 });
+
+/** A finite multiplier from 0.25 to 3 with at most two decimals. */
+export function isSoftCoastMultiplier(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) &&
+    value >= MIN_SOFT_COAST_MULTIPLIER && value <= MAX_SOFT_COAST_MULTIPLIER &&
+    Math.round(value * 100) / 100 === value;
+}
+
+export function isDefaultSoftCoastStyle(style: SoftCoastStyle): boolean {
+  return style.strength === 1 && style.width === 1;
+}
+
+/** The project's valid soft coast style, or the default while soft coast is off or the key is absent or invalid. */
+export function projectSoftCoastStyle(project: { settings?: MapSettings }): SoftCoastStyle {
+  if (!projectSoftCoast(project)) return DEFAULT_SOFT_COAST_STYLE;
+  const raw = Object.hasOwn(project.settings!, 'softCoastStyle') ? project.settings!.softCoastStyle : undefined;
+  if (!raw || !isSoftCoastMultiplier(raw.strength) || !isSoftCoastMultiplier(raw.width)) return DEFAULT_SOFT_COAST_STYLE;
+  return { strength: raw.strength, width: raw.width };
+}
+
+/** Stores a copy of the style while soft coast is on and the style is valid and not the default; otherwise removes the key. */
+export function setProjectSoftCoastStyle(project: Pick<MapProject, 'settings'>, style: SoftCoastStyle): void {
+  if (projectSoftCoast(project) && isSoftCoastMultiplier(style.strength) && isSoftCoastMultiplier(style.width) &&
+      !isDefaultSoftCoastStyle(style)) {
+    project.settings.softCoastStyle = { strength: style.strength, width: style.width };
+  } else {
+    delete project.settings.softCoastStyle;
+  }
 }
 
 export function projectBiomeTextures(project: { settings?: MapSettings }): boolean {

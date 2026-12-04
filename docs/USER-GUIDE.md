@@ -8,7 +8,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 ## The editor at a glance
 
-- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast,
+- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose,
   Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
 - **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
   the four item layers can also be moved up and down.
@@ -725,7 +725,8 @@ Invalid style fields on Open leave your current map and Undo history intact.
   of the line and in the status bar, in the scale's unit (for example `125 km`) or in `px` without a
   scale. The last measurement stays until the next press, **Escape** or a tool switch. Measuring never
   changes the map.
-- **Soft coast**, beside these map settings, adds a slightly ragged ink edge, a short fading inland
+- **Soft coast**, in the **Coast** section of the Properties panel while the **Land**, **Water** or **Sea**
+  brush is active, adds a slightly ragged ink edge, a short fading inland
   shadow and a lighter shallow-water glow in every theme. It styles all Land shores, including lakes
   and painted Water, but not Sea–Water or biome boundaries. In Parchment and Monochrome it replaces
   the usual inland shadow, while keeping ripples, grain and imported textures.
@@ -734,9 +735,15 @@ Invalid style fields on Open leave your current map and Undo history intact.
   when panning, zooming or reopening.
   It is **off by default**, saved per map and inherited by detail maps. New and resized Generate
   start off; same-size Generate and theme changes keep it. Open uses the file's value.
-  Toggling marks the map unsaved but does not add an Undo step or clear Redo.
+  While it is on, two sliders adjust it from 25 % to 300 % in 5 % steps (default 100 %):
+  **Strength** scales how dark the shadow and how light the glow are, and **Width** scales how far they
+  reach from the coastline. The % value updates while you drag; the map redraws when you release the
+  slider. Turning Soft coast off and on again in the same session restores your strength and width;
+  New and Open use the file's values (or 100 %). Maps at 100 %/100 % save exactly as before.
+  Toggling or changing a slider marks the map unsaved but does not add an Undo step or clear Redo.
   Old files need no migration and look unchanged. Disabled saves omit the setting; enabled saves
-  may be rejected by an older editor. Open rejects non-boolean values without replacing your map.
+  may be rejected by an older editor. Open rejects a non-boolean Soft coast value and invalid soft
+  coast strength/width settings without replacing your map.
   Strictly above **262,144 coastal cells**, the existing D3b raster-only fallback suppresses Soft coast
   and paper coastline effects in every output, but keeps the saved checkbox state. Maps at the cap
   and larger grids with sparse shores remain eligible.

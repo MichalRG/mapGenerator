@@ -103,7 +103,8 @@ decorations. No hand painting.
 
 - **Themes**: Coloured, Parchment (paper texture, inner shading, sea ripples), Parchment (tinted) and
   Monochrome; custom land and sea textures, biome textures and built-in sea and lake textures (set in the
-  Properties panel of the biome, Sea and Water brushes), border frame and compass rose.
+  Properties panel of the biome, Sea and Water brushes), Soft coast with adjustable strength and width
+  (set in the Properties panel of the Land, Water and Sea brushes), border frame and compass rose.
 - **Map legend**: an editable panel with built-in symbol entries, title, fonts, columns and parchment or
   framed styles; included in project files and image, tiled and SVG exports.
 

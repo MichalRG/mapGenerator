@@ -1,0 +1,28 @@
+<fieldset class="coast">
+  <legend>Coast</legend>
+  <div class="toggle">
+    <input type="checkbox" id="map-soft-coast" [checked]="store.softCoast()" (change)="onSoftCoastChange($event)" />
+    <label for="map-soft-coast">Soft coast</label>
+  </div>
+  @if (store.softCoast()) {
+    @for (slider of sliders; track slider.key) {
+      <div class="slider">
+        <label [for]="'soft-coast-' + slider.key">{{ slider.label }}</label>
+        <input
+          [id]="'soft-coast-' + slider.key"
+          type="range"
+          [min]="minPercent"
+          [max]="maxPercent"
+          step="5"
+          [value]="percent(slider.key)"
+          [attr.aria-valuetext]="percent(slider.key) + ' %'"
+          (input)="onSliderInput(slider.key, $event)"
+          (change)="onSliderChange(slider.key, $event)"
+          (pointerup)="onSliderRelease(slider.key, $event)"
+          (blur)="onSliderBlur(slider.key, $event)"
+        />
+        <output [attr.for]="'soft-coast-' + slider.key" [class]="'soft-coast-' + slider.key + '-value'">{{ percent(slider.key) }} %</output>
+      </div>
+    }
+  }
+</fieldset>

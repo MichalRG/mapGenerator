@@ -1,7 +1,7 @@
 import { buildBiomeBorders, type BiomeBorders } from './biome-borders';
 import { TerrainCode } from './catalog';
 import { MARCHING_SEGMENTS, chaikinPass, clipSegment, insideFrame, isPositiveInteger, squareEdgeId } from './contour-geometry';
-import { CELL_SIZE, projectSoftCoast, type MapProject } from './map-project';
+import { CELL_SIZE, isDefaultSoftCoastStyle, projectSoftCoast, projectSoftCoastStyle, type MapProject, type SoftCoastStyle } from './map-project';
 import { hash2 } from './prng';
 import { cellColor } from './raster-renderer';
 import type { MapTheme } from './themes';
@@ -58,6 +58,8 @@ export interface CoastlineGeometry {
   readonly fillRings: readonly Float64Array[];
   readonly fringe: readonly CoastFringeCell[];
   readonly softCoast?: true;
+  /** The soft coast multipliers; present only with softCoast and when not 100 %/100 %. */
+  readonly softCoastStyle?: SoftCoastStyle;
   /**
    * The smooth biome regions (P1 DEBT D5), present only when a Land cell borders Land of another
    * colour class and the map is under the biome-border cap; drawn over the inside fringe fills.
@@ -121,7 +123,12 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
     const ring = clipRing(loop, width, height);
     if (ring) fillRings.push(ring);
   }
-  const geometry: CoastlineGeometry = { width, height, contours, fillRings, fringe, ...(softCoast && contours.length ? { softCoast: true as const } : {}) };
+  const softCoastStyle = projectSoftCoastStyle(project);
+  const geometry: CoastlineGeometry = {
+    width, height, contours, fillRings, fringe,
+    ...(softCoast && contours.length ? { softCoast: true as const } : {}),
+    ...(softCoast && contours.length && !isDefaultSoftCoastStyle(softCoastStyle) ? { softCoastStyle } : {}),
+  };
   return biomes ? { ...geometry, biomes } : geometry;
 }
 

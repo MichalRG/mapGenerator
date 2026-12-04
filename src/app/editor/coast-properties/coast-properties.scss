@@ -1,0 +1,41 @@
+:host {
+  display: contents;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+legend {
+  font-size: 0.8rem;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+// The panel is narrow, so each slider sits under its label and value.
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.slider label {
+  grid-area: 1 / 1;
+}
+.slider input {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin: 0.15rem 0 0;
+}
+.slider output {
+  grid-area: 1 / 2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

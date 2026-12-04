@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal } from '@angular/core';
+import { Injectable, InjectionToken, assertInInjectionContext, computed, inject, signal, type Signal, type WritableSignal } from '@angular/core';
 import { copyLegend, createLegend, legendValidationError, LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_TITLE_SIZE, LEGEND_DEFAULT_ENTRY_SIZE, type MapLegend, type LegendEdit, type LegendEditResult } from '../map/map-legend';
 import { layoutLegend, type LegendTextMeasure } from '../map/legend-layout';
 import { LEGEND_TEXT_MEASURE } from './legend-text-measure';
@@ -165,7 +165,7 @@ import {
   terrainLocks,
 } from '../map/layer-locks';
 import { moveLayerInOrder, projectLayerOrder, setProjectLayerOrder, type ItemLayer } from '../map/layer-order';
-import { createMapProject, projectDescription, setProjectDescription, projectSoftCoast, setProjectSoftCoast, projectBiomeTextures, setProjectBiomeTextures, type CellRect, type MapProject } from '../map/map-project';
+import { createMapProject, projectDescription, setProjectDescription, projectSoftCoast, setProjectSoftCoast, projectSoftCoastStyle, setProjectSoftCoastStyle, isSoftCoastMultiplier, projectBiomeTextures, setProjectBiomeTextures, type CellRect, type MapProject } from '../map/map-project';
 import { itemNotes, normalizeNoteName, normalizeNoteDescription, type PlaceNotes } from '../map/place-notes';
 import { MAX_PROJECT_NAME_LENGTH } from '../map/project-file';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
@@ -1179,6 +1179,11 @@ export class EditorStore
   readonly softCoast: Signal<boolean> = this.softCoastState.asReadonly();
   private readonly softCoastSubject = new Subject<boolean>();
   readonly softCoastChanged: Observable<boolean> = this.softCoastSubject.asObservable();
+  // Remembered for the session while soft coast is off; only written to the project while it is on.
+  private readonly softCoastStrengthState = signal(projectSoftCoastStyle(this.projectState()).strength);
+  readonly softCoastStrength: Signal<number> = this.softCoastStrengthState.asReadonly();
+  private readonly softCoastWidthState = signal(projectSoftCoastStyle(this.projectState()).width);
+  readonly softCoastWidth: Signal<number> = this.softCoastWidthState.asReadonly();
 
   private readonly biomeTexturesState = signal(projectBiomeTextures(this.projectState()));
   readonly biomeTextures: Signal<boolean> = this.biomeTexturesState.asReadonly();
@@ -1265,10 +1270,34 @@ export class EditorStore
   setSoftCoast(input: unknown): boolean {
     if (typeof input !== 'boolean' || input === this.softCoastState()) return false;
     setProjectSoftCoast(this.project, input);
+    if (input) this.writeSoftCoastStyle();
     this.documentChanged();
     this.softCoastState.set(input);
     this.softCoastSubject.next(input);
     return true;
+  }
+
+  /** Sets the soft coast strength multiplier (0.25 to 3, two decimals) while soft coast is on. Not an undo step. */
+  setSoftCoastStrength(input: unknown): boolean {
+    return this.setSoftCoastMultiplier(this.softCoastStrengthState, input);
+  }
+
+  /** Sets the soft coast width multiplier (0.25 to 3, two decimals) while soft coast is on. Not an undo step. */
+  setSoftCoastWidth(input: unknown): boolean {
+    return this.setSoftCoastMultiplier(this.softCoastWidthState, input);
+  }
+
+  private setSoftCoastMultiplier(state: WritableSignal<number>, input: unknown): boolean {
+    if (!this.softCoastState() || !isSoftCoastMultiplier(input) || input === state()) return false;
+    state.set(input);
+    this.writeSoftCoastStyle();
+    this.documentChanged();
+    this.softCoastSubject.next(true);
+    return true;
+  }
+
+  private writeSoftCoastStyle(): void {
+    setProjectSoftCoastStyle(this.project, { strength: this.softCoastStrengthState(), width: this.softCoastWidthState() });
   }
 
   setTheme(input: unknown): boolean {
@@ -3730,6 +3759,9 @@ export class EditorStore
     this.gridState.set(projectGrid(project));
     this.clearMeasurement();
     this.softCoastState.set(projectSoftCoast(project));
+    const softCoastStyle = projectSoftCoastStyle(project);
+    this.softCoastStrengthState.set(softCoastStyle.strength);
+    this.softCoastWidthState.set(softCoastStyle.width);
     this.biomeTexturesState.set(projectBiomeTextures(project));
     this.publishBiomeLooks(false);
     this.publishGenerationProvenance();

@@ -193,6 +193,22 @@ describe('B2 mounted canvas Soft coast integration', () => {
     expect(rebuild).not.toHaveBeenCalled();
   });
 
+  it('strength and width changes immediately refresh the cached and displayed coast', () => {
+    expect(soft().setSoftCoast(true)).toBe(true);
+    drain();
+    const plain = cachedDrawing();
+    paints.length = 0;
+    expect(store.setSoftCoastWidth(1.5)).toBe(true);
+    drain();
+    const wider = cachedDrawing();
+    expect(wider).not.toEqual(plain);
+    expect(Math.max(...wider.map((s) => Number(s.width)))).toBe(36);
+    for (const stroke of wider) expect(paints, 'the mounted renderer painted the new cache').toContainEqual(stroke);
+    expect(store.setSoftCoastWidth(1)).toBe(true);
+    drain();
+    expect(cachedDrawing()).toEqual(plain);
+  });
+
   it('B2 inherited detail settings persist and prebuilt first drawing matches a saved v4 reopen', () => {
     const source = shore();
     Object.assign(source.settings, { softCoast: true });
