@@ -102,7 +102,7 @@ decorations. No hand painting.
 ### Give your world its own look
 
 - **Themes**: Coloured, Parchment (paper texture, inner shading, sea ripples), Parchment (tinted) and
-  Monochrome; custom land and sea textures, biome textures, border frame and compass rose.
+  Monochrome; custom land and sea textures, biome textures, built-in sea and lake textures, border frame and compass rose.
 - **Map legend**: an editable panel with built-in symbol entries, title, fonts, columns and parchment or
   framed styles; included in project files and image, tiled and SVG exports.
 

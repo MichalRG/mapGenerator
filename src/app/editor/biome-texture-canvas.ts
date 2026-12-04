@@ -6,12 +6,13 @@ import type { TerrainVisibility } from '../map/layers';
 import type { CellRect, MapProject } from '../map/map-project';
 import type { PaperLook } from '../map/paper-look';
 import type { PaperLookContext } from '../map/paper-look-render';
-import type { TextureFills } from '../map/texture-render';
+import type { TextureFills, WaterTextureFills } from '../map/texture-render';
 import type { MapTheme } from '../map/themes';
 import { biomeLookDrawing, loadBiomeLooks, shouldDrawBiomeLooks } from './biome-texture-drawing';
 import type { TextureSource } from './texture-images';
 import type { BiomeDrawing } from './png-export';
 import type { EditorStore } from './editor-store';
+import { WATER_TEXTURES_FAILED } from './water-texture-tiles';
 
 /** Canvas-only request ownership; exports prepare their private snapshots independently. */
 export class BiomeTextureCanvas {
@@ -84,6 +85,7 @@ export class BiomeTextureCanvas {
     grain: (() => void) | undefined,
     fills: TextureFills | null,
     deferred: boolean,
+    water: WaterTextureFills | null = null,
   ): boolean {
     const ready = this.ready;
     if (
@@ -119,17 +121,12 @@ export class BiomeTextureCanvas {
         );
         Object.assign(paint, { afterPaper: above.draw });
       }
-      this.render(
-        drawing,
-        geometry,
-        visibility ?? { land: true, water: true },
-        ready.theme,
-        look,
-        grain,
-        fills,
-        paint,
-      );
-    } catch {
+      const shown = visibility ?? { land: true, water: true };
+      if (water) this.render(drawing, geometry, shown, ready.theme, look, grain, fills, paint, water);
+      else this.render(drawing, geometry, shown, ready.theme, look, grain, fills, paint);
+    } catch (error) {
+      // A water texture failure is the caller's to report; it redraws without water textures.
+      if (water && error instanceof Error && error.message === WATER_TEXTURES_FAILED) throw error;
       this.store.reportCanvasProblem('The biome textures could not be drawn.');
     }
     return true;

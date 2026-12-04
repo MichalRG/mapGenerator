@@ -1,0 +1,210 @@
+import { TerrainCode } from './catalog';
+import type { MapProject } from './map-project';
+import { mapThemePalette, type MapTheme } from './themes';
+
+/**
+ * Built-in procedural textures for the Sea and the Water (lake) terrain. Pure TypeScript: no DOM,
+ * Angular, Konva, Path2D or Image. settings.waterTextures = { sea, water } exists only while the
+ * feature is on. Tiles are seamless, deterministic 96 x 96 RGBA, coloured from the theme's terrain
+ * colour with a darker and a lighter low-contrast shade, so labels and symbols stay readable.
+ */
+
+export const WATER_TEXTURE_VARIANTS = ['waves', 'ripples', 'currents', 'stipple'] as const;
+export type WaterTextureVariant = (typeof WATER_TEXTURE_VARIANTS)[number];
+export type WaterTextureTerrain = 'sea' | 'water';
+
+export interface WaterTextures {
+  readonly sea: WaterTextureVariant;
+  readonly water: WaterTextureVariant;
+}
+
+/** The choice when the feature is switched on. */
+export const DEFAULT_WATER_TEXTURES: WaterTextures = { sea: 'waves', water: 'ripples' };
+
+export const WATER_TEXTURE_CATALOG: readonly { readonly id: WaterTextureVariant; readonly label: string }[] = [
+  { id: 'waves', label: 'Waves' },
+  { id: 'ripples', label: 'Ripples' },
+  { id: 'currents', label: 'Currents' },
+  { id: 'stipple', label: 'Stipple' },
+];
+
+type SettingsHolder = Pick<MapProject, 'settings'>;
+
+export function isWaterTextureVariant(value: unknown): value is WaterTextureVariant {
+  return typeof value === 'string' && (WATER_TEXTURE_VARIANTS as readonly string[]).includes(value);
+}
+
+/** A { sea, water } with two valid variants as a fresh object, or null for anything else. */
+export function normalizeWaterTextures(input: unknown): WaterTextures | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const sea = (input as { sea?: unknown }).sea;
+  const water = (input as { water?: unknown }).water;
+  return isWaterTextureVariant(sea) && isWaterTextureVariant(water) ? { sea, water } : null;
+}
+
+/** The project's own valid settings.waterTextures, or null. */
+export function projectWaterTextures(project: SettingsHolder | null | undefined): WaterTextures | null {
+  const settings = (project as { settings?: unknown } | null | undefined)?.settings;
+  if (typeof settings !== 'object' || settings === null || !Object.hasOwn(settings, 'waterTextures')) return null;
+  return normalizeWaterTextures((settings as Record<string, unknown>)['waterTextures']);
+}
+
+/** Stores a copy of valid water textures; null (or anything invalid) removes the key. */
+export function setProjectWaterTextures(project: SettingsHolder, value: WaterTextures | null): void {
+  const valid = normalizeWaterTextures(value);
+  if (valid) project.settings.waterTextures = valid;
+  else delete project.settings.waterTextures;
+}
+
+export interface WaterTextureTile {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8ClampedArray;
+}
+
+export const WATER_TEXTURE_TILE_SIZE = 96;
+const SIZE = WATER_TEXTURE_TILE_SIZE;
+const TAU = Math.PI * 2;
+const DARK = -20;
+const LIGHT = 11;
+
+/** Hash noise in 0..1 that wraps at the tile size, so the tile stays seamless. */
+function noise(x: number, y: number, seed: number): number {
+  let n =
+    Math.imul((((x % SIZE) + SIZE) % SIZE) + seed * 101, 374761393) ^
+    Math.imul(((y % SIZE) + SIZE) % SIZE, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Brightness offset of one pixel. Every term repeats with the tile size, so the tile is seamless. */
+function shadeAt(variant: WaterTextureVariant, x: number, y: number): number {
+  const u = (x * TAU) / SIZE,
+    v = (y * TAU) / SIZE;
+  switch (variant) {
+    case 'waves': {
+      // 4 crests per row, 6 rows, odd rows shifted by half a crest.
+      const row = Math.floor(y / 16);
+      const lx = (x + (row % 2) * 12) % 24,
+        ly = y % 16;
+      const d = Math.hypot(lx - 12, ly - 11);
+      const grain = (noise(x, y, 11) - 0.5) * 3;
+      if (ly <= 11 && Math.abs(d - 6) < 0.9) return DARK + grain;
+      if (ly <= 11 && Math.abs(d - 4.4) < 0.6) return LIGHT * 0.7 + grain;
+      return grain;
+    }
+    case 'ripples': {
+      const line = Math.sin(v * 14 + Math.sin(u * 3) * 0.9 + Math.sin(u * 5 + v * 2) * 0.3);
+      const grain = (noise(x, y, 23) - 0.5) * 2;
+      if (line > 0.9) return (DARK * (line - 0.9)) / 0.1 + grain;
+      if (line < -0.94) return (LIGHT * (-0.94 - line)) / 0.06 + grain;
+      return grain;
+    }
+    case 'currents': {
+      const swirl = Math.sin(u * 3 + v * 2 + 1.4 * Math.sin(u * 2 - v));
+      const segment = Math.sin(u + v * 2) > -0.35;
+      const mottle = 4 * Math.sin(u + Math.cos(v * 2)) * Math.cos(v * 2 - u);
+      if (segment && Math.abs(swirl) < 0.08) return DARK * 0.9 + mottle;
+      if (segment && swirl > 0.985) return LIGHT * 0.8 + mottle;
+      return mottle;
+    }
+    case 'stipple': {
+      // Dots are 2x2 pixels (the tile size is even, so cells never straddle the seam) so they survive
+      // downscaled exports.
+      const density = 0.08 + 0.06 * Math.sin(u * 2 + Math.cos(v)) * Math.cos(v * 2 + Math.sin(u));
+      const dot = noise(Math.floor(x / 2), Math.floor(y / 2), 37);
+      if (dot < density) return DARK * 1.4;
+      if (dot > 1 - density * 0.35) return LIGHT;
+      return 0;
+    }
+  }
+}
+
+/** One seamless tile of a variant in the theme's Sea or Water terrain colour. Same input, same bytes. */
+export function buildWaterTextureTile(theme: MapTheme, terrain: WaterTextureTerrain, variant: WaterTextureVariant): WaterTextureTile {
+  const color = mapThemePalette(theme).terrainColors[terrain === 'sea' ? TerrainCode.Sea : TerrainCode.Water];
+  const base = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+  const data = new Uint8ClampedArray(SIZE * SIZE * 4);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const shade = shadeAt(variant, x, y);
+      const i = (y * SIZE + x) * 4;
+      for (let c = 0; c < 3; c++) data[i + c] = Math.max(0, Math.min(255, Math.round(base[c] + shade)));
+      data[i + 3] = 255;
+    }
+  }
+  return { width: SIZE, height: SIZE, data };
+}
+
+/** The water areas of a project: whether it has Sea and Land cells, and the lake rectangles. */
+export interface WaterTextureAreas {
+  readonly hasSea: boolean;
+  readonly hasLand: boolean;
+  readonly lakes: readonly WaterRect[];
+}
+
+export function waterTextureAreas(project: Pick<MapProject, 'columns' | 'rows' | 'cellSize' | 'terrain'>): WaterTextureAreas {
+  const { terrain } = project;
+  return {
+    hasSea: terrain.includes(TerrainCode.Sea),
+    hasLand: terrain.includes(TerrainCode.Land),
+    lakes: waterLakeRects(project),
+  };
+}
+
+/** A rectangle in map units. */
+export interface WaterRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The lake area: every Water cell grown by one cell into non-Sea cells (so the lake texture reaches
+ * the smoothed coastline without spilling onto the sea), as row runs merged with identical runs of the
+ * rows below. Empty without Water cells.
+ */
+export function waterLakeRects(project: Pick<MapProject, 'columns' | 'rows' | 'cellSize' | 'terrain'>): WaterRect[] {
+  const { columns, rows, cellSize, terrain } = project;
+  const grown = new Uint8Array(columns * rows);
+  let any = false;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < columns; col++) {
+      if (terrain[row * columns + col] !== TerrainCode.Water) continue;
+      any = true;
+      for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
+        for (let c = Math.max(0, col - 1); c <= Math.min(columns - 1, col + 1); c++) {
+          if (terrain[r * columns + c] !== TerrainCode.Sea) grown[r * columns + c] = 1;
+        }
+      }
+    }
+  }
+  if (!any) return [];
+  const rects: { x: number; y: number; width: number; height: number }[] = [];
+  // Runs still open from the row above, keyed by start and end column.
+  let open = new Map<string, { x: number; y: number; width: number; height: number }>();
+  for (let row = 0; row < rows; row++) {
+    const next = new Map<string, { x: number; y: number; width: number; height: number }>();
+    for (let col = 0; col < columns; ) {
+      if (!grown[row * columns + col]) {
+        col++;
+        continue;
+      }
+      const start = col;
+      while (col < columns && grown[row * columns + col]) col++;
+      const key = `${start}:${col}`;
+      const above = open.get(key);
+      if (above) {
+        above.height += cellSize;
+        next.set(key, above);
+      } else {
+        const rect = { x: start * cellSize, y: row * cellSize, width: (col - start) * cellSize, height: cellSize };
+        rects.push(rect);
+        next.set(key, rect);
+      }
+    }
+    open = next;
+  }
+  return rects;
+}

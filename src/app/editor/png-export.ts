@@ -36,12 +36,13 @@ import { copyPlacedRegion } from '../map/regions';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols, type SymbolContext, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
 import { isCustomSymbol } from '../map/symbols';
-import type { TextureFill, TextureFills } from '../map/texture-render';
+import type { TextureFill, TextureFills, WaterTextureFills } from '../map/texture-render';
 import { TEXTURE_AREAS, projectTexture, type TextureArea, type TextureDrawable } from '../map/textures';
 import { projectTheme, type MapTheme } from '../map/themes';
 import type { IconSource } from './icon-images';
 import type { TextureSource } from './texture-images';
 import { texturePatternFill } from './texture-patterns';
+import { prepareWaterDrawing, WATER_TEXTURES_FAILED, waterTextureFills, type WaterTextureDrawing } from './water-texture-tiles';
 import { labelFontMetrics, prepareExportLabelFonts } from './label-fonts';
 
 const PAPER_FAILED = 'the paper texture could not be drawn';
@@ -152,6 +153,7 @@ export function snapshotProject(project: MapProject): MapProject {
   if (settings.layerOrder) settings.layerOrder = settings.layerOrder.slice();
   if (settings.mapScale) settings.mapScale = { ...settings.mapScale };
   if (settings.grid) settings.grid = { ...settings.grid };
+  if (settings.waterTextures) settings.waterTextures = { ...settings.waterTextures };
   if (project.assets) copy.assets = project.assets.map((a) => ({ ...a }));
   if (project.textures) {
     const { land, sea } = project.textures;
@@ -167,6 +169,8 @@ export function snapshotProject(project: MapProject): MapProject {
 export interface MapDrawing {
   readonly legendLayout?: LegendLayout;
   readonly biomes?: BiomeDrawing | null;
+  /** The built-in water textures; absent or null, every call is exactly as without them. */
+  readonly water?: WaterTextureDrawing | null;
   readonly project: MapProject;
   readonly theme: MapTheme;
   readonly visibility: TerrainVisibility | null;
@@ -308,12 +312,30 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
     const above = prepared.coverage.paint(ctx, prepared.above, geometry, false, true, prepared.colors);
     Object.assign(biomePaint, { afterPaper: above.draw });
   }
+  let waterFailed = false;
+  let waterFills: WaterTextureFills | null = null;
+  // An imported sea texture (A2, paper themes only) covers all water, so no water patterns are made.
+  if (drawing.water && visibility?.water !== false && !(look && loaded?.sea)) {
+    const fills = waterTextureFills(ctx, drawing.water, width, height);
+    const guard = (fill: TextureFill): TextureFill => (): void => {
+      try {
+        fill();
+      } catch (error) {
+        waterFailed = true;
+        throw error;
+      }
+    };
+    waterFills = { ...fills, sea: guard(fills.sea), water: guard(fills.water) };
+  }
+  const allVisible = { land: true, water: true };
   if (!look) {
     try {
-      if (visibility || biomePaint) drawVisibleCoastline(ctx, geometry, visibility ?? { land: true, water: true }, theme, null, undefined, null, biomePaint);
+      if (waterFills) drawVisibleCoastline(ctx, geometry, visibility ?? allVisible, theme, null, undefined, null, biomePaint ?? null, waterFills);
+      else if (visibility || biomePaint) drawVisibleCoastline(ctx, geometry, visibility ?? { land: true, water: true }, theme, null, undefined, null, biomePaint);
       else drawCoastline(ctx, geometry, theme);
     } catch (error) {
       if (error instanceof Error && /biome texture/.test(error.message)) throw error;
+      if (waterFailed) throw new Error(WATER_TEXTURES_FAILED);
       throw new Error('the coastline could not be drawn');
     }
   } else {
@@ -355,11 +377,13 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
       }
     };
     try {
-      if (visibility || biomePaint) drawVisibleCoastline(ctx, geometry, visibility ?? { land: true, water: true }, theme, paper, drawGrain, textureFills, biomePaint);
+      if (waterFills) drawVisibleCoastline(ctx, geometry, visibility ?? allVisible, theme, paper, drawGrain, textureFills, biomePaint ?? null, waterFills);
+      else if (visibility || biomePaint) drawVisibleCoastline(ctx, geometry, visibility ?? { land: true, water: true }, theme, paper, drawGrain, textureFills, biomePaint);
       else if (textureFills) drawCoastline(ctx, geometry, theme, paper, drawGrain, textureFills);
       else drawCoastline(ctx, geometry, theme, paper, drawGrain);
     } catch (error) {
       if (error instanceof Error && /biome texture/.test(error.message)) throw error;
+      if (waterFailed) throw new Error(WATER_TEXTURES_FAILED);
       if (failedArea) throw textureFailed(failedArea);
       throw new Error(grainFailed ? PAPER_FAILED : 'the coastline could not be drawn');
     }
@@ -584,7 +608,8 @@ export class PngEncoder {
     const layers = buildMapLayers(project, theme);
     const drawing = { project, theme, visibility, lookup, loaded, ...layers };
     const biomes = await prepareBiomeDrawing(drawing, textures);
-    drawMapLayers(ctx, { ...drawing, biomes });
+    const water = prepareWaterDrawing(project, theme, visibility);
+    drawMapLayers(ctx, water ? { ...drawing, biomes, water } : { ...drawing, biomes });
     return encodeCanvas(canvas, jpeg, quality);
   }
 }

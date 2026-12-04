@@ -9,7 +9,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ## The editor at a glance
 
 - **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast, Biome textures,
-  Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
+  Water textures, Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
 - **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
   the four item layers can also be moved up and down.
 - **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Paths, Regions and Labels tools.
@@ -803,6 +803,17 @@ and requires a TX1-capable reader. Built-in 1 is not a reset or downgrade contro
 Existing files open without migration or visual changes, including legacy non-default preferences
 and saved Land+None cells and preferences. File versions are unchanged. Invalid precedence fields
 are rejected on Open without replacing your current map.
+
+### Water textures
+
+**Water textures**, right after Biome textures, gives open sea and lakes a subtle procedural texture
+instead of flat colour. While it is on, choose a look for the **Sea** and for the **Lakes**:
+**Waves** (rows of small wave crests), **Ripples** (fine wavy lines), **Currents** (long diagonal
+swirls) or **Stipple** (irregular dots). It starts with Waves for the sea and Ripples for the lakes.
+The textures use the theme's Sea and Water colours at low contrast, follow the smoothed coastline and
+appear the same in the editor, PNG/JPEG, tiles and SVG. An imported sea texture (drawn in Parchment,
+Parchment (tinted) and Monochrome) takes their place, and hiding the Water layer hides them. The choice is saved with the
+map; changing it marks the map unsaved but is not an Undo step.
 
 ## Undo and redo
 

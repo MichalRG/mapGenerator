@@ -137,6 +137,7 @@ import {
 } from '../map/map-decorations';
 import { formatMeasurement, measureLength, normalizeMapScale, projectMapScale, projectScaleBar, setProjectMapScale, setProjectScaleBar, type MapScale, type MeasurementMark } from '../map/map-scale';
 import { normalizeMapGrid, projectGrid, setProjectGrid, type MapGrid } from '../map/map-grid';
+import { normalizeWaterTextures, projectWaterTextures, setProjectWaterTextures, type WaterTextures } from '../map/water-textures';
 import {
   isMapLayer,
   mapLayerEntry,
@@ -516,6 +517,13 @@ export interface MapDecorationsChoice {
   setBorderFrame(input: unknown): boolean;
   /** As setBorderFrame, for the compass rose. */
   setCompassRose(input: unknown): boolean;
+  /** settings.waterTextures of the current project, or null while the water textures are off. */
+  readonly waterTextures: Signal<WaterTextures | null>;
+  /**
+   * null turns the water textures off; { sea, water } with two valid variants sets them. Returns true
+   * when the project changed (and emits decorationsChanged once); invalid input returns false. Never throws.
+   */
+  setWaterTextures(input: unknown): boolean;
   /** Emits after an accepted setter call, once the state reflects it. New and Open emit only projectReplaced. */
   readonly decorationsChanged: Observable<void>;
 }
@@ -1249,6 +1257,22 @@ export class EditorStore
     setProjectCompassRose(this.project, input);
     this.documentChanged();
     this.compassRoseState.set(input);
+    this.decorationsSubject.next();
+    return true;
+  }
+
+  private readonly waterTexturesState = signal<WaterTextures | null>(projectWaterTextures(this.projectState()));
+  readonly waterTextures: Signal<WaterTextures | null> = this.waterTexturesState.asReadonly();
+
+  setWaterTextures(input: unknown): boolean {
+    const next = input === null ? null : normalizeWaterTextures(input);
+    if (input !== null && next === null) return false;
+    const current = this.waterTexturesState();
+    if (next === null ? current === null : current !== null && current.sea === next.sea && current.water === next.water) return false;
+    // Not an undo step, like the other map decorations.
+    setProjectWaterTextures(this.project, next);
+    this.documentChanged();
+    this.waterTexturesState.set(projectWaterTextures(this.project));
     this.decorationsSubject.next();
     return true;
   }
@@ -3575,6 +3599,7 @@ export class EditorStore
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
+    this.waterTexturesState.set(projectWaterTextures(project));
     this.mapScaleState.set(projectMapScale(project));
     this.scaleBarState.set(projectScaleBar(project) && projectMapScale(project) !== null);
     this.gridState.set(projectGrid(project));

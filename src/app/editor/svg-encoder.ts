@@ -24,6 +24,7 @@ import {
   type MapLayersContext,
 } from './png-export';
 import type { TextureSource } from './texture-images';
+import { prepareWaterDrawing } from './water-texture-tiles';
 import { texturePatternFill } from './texture-patterns';
 import { prepareExportLabelFonts } from './label-fonts';
 import { encodeBase64 } from '../map/base64';
@@ -149,6 +150,14 @@ export class SvgEncoder {
           images.set(tile, { href, width: tile.width, height: tile.height });
         }
       }
+      const water = prepareWaterDrawing(project, theme, visibility);
+      if (water) {
+        for (const tile of [water.sea, water.water]) {
+          const href = canvasDataUrl(tile);
+          if (!href) throw new Error('the water texture tile could not be encoded');
+          images.set(tile, { href, width: tile.width, height: tile.height });
+        }
+      }
       const measurements = textMeasurements();
       // Canvas middle is not SVG central. Resolve TH2 to the measured alphabetic baseline;
       // legacy themes retain their deterministic SVG payloads.
@@ -168,7 +177,7 @@ export class SvgEncoder {
         drawGrain = texturePatternFill(ctx, pattern as unknown as CanvasPattern, width, height);
       }
       recorder.drawEmbeddedImage(raster, 0, 0, width, height, { pixelated: true });
-      drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers, drawGrain, biomes });
+      drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers, drawGrain, biomes, ...(water ? { water } : {}) });
       return new Blob(writer.finish(), { type: SVG_MIME });
     } catch (error) {
       // The cap error is raised inside the drawing, whose steps rethrow their own messages.

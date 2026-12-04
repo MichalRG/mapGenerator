@@ -19,6 +19,7 @@ import {
   type MapDrawing,
 } from './png-export';
 import type { TextureSource } from './texture-images';
+import { prepareWaterDrawing } from './water-texture-tiles';
 import { prepareExportLabelFonts } from './label-fonts';
 
 /** The options of a tiled export. */
@@ -84,7 +85,8 @@ export class TileEncoder {
     try {
       const layers = buildMapLayers(project, theme);
       const biomes = await prepareBiomeDrawing({ project, theme, visibility, lookup, loaded, ...layers }, textures);
-      drawing = { project, theme, visibility, lookup, loaded, ...layers, biomes };
+      const water = prepareWaterDrawing(project, theme, visibility);
+      drawing = { project, theme, visibility, lookup, loaded, ...layers, biomes, ...(water ? { water } : {}) };
     } catch (error) {
       releaseCanvas(scratch);
       throw error;

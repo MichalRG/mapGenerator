@@ -33,6 +33,22 @@
     <label for="map-soft-coast">Soft coast</label>
     <input type="checkbox" id="map-biome-textures" [checked]="store.biomeTextures()" (change)="onBiomeTexturesChange($event)" />
     <label for="map-biome-textures">Biome textures</label>
+    <input type="checkbox" id="map-water-textures" [checked]="store.waterTextures() !== null" (change)="onWaterTexturesChange($event)" />
+    <label for="map-water-textures">Water textures</label>
+    @if (store.waterTextures(); as water) {
+      <label for="map-water-sea">Sea</label>
+      <select id="map-water-sea" (change)="onWaterTextureVariantChange('sea', $event)">
+        @for (v of waterTextureVariants; track v.id) {
+          <option [value]="v.id" [selected]="v.id === water.sea">{{ v.label }}</option>
+        }
+      </select>
+      <label for="map-water-lakes">Lakes</label>
+      <select id="map-water-lakes" (change)="onWaterTextureVariantChange('water', $event)">
+        @for (v of waterTextureVariants; track v.id) {
+          <option [value]="v.id" [selected]="v.id === water.water">{{ v.label }}</option>
+        }
+      </select>
+    }
     <input type="checkbox" id="map-legend" [checked]="store.legend()?.visible === true"
       (change)="onLegendChange($event)" />
     <label for="map-legend">Legend</label>

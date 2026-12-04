@@ -1,8 +1,10 @@
 import type { CoastlineGeometry } from './coastline';
+import type { CoastlineContext } from './coastline-render';
 import { addLandAreaPath, hasLandArea } from './land-area-path';
 import type { PaperLook } from './paper-look';
 import { drawPaperGrain, type PaperLookContext } from './paper-look-render';
 import { TEXTURE_OPACITY, type TextureArea } from './textures';
+import type { WaterTextureAreas } from './water-textures';
 
 /**
  * Imported texture drawing (P1 ASSET A2), shared by the canvas and Export PNG. Pure TypeScript: no DOM,
@@ -98,4 +100,44 @@ export function drawPaperArea(
   if (area === 'land' && !hasLandArea(geometry)) return;
   if (typeof fill === 'function') drawTextureArea(ctx, geometry, area, fill);
   else drawAreaGrain(ctx, geometry, area, look, drawGrain);
+}
+
+/**
+ * The built-in water textures, as whole-map fills: `sea` over the whole water area (the map minus the
+ * smoothed land, lakes included), then `water` over the lakes (that area within the `lakes` rectangles).
+ */
+export interface WaterTextureFills extends WaterTextureAreas {
+  readonly sea: TextureFill;
+  readonly water: TextureFill;
+}
+
+/**
+ * Which water textures can be drawn. Without smoothed land (an all-Land map, a capped or empty
+ * geometry) the water clip is the whole map, so the sea texture is drawn only on a map without Land
+ * and the lake texture not at all.
+ */
+export function waterTextureParts(geometry: CoastlineGeometry, fills: WaterTextureFills): { sea: boolean; lakes: boolean } {
+  const land = hasLandArea(geometry);
+  return { sea: fills.hasSea && (land || !fills.hasLand), lakes: fills.lakes.length > 0 && land };
+}
+
+/** Draws the water textures inside the clip of the water area, edges following the smoothed coastline. */
+export function drawWaterTextures(ctx: CoastlineContext, geometry: CoastlineGeometry, fills: WaterTextureFills): void {
+  const parts = waterTextureParts(geometry, fills);
+  if (!parts.sea && !parts.lakes) return;
+  ctx.save();
+  try {
+    ctx.beginPath();
+    // The same path as the A2 sea texture, so the edges follow the smoothed coastline.
+    addLandAreaPath(ctx, geometry, true);
+    ctx.clip('evenodd');
+    if (parts.sea) fills.sea();
+    if (!parts.lakes) return;
+    ctx.beginPath();
+    for (const rect of fills.lakes) ctx.rect(rect.x, rect.y, rect.width, rect.height);
+    ctx.clip();
+    fills.water();
+  } finally {
+    ctx.restore();
+  }
 }

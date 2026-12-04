@@ -35,6 +35,8 @@ export interface MapSettings {
   softCoast?: true;
   biomeTextures?: true;
   biomeLooks?: import('./biome-looks').BiomeLooks;
+  /** Built-in Sea and lake textures. The key exists only while on (see setProjectWaterTextures in water-textures.ts). */
+  waterTextures?: import('./water-textures').WaterTextures;
   /**
    * The hidden layers (P1 LAYERS L1), in the canonical order of MAP_LAYERS. The key exists only while
    * at least one layer is hidden (see setProjectLayerHidden in layers.ts).

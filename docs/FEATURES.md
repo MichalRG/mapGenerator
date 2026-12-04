@@ -523,6 +523,29 @@ whole-map textures. View redraws retain that cell mask; the scheduled stroke-end
 settled texture coverage and smooth biome and inward-fringe assignments.
 Elsewhere in this guide, "raster-only" describes the default textures-off cap fallback.
 
+## Water textures
+
+The **Water textures** checkbox (`#map-water-textures`) follows Biome textures. While it is on, two
+selects, **Sea** (`#map-water-sea`) and **Lakes** (`#map-water-lakes`), choose one of four built-in
+procedural variants each: **Waves** (staggered rows of small scalloped crests), **Ripples** (fine,
+slightly wavy horizontal lines), **Currents** (long gentle diagonal swirl strokes with soft mottling)
+and **Stipple** (irregular dots, denser in a soft pattern). Turning it on starts with Waves for the
+sea and Ripples for the lakes. A change marks the document dirty without adding an Undo step.
+
+Tiles are seamless, deterministic 96 x 96 images coloured from the theme's Sea or Water terrain
+colour, with a darker and a lighter shade at low contrast so labels and symbols stay readable; every
+theme is supported and a theme switch redraws them. They repeat from map coordinate (0,0). The sea
+texture covers the water area clipped to the smoothed coastline (the same clip as an A2 sea texture);
+the lake texture covers that area within every Water cell grown by one cell. They are drawn after the
+coastline fringe fills and before paper grain, ripples, Soft coast and the coast ink, in the editor,
+PNG/JPEG, tiles and SVG alike. An imported A2 sea texture (drawn in Parchment, Parchment (tinted) and Monochrome) takes their
+place on all water, and hiding
+the Water layer hides them.
+
+Files save `settings.waterTextures: { sea, water }` only while on; without it every output is
+unchanged. File versions 2 and later accept the key; an unknown variant (for example
+`settings.waterTextures.sea must be one of waves, ripples, currents, stipple`) rejects the file.
+
 ## Soft coast (P3 B2)
 
 The native **Soft coast** checkbox (`#map-soft-coast`) sits beside Theme, Border frame and Compass rose.

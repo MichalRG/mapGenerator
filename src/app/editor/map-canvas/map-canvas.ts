@@ -56,9 +56,11 @@ import { isCustomSymbol } from '../../map/symbols';
 import { IconImages } from '../icon-images';
 import { TEXTURE_AREAS, projectTexture, type TextureArea } from '../../map/textures';
 import { DesktopBridge } from '../desktop-bridge';
-import type { TextureFill, TextureFills } from '../../map/texture-render';
+import type { TextureFill, TextureFills, WaterTextureFills } from '../../map/texture-render';
+import { waterTextureAreas, type WaterTextureAreas } from '../../map/water-textures';
 import { TextureImages } from '../texture-images';
 import { TexturePatterns, texturePatternFill } from '../texture-patterns';
+import { WATER_TEXTURES_FAILED, waterTextureCanvas } from '../water-texture-tiles';
 import { EditorStore } from '../editor-store';
 import { NavigationPreferences } from '../navigation-preferences';
 import { CoastlineCapNotice } from '../coastline-cap-notice';
@@ -151,6 +153,8 @@ export class MapCanvas {
   private biomeSubscription: Subscription | null = null;
   private biomeLookSubscription: Subscription | null = null;
   private biomeTextures: BiomeTextureCanvas | null = null;
+  private waterPatterns: { key: string; sea: CanvasPattern | null; water: CanvasPattern | null } | null = null;
+  private readonly waterAreas = new WeakMap<CoastlineGeometry, WaterTextureAreas>();
   private biomeLoad: Promise<void> | null = null;
   private biomeLookSettings: BiomeLooks | undefined;
   private decorationSubscription: Subscription | null = null;
@@ -654,6 +658,56 @@ export class MapCanvas {
     };
   }
 
+  /**
+   * The built-in water texture fills, or null while they are off or the Water layer is hidden. The
+   * patterns follow the theme and the variants; the lake area follows the coastline geometry, which is
+   * rebuilt with every terrain change.
+   */
+  private waterFills(
+    ctx: CanvasRenderingContext2D,
+    geometry: CoastlineGeometry,
+    theme: MapTheme,
+    visibility: TerrainVisibility | null,
+  ): WaterTextureFills | null {
+    const project = this.store.project;
+    const choice = this.store.waterTextures();
+    if (!choice || visibility?.water === false) return null;
+    try {
+      const key = `${theme}|${choice.sea}|${choice.water}`;
+      if (this.waterPatterns?.key !== key) {
+        this.waterPatterns = {
+          key,
+          sea: ctx.createPattern(waterTextureCanvas(theme, 'sea', choice.sea), 'repeat'),
+          water: ctx.createPattern(waterTextureCanvas(theme, 'water', choice.water), 'repeat'),
+        };
+      }
+      const { sea, water } = this.waterPatterns;
+      if (!sea || !water) throw new Error('the water texture pattern could not be created');
+      let areas = this.waterAreas.get(geometry);
+      if (!areas) {
+        areas = waterTextureAreas(project);
+        this.waterAreas.set(geometry, areas);
+      }
+      // Any failure while filling surfaces as WATER_TEXTURES_FAILED, so drawCoastlineLayer can recover.
+      const guard = (fill: TextureFill): TextureFill => (): void => {
+        try {
+          fill();
+        } catch {
+          throw new Error(WATER_TEXTURES_FAILED);
+        }
+      };
+      return {
+        ...areas,
+        sea: guard(texturePatternFill(ctx, sea, project.width, project.height)),
+        water: guard(texturePatternFill(ctx, water, project.width, project.height)),
+      };
+    } catch {
+      this.waterPatterns = null;
+      this.store.reportCanvasProblem('The water textures could not be drawn.');
+      return null;
+    }
+  }
+
   /** The grain of the margin paper: the cached pattern when it exists, else the cached pure grain. */
   private marginGrain(ctx: CanvasRenderingContext2D): MarginGrain | null {
     const look = this.paperLook;
@@ -962,19 +1016,45 @@ export class MapCanvas {
     const visibility = this.hiddenTerrain();
     const fills = look ? this.textureFills(ctx, look.width, look.height) : null;
     try {
-      if (this.biomeTextures?.draw(ctx, drawing, coastline, visibility, look,
-          look ? this.patternGrain(ctx, look) : undefined, fills, !!this.biomeless)) return;
-      if (!look) {
-        if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme);
-        else drawCoastline(drawing, coastline, theme);
-        return;
+      const water = this.waterFills(ctx, coastline, theme, visibility);
+      try {
+        this.drawCoastlineWith(ctx, drawing, coastline, theme, look, visibility, fills, water);
+      } catch (error) {
+        if (!water || !(error instanceof Error) || error.message !== WATER_TEXTURES_FAILED) throw error;
+        this.waterPatterns = null;
+        this.store.reportCanvasProblem('The water textures could not be drawn.');
+        this.drawCoastlineWith(ctx, drawing, coastline, theme, look, visibility, fills, null);
       }
-      if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
-      else if (fills) drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look), fills);
-      else drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look));
     } finally {
       this.deferredBiomeMask.apply(ctx, this.store.project);
     }
+  }
+
+  private drawCoastlineWith(
+    ctx: CanvasRenderingContext2D,
+    drawing: CanvasRenderingContext2D | CoastlineCanvasContext,
+    coastline: CoastlineGeometry,
+    theme: MapTheme,
+    look: PaperLook | null,
+    visibility: TerrainVisibility | null,
+    fills: TextureFills | null,
+    water: WaterTextureFills | null,
+  ): void {
+    if (this.biomeTextures?.draw(ctx, drawing, coastline, visibility, look,
+        look ? this.patternGrain(ctx, look) : undefined, fills, !!this.biomeless, water)) return;
+    if (water) {
+      drawVisibleCoastline(drawing, coastline, visibility ?? { land: true, water: true }, theme, look,
+        look ? this.patternGrain(ctx, look) : undefined, fills, null, water);
+      return;
+    }
+    if (!look) {
+      if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme);
+      else drawCoastline(drawing, coastline, theme);
+      return;
+    }
+    if (visibility) drawVisibleCoastline(drawing, coastline, visibility, theme, look, this.patternGrain(ctx, look), fills);
+    else if (fills) drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look), fills);
+    else drawCoastline(drawing, coastline, theme, look, this.patternGrain(ctx, look));
   }
 
   /**

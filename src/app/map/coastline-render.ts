@@ -6,7 +6,7 @@ import { HIDDEN_LAYER_COLOR, type TerrainVisibility } from './layers';
 import { INK } from './symbol-art';
 import type { PaperLook } from './paper-look';
 import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } from './paper-look-render';
-import { drawPaperArea, drawPaperSurface, hasTextureFills, type TextureFills } from './texture-render';
+import { drawPaperArea, drawPaperSurface, drawWaterTextures, hasTextureFills, waterTextureParts, type TextureFills, type WaterTextureFills } from './texture-render';
 import { mapThemePalette, type MapTheme } from './themes';
 
 export type { PaperLookContext } from './paper-look-render';
@@ -224,6 +224,21 @@ function drawSoftCoast(
 }
 
 /**
+ * The water textures to draw: none while an imported sea texture covers the water (A2 wins) or when
+ * the geometry leaves neither texture anything to draw.
+ */
+function activeWater(
+  geometry: CoastlineGeometry,
+  water: WaterTextureFills | null | undefined,
+  look: PaperLook | null | undefined,
+  textures: TextureFills | null | undefined,
+): WaterTextureFills | null {
+  if (!water || (look && typeof textures?.sea === 'function')) return null;
+  const parts = waterTextureParts(geometry, water);
+  return parts.sea || parts.lakes ? water : null;
+}
+
+/**
  * The outline is stroked in the theme ink (Coloured: COASTLINE_COLOR); fills use the geometry's fringe rgb.
  *
  * With a paper look (P1 THEME T2, Parchment and Monochrome) the order inside the map clip is: the
@@ -234,6 +249,9 @@ function drawSoftCoast(
  * Imported textures (A2) come as fills per area in `textures`, used only with a paper look: they take
  * the place of the grain on their area (see drawPaperSurface). Without any fill the drawing is exactly
  * the five-argument one.
+ *
+ * Built-in water textures (`water`) are drawn after the fringe fills and before the paper surface, soft
+ * coast and outline, in both paths; an imported sea texture (with a look) takes their place on all water.
  */
 export function drawCoastline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme?: MapTheme): void;
 export function drawCoastline(
@@ -244,6 +262,7 @@ export function drawCoastline(
   drawGrain?: () => void,
   textures?: TextureFills | null,
   biomePaint?: BiomeTexturePaint | null,
+  water?: WaterTextureFills | null,
 ): void;
 export function drawCoastline(
   ctx: CoastlineContext,
@@ -253,13 +272,15 @@ export function drawCoastline(
   drawGrain?: () => void,
   textures?: TextureFills | null,
   biomePaint?: BiomeTexturePaint | null,
+  water?: WaterTextureFills | null,
 ): void {
   if (look) {
-    drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain, textures, biomePaint);
+    drawWithPaperLook(ctx as PaperLookContext, geometry, theme, look, drawGrain, textures, biomePaint, activeWater(geometry, water, look, textures));
     return;
   }
+  const waterPaint = activeWater(geometry, water, look, textures);
   // Nothing to draw touches no context member at all.
-  if (!biomePaint && isBlank(geometry, true)) return;
+  if (!biomePaint && !waterPaint && isBlank(geometry, true)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -268,6 +289,7 @@ export function drawCoastline(
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
     fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
+    if (waterPaint) drawWaterTextures(ctx, geometry, waterPaint);
     drawSoftCoast(ctx, geometry, theme);
     strokeOutline(ctx, geometry, theme);
   } finally {
@@ -283,6 +305,7 @@ function drawWithPaperLook(
   drawGrain: (() => void) | undefined,
   textures: TextureFills | null | undefined,
   biomePaint?: BiomeTexturePaint | null,
+  water?: WaterTextureFills | null,
 ): void {
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
@@ -292,6 +315,7 @@ function drawWithPaperLook(
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
     fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
+    if (water) drawWaterTextures(ctx, geometry, water);
     if (hasTextureFills(textures)) drawPaperSurface(ctx, geometry, look, drawGrain, textures);
     else if (drawGrain) drawGrain();
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
@@ -319,6 +343,7 @@ function hiddenBatch(batches: readonly FillBatch[]): FillBatch[] {
  * smooth), then with a look the paper surface (texture, else grain) of the shown area only, then the
  * inner shading and the ink outline only while Land is shown, and the ripples only while Water is shown.
  * Land owns the 'inside' fringe (non-Land cells inside the smoothed land), Water the 'outside' one.
+ * The water textures (`water`) are drawn only while Water is shown.
  */
 export function drawVisibleCoastline(
   ctx: PaperLookContext,
@@ -329,16 +354,18 @@ export function drawVisibleCoastline(
   drawGrain?: () => void,
   textures?: TextureFills | null,
   biomePaint?: BiomeTexturePaint | null,
+  waterFills?: WaterTextureFills | null,
 ): void {
   const land = visibility.land !== false;
   const water = visibility.water !== false;
   if (land && water) {
-    drawCoastline(ctx, geometry, theme, look, drawGrain, textures, biomePaint);
+    drawCoastline(ctx, geometry, theme, look, drawGrain, textures, biomePaint, waterFills);
     return;
   }
   if (!land && !water) return;
+  const waterPaint = water ? activeWater(geometry, waterFills, look, textures) : null;
   // The biome regions belong to Land, so with Land hidden they count as nothing to draw.
-  if (!look && !biomePaint && isBlank(geometry, land)) return;
+  if (!look && !biomePaint && !waterPaint && isBlank(geometry, land)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -352,6 +379,7 @@ export function drawVisibleCoastline(
       fillGroup(ctx, geometry, outside, true);
       fillGroup(ctx, geometry, hiddenBatch(inside), false);
     }
+    if (waterPaint) drawWaterTextures(ctx, geometry, waterPaint);
     if (look) {
       const area = land ? 'land' : 'sea';
       drawPaperArea(ctx, geometry, area, look, drawGrain, textures?.[area]);

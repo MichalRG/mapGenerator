@@ -21,6 +21,7 @@ import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG, themeSymbolColor } from '../../map/themes';
 import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE, isGridShape } from '../../map/map-grid';
+import { DEFAULT_WATER_TEXTURES, WATER_TEXTURE_CATALOG, type WaterTextureTerrain } from '../../map/water-textures';
 import { EditorStore } from '../editor-store';
 import { NavigationPreferences, NAVIGATION_ZOOM_SPEEDS } from '../navigation-preferences';
 import { ExportDialog } from '../export-dialog/export-dialog';
@@ -250,6 +251,24 @@ export class Toolbar implements TextureMessageSink {
   onBiomeTexturesChange(event: Event): void {
     const box = event.target as HTMLInputElement;
     if (!this.store.setBiomeTextures(box.checked)) box.checked = this.store.biomeTextures();
+  }
+
+  readonly waterTextureVariants = WATER_TEXTURE_CATALOG;
+
+  /** Switches the water textures; on starts with Waves for the sea and Ripples for the lakes. */
+  onWaterTexturesChange(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    this.store.setWaterTextures(box.checked ? DEFAULT_WATER_TEXTURES : null);
+    box.checked = this.store.waterTextures() !== null;
+  }
+
+  /** Applies the chosen Sea or Lakes variant; a rejected value puts the select back on the store's value. */
+  onWaterTextureVariantChange(terrain: WaterTextureTerrain, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const current = this.store.waterTextures();
+    if (current) this.store.setWaterTextures({ ...current, [terrain]: select.value });
+    const value = this.store.waterTextures()?.[terrain];
+    if (value) select.value = value;
   }
 
   private readonly downloader = inject(FileDownload);

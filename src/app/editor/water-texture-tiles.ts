@@ -1,0 +1,86 @@
+import type { TerrainVisibility } from '../map/layers';
+import type { MapProject } from '../map/map-project';
+import type { WaterTextureFills } from '../map/texture-render';
+import type { MapTheme } from '../map/themes';
+import {
+  buildWaterTextureTile,
+  projectWaterTextures,
+  waterTextureAreas,
+  type WaterTextureAreas,
+  type WaterTextureTerrain,
+  type WaterTextureVariant,
+} from '../map/water-textures';
+import { texturePatternFill } from './texture-patterns';
+
+export const WATER_TEXTURES_FAILED = 'the water textures could not be drawn';
+
+/** The water texture tiles of a project and its lake area, shared by the canvas and every export. */
+export interface WaterTextureDrawing extends WaterTextureAreas {
+  readonly sea: HTMLCanvasElement;
+  readonly water: HTMLCanvasElement;
+}
+
+const tiles = new Map<string, HTMLCanvasElement>();
+
+/** The tile of one theme, terrain and variant on a canvas, built once and then reused. */
+export function waterTextureCanvas(theme: MapTheme, terrain: WaterTextureTerrain, variant: WaterTextureVariant): HTMLCanvasElement {
+  const key = `${theme}:${terrain}:${variant}`;
+  const cached = tiles.get(key);
+  if (cached) return cached;
+  const tile = buildWaterTextureTile(theme, terrain, variant);
+  const canvas = document.createElement('canvas');
+  canvas.width = tile.width;
+  canvas.height = tile.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('the water texture pixels could not be prepared');
+  const image = ctx.createImageData(tile.width, tile.height);
+  image.data.set(tile.data);
+  ctx.putImageData(image, 0, 0);
+  tiles.set(key, canvas);
+  return canvas;
+}
+
+/** The water textures to draw, or null while they are off or the Water layer is hidden. */
+export function prepareWaterDrawing(
+  project: MapProject,
+  theme: MapTheme,
+  visibility: TerrainVisibility | null,
+): WaterTextureDrawing | null {
+  const choice = projectWaterTextures(project);
+  if (!choice || visibility?.water === false) return null;
+  try {
+    return {
+      sea: waterTextureCanvas(theme, 'sea', choice.sea),
+      water: waterTextureCanvas(theme, 'water', choice.water),
+      ...waterTextureAreas(project),
+    };
+  } catch {
+    throw new Error('the water textures could not be prepared');
+  }
+}
+
+/** One repeating pattern per tile on this context, filling the map from its origin at 1 px per map unit. */
+export function waterTextureFills(
+  ctx: Pick<CanvasRenderingContext2D, 'createPattern' | 'save' | 'restore' | 'fillStyle' | 'fillRect'>,
+  drawing: WaterTextureDrawing,
+  width: number,
+  height: number,
+): WaterTextureFills {
+  const pattern = (tile: HTMLCanvasElement): CanvasPattern => {
+    let made: CanvasPattern | null;
+    try {
+      made = ctx.createPattern(tile, 'repeat');
+    } catch {
+      made = null;
+    }
+    if (!made) throw new Error(WATER_TEXTURES_FAILED);
+    return made;
+  };
+  return {
+    sea: texturePatternFill(ctx, pattern(drawing.sea), width, height),
+    water: texturePatternFill(ctx, pattern(drawing.water), width, height),
+    hasSea: drawing.hasSea,
+    hasLand: drawing.hasLand,
+    lakes: drawing.lakes,
+  };
+}
