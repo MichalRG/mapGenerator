@@ -209,6 +209,9 @@ describe('GN1 Generate dialog acceptance', () => {
       landAmount: 0.4,
       decorate: true,
       mountainStyle: 'blended',
+      cliffs: 'some',
+      wilds: 'light',
+      seaCreatures: true,
     });
     await finish(0);
     await choose('Generator', 'world');
@@ -292,6 +295,9 @@ describe('GN1 Generate dialog acceptance', () => {
           mountains: 'many',
           mountainPasses: 'many',
           coastline: 'rugged',
+          cliffs: 'some',
+          wilds: 'light',
+          seaCreatures: true,
         },
         ...target,
       });

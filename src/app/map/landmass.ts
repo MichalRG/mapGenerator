@@ -15,6 +15,11 @@ import { planWorldSettlements, clearSettlementDecorations, materializeWorldSettl
 import type { SettlementNameBounds } from './world-settlement-name-runs';
 import type { GeneratedRoadLink } from './world-road-network';
 import { buildWorldRoads } from './world-roads';
+import { generateCliffs } from './generated-cliffs';
+import { generateWilds } from './generated-wilds';
+import { placeSeaCreatures } from './generated-sea-creatures';
+import type { Point } from './coordinates';
+import type { GeneratedCliff } from './paths';
 
 /**
  * Deterministic landmass generator: terrain (Sea, Water for inland lakes, Land), biomes on Land
@@ -47,6 +52,10 @@ export interface GeneratedLandmass {
   roadSpanCounts?: number[];
   roadCapacityOmitted?: boolean;
   roadLinks?: GeneratedRoadLink[];
+  /** Generated cliffs (options.cliffs), after the rivers and roads in path capacity; absent when none. */
+  cliffs?: GeneratedCliff[];
+  /** The generated Wilds raster (options.wilds), non-zero only on Land; absent when every cell is 0. */
+  wilds?: Uint8Array;
 }
 
 interface StyleShape {
@@ -152,6 +161,13 @@ const MOUNTAIN_STYLE_KINDS: Readonly<Partial<Record<MountainStyle, Partial<Recor
   blended: { mountain: 'blended-peak', 'mountain-trio': 'blended-range', 'mountain-range': 'blended-range', hill: 'foothills' },
   sketched: { mountain: 'sketched-peak', 'mountain-trio': 'sketched-range', 'mountain-range': 'sketched-range', hill: 'sketched-ridge' },
 };
+/** Tree kinds the 'flat' tree style swaps in after placement. */
+const FLAT_TREE_KINDS: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
+  conifer: 'flat-conifer',
+  'conifer-group': 'flat-conifer-group',
+  deciduous: 'flat-deciduous',
+  'deciduous-group': 'flat-deciduous-group',
+};
 
 /** Width of the band along the map frame where elevation fades out, as a share of the longer side. */
 const EDGE_FADE = 0.08;
@@ -204,7 +220,7 @@ function checkDimension(name: 'width' | 'height', value: unknown): number {
 export function generateLandmass(options: GenerationOptions, size: { width: number; height: number }, nameBounds?: readonly SettlementNameBounds[]): GeneratedLandmass {
   const checked = validateGenerationOptions(options);
   if (!checked.ok) throw new RangeError('Invalid generation options: ' + checked.reason);
-  const { seed, style, landAmount, decorate, mountainStyle } = checked.options;
+  const { seed, style, landAmount, decorate, mountainStyle, treeStyle } = checked.options;
   const { width, height } = checkSize(size);
 
   const columns = Math.ceil(width / CELL_SIZE);
@@ -261,18 +277,30 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
     }
   }
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height, rivers.riverCells) : [];
-  const kinds = mountainStyle ? MOUNTAIN_STYLE_KINDS[mountainStyle] : undefined;
-  if (kinds) {
+  for (const remap of [mountainStyle ? MOUNTAIN_STYLE_KINDS[mountainStyle] : undefined, treeStyle === 'flat' ? FLAT_TREE_KINDS : undefined]) {
+    if (!remap) continue;
     for (const symbol of symbols) {
-      const kind = symbol.kind === 'custom' ? undefined : kinds[symbol.kind];
+      const kind = symbol.kind === 'custom' ? undefined : remap[symbol.kind];
       if (kind) symbol.kind = kind;
     }
   }
+  if (decorate && checked.options.seaCreatures) {
+    const room = Math.max(0, MAX_DECORATIONS - symbols.length);
+    symbols.push(...placeSeaCreatures(seed, { columns, rows, terrain }, symbols).slice(0, room));
+  }
+  // The extras come last, each from its own seed salt, so the outputs above never depend on them.
+  const wilds = generateWilds(seed, { columns, rows, terrain, biome }, checked.options.wilds ?? 'none');
+  const extras = (paths: readonly GeneratedPath[], sites: readonly Point[]): Pick<GeneratedLandmass, 'cliffs' | 'wilds'> => {
+    const cliffs = generateCliffs(seed, { width, height, columns, rows, terrain, biome, elevation },
+      checked.options.cliffs ?? 'none', { paths, sites }, MAX_PATHS - paths.length);
+    return { ...(cliffs.length ? { cliffs } : {}), ...(wilds ? { wilds } : {}) };
+  };
   const layout = settlementGrid && world
     ? planWorldSettlements(seed, settlementGrid, world.settlements ?? 'some', nameBounds) : { sites: [], labels: [] };
   const sites = layout.sites;
   if (!sites.length || !settlementGrid || !world)
-    return { columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}) };
+    return { columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}),
+      ...extras(rivers.paths, sites) };
   const settlements = materializeWorldSettlements(seed, sites, world.settlementStyle ?? 'illustrated');
   const roads = buildWorldRoads(settlementGrid, sites, world.roads ?? 'main', MAX_PATHS - rivers.paths.length, seed);
   const paths: GeneratedPath[] = [...rivers.paths, ...roads.paths];
@@ -280,6 +308,7 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
     symbols: [...settlements, ...clearSettlementDecorations(symbols, sites)],
     settlementCount: settlements.length,
     ...(paths.length ? { paths } : {}),
+    ...extras(paths, sites),
     ...(world.nameSettlements !== false ? { labels: layout.labels } : {}),
     ...(roads.roadLinks ? { roadLinks: roads.roadLinks } : {}),
     ...(roads.roadSpanCounts ? { roadSpanCounts: roads.roadSpanCounts } : {}),

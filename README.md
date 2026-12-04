@@ -77,7 +77,8 @@ decorations. No hand painting.
   generators. World adds mountain ranges, passes, coastline controls, climate presets and custom biome
   shares, river networks, settlements, connecting roads and settlement names.
 - **Your choice of detail**: optional decorations, illustrated or marker-style settlements, and controls
-  for river and settlement density. Generated items remain editable.
+  for river and settlement density. **Extras** add generated cliffs, Wilds patches, flat banner trees
+  and sea creatures. Generated items remain editable.
 - **Reproducible worlds**: every generated map records its seed, options and generator version. Reuse
   them with **Use this map's settings**, or save your favourite setups as named **presets**.
 

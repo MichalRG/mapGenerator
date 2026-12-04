@@ -53,10 +53,20 @@ import {
   isCoastline,
   isLandmassStyle,
   isMountainStyle,
+  isCliffs,
+  isWildsAmount,
+  isTreeStyle,
+  DEFAULT_DIALOG_CLIFFS,
+  DEFAULT_DIALOG_WILDS,
+  DEFAULT_DIALOG_TREE_STYLE,
+  DEFAULT_DIALOG_SEA_CREATURES,
   normalizeLandAmount,
   validateGenerationOptions,
   type LandmassStyle,
   type MountainStyle,
+  type Cliffs,
+  type WildsAmount,
+  type TreeStyle,
   type GenerationGenerator,
   type Mountains,
   type MountainPasses,
@@ -457,6 +467,11 @@ export interface GenerateDialogState {
   readonly generationCustomShares: Signal<ClimateShares>;
   readonly generationLandAmount: Signal<number>;
   readonly generationDecorate: Signal<boolean>;
+  /** The Extras controls (Cliffs, Wilds, Tree style, Sea creatures). */
+  readonly generationCliffs: Signal<Cliffs>;
+  readonly generationWilds: Signal<WildsAmount>;
+  readonly generationTreeStyle: Signal<TreeStyle>;
+  readonly generationSeaCreatures: Signal<boolean>;
   /** Accepts only a catalog style id. */
   setGenerationStyle(input: unknown): void;
   setGenerationMountainStyle(input: unknown): void;
@@ -478,6 +493,11 @@ export interface GenerateDialogState {
   setGenerationLandAmount(input: unknown): void;
   /** Accepts only a boolean. */
   setGenerationDecorate(input: unknown): void;
+  setGenerationCliffs(input: unknown): void;
+  setGenerationWilds(input: unknown): void;
+  setGenerationTreeStyle(input: unknown): void;
+  /** Accepts only a boolean. */
+  setGenerationSeaCreatures(input: unknown): void;
   /**
    * Sets every remembered control from validated options (a preset or a map's provenance); Classic
    * options leave the World-only controls as they are. The seed and the map size are not
@@ -1930,6 +1950,14 @@ export class EditorStore
   readonly generationLandAmount = this.generationLandAmountState.asReadonly();
   private readonly generationDecorateState = signal(DEFAULT_DECORATE);
   readonly generationDecorate = this.generationDecorateState.asReadonly();
+  private readonly generationCliffsState = signal<Cliffs>(DEFAULT_DIALOG_CLIFFS);
+  readonly generationCliffs = this.generationCliffsState.asReadonly();
+  private readonly generationWildsState = signal<WildsAmount>(DEFAULT_DIALOG_WILDS);
+  readonly generationWilds = this.generationWildsState.asReadonly();
+  private readonly generationTreeStyleState = signal<TreeStyle>(DEFAULT_DIALOG_TREE_STYLE);
+  readonly generationTreeStyle = this.generationTreeStyleState.asReadonly();
+  private readonly generationSeaCreaturesState = signal(DEFAULT_DIALOG_SEA_CREATURES);
+  readonly generationSeaCreatures = this.generationSeaCreaturesState.asReadonly();
   private readonly generationProvenanceState = signal<GenerationProvenance | null>(
     this.project.settings.generation ? copyGenerationProvenance(this.project.settings.generation) : null);
   readonly generationProvenance = this.generationProvenanceState.asReadonly();
@@ -3570,6 +3598,22 @@ export class EditorStore
     if (typeof input === 'boolean') this.generationDecorateState.set(input);
   }
 
+  setGenerationCliffs(input: unknown): void {
+    if (isCliffs(input)) this.generationCliffsState.set(input);
+  }
+
+  setGenerationWilds(input: unknown): void {
+    if (isWildsAmount(input)) this.generationWildsState.set(input);
+  }
+
+  setGenerationTreeStyle(input: unknown): void {
+    if (isTreeStyle(input)) this.generationTreeStyleState.set(input);
+  }
+
+  setGenerationSeaCreatures(input: unknown): void {
+    if (typeof input === 'boolean') this.generationSeaCreaturesState.set(input);
+  }
+
   applyGenerationOptions(input: unknown): boolean {
     const validated = validateGenerationOptions(input);
     if (!validated.ok) return false;
@@ -3578,6 +3622,11 @@ export class EditorStore
     this.generationLandAmountState.set(options.landAmount);
     this.generationDecorateState.set(options.decorate);
     this.generationMountainStyleState.set(options.mountainStyle ?? 'classic');
+    // Options without the extras (older presets and maps) generate without them, as before.
+    this.generationCliffsState.set(options.cliffs ?? 'none');
+    this.generationWildsState.set(options.wilds ?? 'none');
+    this.generationTreeStyleState.set(options.treeStyle ?? 'classic');
+    this.generationSeaCreaturesState.set(options.seaCreatures ?? false);
     if (options.generator !== 'world') {
       // World-only choices stay remembered, so switching back to World restores them.
       this.generationGeneratorState.set('classic');
@@ -3682,6 +3731,7 @@ export class EditorStore
     }
     target.terrain = checked.terrain.slice();
     target.biome = checked.biome.slice();
+    if (checked.wilds) target.wilds = checked.wilds.slice();
     const admitted = admitGenerationItems(checked, target);
     target.symbols = admitted.symbols;
     target.paths = admitted.paths.map(copyPlacedPath);
@@ -3760,12 +3810,19 @@ export class EditorStore
     // First, so a draft finished here is its own earlier step and is removed with the other items.
     this.prepareHistoryStep();
     const removing = clearItems && hasPlacedItems(project);
-    const { symbols: accepted, paths, labels, message } = admitGenerationItems(
-      checked, removing ? { symbols: [], paths: [], labels: [] } : project);
+    // Generated cliffs are paths: a locked Paths layer skips them and keeps the existing paths.
+    const skipCliffs = !!checked.cliffs?.length && this.lockedLayersState().includes('paths');
+    const admitted = admitGenerationItems(skipCliffs ? { ...checked, cliffs: undefined } : checked,
+      removing ? { symbols: [], paths: [], labels: [] } : project);
+    const { symbols: accepted, paths, labels } = admitted;
+    const message = [admitted.message, skipCliffs ? 'Cliffs were not generated: the Paths layer is locked.' : '']
+      .filter(Boolean).join(' ');
     const before = packCells(project.terrain, project.biome, project.wilds);
-    // Wilds stay on cells that are still Land and are cleared where the result is not Land.
-    const keptWilds = project.wilds && project.wilds.length === checked.terrain.length
-      ? project.wilds.map((w, i) => (checked.terrain[i] === TerrainCode.Land ? w : 0)) : undefined;
+    // Generated Wilds replace the old ones; otherwise Wilds stay on cells that are still Land and are
+    // cleared where the result is not Land.
+    const keptWilds = checked.wilds ? checked.wilds.slice()
+      : project.wilds && project.wilds.length === checked.terrain.length
+        ? project.wilds.map((w, i) => (checked.terrain[i] === TerrainCode.Land ? w : 0)) : undefined;
     const after = packCells(checked.terrain, checked.biome, keptWilds);
     const biomeLooks = copyBiomeLooks(project.settings.biomeLooks);
     const clearingLooks = Object.keys(biomeLooks).length > 0;

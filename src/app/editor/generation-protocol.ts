@@ -2,7 +2,7 @@ import { validateGenerationOptions, type GenerationOptions } from '../map/genera
 import { generateLandmass, type GeneratedLandmass } from '../map/landmass';
 import { MAX_MAP_DIMENSION } from '../map/map-project';
 import type { PlacedSymbol } from '../map/symbols';
-import type { GeneratedPath } from '../map/paths';
+import type { GeneratedCliff, GeneratedPath } from '../map/paths';
 import type { PlacedLabel } from '../map/labels';
 import { errorText } from './error-text';
 import { validSettlementNameBounds, type SettlementNameBounds } from '../map/world-settlement-name-runs';
@@ -35,6 +35,9 @@ export interface GenerationResult {
   roadSpanCounts?: number[];
   roadCapacityOmitted?: boolean;
   roadLinks?: GeneratedRoadLink[];
+  cliffs?: GeneratedCliff[];
+  /** The generated Wilds raster (codes 0..3, non-zero only on Land), columns * rows long. */
+  wilds?: Uint8Array;
 }
 
 export type GenerationResponse =
@@ -108,6 +111,8 @@ export function handleGenerationRequest(
       ...(Object.hasOwn(landmass, 'roadSpanCounts') ? { roadSpanCounts: landmass.roadSpanCounts } : {}),
       ...(Object.hasOwn(landmass, 'roadLinks') ? { roadLinks: landmass.roadLinks } : {}),
       ...(Object.hasOwn(landmass, 'roadCapacityOmitted') ? { roadCapacityOmitted: landmass.roadCapacityOmitted } : {}),
+      ...(Object.hasOwn(landmass, 'cliffs') ? { cliffs: landmass.cliffs } : {}),
+      ...(Object.hasOwn(landmass, 'wilds') ? { wilds: landmass.wilds } : {}),
     };
   } catch (error) {
     return { id, ok: false, error: 'invalid request: ' + errorText(error) };

@@ -100,6 +100,8 @@ export function createWorkerGenerationClient(
         ...(Object.hasOwn(response, 'roadSpanCounts') ? { roadSpanCounts: response['roadSpanCounts'] as GenerationResult['roadSpanCounts'] } : {}),
         ...(Object.hasOwn(response, 'roadLinks') ? { roadLinks: response['roadLinks'] as GenerationResult['roadLinks'] } : {}),
         ...(Object.hasOwn(response, 'roadCapacityOmitted') ? { roadCapacityOmitted: response['roadCapacityOmitted'] as GenerationResult['roadCapacityOmitted'] } : {}),
+        ...(Object.hasOwn(response, 'cliffs') ? { cliffs: response['cliffs'] as GenerationResult['cliffs'] } : {}),
+        ...(Object.hasOwn(response, 'wilds') ? { wilds: response['wilds'] as GenerationResult['wilds'] } : {}),
       });
     } else {
       entry.reject(new Error('Map generation failed: ' + errorText(response['error'])));

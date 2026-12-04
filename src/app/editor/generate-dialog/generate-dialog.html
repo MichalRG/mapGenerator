@@ -208,6 +208,40 @@
   </div>
   <p id="generate-decorate-hint" class="hint">Auto-place biome decorations and a few symbols in open seas</p>
 
+  <fieldset class="extras" aria-labelledby="generate-extras-title">
+    <legend id="generate-extras-title">Extras</legend>
+    <div class="field">
+      <label for="generate-cliffs">Cliffs</label>
+      <select id="generate-cliffs" [disabled]="locked()" (change)="onCliffs($event)">
+        <option value="none" [selected]="store.generationCliffs() === 'none'">None</option>
+        <option value="few" [selected]="store.generationCliffs() === 'few'">Few</option>
+        <option value="some" [selected]="store.generationCliffs() === 'some'">Some</option>
+        <option value="many" [selected]="store.generationCliffs() === 'many'">Many</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-wilds">Wilds</label>
+      <select id="generate-wilds" [disabled]="locked()" (change)="onWilds($event)">
+        <option value="none" [selected]="store.generationWilds() === 'none'">None</option>
+        <option value="light" [selected]="store.generationWilds() === 'light'">Light</option>
+        <option value="heavy" [selected]="store.generationWilds() === 'heavy'">Heavy</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-tree-style">Tree style</label>
+      <select id="generate-tree-style" [disabled]="locked()" (change)="onTreeStyle($event)">
+        <option value="classic" [selected]="store.generationTreeStyle() === 'classic'">Classic</option>
+        <option value="flat" [selected]="store.generationTreeStyle() === 'flat'">Flat</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="generate-sea-creatures">Sea creatures</label>
+      <input id="generate-sea-creatures" type="checkbox" aria-describedby="generate-sea-creatures-hint"
+        [checked]="store.generationSeaCreatures()" [disabled]="locked()" (change)="onSeaCreatures($event)" />
+    </div>
+    <p id="generate-sea-creatures-hint" class="hint">Sea serpents and sea snakes in open sea (with Decorations on)</p>
+  </fieldset>
+
   <div class="field">
     <label for="generate-keep">Keep existing symbols, paths, labels and regions</label>
     <input

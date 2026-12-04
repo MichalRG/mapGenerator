@@ -49,3 +49,15 @@ input[type='checkbox'] {
   justify-content: flex-end;
   margin-bottom: 0.5rem;
 }
+
+.extras {
+  margin: 0.5rem 0;
+  padding: 0.25rem 0.5rem 0;
+  border: 1px solid #c8b48a;
+  border-radius: 4px;
+
+  legend {
+    padding: 0 0.25rem;
+    font-weight: 600;
+  }
+}

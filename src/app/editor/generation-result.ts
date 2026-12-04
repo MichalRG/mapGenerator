@@ -8,6 +8,7 @@ import {
   MIN_PATH_WIDTH,
   MAX_PATH_WIDTH,
   isPathColor,
+  type GeneratedCliff,
   type GeneratedPath,
   type GeneratedRiver,
   type GeneratedRoad,
@@ -40,6 +41,7 @@ import {
   type GeneratedRoadLink,
 } from '../map/world-road-network';
 import { normalizeGeneratedRoads } from '../map/world-road-overlap';
+import { MAX_WILDS_CODE, anyWilds } from '../map/wilds';
 
 /**
  * Strict check of a generation result before the store applies it. The result comes from a worker,
@@ -56,6 +58,10 @@ export interface CheckedGenerationResult {
   roadSpanCounts: number[];
   roadCapacityOmitted?: boolean;
   roadLinks?: GeneratedRoadLink[];
+  /** Generated cliffs, admitted after the rivers and roads within the path capacity. */
+  cliffs?: GeneratedCliff[];
+  /** The generated Wilds raster (codes 0..3, non-zero only on Land). */
+  wilds?: Uint8Array;
 }
 
 export function generationResultMatchesRequest(
@@ -64,6 +70,8 @@ export function generationResultMatchesRequest(
 ): boolean {
   const world = options.generator === 'world';
   const settlements = world && options.settlements !== 'none';
+  if (result.cliffs?.length && (options.cliffs ?? 'none') === 'none') return false;
+  if (result.wilds && (options.wilds ?? 'none') === 'none') return false;
   if (!settlements && result.settlementCount !== undefined) return false;
   if (result.roadCapacityOmitted && (!settlements || options.roads === 'none'))
     return false;
@@ -96,7 +104,7 @@ export function admitGenerationItems(
   retained: Pick<MapProject, 'symbols' | 'paths' | 'labels'>,
 ): {
   symbols: PlacedSymbol[];
-  paths: GeneratedPath[];
+  paths: (GeneratedPath | GeneratedCliff)[];
   labels: PlacedLabel[];
   message: string;
 } {
@@ -141,6 +149,8 @@ export function admitGenerationItems(
   const pathPointsOmitted =
     paths.reduce((sum, p) => sum + p.points.length - 1, 0) <
     checked.paths.reduce((sum, p) => sum + p.points.length - 1, 0);
+  const cliffs = (checked.cliffs ?? []).slice(0, Math.max(0, pathRoom - paths.length));
+  const cliffsOmitted = cliffs.length < (checked.cliffs?.length ?? 0);
   const message = [
     clipped
       ? checked.settlementCount
@@ -155,10 +165,11 @@ export function admitGenerationItems(
     labels.length < checked.labels.length
       ? `Some settlement labels were omitted because of settlement or label capacity (${MAX_LABELS} labels).`
       : '',
+    cliffsOmitted ? `Some generated cliffs were omitted because of the ${MAX_PATHS} path limit.` : '',
   ]
     .filter(Boolean)
     .join(' ');
-  return { symbols, paths, labels, message };
+  return { symbols, paths: cliffs.length ? [...paths, ...cliffs] : paths, labels, message };
 }
 
 /** Applies the oasis quota before capacity, retaining the generator's legacy-first order. */
@@ -468,6 +479,16 @@ export function checkGenerationResult(
       typeof result['roadCapacityOmitted'] !== 'boolean'
     )
       return null;
+    let cliffs: GeneratedCliff[] | undefined;
+    if (Object.hasOwn(result, 'cliffs')) {
+      cliffs = checkCliffs(result['cliffs'], project, MAX_PATHS - paths.length) ?? undefined;
+      if (!cliffs) return null;
+    }
+    let wilds: Uint8Array | undefined;
+    if (Object.hasOwn(result, 'wilds')) {
+      wilds = checkWilds(result['wilds'], terrain) ?? undefined;
+      if (!wilds) return null;
+    }
     if (!roadLinks && roadCount) {
       roadLinks = legacyLinks;
     }
@@ -503,6 +524,8 @@ export function checkGenerationResult(
       ...(result['roadCapacityOmitted'] === true
         ? { roadCapacityOmitted: true }
         : {}),
+      ...(cliffs?.length ? { cliffs } : {}),
+      ...(wilds ? { wilds } : {}),
     };
   } catch {
     return null;
@@ -595,4 +618,47 @@ function checkLabel(
     label.background = background;
   }
   return label;
+}
+
+/** Freshly rebuilt generated cliffs, or null when any is invalid or they exceed `room` paths. */
+function checkCliffs(
+  value: unknown,
+  project: Pick<MapProject, 'width' | 'height'>,
+  room: number,
+): GeneratedCliff[] | null {
+  if (!Array.isArray(value) || value.length > room) return null;
+  const cliffs: GeneratedCliff[] = [];
+  for (const raw of value as unknown[]) {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+    const entry = raw as Record<string, unknown>;
+    for (const key of Object.keys(entry)) {
+      if (key !== 'kind' && key !== 'width' && key !== 'points' && key !== 'cliffSide') return null;
+    }
+    const width = entry['width'],
+      points = entry['points'];
+    if (entry['kind'] !== 'cliff') return null;
+    if (!isFiniteNumber(width) || width < MIN_PATH_WIDTH || width > MAX_PATH_WIDTH) return null;
+    if (!Array.isArray(points) || points.length < MIN_PATH_POINTS || points.length > MAX_PATH_POINTS) return null;
+    if (Object.hasOwn(entry, 'cliffSide') && entry['cliffSide'] !== 'left') return null;
+    const cliff: GeneratedCliff = { kind: 'cliff', width, points: [] };
+    for (const point of points as unknown[]) {
+      if (typeof point !== 'object' || point === null || Array.isArray(point)) return null;
+      const { x, y } = point as { x?: unknown; y?: unknown };
+      if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isInsideMap(project, { x, y })) return null;
+      cliff.points.push({ x, y });
+    }
+    if (entry['cliffSide'] === 'left') cliff.cliffSide = 'left';
+    cliffs.push(cliff);
+  }
+  return cliffs;
+}
+
+/** The Wilds raster when it matches the grid, holds only codes 0..3, is non-zero only on Land and somewhere. */
+function checkWilds(value: unknown, terrain: Uint8Array): Uint8Array | null {
+  if (!(value instanceof Uint8Array) || value.length !== terrain.length || !anyWilds(value)) return null;
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] > MAX_WILDS_CODE) return null;
+    if (value[i] !== 0 && terrain[i] !== TerrainCode.Land) return null;
+  }
+  return value;
 }

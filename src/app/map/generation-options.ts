@@ -25,6 +25,31 @@ export function isMountainStyle(value: unknown): value is MountainStyle {
   return value === 'classic' || value === 'blended' || value === 'sketched';
 }
 
+/** Generated Cliff paths along high coasts and the edges of hills ('none' is the absent behaviour). */
+export type Cliffs = 'none' | 'few' | 'some' | 'many';
+/** Generated Wilds patches on Land ('none' is the absent behaviour). */
+export type WildsAmount = 'none' | 'light' | 'heavy';
+/** 'flat' swaps generated trees for the flat banner trees ('classic' is the absent behaviour). */
+export type TreeStyle = 'classic' | 'flat';
+
+/** The Generate dialog's Extras defaults for a fresh editor (the options' absent behaviour is none/classic/false). */
+export const DEFAULT_DIALOG_CLIFFS: Cliffs = 'some';
+export const DEFAULT_DIALOG_WILDS: WildsAmount = 'light';
+export const DEFAULT_DIALOG_TREE_STYLE: TreeStyle = 'classic';
+export const DEFAULT_DIALOG_SEA_CREATURES = true;
+
+export function isCliffs(value: unknown): value is Cliffs {
+  return value === 'none' || value === 'few' || value === 'some' || value === 'many';
+}
+
+export function isWildsAmount(value: unknown): value is WildsAmount {
+  return value === 'none' || value === 'light' || value === 'heavy';
+}
+
+export function isTreeStyle(value: unknown): value is TreeStyle {
+  return value === 'classic' || value === 'flat';
+}
+
 export interface LandmassStyleEntry {
   readonly id: LandmassStyle;
   readonly label: string;
@@ -117,6 +142,10 @@ interface SharedGenerationOptions {
   landAmount: number;
   decorate: boolean;
   mountainStyle?: MountainStyle;
+  cliffs?: Cliffs;
+  wilds?: WildsAmount;
+  treeStyle?: TreeStyle;
+  seaCreatures?: boolean;
 }
 
 export interface ClassicGenerationOptions extends SharedGenerationOptions {
@@ -193,6 +222,10 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'landAmount',
   'decorate',
   'mountainStyle',
+  'cliffs',
+  'wilds',
+  'treeStyle',
+  'seaCreatures',
   'generator',
   'mountains',
   'mountainPasses',
@@ -262,6 +295,27 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     const value = obj['mountainStyle'];
     if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic, blended or sketched' };
     if (value !== 'classic') options.mountainStyle = value;
+  }
+  // The extras keep a key only when it differs from the absent behaviour, like mountainStyle.
+  if (hasOwn(obj, 'cliffs')) {
+    const value = obj['cliffs'];
+    if (!isCliffs(value)) return { ok: false, reason: 'cliffs must be none, few, some or many' };
+    if (value !== 'none') options.cliffs = value;
+  }
+  if (hasOwn(obj, 'wilds')) {
+    const value = obj['wilds'];
+    if (!isWildsAmount(value)) return { ok: false, reason: 'wilds must be none, light or heavy' };
+    if (value !== 'none') options.wilds = value;
+  }
+  if (hasOwn(obj, 'treeStyle')) {
+    const value = obj['treeStyle'];
+    if (!isTreeStyle(value)) return { ok: false, reason: 'treeStyle must be classic or flat' };
+    if (value !== 'classic') options.treeStyle = value;
+  }
+  if (hasOwn(obj, 'seaCreatures')) {
+    const value = obj['seaCreatures'];
+    if (typeof value !== 'boolean') return { ok: false, reason: 'seaCreatures must be true or false' };
+    if (value) options.seaCreatures = true;
   }
   const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };

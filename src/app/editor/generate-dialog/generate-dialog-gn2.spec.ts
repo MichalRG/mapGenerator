@@ -216,6 +216,9 @@ describe('GN2 Generate dialog acceptance', () => {
       mountains: 'normal',
       mountainPasses: 'some',
       coastline: 'normal',
+      cliffs: 'some',
+      wilds: 'light',
+      seaCreatures: true,
     });
     await finish(0);
     store.newProject(size);
@@ -232,6 +235,9 @@ describe('GN2 Generate dialog acceptance', () => {
       style: 'continents',
       landAmount: 0.4,
       decorate: true,
+      cliffs: 'some',
+      wilds: 'light',
+      seaCreatures: true,
     });
     await finish(1);
   }, 120000);
@@ -416,6 +422,9 @@ describe('GN2 Generate dialog acceptance', () => {
           desertAreas: 'many',
           swampAreas: 'few',
           coldNorth: true,
+          cliffs: 'some',
+          wilds: 'light',
+          seaCreatures: true,
         },
       });
       store.setGenerationGenerator('world');

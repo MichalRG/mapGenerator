@@ -217,6 +217,27 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   for this editor session, not saved. Generate captures it at the press, including during
   confirmation; the select is disabled during confirmation and generation. Keep existing retains
   placed symbols with their original kinds rather than converting them.
+- The **Extras** section of Generate (after Decorations) adds the newer map features, for both
+  generators. A fresh editor starts with **Cliffs** Some, **Wilds** Light, **Tree style** Classic and
+  **Sea creatures** on; the dialog remembers your last choices for the session, like the other
+  controls, and presets, *Use this map's settings* and the map's generation record keep them.
+  - **Cliffs** (None/Few/Some/Many) draws ordinary, editable Cliff paths: coastal cliffs along high
+    coastline runs with the drop facing the sea, and inland escarpments along strong steps at the edges
+    of Hills and Rocks with the drop facing the lower ground. Each is 60–260 map units long, keeps clear
+    of generated rivers and roads and away from settlements. A 1024 × 768 map gets about 2–4 (Few),
+    5–8 (Some) or 9–14 (Many), scaled with the map area and limited by suitable ground; cliffs only
+    use the path capacity left after rivers and roads. While the **Paths** layer is locked, Generate
+    skips cliffs and keeps the existing paths.
+  - **Wilds** (None/Light/Heavy) paints the Wilds overlay in organic patches on Land, never on Snow:
+    about 10% (Light) or 25% (Heavy) of the Land, mostly *Tufts and dust* with some *Dust only* and
+    *Tufts only*. Generated Wilds replace the map's earlier Wilds in the same undo step.
+  - **Tree style** **Flat** swaps generated Conifer, Conifer group, Deciduous and Deciduous group for
+    their flat banner versions at the same positions; other trees stay unchanged.
+  - **Sea creatures** places 1–3 Sea serpents and Sea snakes in open sea (well away from Land and the
+    other symbols), more on larger seas, when Decorations is on.
+  Each extra uses its own random stream, so turning one on or off never changes the terrain, biomes,
+  rivers, settlements, roads, names or other decorations for the same seed. Maps, presets and
+  generation records made before the Extras load as before, with every extra off.
 - Snow gets mostly Snowy peak and some Mountain; Hills mostly Hill and some Mountain. Rocks mixes
   Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group,
   Deciduous group and occasional Dead tree; Swamp gets occasional Dead tree. Sand/Desert gets sparse
@@ -383,7 +404,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
   layer. Random variant picks from all eleven Creatures, including your chosen kind, even while
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
-  Generate is unchanged: it has no new options and generates no Creatures.
+  Generate places no land Creatures; only **Sea creatures** in its Extras adds Sea serpents and Sea snakes.
   To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
   Selecting a creature never changes that checkbox. With it on, every creature skips Sea and Water;
   with it off, Random variant still picks any of the eleven kinds, without habitat filtering.

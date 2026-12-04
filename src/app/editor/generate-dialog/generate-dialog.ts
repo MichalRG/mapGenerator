@@ -289,6 +289,30 @@ export class GenerateDialog {
     this.commitSeed((event.target as HTMLInputElement).value);
   }
 
+  onCliffs(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationCliffs(select.value);
+    select.value = this.store.generationCliffs();
+  }
+
+  onWilds(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationWilds(select.value);
+    select.value = this.store.generationWilds();
+  }
+
+  onTreeStyle(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationTreeStyle(select.value);
+    select.value = this.store.generationTreeStyle();
+  }
+
+  onSeaCreatures(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    this.store.setGenerationSeaCreatures(box.checked);
+    box.checked = this.store.generationSeaCreatures();
+  }
+
   onDecorate(event: Event): void {
     const box = event.target as HTMLInputElement;
     this.store.setGenerationDecorate(box.checked);
@@ -462,6 +486,14 @@ export class GenerateDialog {
     }
     const mountainStyle = this.store.generationMountainStyle();
     if (mountainStyle !== 'classic') options.mountainStyle = mountainStyle;
+    // Like mountainStyle, an extra is sent only when it differs from the absent behaviour.
+    const cliffs = this.store.generationCliffs();
+    if (cliffs !== 'none') options.cliffs = cliffs;
+    const wilds = this.store.generationWilds();
+    if (wilds !== 'none') options.wilds = wilds;
+    const treeStyle = this.store.generationTreeStyle();
+    if (treeStyle !== 'classic') options.treeStyle = treeStyle;
+    if (this.store.generationSeaCreatures()) options.seaCreatures = true;
     return options;
   }
 

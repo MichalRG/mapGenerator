@@ -78,6 +78,14 @@ export interface GeneratedRoad extends PlacedPath {
 
 export type GeneratedPath = GeneratedRiver | GeneratedRoad;
 
+/** A generated cliff: a smooth curve (no geometry key) whose drop faces the lower ground. */
+export interface GeneratedCliff extends PlacedPath {
+  kind: 'cliff';
+  geometry?: never;
+  lineStyle?: never;
+  color?: never;
+}
+
 export function copyPlacedPath(path: PlacedPath): PlacedPath {
   return {
     kind: path.kind,
