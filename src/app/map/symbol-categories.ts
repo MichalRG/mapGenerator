@@ -6,13 +6,16 @@ export interface SymbolCategory {
   readonly kinds: readonly SymbolKind[];
 }
 
+/** The flat trees in the style of the README banner (docs/banner.svg). */
+export const FLAT_TREE_KINDS: readonly SymbolKind[] = ['flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'];
+
 export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',
     label: 'Mountains',
     kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak'],
   },
-  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush'] },
+  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'] },
   {
     id: 'settlements',
     label: 'Settlements',

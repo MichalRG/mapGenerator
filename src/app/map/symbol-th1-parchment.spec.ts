@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { SYMBOL_CATEGORIES } from './symbol-categories';
+import { FLAT_TREE_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { MARKER_KINDS } from './settlement-markers';
 import { drawSymbol } from './symbol-render';
 import {
@@ -398,7 +398,7 @@ describe('TH1 placed Parchment ink', () => {
   it('TH1 Coloured and Monochrome keep fixed pre-TH1 transformed shaded gradient paint traces', () => {
     const traces: string[] = [];
     for (const theme of ['coloured', 'monochrome'] as const)
-      for (const entry of SYMBOL_CATALOG)
+      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind)))
         for (const shade of [-0.37, 0, 0.61])
           traces.push(
             render(

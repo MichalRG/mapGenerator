@@ -317,8 +317,9 @@ final confirmation. These candidate measurements are not guarantees for other ha
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
   Snowy peak, Hill, Blended peak, Blended range, Foothills, Shaded peak),
-  **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree,
-  Jungle tree, Palm tree, Bush, Desert bush),
+  **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree, Jungle tree, Palm
+  tree, Bush, Desert bush, Flat conifer, Flat conifer group, Flat deciduous tree, Flat deciduous group;
+  the four Flat trees use the simple style of the README banner),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town, Walled town, Castle town, Cathedral city,
   Market town, Manor, Harbour town),
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),

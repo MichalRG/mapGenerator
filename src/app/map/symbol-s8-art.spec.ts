@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
 import type { SymbolShape } from './symbol-art';
-import { SYMBOL_CATEGORIES } from './symbol-categories';
+import { FLAT_TREE_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { symbolThumbnail, type SymbolThumbnailPath } from './symbol-render';
 import { SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry } from './symbols';
 
@@ -239,7 +239,8 @@ describe('S8 mountain body and ink coverage', () => {
   it('S8 non-blended catalogue artwork retains the pre-S8 vector paint contract', () => {
     const thumbnails = SYMBOL_CATALOG.filter(
       (entry) => entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
-        !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind),
+        !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind) &&
+        !FLAT_TREE_KINDS.includes(entry.kind),
     ).map((entry) => [
       entry.kind,
       symbolThumbnail(entry).map((path) => [

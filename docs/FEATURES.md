@@ -1236,6 +1236,15 @@ not category palette order):
 | `griffin` | Griffin |
 | `eagle` | Eagle |
 | `sea-serpent` | Sea serpent |
+| `flat-conifer` | Flat conifer |
+| `flat-conifer-group` | Flat conifer group |
+| `flat-deciduous` | Flat deciduous tree |
+| `flat-deciduous-group` | Flat deciduous group |
+
+The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
+deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
+They are listed as `FLAT_TREE_KINDS` in `src/app/map/symbol-categories.ts` and, like every Trees kind,
+can be chosen by Random variant.
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.

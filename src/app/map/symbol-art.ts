@@ -309,6 +309,46 @@ const deadTree: SymbolArt = [
   shape([M(32, 39), Q(30, 49, 32, 52), M(16, 59), L(46, 59)], null, INK, 1.2),
 ];
 
+// The flat trees of the README banner (docs/banner.svg): one silhouette with its trunk, drawn in a
+// local frame with the base at y = 12 and the tip at y = -24, then placed into the design box.
+const FLAT_CONIFER = '#62755b';
+const FLAT_DECIDUOUS = '#76875a';
+const FLAT_CONIFER_PATH: PathCommand[] = [
+  M(0, -24), L(10, -10), L(6, -10), L(15, 3), L(4, 3), L(4, 12), L(-4, 12), L(-4, 3), L(-15, 3), L(-6, -10), L(-10, -10), Z,
+];
+const FLAT_DECIDUOUS_PATH: PathCommand[] = [
+  M(-4, 12), L(-4, 3), Q(-16, 4, -14, -7), Q(-17, -18, -6, -21), Q(0, -28, 6, -21), Q(17, -18, 14, -7), Q(16, 4, 4, 3), L(4, 12), Z,
+];
+// The banner's four-tree grove, back to front, as [x, y, scale] in banner units.
+const FLAT_GROVE: readonly (readonly [number, number, number])[] = [[828, 184, 1], [855, 199, 0.85], [802, 214, 0.9], [868, 225, 1]];
+
+function placedPath(path: readonly PathCommand[], x: number, y: number, s: number): PathCommand[] {
+  return path.map((command): PathCommand => {
+    switch (command[0]) {
+      case 'M': return ['M', x + s * command[1], y + s * command[2]];
+      case 'L': return ['L', x + s * command[1], y + s * command[2]];
+      case 'Q': return ['Q', x + s * command[1], y + s * command[2], x + s * command[3], y + s * command[4]];
+      case 'C': return ['C', x + s * command[1], y + s * command[2], x + s * command[3], y + s * command[4], x + s * command[5], y + s * command[6]];
+      default: return command;
+    }
+  });
+}
+
+function flatTree(path: readonly PathCommand[], fill: string): SymbolArt {
+  return [shape(placedPath(path, 32, 39.2, 1.4), fill, INK, 2)];
+}
+
+function flatGrove(path: readonly PathCommand[], fill: string): SymbolArt {
+  const k = 0.63;
+  return FLAT_GROVE.map(([x, y, s]) => shape(placedPath(path, 32 + k * (x - 835.75), 58 - k * (237 - y), k * s), fill, INK, 1.5));
+}
+
+const flatConifer = flatTree(FLAT_CONIFER_PATH, FLAT_CONIFER);
+const flatConiferGroup = flatGrove(FLAT_CONIFER_PATH, FLAT_CONIFER);
+const flatDeciduous = flatTree(FLAT_DECIDUOUS_PATH, FLAT_DECIDUOUS);
+const flatDeciduousGroup = flatGrove(FLAT_DECIDUOUS_PATH, FLAT_DECIDUOUS);
+
+
 const hamlet: SymbolArt = [
   shape([M(25, 31), L(25, 22), L(39, 22), L(39, 31), Z], WALL_SHADE, INK, 1.5),
   shape([M(22, 23), L(32, 15), L(42, 23), Z], THATCH, INK, 1.6),
@@ -691,4 +731,8 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   griffin,
   eagle,
   'sea-serpent': seaSerpent,
+  'flat-conifer': flatConifer,
+  'flat-conifer-group': flatConiferGroup,
+  'flat-deciduous': flatDeciduous,
+  'flat-deciduous-group': flatDeciduousGroup,
 };

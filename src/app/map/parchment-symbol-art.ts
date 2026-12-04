@@ -53,7 +53,7 @@ const mountains = new Set<SymbolKind>(SYMBOL_CATEGORIES.filter((c) => c.id === '
 const neutralKinds = new Set<SymbolKind>(SYMBOL_CATEGORIES.filter((c) =>
   c.id === 'settlements' || c.id === 'fortifications' || c.id === 'markers').flatMap((c) => [...c.kinds]));
 const NEUTRAL_INK = '#292929';
-const foliage = new Set(['#4f6b3a', '#5d7c45', '#6f8f4e']);
+const foliage = new Set(['#4f6b3a', '#5d7c45', '#6f8f4e', '#62755b', '#76875a']);
 
 function neutralFill(color: string): string {
   const channels = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));

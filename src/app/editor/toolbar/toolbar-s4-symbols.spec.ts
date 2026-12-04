@@ -6,7 +6,7 @@ import { EditorStore } from '../editor-store';
 import { Toolbar } from './toolbar';
 
 const additions = [
-  ['Trees', ['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush']],
+  ['Trees', ['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group']],
   ['Landmarks', ['Ancient ruins', 'Temple', 'Cave entrance', 'Bridge', 'Oasis']],
   ['Weather', ['Fog', 'Cloud']],
 ] as const;
