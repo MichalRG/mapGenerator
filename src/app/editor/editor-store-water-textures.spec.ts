@@ -1,6 +1,6 @@
 import { createMapProject } from '../map/map-project';
 import { parseProjectFile, serializeProject } from '../map/project-file';
-import { projectWaterTextures, setProjectWaterTextures } from '../map/water-textures';
+import { projectWaterColors, projectWaterTextures, setProjectWaterColors, setProjectWaterTextures } from '../map/water-textures';
 import { EditorStore } from './editor-store';
 
 describe('EditorStore water textures', () => {
@@ -71,5 +71,64 @@ describe('EditorStore water textures', () => {
     store.loadProject(createMapProject({ width: 128, height: 128 }));
     expect(store.waterTextures()).toBeNull();
     expect(emissions).toBe(0);
+  });
+});
+
+describe('EditorStore water colours', () => {
+  let store: EditorStore;
+  let emissions: number;
+
+  beforeEach(() => {
+    store = new EditorStore();
+    store.loadProject(createMapProject({ width: 128, height: 128 }));
+    emissions = 0;
+    store.decorationsChanged.subscribe(() => emissions++);
+  });
+
+  it('sets one area at a time: dirty, one redraw emission each, no undo step', () => {
+    expect(store.waterColors()).toBeNull();
+    expect(store.setWaterColor('sea', '#1E6FA8')).toBe(true);
+    expect(store.waterColors()).toEqual({ sea: '#1e6fa8' });
+    expect(projectWaterColors(store.project)).toEqual({ sea: '#1e6fa8' });
+    expect(store.documentDirty()).toBe(true);
+    expect(store.setWaterColor('water', '#7fc8e0')).toBe(true);
+    expect(store.waterColors()).toEqual({ sea: '#1e6fa8', water: '#7fc8e0' });
+    expect(store.setWaterColor('water', '#7FC8E0')).toBe(false);
+    expect(emissions).toBe(2);
+    expect(store.canUndo()).toBe(false);
+  });
+
+  it('resets each area with null and removes the key when both use the theme colour', () => {
+    store.setWaterColor('sea', '#1e6fa8');
+    store.setWaterColor('water', '#7fc8e0');
+    expect(store.setWaterColor('sea', null)).toBe(true);
+    expect(store.waterColors()).toEqual({ water: '#7fc8e0' });
+    expect(store.setWaterColor('sea', null)).toBe(false);
+    expect(store.setWaterColor('water', null)).toBe(true);
+    expect(store.waterColors()).toBeNull();
+    expect(Object.hasOwn(store.project.settings, 'waterColors')).toBe(false);
+  });
+
+  it('rejects invalid input without change or emission', () => {
+    for (const [terrain, color] of [['sea', 'blue'], ['sea', '#12345'], ['land', '#123456'], ['water', 0x123456]] as const) {
+      expect(store.setWaterColor(terrain as never, color as never), `${terrain} ${color}`).toBe(false);
+    }
+    expect(store.waterColors()).toBeNull();
+    expect(emissions).toBe(0);
+  });
+
+  it('keeps them through a theme switch and follows New and Open silently', () => {
+    store.setWaterColor('sea', '#1e6fa8');
+    store.setTheme('monochrome');
+    expect(store.waterColors()).toEqual({ sea: '#1e6fa8' });
+    const source = createMapProject({ width: 128, height: 128 });
+    setProjectWaterColors(source, { water: '#7fc8e0' });
+    const parsed = parseProjectFile(serializeProject(source));
+    if (!parsed.ok) throw new Error(parsed.error);
+    store.loadProject(parsed.project);
+    expect(store.waterColors()).toEqual({ water: '#7fc8e0' });
+    store.newProject();
+    expect(store.waterColors()).toBeNull();
+    expect(emissions).toBe(1);
   });
 });

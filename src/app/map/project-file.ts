@@ -36,7 +36,7 @@ import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, isLayerOrder, normalizeL
 import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, regionPaletteColor, DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
 import { regionThemeBorderColor } from './region-render';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
-import { isWaterTextureVariant, projectWaterTextures, WATER_TEXTURE_VARIANTS, type WaterTextureVariant } from './water-textures';
+import { isWaterColor, isWaterTextureVariant, projectWaterColors, projectWaterTextures, WATER_TEXTURE_VARIANTS, type WaterTextureVariant } from './water-textures';
 import { MAX_SCALE_DISTANCE, MAX_SCALE_UNIT_LENGTH, MIN_SCALE_DISTANCE, isScaleDistance, isScaleUnit, projectMapScale, projectScaleBar } from './map-scale';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE, GRID_SHAPES, isGridShape, isGridSize, projectGrid } from './map-grid';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectSoftCoastStyle, isDefaultSoftCoastStyle, isSoftCoastMultiplier, isCoastColor, projectCoastlineColor, MIN_SOFT_COAST_MULTIPLIER, MAX_SOFT_COAST_MULTIPLIER, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
@@ -148,7 +148,7 @@ const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
-const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'softCoastStyle', 'coastlineColor']);
+const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'softCoastStyle', 'coastlineColor', 'waterColors']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -181,6 +181,8 @@ function serializeSettings(project: MapProject): MapSettings {
   if (Object.keys(looks).length) settings.biomeLooks = looks;
   const waterTextures = projectWaterTextures(project);
   if (waterTextures) settings.waterTextures = { ...waterTextures };
+  const waterColors = projectWaterColors(project);
+  if (waterColors) settings.waterColors = { ...waterColors };
   // P1 LAYERS L1: only while some layer is hidden, so files with every layer visible stay unchanged.
   const hidden = projectHiddenLayers(project);
   if (hidden.length > 0) settings.hiddenLayers = hidden;
@@ -503,6 +505,24 @@ function parseWaterTextures(raw: unknown): MapSettings['waterTextures'] {
     const variant = own(raw, key);
     if (!isWaterTextureVariant(variant)) reject(`settings.waterTextures.${key} must be one of ${WATER_TEXTURE_VARIANTS.join(', ')}`);
     parsed[key] = variant;
+  }
+  return parsed;
+}
+
+function parseWaterColors(raw: unknown): MapSettings['waterColors'] {
+  if (raw === undefined) return undefined;
+  if (!isPlainObject(raw)) reject('settings.waterColors must be an object');
+  const keys = Object.keys(raw);
+  for (const key of keys) {
+    if (key !== 'sea' && key !== 'water') reject(`settings.waterColors has an unknown key ${quoteKey(key)}`);
+  }
+  if (keys.length === 0) reject('settings.waterColors must have a sea or a water key');
+  const parsed: { sea?: string; water?: string } = {};
+  for (const key of ['sea', 'water'] as const) {
+    if (!keys.includes(key)) continue;
+    const color = own(raw, key);
+    if (!isWaterColor(color)) reject(`settings.waterColors.${key} must be a six-digit RGB colour`);
+    parsed[key] = color.toLowerCase();
   }
   return parsed;
 }
@@ -942,6 +962,7 @@ function parseOrReject(text: string): MapProject {
   if (rawScaleBar !== undefined && typeof rawScaleBar !== 'boolean') reject('settings.scaleBar must be a boolean');
   const grid = parseGrid(own(settings, 'grid'));
   const waterTextures = parseWaterTextures(own(settings, 'waterTextures'));
+  const waterColors = parseWaterColors(own(settings, 'waterColors'));
   const hiddenLayers = parseLayerList(own(settings, 'hiddenLayers'), 'hiddenLayers', version);
   const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers', version);
   const layerOrder = parseLayerOrder(own(settings, 'layerOrder'), version);
@@ -960,6 +981,7 @@ function parseOrReject(text: string): MapProject {
   const biomeLooks = parseBiomeLooks(own(settings, 'biomeLooks'));
   if (biomeLooks) parsedSettings.biomeLooks = biomeLooks;
   if (waterTextures) parsedSettings.waterTextures = waterTextures;
+  if (waterColors) parsedSettings.waterColors = waterColors;
   if (hiddenLayers.length > 0) parsedSettings.hiddenLayers = hiddenLayers;
   if (lockedLayers.length > 0) parsedSettings.lockedLayers = lockedLayers;
   if (layerOrder && !isDefaultLayerOrder(layerOrder)) parsedSettings.layerOrder = layerOrder;

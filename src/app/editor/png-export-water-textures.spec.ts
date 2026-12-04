@@ -4,7 +4,7 @@ import { setProjectLayerHidden } from '../map/layers';
 import { createMapProject, setProjectBiomeTextures, type MapProject } from '../map/map-project';
 import type { MapTexture, ProjectTextures, TextureDrawable } from '../map/textures';
 import { setProjectTheme, type MapTheme } from '../map/themes';
-import { buildWaterTextureTile, setProjectWaterTextures } from '../map/water-textures';
+import { buildWaterTextureTile, setProjectWaterColors, setProjectWaterTextures } from '../map/water-textures';
 import { PngEncoder } from './png-export';
 import { SvgEncoder } from './svg-encoder';
 import type { TextureSource } from './texture-images';
@@ -46,12 +46,14 @@ function islandWithLake(theme: MapTheme, water = true): MapProject {
 describe('water textures in the image exports', () => {
   let log: CallRecord[];
   let patterns: Array<{ image: HTMLCanvasElement }>;
+  let encoded: HTMLCanvasElement[];
   let puts: Array<{ data: Uint8ClampedArray; width: number }>;
   let nullPatternFor: unknown[];
 
   beforeEach(() => {
     log = [];
     patterns = [];
+    encoded = [];
     puts = [];
     nullPatternFor = [];
     const context = new Proxy({} as Record<PropertyKey, unknown>, {
@@ -82,6 +84,7 @@ describe('water textures in the image exports', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => context) as unknown as HTMLCanvasElement['getContext']);
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => callback(new Blob(['png'], { type: 'image/png' })));
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (this: HTMLCanvasElement) {
+      encoded.push(this);
       return PNG_PREFIX + btoa(`${this.width}x${this.height}`);
     } as unknown as HTMLCanvasElement['toDataURL']);
   });
@@ -112,11 +115,12 @@ describe('water textures in the image exports', () => {
   it('Export PNG fills the sea and the lakes with the tiles of the theme', async () => {
     await TestBed.inject(PngEncoder).encode(islandWithLake('parchment-tinted'));
     expectWaterDrawn('parchment-tinted');
-    // The tiles are the built-in tiles of the project theme.
-    const sea = buildWaterTextureTile('parchment-tinted', 'sea', 'waves');
-    const water = buildWaterTextureTile('parchment-tinted', 'water', 'ripples');
-    expect(puts.some((p) => p.width === 96 && Array.from(p.data).every((v, i) => v === sea.data[i]))).toBe(true);
-    expect(puts.some((p) => p.width === 96 && Array.from(p.data).every((v, i) => v === water.data[i]))).toBe(true);
+    // The tile canvases are cached per theme and may already exist from other specs, so the export is
+    // checked against the cached theme tiles rather than against tile pixels written during this test.
+    expect(waterPatterns('parchment-tinted').map((p) => p.image)).toEqual([
+      waterTextureCanvas('parchment-tinted', 'sea', 'waves'),
+      waterTextureCanvas('parchment-tinted', 'water', 'ripples'),
+    ]);
   });
 
   it('draws both water patterns and the biome textures together', async () => {
@@ -223,5 +227,55 @@ describe('water textures in the image exports', () => {
     for (const pattern of tilePatterns) {
       expect(doc.querySelector(`[fill="url(#${pattern.getAttribute('id')})"]`)).not.toBeNull();
     }
+  });
+  describe('with custom Sea and Lake colours', () => {
+    const SEA = '#1e6fa8';
+    const LAKE = '#7fc8e0';
+    const coloured = (theme: MapTheme): MapProject => {
+      const project = islandWithLake(theme);
+      setProjectWaterColors(project, { sea: SEA, water: LAKE });
+      return project;
+    };
+    /** The terrain raster was put with the custom Sea colour in its top-left (Sea) pixel. */
+    const seaRaster = (): boolean => puts.some((p) => p.width !== 96 && p.data[0] === 30 && p.data[1] === 111 && p.data[2] === 168);
+
+    function expectCustomWater(theme: MapTheme): void {
+      // Tile canvases are cached across specs, so check which cached tiles the patterns use.
+      const used = (tile: HTMLCanvasElement): boolean => patterns.some((p) => p.image === tile);
+      expect(used(waterTextureCanvas(theme, 'sea', 'waves', SEA))).toBe(true);
+      expect(used(waterTextureCanvas(theme, 'water', 'ripples', LAKE))).toBe(true);
+      expect(used(waterTextureCanvas(theme, 'sea', 'waves'))).toBe(false);
+      expect(seaRaster()).toBe(true);
+    }
+
+    it('builds the custom-coloured tile canvas from the tile in that colour', () => {
+      // A colour no other spec uses, so the tile canvas is built (and its pixels put) in this test.
+      const colour = '#3a7d5c';
+      waterTextureCanvas('coloured', 'sea', 'stipple', colour);
+      const tile = buildWaterTextureTile('coloured', 'sea', 'stipple', colour);
+      expect(puts.some((p) => p.width === 96 && p.data.every((v, i) => v === tile.data[i]))).toBe(true);
+    });
+
+    it('Export PNG uses them for the raster and the water tiles', async () => {
+      await TestBed.inject(PngEncoder).encode(coloured('parchment'));
+      expectCustomWater('parchment');
+      const sea = waterTextureCanvas('parchment', 'sea', 'waves', SEA);
+      expect(log.some((c) => c[0] === 'set:fillStyle' && (c[1] as { image?: unknown })?.image === sea)).toBe(true);
+    });
+
+    it('uses them on the tiles of a tiled export', async () => {
+      const job = await TestBed.inject(TileEncoder).prepareSnapshot(coloured('coloured'), undefined, undefined, { format: 'png', scale: 1, tileSize: 64 });
+      await job.encodeTile(job.grid.tiles[0]);
+      expectCustomWater('coloured');
+      job.release();
+    });
+
+    it('uses them in the SVG export', async () => {
+      await TestBed.inject(SvgEncoder).encode(coloured('monochrome'));
+      expect(encoded).toContain(waterTextureCanvas('monochrome', 'sea', 'waves', SEA));
+      expect(encoded).toContain(waterTextureCanvas('monochrome', 'water', 'ripples', LAKE));
+      expect(encoded).not.toContain(waterTextureCanvas('monochrome', 'sea', 'waves'));
+      expect(seaRaster()).toBe(true);
+    });
   });
 });

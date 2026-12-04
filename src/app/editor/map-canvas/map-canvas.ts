@@ -673,12 +673,13 @@ export class MapCanvas {
     const choice = this.store.waterTextures();
     if (!choice || visibility?.water === false) return null;
     try {
-      const key = `${theme}|${choice.sea ?? ''}|${choice.water ?? ''}`;
+      const colors = this.store.waterColors();
+      const key = `${theme}|${choice.sea ?? ''}|${choice.water ?? ''}|${colors?.sea ?? ''}|${colors?.water ?? ''}`;
       if (this.waterPatterns?.key !== key) {
         this.waterPatterns = {
           key,
-          sea: choice.sea ? ctx.createPattern(waterTextureCanvas(theme, 'sea', choice.sea), 'repeat') : null,
-          water: choice.water ? ctx.createPattern(waterTextureCanvas(theme, 'water', choice.water), 'repeat') : null,
+          sea: choice.sea ? ctx.createPattern(waterTextureCanvas(theme, 'sea', choice.sea, colors?.sea), 'repeat') : null,
+          water: choice.water ? ctx.createPattern(waterTextureCanvas(theme, 'water', choice.water, colors?.water), 'repeat') : null,
         };
       }
       const { sea, water } = this.waterPatterns;

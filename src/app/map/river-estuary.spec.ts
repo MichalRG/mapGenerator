@@ -535,3 +535,27 @@ describe('W6 public estuary rendering', () => {
     ]);
   });
 });
+
+describe('estuary into custom water colours', () => {
+  it('blends the mouth into the custom Sea or Water colour in every theme, else the theme colour', () => {
+    for (const receiving of [TerrainCode.Sea, TerrainCode.Water] as const) {
+      const project = shore(receiving);
+      const key = receiving === TerrainCode.Sea ? 'sea' : 'water';
+      for (const theme of ['coloured', 'monochrome'] as const) {
+        project.settings.waterColors = { [key]: '#1e6fa8' };
+        let trace = recorder();
+        drawPath(trace.ctx, river(), theme, project);
+        expect(waterGradient(trace.paints).stops.at(-1)).toEqual([1, '#1e6fa8']);
+        delete project.settings.waterColors;
+        trace = recorder();
+        drawPath(trace.ctx, river(), theme, project);
+        expect(waterGradient(trace.paints).stops.at(-1)).toEqual([1, mapThemePalette(theme).terrainColors[receiving]]);
+      }
+      // The other area's custom colour leaves this mouth on the theme colour.
+      project.settings.waterColors = { [key === 'sea' ? 'water' : 'sea']: '#1e6fa8' };
+      const trace = recorder();
+      drawPath(trace.ctx, river(), 'coloured', project);
+      expect(waterGradient(trace.paints).stops.at(-1)).toEqual([1, mapThemePalette('coloured').terrainColors[receiving]]);
+    }
+  });
+});

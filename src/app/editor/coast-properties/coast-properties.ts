@@ -88,7 +88,7 @@ export class CoastProperties {
     const custom = this.customColor(key);
     if (custom) return custom;
     const theme = this.store.theme();
-    return key === 'coastline' ? defaultCoastlineColor(theme) : defaultSoftCoastColors(theme)[key];
+    return key === 'coastline' ? defaultCoastlineColor(theme) : defaultSoftCoastColors(theme, this.store.waterColors()?.water)[key];
   }
 
   onColorChange(key: CoastColor, event: Event): void {

@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { TerrainCode } from '../../map/catalog';
-import { mapThemePalette, type MapTheme } from '../../map/themes';
+import type { MapTheme } from '../../map/themes';
 import {
+  themeWaterColor,
   WATER_TEXTURE_CATALOG,
   type WaterTextureTerrain,
   type WaterTextureVariant,
@@ -19,48 +19,65 @@ export interface WaterTextureSwatch {
 const previews = new Map<string, string>();
 
 /**
- * The tile of a variant as a CSS url(), built once per theme, terrain and variant; null without a
- * canvas, in which case the swatch shows the plain terrain colour.
+ * The tile of a variant as a CSS url(), built once per theme, terrain, variant and custom colour; null
+ * without a canvas, in which case the swatch shows the plain terrain colour.
  */
-function previewImage(theme: MapTheme, terrain: WaterTextureTerrain, variant: WaterTextureVariant): string | null {
-  const key = `${theme}:${terrain}:${variant}`;
+function previewImage(theme: MapTheme, terrain: WaterTextureTerrain, variant: WaterTextureVariant, color: string | null): string | null {
+  const key = `${theme}:${terrain}:${variant}:${color ?? ''}`;
   const cached = previews.get(key);
   if (cached) return cached;
   // Typed string, but returns null where canvas encoding is unavailable (jsdom).
   let url: string | null;
   try {
-    url = waterTextureCanvas(theme, terrain, variant).toDataURL('image/png');
+    url = waterTextureCanvas(theme, terrain, variant, color).toDataURL('image/png');
   } catch {
     return null;
   }
   if (!url?.startsWith('data:image/png')) return null;
   const image = `url("${url}")`;
+  if (previews.size >= 64) previews.clear();
   previews.set(key, image);
   return image;
 }
 
-/** The Sea texture (Sea brush) or Lake texture (Water brush) swatches of the Properties panel. */
+/**
+ * The Sea colour and Sea texture swatches (Sea brush) or the Lake colour and Lake texture swatches
+ * (Water brush) of the Properties panel.
+ */
 @Component({
   selector: 'app-water-texture-properties',
   templateUrl: './water-texture-properties.html',
-  styleUrl: '../biome-look-properties/biome-look-properties.scss',
+  styleUrls: ['../biome-look-properties/biome-look-properties.scss', './water-texture-properties.scss'],
 })
 export class WaterTextureProperties {
   readonly terrain = input.required<WaterTextureTerrain>();
   readonly store = inject(EditorStore);
   readonly title = computed(() => (this.terrain() === 'sea' ? 'Sea texture' : 'Lake texture'));
-  readonly color = computed(
-    () => mapThemePalette(this.store.theme()).terrainColors[this.terrain() === 'sea' ? TerrainCode.Sea : TerrainCode.Water],
-  );
+  readonly colorLabel = computed(() => (this.terrain() === 'sea' ? 'Sea colour' : 'Lake colour'));
+  /** The custom colour of this water area, or null while the theme colour is used. */
+  readonly customColor = computed(() => this.store.waterColors()?.[this.terrain()] ?? null);
+  /** The colour the area is drawn with: the custom one, else the theme's. */
+  readonly color = computed(() => this.customColor() ?? themeWaterColor(this.store.theme(), this.terrain()));
   readonly selected = computed<WaterTextureVariant | 'none'>(() => this.store.waterTextures()?.[this.terrain()] ?? 'none');
   readonly swatches = computed<readonly WaterTextureSwatch[]>(() => {
     const theme = this.store.theme(),
-      terrain = this.terrain();
+      terrain = this.terrain(),
+      custom = this.customColor();
     return [
       { id: 'none', label: 'None', image: null },
-      ...WATER_TEXTURE_CATALOG.map((entry) => ({ ...entry, image: previewImage(theme, terrain, entry.id) })),
+      ...WATER_TEXTURE_CATALOG.map((entry) => ({ ...entry, image: previewImage(theme, terrain, entry.id, custom) })),
     ];
   });
+
+  onColorChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setWaterColor(this.terrain(), input.value);
+    input.value = this.color();
+  }
+
+  resetColor(): void {
+    this.store.setWaterColor(this.terrain(), null);
+  }
 
   /** Enter and Space pick the focused swatch (radios natively ignore Enter). */
   selectByKey(id: WaterTextureVariant | 'none', event: Event): void {

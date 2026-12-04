@@ -420,6 +420,18 @@ describe('B2 Soft coast map control and transactions', () => {
     expect(store.setCoastlineColor(null)).toBe(false);
   });
 
+  it('derives the default Water glow from the Lake colour and returns to the theme default after Reset', async () => {
+    store.selectTool('water');
+    box().click();
+    await settle(fixture);
+    expect(store.setWaterColor('water', '#7fc8e0')).toBe(true);
+    await settle(fixture);
+    expect(colorInput('water')!.value).toBe('#bfe4f0');
+    expect(store.setWaterColor('water', null)).toBe(true);
+    await settle(fixture);
+    expect(colorInput('water')!.value).toBe(defaultSoftCoastColors('coloured').water);
+  });
+
   it('remembers the glow colours while soft coast is off and loads colours on New and Open', async () => {
     expect(store.setSoftCoastLandColor('#e8d39a')).toBe(false);
     expect(store.setSoftCoast(true)).toBe(true);

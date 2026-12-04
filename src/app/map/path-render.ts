@@ -1,6 +1,7 @@
 import type { Point } from './coordinates';
 import { TerrainCode } from './catalog';
 import { riverMouthCell, type RiverMouthTerrain } from './river-mouth';
+import { projectWaterColors } from './water-textures';
 import {
   buildRiverBand,
   buildRiverEstuaryBand,
@@ -275,6 +276,17 @@ function receivingTerrain(
     : undefined;
 }
 
+/** The colour of the receiving water: the custom Sea or Water colour of the project, else the theme's. */
+function receivingColor(
+  theme: MapTheme | undefined,
+  receiving: typeof TerrainCode.Sea | typeof TerrainCode.Water,
+  terrain: RiverMouthTerrain | undefined,
+): string {
+  const area = receiving === TerrainCode.Sea ? 'sea' : 'water';
+  const custom = projectWaterColors(terrain as { settings?: unknown } | undefined)?.[area];
+  return custom ?? mapThemePalette(theme).terrainColors[receiving];
+}
+
 function prepareRiver(
   path: PlacedPath,
   theme?: MapTheme,
@@ -299,8 +311,7 @@ function prepareRiver(
           mouth: estuary.fade
             ? {
                 ...estuary.fade,
-                receiving:
-                  mapThemePalette(theme).terrainColors[estuary.receiving],
+                receiving: receivingColor(theme, estuary.receiving, terrain),
               }
             : undefined,
         },
@@ -317,7 +328,7 @@ function prepareRiver(
               rings: band.terminal.water,
               start: band.start,
               end: band.end,
-              receiving: mapThemePalette(theme).terrainColors[receiving],
+              receiving: receivingColor(theme, receiving, terrain),
             },
           },
           terminalBanks: {

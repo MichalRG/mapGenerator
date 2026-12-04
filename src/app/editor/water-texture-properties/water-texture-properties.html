@@ -1,3 +1,14 @@
+<div class="color">
+  <label [for]="terrain() + '-water-color'">{{ colorLabel() }}</label>
+  <input [id]="terrain() + '-water-color'" type="color" [value]="color()" [disabled]="store.generating()" (change)="onColorChange($event)" />
+  <button
+    type="button"
+    [class]="'water-color-reset ' + terrain() + '-water-color-reset'"
+    [disabled]="customColor() === null || store.generating()"
+    [attr.aria-label]="'Reset ' + colorLabel()"
+    (click)="resetColor()"
+  >Reset</button>
+</div>
 <fieldset [disabled]="store.generating()">
   <legend>{{ title() }}</legend>
   <div class="swatches">

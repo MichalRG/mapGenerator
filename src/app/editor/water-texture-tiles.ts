@@ -4,6 +4,7 @@ import type { WaterTextureFills } from '../map/texture-render';
 import type { MapTheme } from '../map/themes';
 import {
   buildWaterTextureTile,
+  projectWaterColors,
   projectWaterTextures,
   waterTextureAreas,
   type WaterTextureAreas,
@@ -22,12 +23,21 @@ export interface WaterTextureDrawing extends WaterTextureAreas {
 
 const tiles = new Map<string, HTMLCanvasElement>();
 
-/** The tile of one theme, terrain and variant on a canvas, built once and then reused. */
-export function waterTextureCanvas(theme: MapTheme, terrain: WaterTextureTerrain, variant: WaterTextureVariant): HTMLCanvasElement {
-  const key = `${theme}:${terrain}:${variant}`;
+/**
+ * The tile of one theme, terrain and variant on a canvas, in the given custom colour or else the
+ * theme's, built once and then reused.
+ */
+export function waterTextureCanvas(
+  theme: MapTheme,
+  terrain: WaterTextureTerrain,
+  variant: WaterTextureVariant,
+  color?: string | null,
+): HTMLCanvasElement {
+  const custom = color || undefined;
+  const key = `${theme}:${terrain}:${variant}${custom ? `:${custom}` : ''}`;
   const cached = tiles.get(key);
   if (cached) return cached;
-  const tile = buildWaterTextureTile(theme, terrain, variant);
+  const tile = buildWaterTextureTile(theme, terrain, variant, custom);
   const canvas = document.createElement('canvas');
   canvas.width = tile.width;
   canvas.height = tile.height;
@@ -36,6 +46,8 @@ export function waterTextureCanvas(theme: MapTheme, terrain: WaterTextureTerrain
   const image = ctx.createImageData(tile.width, tile.height);
   image.data.set(tile.data);
   ctx.putImageData(image, 0, 0);
+  // Every picked custom colour adds tiles, so a long session starts over instead of growing.
+  if (tiles.size >= 64) tiles.clear();
   tiles.set(key, canvas);
   return canvas;
 }
@@ -48,10 +60,11 @@ export function prepareWaterDrawing(
 ): WaterTextureDrawing | null {
   const choice = projectWaterTextures(project);
   if (!choice || visibility?.water === false) return null;
+  const colors = projectWaterColors(project);
   try {
     return {
-      sea: choice.sea ? waterTextureCanvas(theme, 'sea', choice.sea) : null,
-      water: choice.water ? waterTextureCanvas(theme, 'water', choice.water) : null,
+      sea: choice.sea ? waterTextureCanvas(theme, 'sea', choice.sea, colors?.sea) : null,
+      water: choice.water ? waterTextureCanvas(theme, 'water', choice.water, colors?.water) : null,
       ...waterTextureAreas(project),
     };
   } catch {

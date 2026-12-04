@@ -181,7 +181,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         expect(scaleRange(), tool.id).toBeNull();
         expect(scaleBox(), tool.id).toBeNull();
         expect(palette(), tool.id).toBeNull();
-        if (tool.group === 'terrain') expect(all('button', panel).filter((b) => !b.matches('fieldset.coast button.coast-color-reset')), tool.id).toEqual([]);
+        if (tool.group === 'terrain') expect(all('button', panel).filter((b) => !b.matches('fieldset.coast button.coast-color-reset, app-water-texture-properties button.water-color-reset')), tool.id).toEqual([]);
       }
     });
 

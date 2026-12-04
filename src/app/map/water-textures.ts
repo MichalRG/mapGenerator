@@ -6,7 +6,7 @@ import { mapThemePalette, type MapTheme } from './themes';
  * Built-in procedural textures for the Sea and the Water (lake) terrain. Pure TypeScript: no DOM,
  * Angular, Konva, Path2D or Image. settings.waterTextures = { sea?, water? } holds at least one key and
  * exists only while some water area is textured. Tiles are seamless, deterministic 96 x 96 RGBA,
- * coloured from the theme's terrain colour with a darker and a lighter low-contrast shade, so labels
+ * coloured from the Sea or Water colour (custom, else the theme's) with a darker and a lighter low-contrast shade, so labels
  * and symbols stay readable.
  */
 
@@ -77,6 +77,69 @@ export function setProjectWaterTextures(project: SettingsHolder, value: WaterTex
   else delete project.settings.waterTextures;
 }
 
+/**
+ * Custom Sea and Water (lake) colours, lowercase '#rrggbb'; an absent key uses the theme colour.
+ * settings.waterColors holds at least one key and exists only while some colour is custom.
+ */
+export interface WaterColors {
+  readonly sea?: string;
+  readonly water?: string;
+}
+
+export function isWaterColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
+}
+
+/**
+ * A fresh { sea?, water? } with at least one key, only the keys sea and water and only valid colours
+ * (lowercased), or null for anything else.
+ */
+export function normalizeWaterColors(input: unknown): WaterColors | null {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
+  const keys = Object.keys(input);
+  if (keys.length === 0 || keys.some((key) => key !== 'sea' && key !== 'water')) return null;
+  const sea = (input as { sea?: unknown }).sea;
+  const water = (input as { water?: unknown }).water;
+  if (keys.includes('sea') && !isWaterColor(sea)) return null;
+  if (keys.includes('water') && !isWaterColor(water)) return null;
+  return {
+    ...(isWaterColor(sea) ? { sea: sea.toLowerCase() } : {}),
+    ...(isWaterColor(water) ? { water: water.toLowerCase() } : {}),
+  };
+}
+
+/** The colours with one area's colour replaced, or that area removed for null; null when none remain. */
+export function withWaterColor(current: WaterColors | null, terrain: WaterTextureTerrain, color: string | null): WaterColors | null {
+  const next: { sea?: string; water?: string } = { ...current };
+  if (color === null) delete next[terrain];
+  else next[terrain] = color.toLowerCase();
+  return next.sea || next.water ? next : null;
+}
+
+/** The project's own valid settings.waterColors, or null. */
+export function projectWaterColors(project: { settings?: unknown } | null | undefined): WaterColors | null {
+  const settings = project?.settings;
+  if (typeof settings !== 'object' || settings === null || !Object.hasOwn(settings, 'waterColors')) return null;
+  return normalizeWaterColors((settings as Record<string, unknown>)['waterColors']);
+}
+
+/** Stores a copy of valid water colours; null (or anything invalid) removes the key. */
+export function setProjectWaterColors(project: SettingsHolder, value: WaterColors | null): void {
+  const valid = normalizeWaterColors(value);
+  if (valid) project.settings.waterColors = valid;
+  else delete project.settings.waterColors;
+}
+
+/** The theme's Sea or Water terrain colour, lowercase '#rrggbb'. */
+export function themeWaterColor(theme: MapTheme | undefined, terrain: WaterTextureTerrain): string {
+  return mapThemePalette(theme).terrainColors[terrain === 'sea' ? TerrainCode.Sea : TerrainCode.Water].toLowerCase();
+}
+
+/** The colour a water area is drawn in: the project's custom colour, else the theme's. */
+export function waterColor(theme: MapTheme | undefined, terrain: WaterTextureTerrain, project?: { settings?: unknown } | null): string {
+  return projectWaterColors(project)?.[terrain] ?? themeWaterColor(theme, terrain);
+}
+
 export interface WaterTextureTile {
   readonly width: number;
   readonly height: number;
@@ -141,9 +204,16 @@ function shadeAt(variant: WaterTextureVariant, x: number, y: number): number {
   }
 }
 
-/** One seamless tile of a variant in the theme's Sea or Water terrain colour. Same input, same bytes. */
-export function buildWaterTextureTile(theme: MapTheme, terrain: WaterTextureTerrain, variant: WaterTextureVariant): WaterTextureTile {
-  const color = mapThemePalette(theme).terrainColors[terrain === 'sea' ? TerrainCode.Sea : TerrainCode.Water];
+/**
+ * One seamless tile of a variant in the given colour ('#rrggbb'), by default the theme's Sea or Water
+ * terrain colour. Same input, same bytes.
+ */
+export function buildWaterTextureTile(
+  theme: MapTheme,
+  terrain: WaterTextureTerrain,
+  variant: WaterTextureVariant,
+  color: string = themeWaterColor(theme, terrain),
+): WaterTextureTile {
   const base = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) {

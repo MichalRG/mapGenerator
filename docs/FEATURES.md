@@ -553,6 +553,24 @@ both are None; without it every output is unchanged. File versions 2 and later a
 files with both keys open unchanged. An empty object, an unknown key or an unknown variant (for
 example `settings.waterTextures.sea must be one of waves, ripples, currents, stipple`) rejects the file.
 
+**Sea and Lake colours.** Above the swatches, the Sea brush panel has a **Sea colour** row
+(`#sea-water-color`) and the Water brush panel a **Lake colour** row (`#water-water-color`), laid out
+like the Coast colour rows: label, native colour input showing the effective colour (the custom one,
+else the theme's Sea or Water terrain colour) and **Reset** (enabled only while a custom colour is
+set). Colours commit on `change`. A custom colour is used as-is in every theme and replaces the
+theme's Sea or Water colour everywhere that colour is used: the terrain raster, the coastline fringe
+fills, the built-in water texture tiles (and their swatch previews) and the colour a river mouth
+blends into. Only the Lake (Water) colour drives the default soft coast Water glow (still lightened
+halfway to white from the effective Water colour unless a custom Water glow is set); the Sea colour
+does not affect the glow. Land and biome colours, river colours and the paint brush
+swatches of the tool palette are unchanged. A change marks the document dirty, is not an Undo step,
+redraws the terrain and coastline and applies to every export (PNG/JPEG, tiles, SVG). Files save
+`settings.waterColors: { sea?, water? }` (lowercase `#rrggbb`, at least one key) and drop the key when
+both are reset; without it every output and the saved file are unchanged. File versions 2 and later
+accept the key; an empty object, an unknown key or a value other than `#rrggbb` (for example
+`settings.waterColors.sea must be a six-digit RGB colour`) rejects the file. Detail maps inherit the
+colours, New resets them and Open loads them.
+
 ## Soft coast (P3 B2)
 
 The native **Soft coast** checkbox (`#map-soft-coast`) sits in the **Coast** fieldset of the Properties

@@ -5,6 +5,7 @@ import { CELL_SIZE, isDefaultSoftCoastStyle, projectCoastlineColor, projectSoftC
 import { hash2 } from './prng';
 import { cellColor } from './raster-renderer';
 import type { MapTheme } from './themes';
+import { projectWaterColors } from './water-textures';
 
 /**
  * Smoothed coastline geometry from the terrain raster, shared by the canvas and the PNG export.
@@ -62,6 +63,11 @@ export interface CoastlineGeometry {
   readonly softCoastStyle?: SoftCoastStyle;
   /** The custom outline colour ('#rrggbb'); absent means the theme ink. Present only with contours. */
   readonly coastlineColor?: string;
+  /**
+   * The custom Water (lake) colour ('#rrggbb') the default soft coast water glow is lightened from;
+   * absent means the theme's. Present only with softCoast.
+   */
+  readonly lakeColor?: string;
   /**
    * The smooth biome regions (P1 DEBT D5), present only when a Land cell borders Land of another
    * colour class and the map is under the biome-border cap; drawn over the inside fringe fills.
@@ -127,11 +133,13 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
   }
   const softCoastStyle = projectSoftCoastStyle(project);
   const coastlineColor = projectCoastlineColor(project);
+  const lakeColor = projectWaterColors(project)?.water;
   const geometry: CoastlineGeometry = {
     width, height, contours, fillRings, fringe,
     ...(softCoast && contours.length ? { softCoast: true as const } : {}),
     ...(softCoast && contours.length && !isDefaultSoftCoastStyle(softCoastStyle) ? { softCoastStyle } : {}),
     ...(coastlineColor && contours.length ? { coastlineColor } : {}),
+    ...(softCoast && contours.length && lakeColor ? { lakeColor } : {}),
   };
   return biomes ? { ...geometry, biomes } : geometry;
 }

@@ -129,6 +129,19 @@ describe('W4 public river paint', () => {
     }
   });
 
+  it('W4 blends the terminal band into the custom Sea or Water colour of the project', () => {
+    for (const theme of ['coloured', 'monochrome'] as const) {
+      for (const [terrain, key] of [[TerrainCode.Sea, 'sea'], [TerrainCode.Water, 'water']] as const) {
+        const project = createMapProject({ width: 256, height: 128 });
+        project.terrain.fill(terrain);
+        project.settings.waterColors = { [key]: '#1e6fa8' };
+        const trace = recordMouth();
+        paintRiver(trace.ctx, river(), theme, project);
+        expect(gradientPaint(trace.paints, 'fill').value.stops.at(-1)).toEqual([1, '#1e6fa8']);
+      }
+    }
+  });
+
   it('W4 uses a two-width arc-length reach and constant terminal paints with linearly bounded geometry', () => {
     const project = createMapProject({ width: 256, height: 128 });
     for (const path of [

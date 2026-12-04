@@ -177,4 +177,92 @@ describe('Toolbar water textures in the Properties panel', () => {
     // None never has a tile.
     expect(fieldset()!.querySelector<HTMLElement>('.swatch .preview')!.style.backgroundImage).toBe('');
   });
+  describe('Sea colour and Lake colour', () => {
+    const row = (): HTMLElement | null => root.querySelector<HTMLElement>('[aria-label=Properties] app-water-texture-properties .color');
+    const picker = (): HTMLInputElement => row()!.querySelector<HTMLInputElement>('input[type=color]')!;
+    const reset = (): HTMLButtonElement => row()!.querySelector<HTMLButtonElement>('button')!;
+    const pick = async (value: string): Promise<void> => {
+      picker().value = value;
+      picker().dispatchEvent(new Event('change'));
+      await settle(fixture);
+    };
+
+    it('shows a Sea colour row above the Sea texture swatches with the theme colour and Reset disabled', async () => {
+      await tool('sea');
+      expect(row()!.querySelector('label')!.textContent!.trim()).toBe('Sea colour');
+      expect(row()!.compareDocumentPosition(fieldset()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(picker().value).toBe(mapThemePalette(store.theme()).terrainColors[TerrainCode.Sea]);
+      expect(reset().disabled).toBe(true);
+    });
+
+    it('commits a picked Sea colour on change, marks the document dirty and resets to the theme colour', async () => {
+      await tool('sea');
+      store.markDocumentSaved(store.documentRevision());
+      picker().value = '#1e6fa8';
+      picker().dispatchEvent(new Event('input'));
+      expect(store.waterColors()).toBeNull();
+      await pick('#1e6fa8');
+      expect(store.waterColors()).toEqual({ sea: '#1e6fa8' });
+      expect(store.documentDirty()).toBe(true);
+      expect(store.canUndo()).toBe(false);
+      expect(reset().disabled).toBe(false);
+      expect(fieldset()!.querySelectorAll<HTMLElement>('.swatch')[1].style.getPropertyValue('--color')).toBe('#1e6fa8');
+      store.setTheme('monochrome');
+      await settle(fixture);
+      expect(picker().value).toBe('#1e6fa8');
+      reset().click();
+      await settle(fixture);
+      expect(store.waterColors()).toBeNull();
+      expect(picker().value).toBe(mapThemePalette('monochrome').terrainColors[TerrainCode.Sea]);
+      expect(reset().disabled).toBe(true);
+    });
+
+    it('disables the colour input and Reset while a generation runs', async () => {
+      store.setWaterColor('sea', '#1e6fa8');
+      await tool('sea');
+      expect(picker().disabled).toBe(false);
+      expect(reset().disabled).toBe(false);
+      store.setGenerationClient({ generate: () => new Promise(() => undefined), dispose() {} });
+      void store.generateMap({ seed: 9, style: 'islands', landAmount: 0.4, decorate: false });
+      await settle(fixture);
+      expect(store.generating()).toBe(true);
+      expect(picker().disabled).toBe(true);
+      expect(reset().disabled).toBe(true);
+    });
+
+    it('redraws the texture previews in a picked Sea colour and back after Reset', async () => {
+      const pixels = new WeakMap<HTMLCanvasElement, string>();
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+        const canvas = this;
+        return {
+          createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+          putImageData: (image: { data: Uint8ClampedArray }) => pixels.set(canvas, Array.from(image.data.slice(0, 3)).join('-')),
+        } as never;
+      });
+      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (this: HTMLCanvasElement) {
+        return `data:image/png;base64,${btoa(pixels.get(this) ?? '')}`;
+      });
+      store.setTheme('parchment-tinted');
+      await tool('sea');
+      const image = (): string => fieldset()!.querySelectorAll<HTMLElement>('.swatch .preview')[1].style.backgroundImage;
+      const theme = image();
+      expect(theme).toContain('data:image/png');
+      await pick('#1e6fa8');
+      expect(image()).toContain('data:image/png');
+      expect(image()).not.toBe(theme);
+      reset().click();
+      await settle(fixture);
+      expect(image()).toBe(theme);
+    });
+
+    it('shows a Lake colour row for the Water brush that sets only the lakes', async () => {
+      store.setWaterColor('sea', '#1e6fa8');
+      await tool('water');
+      expect(row()!.querySelector('label')!.textContent!.trim()).toBe('Lake colour');
+      expect(picker().value).toBe(mapThemePalette(store.theme()).terrainColors[TerrainCode.Water]);
+      await pick('#7fc8e0');
+      expect(store.waterColors()).toEqual({ sea: '#1e6fa8', water: '#7fc8e0' });
+      expect(reset().getAttribute('aria-label')).toBe('Reset Lake colour');
+    });
+  });
 });

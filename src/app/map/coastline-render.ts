@@ -175,10 +175,13 @@ export function defaultCoastlineColor(theme: MapTheme | undefined): string {
   return mapThemePalette(theme).ink.toLowerCase();
 }
 
-/** The theme's soft coast glow colours ('#rrggbb'): the ink on the land side, the Water colour lightened halfway to white on the water side. */
-export function defaultSoftCoastColors(theme: MapTheme | undefined): { readonly land: string; readonly water: string } {
+/**
+ * The default soft coast glow colours ('#rrggbb'): the ink on the land side, the Water colour (the
+ * custom lake colour when given, else the theme's) lightened halfway to white on the water side.
+ */
+export function defaultSoftCoastColors(theme: MapTheme | undefined, lakeColor?: string | null): { readonly land: string; readonly water: string } {
   const palette = mapThemePalette(theme);
-  const water = hexRgb(palette.terrainColors[TerrainCode.Water]).map((c) => Math.round((c + 255) / 2));
+  const water = hexRgb(lakeColor ?? palette.terrainColors[TerrainCode.Water]).map((c) => Math.round((c + 255) / 2));
   return { land: palette.ink.toLowerCase(), water: `#${water.map(hex2).join('')}` };
 }
 
@@ -227,7 +230,7 @@ function drawSoftCoast(
   ctx: CoastlineContext, geometry: CoastlineGeometry, theme: MapTheme | undefined, land = true, water = true,
 ): void {
   if (!geometry.softCoast || geometry.contours.length === 0) return;
-  const defaults = defaultSoftCoastColors(theme);
+  const defaults = defaultSoftCoastColors(theme, geometry.lakeColor);
   const style = geometry.softCoastStyle;
   const strokes = softCoastStrokes(style);
   for (const outside of [false, true]) {

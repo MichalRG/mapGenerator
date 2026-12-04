@@ -138,11 +138,16 @@ import {
 import { formatMeasurement, measureLength, normalizeMapScale, projectMapScale, projectScaleBar, setProjectMapScale, setProjectScaleBar, type MapScale, type MeasurementMark } from '../map/map-scale';
 import { normalizeMapGrid, projectGrid, setProjectGrid, type MapGrid } from '../map/map-grid';
 import {
+  isWaterColor,
   isWaterTextureVariant,
   normalizeWaterTextures,
+  projectWaterColors,
   projectWaterTextures,
+  setProjectWaterColors,
   setProjectWaterTextures,
+  withWaterColor,
   withWaterTexture,
+  type WaterColors,
   type WaterTextures,
   type WaterTextureTerrain,
   type WaterTextureVariant,
@@ -544,6 +549,17 @@ export interface MapDecorationsChoice {
    * as it is; the settings key goes when neither remains. Same result and events as setWaterTextures.
    */
   setWaterTexture(terrain: WaterTextureTerrain, variant: WaterTextureVariant | null): boolean;
+  /**
+   * settings.waterColors of the current project: the custom Sea and Water (lake) colours, set per area
+   * from the Sea and Water brush Properties; null while both use the theme colours.
+   */
+  readonly waterColors: Signal<WaterColors | null>;
+  /**
+   * Sets the custom colour ('#rrggbb') of one water area, or removes it for null so the theme colour is
+   * used again; the settings key goes when neither remains. Returns true when the project changed (and
+   * emits decorationsChanged once); invalid input returns false. Not an undo step. Never throws.
+   */
+  setWaterColor(terrain: WaterTextureTerrain, color: string | null): boolean;
   /** Emits after an accepted setter call, once the state reflects it. New and Open emit only projectReplaced. */
   readonly decorationsChanged: Observable<void>;
 }
@@ -1404,6 +1420,23 @@ export class EditorStore
     if (terrain !== 'sea' && terrain !== 'water') return false;
     if (variant !== null && !isWaterTextureVariant(variant)) return false;
     return this.setWaterTextures(withWaterTexture(this.waterTexturesState(), terrain, variant));
+  }
+
+  private readonly waterColorsState = signal<WaterColors | null>(projectWaterColors(this.projectState()));
+  readonly waterColors: Signal<WaterColors | null> = this.waterColorsState.asReadonly();
+
+  setWaterColor(terrain: WaterTextureTerrain, color: string | null): boolean {
+    if (terrain !== 'sea' && terrain !== 'water') return false;
+    if (color !== null && !isWaterColor(color)) return false;
+    const current = this.waterColorsState();
+    const next = withWaterColor(current, terrain, color);
+    if ((next?.sea ?? null) === (current?.sea ?? null) && (next?.water ?? null) === (current?.water ?? null)) return false;
+    // Not an undo step, like the water textures.
+    setProjectWaterColors(this.project, next);
+    this.documentChanged();
+    this.waterColorsState.set(projectWaterColors(this.project));
+    this.decorationsSubject.next();
+    return true;
   }
 
   // Mirror projectMapScale, projectScaleBar and projectGrid, because settings is mutated in place by the setters.
@@ -3801,6 +3834,7 @@ export class EditorStore
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
     this.waterTexturesState.set(projectWaterTextures(project));
+    this.waterColorsState.set(projectWaterColors(project));
     this.mapScaleState.set(projectMapScale(project));
     this.scaleBarState.set(projectScaleBar(project) && projectMapScale(project) !== null);
     this.gridState.set(projectGrid(project));

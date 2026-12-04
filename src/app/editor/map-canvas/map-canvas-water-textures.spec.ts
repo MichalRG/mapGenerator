@@ -160,6 +160,26 @@ describe('MapCanvas water textures', () => {
     expect(stipple[1]).toBe(parchment[1]);
   });
 
+  it('redraws the coastline fringe and the water tiles in custom Sea and Lake colours', () => {
+    store.setWaterTextures({ sea: 'waves', water: 'ripples' });
+    drain();
+    const fills = (log: Call[]): string[] => log.filter((c) => c[0] === 'set:fillStyle' && typeof c[1] === 'string').map((c) => String(c[1]));
+    expect(fills(draw()).some((f) => f.includes('30,111,168') || f === '#1e6fa8')).toBe(false);
+    store.setWaterColor('sea', '#1e6fa8');
+    store.setWaterColor('water', '#7fc8e0');
+    drain();
+    const log = draw();
+    expect(filledTiles(log)).toEqual([
+      waterTextureCanvas('coloured', 'sea', 'waves', '#1e6fa8'),
+      waterTextureCanvas('coloured', 'water', 'ripples', '#7fc8e0'),
+    ]);
+    expect(fills(log).some((f) => f.includes('30,111,168') || f === '#1e6fa8')).toBe(true);
+    store.setWaterColor('sea', null);
+    store.setWaterColor('water', null);
+    drain();
+    expect(filledTiles(draw())).toEqual([waterTextureCanvas('coloured', 'sea', 'waves'), waterTextureCanvas('coloured', 'water', 'ripples')]);
+  });
+
   it('fills only the sea tile when only the sea is textured, without a problem', () => {
     const report = vi.spyOn(store, 'reportCanvasProblem');
     store.setWaterTexture('sea', 'waves');

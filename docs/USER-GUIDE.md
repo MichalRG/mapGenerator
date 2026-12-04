@@ -848,6 +848,16 @@ appear the same in the editor, PNG/JPEG, tiles and SVG. An imported sea texture 
 Parchment (tinted) and Monochrome) takes their place, and hiding the Water layer hides them. The choice is saved with the
 map; changing it marks the map unsaved but is not an Undo step.
 
+Above the swatches, **Sea colour** (Sea brush) and **Lake colour** (Water brush) let you make the
+water lighter, darker or a different hue. The colour box shows the colour in use, the theme's until
+you pick your own; a picked colour is used exactly as chosen in every theme, for the water itself,
+its edge along the coast, the water textures and where rivers flow into it. The Lake colour also sets
+the soft coast's shallow-water glow (unless you picked a Water glow colour); the Sea colour does not. **Reset** (enabled only while a colour is picked)
+returns to the theme colour. The colours are saved with the map, inherited by detail maps and used by
+every export; picking or resetting marks the map unsaved but is not an Undo step. The paint swatches
+in the tool palette keep their usual colours, and maps without picked colours save and draw exactly
+as before.
+
 ## Undo and redo
 
 - **Undo** and **Redo** (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y) cover every edit: strokes, symbols,
