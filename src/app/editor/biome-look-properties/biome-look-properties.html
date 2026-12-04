@@ -79,6 +79,37 @@
     </button>
     }
   </div>
+  @if (paintable() && look().mode === 'built-in') {
+  <div class="shade">
+    <label for="biome-shade">Shade</label>
+    <output for="biome-shade" class="biome-shade-value">{{ shadeText() }}</output>
+    <button
+      type="button"
+      class="biome-shade-reset"
+      aria-label="Reset shade"
+      [disabled]="storedShadePercent() === 0 && shadePercent() === 0"
+      (click)="resetShade()"
+    >
+      Reset
+    </button>
+    <input
+      id="biome-shade"
+      type="range"
+      [min]="minShadePercent"
+      [max]="maxShadePercent"
+      step="5"
+      [value]="shadePercent()"
+      [attr.aria-valuetext]="shadeText()"
+      (input)="onShadeInput($event)"
+      (change)="commitShade($event)"
+      (pointerup)="onShadeRelease($event)"
+      (blur)="onShadeBlur($event)"
+      (pointercancel)="cancelShadeDrag($event)"
+    />
+    <span class="shade-end" aria-hidden="true">Darker</span>
+    <span class="shade-end lighter" aria-hidden="true">Lighter</span>
+  </div>
+  }
   @if (look().mode !== 'manual') {
   <label class="randomise">
     <input

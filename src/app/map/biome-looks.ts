@@ -8,6 +8,7 @@ export type BiomeLook = Readonly<{
   builtInVariant?: BiomeTextureVariant;
   randomiseTexture?: boolean;
   overrideLandTexture?: true;
+  shade?: number;
 }> &
   (
     | Readonly<{ mode: 'built-in'; png?: MapTexture }>
@@ -21,7 +22,54 @@ export type BiomeLookEdit =
   | { type: 'select'; mode: BiomeLook['mode'] }
   | { type: 'color'; color: string }
   | { type: 'install-png'; png: MapTexture }
-  | { type: 'remove-png' };
+  | { type: 'remove-png' }
+  | { type: 'shade'; shade: number };
+
+export const MIN_BIOME_SHADE = -0.5;
+export const MAX_BIOME_SHADE = 0.5;
+
+/** A stored shade: a finite non-zero number in −0.5…0.5 with at most two decimals. */
+export function isBiomeShade(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value !== 0 &&
+    value >= MIN_BIOME_SHADE &&
+    value <= MAX_BIOME_SHADE &&
+    Math.round(value * 100) / 100 === value
+  );
+}
+
+/** The shade drawn for a look: only Built-in looks of paintable biomes are shaded. */
+export function builtInShade(
+  biome: number,
+  look: BiomeLook | undefined,
+): number {
+  return look &&
+    look.mode === 'built-in' &&
+    isPaintableBiome(biome) &&
+    isBiomeShade(look.shade)
+    ? look.shade
+    : 0;
+}
+
+/** Mixes a colour channel toward white (positive shade) or black (negative shade). */
+export function shadeChannel(channel: number, shade: number): number {
+  return Math.round(
+    shade > 0 ? channel + (255 - channel) * shade : channel * (1 + shade),
+  );
+}
+
+/** A '#rrggbb' colour with every channel shaded. */
+export function shadeColor(color: string, shade: number): string {
+  return `#${[1, 3, 5]
+    .map((i) =>
+      shadeChannel(parseInt(color.slice(i, i + 2), 16), shade)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
 
 export function isTextureBiome(value: unknown): value is BiomeCode {
   return value === BiomeCode.None || isPaintableBiome(value);
@@ -65,7 +113,8 @@ export function copyBiomeLooks(looks: BiomeLooks | undefined): BiomeLooks {
         !look.png &&
         !look.overrideLandTexture &&
         (!look.builtInVariant || look.builtInVariant === 1) &&
-        !look.randomiseTexture)
+        !look.randomiseTexture &&
+        !(isPaintableBiome(biome) && isBiomeShade(look.shade)))
     )
       continue;
     const preferences = {
@@ -75,6 +124,9 @@ export function copyBiomeLooks(looks: BiomeLooks | undefined): BiomeLooks {
       ...(look.randomiseTexture ? { randomiseTexture: true } : {}),
       ...(isPaintableBiome(biome) && look.overrideLandTexture
         ? { overrideLandTexture: true as const }
+        : {}),
+      ...(isPaintableBiome(biome) && isBiomeShade(look.shade)
+        ? { shade: look.shade }
         : {}),
     };
     const png = look.png

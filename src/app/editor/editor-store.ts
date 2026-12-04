@@ -3,7 +3,7 @@ import { copyLegend, createLegend, legendValidationError, LEGEND_DEFAULT_COLUMNS
 import { layoutLegend, type LegendTextMeasure } from '../map/legend-layout';
 import { LEGEND_TEXT_MEASURE } from './legend-text-measure';
 import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
-import { copyBiomeLooks, isBiomeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
+import { builtInShade, copyBiomeLooks, isBiomeColor, isBiomeShade, shadeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
 import { createPrng } from '../map/prng';
 import { randomisePlacedSymbol, type SymbolRandomisation, type SymbolPlacementShade } from '../map/symbol-placement';
@@ -1229,6 +1229,7 @@ export class EditorStore
       ...(before.builtInVariant ? { builtInVariant: before.builtInVariant } : {}),
       ...(before.randomiseTexture ? { randomiseTexture: true } : {}),
       ...(before.overrideLandTexture ? { overrideLandTexture: true as const } : {}),
+      ...(before.shade ? { shade: before.shade } : {}),
     };
     let after: BiomeLook;
     switch (edit.type) {
@@ -1242,7 +1243,11 @@ export class EditorStore
         break;
       case 'select':
         if (edit.mode === before.mode) return false;
-        if (edit.mode === 'manual' && isPaintableBiome(biome)) after = { mode: 'manual', color: mapThemePalette(this.theme()).biomeColors[biome], ...retained, ...preferences };
+        if (edit.mode === 'manual' && isPaintableBiome(biome)) {
+          // A shaded Built-in look starts Manual at the shaded colour, so the map does not jump.
+          const shade = builtInShade(biome, before), color = mapThemePalette(this.theme()).biomeColors[biome];
+          after = { mode: 'manual', color: shade ? shadeColor(color, shade) : color, ...retained, ...preferences };
+        }
         else if (edit.mode === 'png' && isPaintableBiome(biome) && before.png) after = { mode: 'png', png: before.png, ...preferences };
         else if (edit.mode === 'built-in') after = { mode: 'built-in', ...retained, ...preferences };
         else return false;
@@ -1259,6 +1264,12 @@ export class EditorStore
         if (!before.png) return false;
         after = before.mode === 'manual' ? { mode: 'manual', color: before.color, ...preferences } : { mode: 'built-in', ...preferences };
         break;
+      case 'shade': {
+        if (!isPaintableBiome(biome) || before.mode !== 'built-in' || (edit.shade !== 0 && !isBiomeShade(edit.shade))) return false;
+        const { shade: _previous, ...rest } = before;
+        after = edit.shade ? { ...rest, shade: edit.shade } : rest;
+        break;
+      }
       default: return false;
     }
     if (JSON.stringify(copyBiomeLooks({ [biome]: before })) === JSON.stringify(copyBiomeLooks({ [biome]: after }))) return false;

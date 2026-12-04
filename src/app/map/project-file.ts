@@ -13,7 +13,7 @@ import {
 } from './assets';
 import { base64Length, decodeBase64, encodeBase64 } from './base64';
 import { copyGenerationProvenance, validateGenerationProvenance } from './generation-provenance';
-import { copyBiomeLooks, isBiomeColor, isTextureBiome, type BiomeLook } from './biome-looks';
+import { copyBiomeLooks, isBiomeColor, isBiomeShade, isTextureBiome, type BiomeLook } from './biome-looks';
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import {
   MAX_LABELS,
@@ -537,7 +537,7 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
     const item = raw[key];
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const field of Object.keys(item)) {
-      if (!['mode', 'color', 'png', 'builtInVariant', 'randomiseTexture', 'overrideLandTexture'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
+      if (!['mode', 'color', 'png', 'builtInVariant', 'randomiseTexture', 'overrideLandTexture', 'shade'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
     }
     const mode = own(item, 'mode'), color = own(item, 'color');
     const variant = own(item, 'builtInVariant'), randomise = own(item, 'randomiseTexture');
@@ -550,6 +550,10 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
       reject(`${at}.builtInVariant must be an integer from 1 through 3`);
     if (randomise !== undefined && typeof randomise !== 'boolean')
       reject(`${at}.randomiseTexture must be a boolean`);
+    const shade = own(item, 'shade');
+    if (biome === BiomeCode.None && shade !== undefined) reject(`${at}.shade is not valid for None`);
+    if (shade !== undefined && !isBiomeShade(shade))
+      reject(`${at}.shade must be a non-zero number from -0.5 to 0.5 with at most two decimals`);
     if (biome === BiomeCode.None && mode !== 'built-in') reject(`${at}.mode must be built-in for None`);
     if (biome === BiomeCode.None && own(item, 'png') !== undefined) reject(`${at}.png is not valid for None`);
     const png = own(item, 'png') === undefined ? undefined : parseTexture(own(item, 'png'), `${at}.png`);
@@ -571,6 +575,7 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
       ...(variant === 2 || variant === 3 ? { builtInVariant: variant } : {}),
       ...(randomise === true ? { randomiseTexture: true } : {}),
       ...(overrideLandTexture === true ? { overrideLandTexture: true } : {}),
+      ...(isBiomeShade(shade) ? { shade } : {}),
     };
   }
   const copy = copyBiomeLooks(looks);

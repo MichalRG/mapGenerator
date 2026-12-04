@@ -803,6 +803,18 @@ Switching away retains its swatch, importing again replaces it, and **Remove imp
 it. Removing the active PNG returns to the remembered built-in variant; removing an inactive one keeps your current choice.
 Tab to a swatch and use arrow keys to change the selection; the check marks the selected look.
 
+While a Built-in look is selected, the **Shade** slider below the swatches makes that biome
+**Darker** (down to −50 %) or **Lighter** (up to +50 %) in 5 % steps. Shade keeps the biome's hue
+and changes only how light it is: grass stays green and rocks grey, but snow at −50 % becomes a
+grey-white. It changes the flat colour (Biome textures off), the built-in texture (any variant,
+randomised too), the coastline fringe and the biome borders, on the canvas, in every export and in
+detail maps; in Monochrome it shades the theme's grey. An imported global Land texture covers
+built-in biomes, shaded or not, unless that biome's **override land texture** is set. The value
+shows while you drag and is committed when you release; **Reset** returns to 0 %. Each change is
+one Undo step. Manual colour and imported PNG looks ignore the shade but keep it, so switching back
+to Built-in restores it; switching a shaded biome to Manual colour starts from the shaded colour.
+The palette swatches keep the catalog colour.
+
 Enable **Randomise texture** to reduce visible short repeats in a built-in texture or imported PNG.
 It is off by default and unavailable for Manual colour. The variation stays anchored to map
 coordinates across pan, zoom, Save/Open and exports, and PNG transparency is retained. Whole copies

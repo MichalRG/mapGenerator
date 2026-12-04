@@ -1,5 +1,14 @@
-import { Component, DestroyRef, computed, inject, input } from '@angular/core';
 import {
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
+import {
+  MAX_BIOME_SHADE,
+  MIN_BIOME_SHADE,
   isPaintableBiome,
   type BiomeLook,
   type BiomeLookEdit,
@@ -43,6 +52,27 @@ export class BiomeLookProperties {
       ? mapThemePalette(this.store.theme()).terrainColors[TerrainCode.Land]
       : mapThemePalette(this.store.theme()).biomeColors[this.biome() ?? 0],
   );
+  readonly minShadePercent = Math.round(MIN_BIOME_SHADE * 100);
+  readonly maxShadePercent = Math.round(MAX_BIOME_SHADE * 100);
+  readonly storedShadePercent = computed(() => {
+    const look = this.look();
+    return look.mode === 'built-in' ? Math.round((look.shade ?? 0) * 100) : 0;
+  });
+  // The value shown while the Shade slider is dragged; the store changes only on release.
+  private readonly dragShade = linkedSignal<
+    readonly [BiomeCode | null, number],
+    number | null
+  >({
+    source: () => [this.biome(), this.storedShadePercent()],
+    computation: () => null,
+  });
+  readonly shadePercent = computed(
+    () => this.dragShade() ?? this.storedShadePercent(),
+  );
+  readonly shadeText = computed(() => {
+    const percent = this.shadePercent();
+    return `${percent < 0 ? '\u2212' : percent > 0 ? '+' : ''}${Math.abs(percent)} %`;
+  });
   private readonly importer = inject(TextureImporter);
   private readonly images = inject(TextureImages);
   private readonly sink = inject(TEXTURE_MESSAGE_SINK);
@@ -79,6 +109,52 @@ export class BiomeLookProperties {
         enabled: (event.target as HTMLInputElement).checked,
       });
     (event.target as HTMLInputElement).checked = !!this.look().randomiseTexture;
+  }
+
+  onShadeInput(event: Event): void {
+    const percent = Number((event.target as HTMLInputElement).value);
+    if (Number.isFinite(percent)) this.dragShade.set(percent);
+  }
+
+  /** Releasing at the stored value fires no change, so the drag ends here. */
+  onShadeRelease(event: Event): void {
+    if (
+      Number((event.target as HTMLInputElement).value) ===
+      this.storedShadePercent()
+    )
+      this.dragShade.set(null);
+  }
+
+  onShadeBlur(event: Event): void {
+    this.cancelShadeDrag(event);
+  }
+
+  cancelShadeDrag(event: Event): void {
+    this.dragShade.set(null);
+    (event.target as HTMLInputElement).value = String(
+      this.storedShadePercent(),
+    );
+  }
+
+  commitShade(event: Event): void {
+    const slider = event.target as HTMLInputElement;
+    this.dragShade.set(null);
+    this.setShade(Math.round(Number(slider.value)) / 100);
+    slider.value = String(this.shadePercent());
+  }
+
+  resetShade(): void {
+    this.dragShade.set(null);
+    this.setShade(0);
+  }
+
+  private setShade(shade: number): void {
+    const biome = this.biome();
+    if (biome !== null && Number.isFinite(shade))
+      this.store.setBiomeLook(this.store.project, biome, {
+        type: 'shade',
+        shade,
+      });
   }
 
   private commitSelection(edit: BiomeLookEdit, event?: Event): void {

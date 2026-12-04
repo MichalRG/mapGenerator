@@ -1,8 +1,12 @@
 import { BiomeTextureCoverage } from '../map/biome-texture-render';
-import { loadBiomeTextureTiles } from './biome-texture-tiles';
+import {
+  loadBiomeTextureTiles,
+  loadShadedBiomeTextureTile,
+} from './biome-texture-tiles';
 import { hasLandArea } from '../map/land-area-path';
 import { projectBiomeTextures, type MapProject } from '../map/map-project';
 import {
+  builtInShade,
   hasExplicitBiomeLooks,
   projectBiomeLook,
   type BiomeTextureVariant,
@@ -29,12 +33,14 @@ export function shouldDrawBiomeLooks(
   project: MapProject,
   globalLandDrawable: boolean,
 ): boolean {
-  return hasExplicitBiomeLooks(project) ||
+  return (
+    hasExplicitBiomeLooks(project) ||
     (projectBiomeTextures(project) &&
       (!globalLandDrawable ||
         Object.values(project.settings.biomeLooks ?? {}).some(
           (choice) => choice.mode === 'built-in' && choice.overrideLandTexture,
-        )));
+        )))
+  );
 }
 
 export async function loadBiomeLooks(
@@ -64,17 +70,22 @@ export async function loadBiomeLooks(
     let canvas: HTMLCanvasElement;
     if (choice.mode === 'built-in') {
       const variant = choice.builtInVariant ?? 1;
-      let family = families.get(variant);
-      if (!family) {
-        family =
-          variant === 1
-            ? await loadBiomeTextureTiles(theme)
-            : await loadBiomeTextureTiles(theme, variant);
-        families.set(variant, family);
+      const shade = builtInShade(biome, choice);
+      if (shade) {
+        canvas = await loadShadedBiomeTextureTile(theme, variant, biome, shade);
+      } else {
+        let family = families.get(variant);
+        if (!family) {
+          family =
+            variant === 1
+              ? await loadBiomeTextureTiles(theme)
+              : await loadBiomeTextureTiles(theme, variant);
+          families.set(variant, family);
+        }
+        const tile = family.get(biome);
+        if (!tile) throw new Error('the biome texture tile is missing');
+        canvas = tile;
       }
-      const tile = family.get(biome);
-      if (!tile) throw new Error('the biome texture tile is missing');
-      canvas = tile;
     } else {
       if (!source) throw new Error('the biome texture source is missing');
       const drawable = await source.load(choice.png, theme);

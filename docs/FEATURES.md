@@ -451,6 +451,21 @@ PNG, joined tiles and SVG. It is unavailable for Manual colour. Texture generato
 Variant and randomisation can be set with
 Biome textures off; switching modes, replacing or removing PNGs, and toggling textures retain both.
 
+**Shade** (Built-in looks of paintable biomes only) keeps the biome's hue and changes only its
+lightness (snow at −50 % becomes grey-white): a slider from −50 % (Darker) to +50 % (Lighter) in
+5 % steps with the value shown and a **Reset** button; it commits on release as one Undo step. Each
+channel mixes toward 255 by the shade (`c + (255 − c)·shade`) or toward 0 (`c·(1 + shade)`). It
+applies to the flat raster colour, the built-in texture tiles (all variants, randomised too),
+coastline fringe fills, biome borders, every export and detail maps; Monochrome shades its grey.
+An imported global Land texture covers built-in biomes, shaded or not, unless the biome's override
+land texture is set. Manual colour and PNG looks ignore but retain it; switching a shaded look to
+Manual colour seeds the shaded colour.
+
+Biome look record keys (`settings.biomeLooks.<code>`): `mode`, `color`, `png`, `builtInVariant`,
+`randomiseTexture`, `overrideLandTexture` and `shade`. `shade` is optional; when present it must be
+a finite number from −0.5 to 0.5 with at most two decimals and not 0, and it is rejected on None
+(code 0). Any other value rejects the file. Files without a shade are unchanged.
+
 One PNG is retained per biome when switching away; importing replaces it, and Remove deletes it.
 Removing the selected PNG selects the remembered built-in variant; removing an inactive PNG preserves the current choice.
 PNG validation reuses A2's file types, signature, normalized filename, 256 KiB and decoded 1–1024

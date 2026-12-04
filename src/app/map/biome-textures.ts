@@ -1,6 +1,6 @@
 import { BIOME_TYPES, BiomeCode, TerrainCode } from './catalog';
 import { mapThemePalette, type MapTheme } from './themes';
-import type { BiomeTextureVariant } from './biome-looks';
+import { shadeChannel, type BiomeTextureVariant } from './biome-looks';
 
 export interface BiomeTextureTile {
   readonly width: number;
@@ -20,6 +20,16 @@ export function buildBiomeTextureTiles(
   );
 }
 
+/** One biome's built-in tile, lightened (positive) or darkened (negative) by a Built-in look shade. */
+export function buildShadedBiomeTextureTile(
+  code: BiomeCode,
+  theme: MapTheme,
+  variant: BiomeTextureVariant,
+  shade: number,
+): BiomeTextureTile {
+  return buildTile(code, theme, variant, shade);
+}
+
 const SIZE = 96;
 const TAU = Math.PI * 2;
 
@@ -35,6 +45,7 @@ function buildTile(
   code: number,
   theme: MapTheme,
   variant: BiomeTextureVariant,
+  biomeShade = 0,
 ): BiomeTextureTile {
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
   const palette = mapThemePalette(theme);
@@ -108,10 +119,11 @@ function buildTile(
                 ? -2
                 : 0
             : 0;
-        data[i + c] = Math.max(
+        const value = Math.max(
           0,
           Math.min(255, Math.round(base[c] + shade + blue)),
         );
+        data[i + c] = biomeShade ? shadeChannel(value, biomeShade) : value;
       }
       data[i + 3] = 255;
     }

@@ -2,7 +2,7 @@ import { BiomeCode, TerrainCode } from './catalog';
 import { HIDDEN_LAYER_COLOR, type TerrainVisibility } from './layers';
 import { CELL_SIZE, type CellRect, type MapProject } from './map-project';
 import { DEFAULT_MAP_THEME, MAP_THEMES, greyscaleColor, mapThemePalette, type MapTheme } from './themes';
-import type { BiomeLooks } from './biome-looks';
+import { builtInShade, shadeChannel, type BiomeLooks } from './biome-looks';
 import { projectWaterColors, type WaterColors } from './water-textures';
 
 /** A browser canvas pixel-data object satisfies this shape structurally, so this module stays DOM-free. */
@@ -53,7 +53,8 @@ const NO_LOOKS = {};
 
 /**
  * The RGB tables of a theme; an omitted or unknown theme uses Coloured. Manual biome looks replace
- * biome colours and custom water colours (used as-is in every theme) the Sea and Water colours.
+ * biome colours, shaded Built-in looks lighten or darken them, and custom water colours (used as-is
+ * in every theme) the Sea and Water colours.
  */
 function tablesFor(theme: MapTheme | undefined, project?: ColorSettingsHolder): RgbTables {
   const base = TABLES.get(theme as MapTheme) ?? (TABLES.get(DEFAULT_MAP_THEME) as RgbTables);
@@ -68,6 +69,9 @@ function tablesFor(theme: MapTheme | undefined, project?: ColorSettingsHolder): 
   const biome = base.biome.slice();
   for (const [code, look] of Object.entries(looks ?? {})) {
     if (look.mode === 'manual') biome[Number(code)] = parseHex(theme === 'monochrome' ? greyscaleColor(look.color) : look.color);
+    const shade = builtInShade(Number(code), look);
+    const rgb = biome[Number(code)];
+    if (shade && rgb) biome[Number(code)] = [shadeChannel(rgb[0], shade), shadeChannel(rgb[1], shade), shadeChannel(rgb[2], shade)];
   }
   let terrain = base.terrain;
   if (water) {
