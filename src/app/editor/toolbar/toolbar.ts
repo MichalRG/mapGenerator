@@ -35,13 +35,14 @@ import { ItemNotes } from '../item-notes/item-notes';
 import { RegionProperties } from '../region-properties/region-properties';
 import { PlacesPanel } from '../places-panel/places-panel';
 import { FileDownload } from '../file-download';
-import { DesktopBridge, loadDesktopSession, type DesktopFileRef } from '../desktop-bridge';
+import { DesktopBridge, loadDesktopSession, type DesktopFileRef, type DesktopWriteResult } from '../desktop-bridge';
 import type { DesktopFiles, DesktopSaveOutcome } from '../desktop-session';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
 import { PngEncoder, snapshotProject } from '../png-export';
 import { layoutLegend } from '../../map/legend-layout';
+import { buildSettlementExport } from '../../map/settlement-export';
 import { LEGEND_TEXT_MEASURE } from '../legend-text-measure';
 import { isBundledLabelFont, prepareLabelFonts } from '../label-fonts';
 import { TextureImages } from '../texture-images';
@@ -671,6 +672,22 @@ export class Toolbar implements TextureMessageSink {
       if (delivery) await delivery;
     } catch (e) {
       this.message.set(`Could not export PNG: ${sentence(reason(e))}`);
+    }
+  }
+
+  /** Never rejects; a build or download failure becomes the message. */
+  async exportSettlements(): Promise<void> {
+    try {
+      const project = this.store.project;
+      const exported = buildSettlementExport(project);
+      const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' });
+      const name = projectFileName(project.settings.name, 'json').replace(/\.json$/, '-settlements.json');
+      const result = (await this.downloader.download(blob, name)) as DesktopWriteResult | undefined;
+      if (result?.status === 'cancelled') return;
+      if (result?.file) this.desktop.releaseFile(result.file);
+      if (exported.settlements.length === 0) this.message.set('No settlements on this map');
+    } catch (e) {
+      this.message.set(`Could not export settlements: ${sentence(reason(e))}`);
     }
   }
 

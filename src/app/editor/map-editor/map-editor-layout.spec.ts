@@ -70,7 +70,7 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       const bars = all('nav:not([role]), [role="navigation"]').filter((el) => name(el) === 'Menu bar');
       expect(bars.length).toBe(1);
       const bar = bars[0];
-      for (const label of ['New', 'Open', 'Save', 'Export PNG', 'Export…', 'Generate…', 'Map details…', 'Places…', 'Detail map…', ...MENU_LABELS]) {
+      for (const label of ['New', 'Open', 'Save', 'Export PNG', 'Export…', 'Generate…', 'Map details…', 'Places…', 'Detail map…', 'Export settlements', ...MENU_LABELS]) {
         expect(commands(bar).filter((el) => name(el) === label).length, label).toBe(1);
       }
       expect(all('select, [role="combobox"]', bar).filter((el) => name(el) === 'Theme').length).toBe(1);

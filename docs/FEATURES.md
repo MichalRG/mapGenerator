@@ -676,6 +676,38 @@ accepted in files of version 2 and later. Open rejects a bad value with `setting
 `settings.scaleBar must be a boolean` or `settings.grid ...` (for example
 `settings.grid.shape must be one of square, hex`).
 
+## Settlement data export
+
+**Export settlements** (menu bar, after Detail map…) builds the document with the pure
+`buildSettlementExport(project)` and downloads it as `JSON.stringify(doc, null, 2)` through
+`FileDownload.download` with the name `projectFileName(name, 'json')` + `-settlements` before `.json`.
+The same project always gives byte-identical files. With no settlements the file still downloads with
+`settlements: []` and the banner says *No settlements on this map*; a failure shows
+*Could not export settlements: <reason>.* The project file format and every other export are unchanged.
+
+| Field | Meaning |
+|---|---|
+| `format`, `version` | `"fantasy-map-generator.settlements"`, `1` |
+| `map` | `{ name, width, height, scale?, generation? }`; `scale` = `settings.mapScale` plus `unitsPerPixel` (distance / width) only when a scale exists; `generation` = a copy of `settings.generation` only when present |
+| `nearbyRadius`, `coastRadius` | `128` and `24` map units |
+| `settlements[]` | Built-in symbols of the `settlements`, `fortifications` and `markers` categories (custom icons excluded), in project symbol order |
+| `id` | `"s<symbol index>"` (the index in `project.symbols`) |
+| `kind`, `category` | Symbol kind and its category id |
+| `name`, `nameSource` | Place-notes name (`"notes"`), else the text of the nearest label whose anchor is within 96 × symbol scale (`"label"`), else `null` / `null` |
+| `description` | Place-notes description; omitted when empty |
+| `x`, `y` | Symbol centre in map units, rounded to 0.1 |
+| `terrain`, `biome` | Catalog ids of the cell under the point (clamped to the grid) |
+| `coastal`, `nearWater` | Any Sea / Water cell whose rectangle lies within `coastRadius` |
+| `nearbySymbols` | Counts by kind of the other built-in symbols whose centre is within `nearbyRadius`, keys sorted |
+| `nearbyBiomes` | Share of Land cells within `nearbyRadius` by biome id, 3 decimals, keys sorted (`{}` without land) |
+| `roads` | Road paths whose control-point polyline comes within `coastRadius` |
+
+All radius checks are clipped to the map grid. The editor computes no building eligibility, slots, levels
+or output: game systems (for example the building rules in a game's own docs) map these facts to their
+rules, deriving resources such as Wheat, Stone, Wood or Iron — which have no symbols here — from
+`nearbyBiomes` and `nearbySymbols`. Code: `src/app/map/settlement-export.ts`,
+`src/app/editor/toolbar/toolbar.ts` (`exportSettlements`).
+
 ## Autosave and recovery
 
 `Autosave` (`src/app/editor/autosave.ts`, provided and started by `MapEditor`) keeps one snapshot of an

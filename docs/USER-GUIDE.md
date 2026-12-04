@@ -9,7 +9,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ## The editor at a glance
 
 - **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast, Biome textures,
-  Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
+  Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
 - **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
   the four item layers can also be moved up and down.
 - **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Paths, Regions and Labels tools.
@@ -844,6 +844,38 @@ tool's normal drag behavior. Use Touchpad navigation for detectable two-finger w
 - **Export…** offers **PNG** or **JPEG** (with quality), a **Scale** of 1x, 2x or 4x, **Tiles** (2048 or
   4096 px tiles in a ZIP, up to 8x, for very large prints) and **SVG** (vector paths, labels and symbols over
   the raster).
+- **Export settlements** downloads `<map name>-settlements.json`: a data file for games and tools that
+  lists every settlement, fortification and marker symbol (imported icons are left out) with plain facts
+  about its surroundings. It never decides what can be built; your game applies its own rules. Each entry
+  has its kind, a name (from its place notes, else the nearest label within 96 map units × the symbol's scale),
+  position, the terrain and biome under it, whether Sea (`coastal`) or Water (`nearWater`) is within 24 map units,
+  the other symbols within 128 map units counted by kind, the share of land within 128 map units per biome, and how many
+  roads pass within 24 map units. Ids (`s<index>`) follow the symbol order and are only stable within one export. A map without settlements still exports, with an empty list. Example:
+
+  ```json
+  {
+    "format": "fantasy-map-generator.settlements",
+    "version": 1,
+    "map": { "name": "North Reach", "width": 2048, "height": 2048 },
+    "nearbyRadius": 128,
+    "coastRadius": 24,
+    "settlements": [
+      {
+        "id": "s3", "kind": "port", "category": "settlements",
+        "name": "Brod", "nameSource": "notes",
+        "x": 812.5, "y": 440, "terrain": "land", "biome": "grass",
+        "coastal": true, "nearWater": false,
+        "nearbySymbols": { "conifer": 3, "mountain": 1 },
+        "nearbyBiomes": { "forest": 0.412, "grass": 0.588 },
+        "roads": 1
+      }
+    ]
+  }
+  ```
+
+  Wheat, Stone, Wood or Iron resource symbols are not part of this editor: a game derives them from
+  `nearbyBiomes` (for example forest share for Wood, grass for Wheat) and `nearbySymbols` (for example
+  mountains or hills for Stone and Iron).
 - Very large maps (up to 8192 × 8192 map units) are supported; on the largest maps some smooth rendering is
   replaced by the plain raster to keep editing fast. Single-image exports allow at most 16384 pixels
   per side and 100 million pixels; use Tiles for scales that do not fit. Coastline detail is capped
