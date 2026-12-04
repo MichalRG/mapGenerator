@@ -4,22 +4,21 @@ import { mapThemePalette, type MapTheme } from './themes';
 
 /**
  * Built-in procedural textures for the Sea and the Water (lake) terrain. Pure TypeScript: no DOM,
- * Angular, Konva, Path2D or Image. settings.waterTextures = { sea, water } exists only while the
- * feature is on. Tiles are seamless, deterministic 96 x 96 RGBA, coloured from the theme's terrain
- * colour with a darker and a lighter low-contrast shade, so labels and symbols stay readable.
+ * Angular, Konva, Path2D or Image. settings.waterTextures = { sea?, water? } holds at least one key and
+ * exists only while some water area is textured. Tiles are seamless, deterministic 96 x 96 RGBA,
+ * coloured from the theme's terrain colour with a darker and a lighter low-contrast shade, so labels
+ * and symbols stay readable.
  */
 
 export const WATER_TEXTURE_VARIANTS = ['waves', 'ripples', 'currents', 'stipple'] as const;
 export type WaterTextureVariant = (typeof WATER_TEXTURE_VARIANTS)[number];
 export type WaterTextureTerrain = 'sea' | 'water';
 
+/** The variant of each textured water area; an absent key leaves that area plain. Never empty. */
 export interface WaterTextures {
-  readonly sea: WaterTextureVariant;
-  readonly water: WaterTextureVariant;
+  readonly sea?: WaterTextureVariant;
+  readonly water?: WaterTextureVariant;
 }
-
-/** The choice when the feature is switched on. */
-export const DEFAULT_WATER_TEXTURES: WaterTextures = { sea: 'waves', water: 'ripples' };
 
 export const WATER_TEXTURE_CATALOG: readonly { readonly id: WaterTextureVariant; readonly label: string }[] = [
   { id: 'waves', label: 'Waves' },
@@ -34,12 +33,34 @@ export function isWaterTextureVariant(value: unknown): value is WaterTextureVari
   return typeof value === 'string' && (WATER_TEXTURE_VARIANTS as readonly string[]).includes(value);
 }
 
-/** A { sea, water } with two valid variants as a fresh object, or null for anything else. */
+/**
+ * A fresh { sea?, water? } with at least one key, only the keys sea and water and only valid variants,
+ * or null for anything else.
+ */
 export function normalizeWaterTextures(input: unknown): WaterTextures | null {
-  if (typeof input !== 'object' || input === null) return null;
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
+  const keys = Object.keys(input);
+  if (keys.length === 0 || keys.some((key) => key !== 'sea' && key !== 'water')) return null;
   const sea = (input as { sea?: unknown }).sea;
   const water = (input as { water?: unknown }).water;
-  return isWaterTextureVariant(sea) && isWaterTextureVariant(water) ? { sea, water } : null;
+  if (keys.includes('sea') && !isWaterTextureVariant(sea)) return null;
+  if (keys.includes('water') && !isWaterTextureVariant(water)) return null;
+  return {
+    ...(isWaterTextureVariant(sea) ? { sea } : {}),
+    ...(isWaterTextureVariant(water) ? { water } : {}),
+  };
+}
+
+/** The textures with one area's variant replaced, or that area removed for null; null when none remain. */
+export function withWaterTexture(
+  current: WaterTextures | null,
+  terrain: WaterTextureTerrain,
+  variant: WaterTextureVariant | null,
+): WaterTextures | null {
+  const next: { sea?: WaterTextureVariant; water?: WaterTextureVariant } = { ...current };
+  if (variant === null) delete next[terrain];
+  else next[terrain] = variant;
+  return next.sea || next.water ? next : null;
 }
 
 /** The project's own valid settings.waterTextures, or null. */
@@ -136,11 +157,15 @@ export function buildWaterTextureTile(theme: MapTheme, terrain: WaterTextureTerr
   return { width: SIZE, height: SIZE, data };
 }
 
-/** The water areas of a project: whether it has Sea and Land cells, and the lake rectangles. */
+/**
+ * The water areas of a project: whether it has Sea and Land cells, the lake rectangles (Water cells
+ * grown by one cell) and the rectangles of the Water cells themselves.
+ */
 export interface WaterTextureAreas {
   readonly hasSea: boolean;
   readonly hasLand: boolean;
   readonly lakes: readonly WaterRect[];
+  readonly waterCells: readonly WaterRect[];
 }
 
 export function waterTextureAreas(project: Pick<MapProject, 'columns' | 'rows' | 'cellSize' | 'terrain'>): WaterTextureAreas {
@@ -149,6 +174,7 @@ export function waterTextureAreas(project: Pick<MapProject, 'columns' | 'rows' |
     hasSea: terrain.includes(TerrainCode.Sea),
     hasLand: terrain.includes(TerrainCode.Land),
     lakes: waterLakeRects(project),
+    waterCells: waterCellRects(project),
   };
 }
 
@@ -180,19 +206,31 @@ export function waterLakeRects(project: Pick<MapProject, 'columns' | 'rows' | 'c
       }
     }
   }
-  if (!any) return [];
+  return any ? maskRects(grown, columns, rows, cellSize) : [];
+}
+
+/** The Water cells as row runs merged with identical runs of the rows below. Empty without Water cells. */
+export function waterCellRects(project: Pick<MapProject, 'columns' | 'rows' | 'cellSize' | 'terrain'>): WaterRect[] {
+  const { columns, rows, cellSize, terrain } = project;
+  const mask = new Uint8Array(columns * rows);
+  for (let i = 0; i < mask.length; i++) mask[i] = terrain[i] === TerrainCode.Water ? 1 : 0;
+  return maskRects(mask, columns, rows, cellSize);
+}
+
+/** The set cells of a mask as non-overlapping rectangles: row runs merged with identical runs below. */
+function maskRects(mask: Uint8Array, columns: number, rows: number, cellSize: number): WaterRect[] {
   const rects: { x: number; y: number; width: number; height: number }[] = [];
   // Runs still open from the row above, keyed by start and end column.
   let open = new Map<string, { x: number; y: number; width: number; height: number }>();
   for (let row = 0; row < rows; row++) {
     const next = new Map<string, { x: number; y: number; width: number; height: number }>();
     for (let col = 0; col < columns; ) {
-      if (!grown[row * columns + col]) {
+      if (!mask[row * columns + col]) {
         col++;
         continue;
       }
       const start = col;
-      while (col < columns && grown[row * columns + col]) col++;
+      while (col < columns && mask[row * columns + col]) col++;
       const key = `${start}:${col}`;
       const above = open.get(key);
       if (above) {

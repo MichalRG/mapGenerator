@@ -160,6 +160,22 @@ describe('MapCanvas water textures', () => {
     expect(stipple[1]).toBe(parchment[1]);
   });
 
+  it('fills only the sea tile when only the sea is textured, without a problem', () => {
+    const report = vi.spyOn(store, 'reportCanvasProblem');
+    store.setWaterTexture('sea', 'waves');
+    drain();
+    expect(filledTiles(draw())).toEqual([waterTextureCanvas('coloured', 'sea', 'waves')]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('fills only the lake tile when only the lakes are textured, without a problem', () => {
+    const report = vi.spyOn(store, 'reportCanvasProblem');
+    store.setWaterTexture('water', 'ripples');
+    drain();
+    expect(filledTiles(draw())).toEqual([waterTextureCanvas('coloured', 'water', 'ripples')]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it('draws both water tiles alongside the biome textures', async () => {
     store.setBiomeTextures(true);
     store.setWaterTextures({ sea: 'waves', water: 'ripples' });

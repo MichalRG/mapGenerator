@@ -9,6 +9,9 @@ fieldset {
 legend {
   font-size: 0.8rem;
 }
+.biome-settings {
+  margin-bottom: 0.25rem;
+}
 .swatches {
   display: flex;
   flex-wrap: wrap;
@@ -54,10 +57,23 @@ legend {
     #0003 5px 6px
   );
 }
+.separator {
+  width: 100%;
+  margin: 0.5rem 0 0.75rem;
+  border: 0;
+  border-top: 1px solid #4a4a4a;
+}
 .randomise {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  font-size: 0.75rem;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
   font-size: 0.75rem;
 }
 .swatch input {

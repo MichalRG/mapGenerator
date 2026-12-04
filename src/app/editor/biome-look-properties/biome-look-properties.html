@@ -1,4 +1,17 @@
 @if (biome() !== null) {
+<fieldset class="biome-settings" [disabled]="store.generating()">
+  <legend>Biome settings</legend>
+  <label class="toggle">
+    <input
+      type="checkbox"
+      id="biome-textures"
+      [checked]="store.biomeTextures()"
+      (change)="toggleBiomeTextures($event)"
+    />
+    Biome textures
+  </label>
+</fieldset>
+<hr class="separator" />
 <fieldset [disabled]="store.generating()">
   <legend>Biome look</legend>
   <div class="swatches">

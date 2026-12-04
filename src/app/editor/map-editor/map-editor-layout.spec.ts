@@ -74,8 +74,15 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
         expect(commands(bar).filter((el) => name(el) === label).length, label).toBe(1);
       }
       expect(all('select, [role="combobox"]', bar).filter((el) => name(el) === 'Theme').length).toBe(1);
-      for (const label of ['Border frame', 'Compass rose', 'Soft coast', 'Biome textures']) {
+      for (const label of ['Border frame', 'Compass rose', 'Soft coast']) {
         expect(all('input[type="checkbox"], [role="checkbox"]', bar).filter((el) => name(el) === label).length, label).toBe(1);
+      }
+      // The texture settings sit in the Properties panel next to their brushes, not in the menu bar.
+      for (const label of ['Biome textures', 'Water textures']) {
+        expect(all('input[type="checkbox"], [role="checkbox"]', bar).filter((el) => name(el) === label).length, label).toBe(0);
+      }
+      for (const id of ['map-biome-textures', 'map-water-textures', 'map-water-sea', 'map-water-lakes']) {
+        expect(bar.querySelector(`#${id}`), id).toBeNull();
       }
     });
 
@@ -357,7 +364,7 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
         if (box.closest('[aria-label="Properties"]') &&
             (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture') continue;
-        expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures', 'map-water-textures', 'map-legend', 'map-scale-bar'], `unexpected checkbox #${box.id}`).toContain(box.id);
+        expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-legend', 'map-scale-bar'], `unexpected checkbox #${box.id}`).toContain(box.id);
         expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
       }
       // P1 LAYERS L1: the one Layers list may carry layer and visibility names, on itself and inside it.

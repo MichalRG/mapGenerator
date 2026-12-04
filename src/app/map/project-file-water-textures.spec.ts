@@ -32,6 +32,15 @@ describe('water textures in the project file', () => {
     expect(serializeProject(opened)).toBe(text);
   });
 
+  it('opens and keeps a file with only one textured area', () => {
+    for (const choice of [{ water: 'stipple' }, { sea: 'currents' }]) {
+      const text = fileWith(choice);
+      const opened = reopen(text);
+      expect(opened.settings.waterTextures).toEqual(choice);
+      expect(JSON.parse(serializeProject(opened)).settings.waterTextures).toEqual(choice);
+    }
+  });
+
   it('accepts the key in version 2 and later files', () => {
     for (const version of [2, 3]) {
       expect(reopen(fileWith({ sea: 'ripples', water: 'waves' }, version)).settings.waterTextures).toEqual({ sea: 'ripples', water: 'waves' });
@@ -46,7 +55,8 @@ describe('water textures in the project file', () => {
     };
     expect(error(fileWith({ sea: 'lava', water: 'waves' }))).toContain('settings.waterTextures.sea must be one of waves, ripples, currents, stipple');
     expect(error(fileWith({ sea: 'waves', water: 3 }))).toContain('settings.waterTextures.water must be one of');
-    expect(error(fileWith({ sea: 'waves' }))).toContain('settings.waterTextures.water must be one of');
+    expect(error(fileWith({}))).toContain('settings.waterTextures must have a sea or a water key');
+    expect(error(fileWith({ water: null }))).toContain('settings.waterTextures.water must be one of');
     expect(error(fileWith({ sea: 'waves', water: 'waves', deep: 'x' }))).toContain('settings.waterTextures has an unknown key');
     expect(error(fileWith('waves'))).toContain('settings.waterTextures must be an object');
     expect(error(fileWith({ sea: 'waves', water: 'waves' }, 1))).toContain('settings has an unknown key');

@@ -153,6 +153,7 @@ export class SvgEncoder {
       const water = prepareWaterDrawing(project, theme, visibility);
       if (water) {
         for (const tile of [water.sea, water.water]) {
+          if (!tile) continue;
           const href = canvasDataUrl(tile);
           if (!href) throw new Error('the water texture tile could not be encoded');
           images.set(tile, { href, width: tile.width, height: tile.height });

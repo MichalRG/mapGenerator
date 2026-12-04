@@ -8,8 +8,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 ## The editor at a glance
 
-- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast, Biome textures,
-  Water textures, Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
+- **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast,
+  Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
 - **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
   the four item layers can also be moved up and down.
 - **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Paths, Regions and Labels tools.
@@ -732,7 +732,9 @@ Invalid style fields on Open leave your current map and Undo history intact.
 - **Layers**: hide or show any layer (eye button), lock a layer against edits (padlock), and reorder Labels,
   Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
 
-**Biome textures**, immediately after Soft coast, replaces flat land colours with built-in procedural
+**Biome textures** sits in the Properties panel while a biome brush is active, in the **Biome
+settings** group above a separator and the **Biome look** of that biome. It is one map-wide switch
+and replaces flat land colours with built-in procedural
 treatments: grass speckle, dune ripples and grains, cracked stone flecks, dark forest canopy, soft snow,
 swamp patches and reeds, hill contours, and faint paper grain for plain land (None). Colours follow
 the theme; Monochrome stays grey. No image download is needed. Patterns stay anchored to the map
@@ -806,10 +808,12 @@ are rejected on Open without replacing your current map.
 
 ### Water textures
 
-**Water textures**, right after Biome textures, gives open sea and lakes a subtle procedural texture
-instead of flat colour. While it is on, choose a look for the **Sea** and for the **Lakes**:
-**Waves** (rows of small wave crests), **Ripples** (fine wavy lines), **Currents** (long diagonal
-swirls) or **Stipple** (irregular dots). It starts with Waves for the sea and Ripples for the lakes.
+Open sea and lakes can have a subtle procedural texture instead of flat colour. With the **Sea**
+brush active, the Properties panel shows **Sea texture**; with the **Water** brush, **Lake texture**.
+Each offers swatches previewing the texture in the current theme: **None** (flat colour), **Waves**
+(rows of small wave crests), **Ripples** (fine wavy lines), **Currents** (long diagonal swirls) and
+**Stipple** (irregular dots). The sea and the lakes are set independently; the swatches are radio
+buttons you can reach with Tab and pick with the arrow keys or Space.
 The textures use the theme's Sea and Water colours at low contrast, follow the smoothed coastline and
 appear the same in the editor, PNG/JPEG, tiles and SVG. An imported sea texture (drawn in Parchment,
 Parchment (tinted) and Monochrome) takes their place, and hiding the Water layer hides them. The choice is saved with the

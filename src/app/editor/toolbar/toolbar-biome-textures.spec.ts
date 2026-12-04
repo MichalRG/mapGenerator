@@ -29,7 +29,7 @@ function choice(store: EditorStore): BiomeChoice {
   return result;
 }
 
-describe('T1 biome texture menu and document transactions', () => {
+describe('T1 biome texture Properties setting and document transactions', () => {
   let fixture: ComponentFixture<Toolbar>;
   let root: HTMLElement;
   let store: EditorStore;
@@ -49,6 +49,7 @@ describe('T1 biome texture menu and document transactions', () => {
       ],
     }).compileComponents();
     store = TestBed.inject(EditorStore);
+    store.selectTool('forest');
     fixture = TestBed.createComponent(Toolbar);
     root = fixture.nativeElement as HTMLElement;
     await settle();
@@ -62,11 +63,11 @@ describe('T1 biome texture menu and document transactions', () => {
 
   function box(): HTMLInputElement {
     const input = root.querySelector<HTMLInputElement>(
-      'nav.menu-bar #map-biome-textures',
+      '[aria-label=Properties] #biome-textures',
     );
     expect(
       input,
-      'the current map has a Biome textures control in the menu',
+      'a biome brush shows the Biome textures control in Properties',
     ).not.toBeNull();
     return input!;
   }
@@ -85,25 +86,23 @@ describe('T1 biome texture menu and document transactions', () => {
     await settle();
   }
 
-  it('T1 native Biome textures input and label follow Soft coast and toggle in every theme', async () => {
+  it('T1 Biome textures sits in Biome settings above a separator and Biome look, and toggles in every theme', async () => {
+    expect(root.querySelector('nav.menu-bar #map-biome-textures')).toBeNull();
     for (const theme of MAP_THEMES) {
       store.setTheme(theme);
       await settle();
       const input = box();
-      const label = root.querySelector<HTMLLabelElement>(
-        'nav.menu-bar label[for=map-biome-textures]',
-      );
+      const settings = input.closest('fieldset')!;
+      expect(settings.querySelector('legend')?.textContent?.trim()).toBe('Biome settings');
+      const label = input.closest('label');
       expect(label?.textContent?.trim()).toBe('Biome textures');
       expect(label?.control).toBe(input);
       expect(input.type).toBe('checkbox');
       expect(input.disabled).toBe(false);
       expect(input.tabIndex).toBeGreaterThanOrEqual(0);
-      const soft = root.querySelector<HTMLInputElement>('#map-soft-coast');
-      expect(soft).not.toBeNull();
-      const settings = Array.from(
-        soft!.parentElement!.querySelectorAll('input'),
-      );
-      expect(settings[settings.indexOf(soft!) + 1]).toBe(input);
+      const separator = settings.nextElementSibling!;
+      expect(separator.tagName).toBe('HR');
+      expect(separator.nextElementSibling?.querySelector('legend')?.textContent?.trim()).toBe('Biome look');
       expect(input.checked).toBe(false);
       input.focus();
       expect(document.activeElement).toBe(input);
@@ -116,6 +115,26 @@ describe('T1 biome texture menu and document transactions', () => {
       expect(input.checked).toBe(false);
       expect(choice(store).biomeTextures()).toBe(false);
     }
+  });
+
+  it('T1 Biome settings shows for every biome brush only and is disabled while a generation runs', async () => {
+    for (const tool of ['grass', 'sand', 'rocks', 'forest', 'snow', 'swamp', 'hills'] as const) {
+      store.selectTool(tool);
+      await settle();
+      expect(box().closest('fieldset')?.querySelector('legend')?.textContent?.trim(), tool).toBe('Biome settings');
+    }
+    for (const tool of ['land', 'sea', 'water', 'place-symbol'] as const) {
+      store.selectTool(tool);
+      await settle();
+      expect(root.querySelector('#biome-textures'), tool).toBeNull();
+    }
+    store.selectTool('forest');
+    await settle();
+    store.setGenerationClient({ generate: () => new Promise(() => undefined), dispose() {} });
+    void store.generateMap({ seed: 9, style: 'islands', landAmount: 0.4, decorate: false });
+    await settle();
+    expect(store.generating()).toBe(true);
+    expect(box().closest('fieldset')!.disabled).toBe(true);
   });
 
   it('T1 startup New resized Generate same-size Generate and detail inheritance use map-local defaults', async () => {

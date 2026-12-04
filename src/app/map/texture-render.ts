@@ -105,10 +105,11 @@ export function drawPaperArea(
 /**
  * The built-in water textures, as whole-map fills: `sea` over the whole water area (the map minus the
  * smoothed land, lakes included), then `water` over the lakes (that area within the `lakes` rectangles).
+ * A null fill leaves its area untextured; without `water` the sea texture stays off the Water cells.
  */
 export interface WaterTextureFills extends WaterTextureAreas {
-  readonly sea: TextureFill;
-  readonly water: TextureFill;
+  readonly sea: TextureFill | null;
+  readonly water: TextureFill | null;
 }
 
 /**
@@ -118,7 +119,10 @@ export interface WaterTextureFills extends WaterTextureAreas {
  */
 export function waterTextureParts(geometry: CoastlineGeometry, fills: WaterTextureFills): { sea: boolean; lakes: boolean } {
   const land = hasLandArea(geometry);
-  return { sea: fills.hasSea && (land || !fills.hasLand), lakes: fills.lakes.length > 0 && land };
+  return {
+    sea: !!fills.sea && fills.hasSea && (land || !fills.hasLand),
+    lakes: !!fills.water && fills.lakes.length > 0 && land,
+  };
 }
 
 /** Draws the water textures inside the clip of the water area, edges following the smoothed coastline. */
@@ -131,8 +135,24 @@ export function drawWaterTextures(ctx: CoastlineContext, geometry: CoastlineGeom
     // The same path as the A2 sea texture, so the edges follow the smoothed coastline.
     addLandAreaPath(ctx, geometry, true);
     ctx.clip('evenodd');
-    if (parts.sea) fills.sea();
-    if (!parts.lakes) return;
+    if (parts.sea && fills.sea) {
+      if (!fills.water && fills.waterCells.length > 0) {
+        // Only the sea is textured: keep the sea texture off the Water cells (not their grown halo, so
+        // open sea beside them stays textured). The cell rectangles never overlap, so the map
+        // rectangle plus them, even-odd, is the map minus the Water cells.
+        ctx.save();
+        try {
+          ctx.beginPath();
+          ctx.rect(0, 0, geometry.width, geometry.height);
+          for (const rect of fills.waterCells) ctx.rect(rect.x, rect.y, rect.width, rect.height);
+          ctx.clip('evenodd');
+          fills.sea();
+        } finally {
+          ctx.restore();
+        }
+      } else fills.sea();
+    }
+    if (!parts.lakes || !fills.water) return;
     ctx.beginPath();
     for (const rect of fills.lakes) ctx.rect(rect.x, rect.y, rect.width, rect.height);
     ctx.clip();

@@ -7,7 +7,9 @@ import {
   normalizeWaterTextures,
   projectWaterTextures,
   setProjectWaterTextures,
+  waterCellRects,
   waterLakeRects,
+  withWaterTexture,
   type WaterTextureTile,
 } from './water-textures';
 
@@ -37,10 +39,14 @@ function mean(tile: WaterTextureTile): number[] {
 }
 
 describe('water texture settings', () => {
-  it('accepts only two known variants and stores a copy, removing the key for null', () => {
+  it('accepts one or both known variants and stores a copy, removing the key for null', () => {
     expect(normalizeWaterTextures({ sea: 'waves', water: 'stipple' })).toEqual({ sea: 'waves', water: 'stipple' });
+    expect(normalizeWaterTextures({ sea: 'waves' })).toEqual({ sea: 'waves' });
+    expect(normalizeWaterTextures({ water: 'stipple' })).toEqual({ water: 'stipple' });
     expect(normalizeWaterTextures({ sea: 'lava', water: 'waves' })).toBeNull();
-    expect(normalizeWaterTextures({ sea: 'waves' })).toBeNull();
+    expect(normalizeWaterTextures({ sea: 'waves', water: undefined })).toBeNull();
+    expect(normalizeWaterTextures({ sea: 'waves', deep: 'waves' })).toBeNull();
+    expect(normalizeWaterTextures({})).toBeNull();
     expect(normalizeWaterTextures(null)).toBeNull();
 
     const project = createMapProject({ width: 64, height: 64 });
@@ -52,6 +58,14 @@ describe('water texture settings', () => {
     expect(projectWaterTextures(project)).toEqual(choice);
     setProjectWaterTextures(project, null);
     expect(Object.hasOwn(project.settings, 'waterTextures')).toBe(false);
+  });
+
+  it('replaces or removes one area, leaving the other, and gives null when none remain', () => {
+    expect(withWaterTexture(null, 'sea', 'waves')).toEqual({ sea: 'waves' });
+    expect(withWaterTexture({ sea: 'waves', water: 'ripples' }, 'sea', null)).toEqual({ water: 'ripples' });
+    expect(withWaterTexture({ sea: 'waves', water: 'ripples' }, 'water', 'stipple')).toEqual({ sea: 'waves', water: 'stipple' });
+    expect(withWaterTexture({ sea: 'waves' }, 'sea', null)).toBeNull();
+    expect(withWaterTexture(null, 'water', null)).toBeNull();
   });
 });
 
@@ -144,5 +158,16 @@ describe('waterLakeRects', () => {
     for (let row = 0; row < project.rows; row++) for (let col = 5; col < columns; col++) project.terrain[row * columns + col] = TerrainCode.Land;
     for (let row = 3; row < 5; row++) for (let col = 5; col < 7; col++) project.terrain[row * columns + col] = TerrainCode.Water;
     expect(waterLakeRects(project)).toEqual([{ x: 5 * cellSize, y: 2 * cellSize, width: 3 * cellSize, height: 4 * cellSize }]);
+  });
+});
+
+describe('waterCellRects', () => {
+  it('covers exactly the Water cells, without the grown halo, merging equal runs of rows', () => {
+    const project = createMapProject({ width: 64, height: 64 });
+    const { columns, cellSize } = project;
+    expect(waterCellRects(project)).toEqual([]);
+    project.terrain.fill(TerrainCode.Land);
+    for (let row = 4; row < 7; row++) for (let col = 5; col < 9; col++) project.terrain[row * columns + col] = TerrainCode.Water;
+    expect(waterCellRects(project)).toEqual([{ x: 5 * cellSize, y: 4 * cellSize, width: 4 * cellSize, height: 3 * cellSize }]);
   });
 });

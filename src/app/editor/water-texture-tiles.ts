@@ -16,8 +16,8 @@ export const WATER_TEXTURES_FAILED = 'the water textures could not be drawn';
 
 /** The water texture tiles of a project and its lake area, shared by the canvas and every export. */
 export interface WaterTextureDrawing extends WaterTextureAreas {
-  readonly sea: HTMLCanvasElement;
-  readonly water: HTMLCanvasElement;
+  readonly sea: HTMLCanvasElement | null;
+  readonly water: HTMLCanvasElement | null;
 }
 
 const tiles = new Map<string, HTMLCanvasElement>();
@@ -50,8 +50,8 @@ export function prepareWaterDrawing(
   if (!choice || visibility?.water === false) return null;
   try {
     return {
-      sea: waterTextureCanvas(theme, 'sea', choice.sea),
-      water: waterTextureCanvas(theme, 'water', choice.water),
+      sea: choice.sea ? waterTextureCanvas(theme, 'sea', choice.sea) : null,
+      water: choice.water ? waterTextureCanvas(theme, 'water', choice.water) : null,
       ...waterTextureAreas(project),
     };
   } catch {
@@ -77,10 +77,11 @@ export function waterTextureFills(
     return made;
   };
   return {
-    sea: texturePatternFill(ctx, pattern(drawing.sea), width, height),
-    water: texturePatternFill(ctx, pattern(drawing.water), width, height),
+    sea: drawing.sea ? texturePatternFill(ctx, pattern(drawing.sea), width, height) : null,
+    water: drawing.water ? texturePatternFill(ctx, pattern(drawing.water), width, height) : null,
     hasSea: drawing.hasSea,
     hasLand: drawing.hasLand,
     lakes: drawing.lakes,
+    waterCells: drawing.waterCells,
   };
 }

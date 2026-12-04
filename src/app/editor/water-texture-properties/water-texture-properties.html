@@ -1,0 +1,23 @@
+<fieldset [disabled]="store.generating()">
+  <legend>{{ title() }}</legend>
+  <div class="swatches">
+    @for (swatch of swatches(); track swatch.id) {
+    <label class="swatch" [style.--color]="color()" [title]="swatch.label">
+      <span class="preview" [style.background-image]="swatch.image">
+        <input
+          type="radio"
+          [name]="terrain() + '-water-texture'"
+          [value]="swatch.id"
+          [attr.aria-label]="title() + ': ' + swatch.label"
+          [checked]="selected() === swatch.id"
+          (change)="select(swatch.id, $event)"
+          (keydown.enter)="selectByKey(swatch.id, $event)"
+          (keydown.space)="selectByKey(swatch.id, $event)"
+        />
+        <span class="check" aria-hidden="true">&#10003;</span>
+      </span>
+      <span class="caption">{{ swatch.label }}</span>
+    </label>
+    }
+  </div>
+</fieldset>

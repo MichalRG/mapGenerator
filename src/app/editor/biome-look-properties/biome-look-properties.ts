@@ -57,6 +57,12 @@ export class BiomeLookProperties {
     });
   }
 
+  /** The map-wide Biome textures switch; a rejected change puts the box back on the store's value. */
+  toggleBiomeTextures(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!this.store.setBiomeTextures(box.checked)) box.checked = this.store.biomeTextures();
+  }
+
   select(mode: BiomeLook['mode'], event?: Event): void {
     this.commitSelection({ type: 'select', mode }, event);
   }

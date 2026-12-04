@@ -673,34 +673,34 @@ export class MapCanvas {
     const choice = this.store.waterTextures();
     if (!choice || visibility?.water === false) return null;
     try {
-      const key = `${theme}|${choice.sea}|${choice.water}`;
+      const key = `${theme}|${choice.sea ?? ''}|${choice.water ?? ''}`;
       if (this.waterPatterns?.key !== key) {
         this.waterPatterns = {
           key,
-          sea: ctx.createPattern(waterTextureCanvas(theme, 'sea', choice.sea), 'repeat'),
-          water: ctx.createPattern(waterTextureCanvas(theme, 'water', choice.water), 'repeat'),
+          sea: choice.sea ? ctx.createPattern(waterTextureCanvas(theme, 'sea', choice.sea), 'repeat') : null,
+          water: choice.water ? ctx.createPattern(waterTextureCanvas(theme, 'water', choice.water), 'repeat') : null,
         };
       }
       const { sea, water } = this.waterPatterns;
-      if (!sea || !water) throw new Error('the water texture pattern could not be created');
+      if ((choice.sea && !sea) || (choice.water && !water)) throw new Error('the water texture pattern could not be created');
       let areas = this.waterAreas.get(geometry);
       if (!areas) {
         areas = waterTextureAreas(project);
         this.waterAreas.set(geometry, areas);
       }
       // Any failure while filling surfaces as WATER_TEXTURES_FAILED, so drawCoastlineLayer can recover.
-      const guard = (fill: TextureFill): TextureFill => (): void => {
-        try {
-          fill();
-        } catch {
-          throw new Error(WATER_TEXTURES_FAILED);
-        }
+      const guard = (pattern: CanvasPattern | null): TextureFill | null => {
+        if (!pattern) return null;
+        const fill = texturePatternFill(ctx, pattern, project.width, project.height);
+        return (): void => {
+          try {
+            fill();
+          } catch {
+            throw new Error(WATER_TEXTURES_FAILED);
+          }
+        };
       };
-      return {
-        ...areas,
-        sea: guard(texturePatternFill(ctx, sea, project.width, project.height)),
-        water: guard(texturePatternFill(ctx, water, project.width, project.height)),
-      };
+      return { ...areas, sea: guard(sea), water: guard(water) };
     } catch {
       this.waterPatterns = null;
       this.store.reportCanvasProblem('The water textures could not be drawn.');

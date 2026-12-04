@@ -3,6 +3,7 @@ import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets
 import type { Brush } from '../../map/brush';
 import { isPaintableBiome } from '../../map/biome-looks';
 import { BiomeLookProperties } from '../biome-look-properties/biome-look-properties';
+import { WaterTextureProperties } from '../water-texture-properties/water-texture-properties';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
 import {
@@ -21,7 +22,7 @@ import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG, themeSymbolColor } from '../../map/themes';
 import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE, isGridShape } from '../../map/map-grid';
-import { DEFAULT_WATER_TEXTURES, WATER_TEXTURE_CATALOG, type WaterTextureTerrain } from '../../map/water-textures';
+import type { WaterTextureTerrain } from '../../map/water-textures';
 import { EditorStore } from '../editor-store';
 import { NavigationPreferences, NAVIGATION_ZOOM_SPEEDS } from '../navigation-preferences';
 import { ExportDialog } from '../export-dialog/export-dialog';
@@ -77,7 +78,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -160,6 +161,11 @@ export class Toolbar implements TextureMessageSink {
   readonly activeBiome = computed(() => {
     const brush = this.store.activeTool().brush;
     return brush?.kind === 'biome' && isPaintableBiome(brush.biome) ? brush.biome : null;
+  });
+  /** The water area whose texture the active brush sets: the Sea brush the sea, the Water brush the lakes. */
+  readonly waterTextureTerrain = computed<WaterTextureTerrain | null>(() => {
+    const id = this.store.activeToolId();
+    return id === 'sea' || id === 'water' ? id : null;
   });
   readonly brushShapes = [
     { value: 'hard', label: 'Hard circle' },
@@ -246,29 +252,6 @@ export class Toolbar implements TextureMessageSink {
   onSoftCoastChange(event: Event): void {
     const box = event.target as HTMLInputElement;
     if (!this.store.setSoftCoast(box.checked)) box.checked = this.store.softCoast();
-  }
-
-  onBiomeTexturesChange(event: Event): void {
-    const box = event.target as HTMLInputElement;
-    if (!this.store.setBiomeTextures(box.checked)) box.checked = this.store.biomeTextures();
-  }
-
-  readonly waterTextureVariants = WATER_TEXTURE_CATALOG;
-
-  /** Switches the water textures; on starts with Waves for the sea and Ripples for the lakes. */
-  onWaterTexturesChange(event: Event): void {
-    const box = event.target as HTMLInputElement;
-    this.store.setWaterTextures(box.checked ? DEFAULT_WATER_TEXTURES : null);
-    box.checked = this.store.waterTextures() !== null;
-  }
-
-  /** Applies the chosen Sea or Lakes variant; a rejected value puts the select back on the store's value. */
-  onWaterTextureVariantChange(terrain: WaterTextureTerrain, event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const current = this.store.waterTextures();
-    if (current) this.store.setWaterTextures({ ...current, [terrain]: select.value });
-    const value = this.store.waterTextures()?.[terrain];
-    if (value) select.value = value;
   }
 
   private readonly downloader = inject(FileDownload);

@@ -137,7 +137,16 @@ import {
 } from '../map/map-decorations';
 import { formatMeasurement, measureLength, normalizeMapScale, projectMapScale, projectScaleBar, setProjectMapScale, setProjectScaleBar, type MapScale, type MeasurementMark } from '../map/map-scale';
 import { normalizeMapGrid, projectGrid, setProjectGrid, type MapGrid } from '../map/map-grid';
-import { normalizeWaterTextures, projectWaterTextures, setProjectWaterTextures, type WaterTextures } from '../map/water-textures';
+import {
+  isWaterTextureVariant,
+  normalizeWaterTextures,
+  projectWaterTextures,
+  setProjectWaterTextures,
+  withWaterTexture,
+  type WaterTextures,
+  type WaterTextureTerrain,
+  type WaterTextureVariant,
+} from '../map/water-textures';
 import {
   isMapLayer,
   mapLayerEntry,
@@ -517,13 +526,22 @@ export interface MapDecorationsChoice {
   setBorderFrame(input: unknown): boolean;
   /** As setBorderFrame, for the compass rose. */
   setCompassRose(input: unknown): boolean;
-  /** settings.waterTextures of the current project, or null while the water textures are off. */
+  /**
+   * settings.waterTextures of the current project: the variant of each textured area (sea, lakes), set
+   * per area from the Sea and Water brush Properties; null while neither area is textured.
+   */
   readonly waterTextures: Signal<WaterTextures | null>;
   /**
-   * null turns the water textures off; { sea, water } with two valid variants sets them. Returns true
-   * when the project changed (and emits decorationsChanged once); invalid input returns false. Never throws.
+   * null turns the water textures off; { sea?, water? } with at least one valid variant sets them.
+   * Returns true when the project changed (and emits decorationsChanged once); invalid input returns
+   * false. Never throws.
    */
   setWaterTextures(input: unknown): boolean;
+  /**
+   * Sets the variant of one water area (sea or lakes), or removes it for null, leaving the other area
+   * as it is; the settings key goes when neither remains. Same result and events as setWaterTextures.
+   */
+  setWaterTexture(terrain: WaterTextureTerrain, variant: WaterTextureVariant | null): boolean;
   /** Emits after an accepted setter call, once the state reflects it. New and Open emit only projectReplaced. */
   readonly decorationsChanged: Observable<void>;
 }
@@ -1275,6 +1293,12 @@ export class EditorStore
     this.waterTexturesState.set(projectWaterTextures(this.project));
     this.decorationsSubject.next();
     return true;
+  }
+
+  setWaterTexture(terrain: WaterTextureTerrain, variant: WaterTextureVariant | null): boolean {
+    if (terrain !== 'sea' && terrain !== 'water') return false;
+    if (variant !== null && !isWaterTextureVariant(variant)) return false;
+    return this.setWaterTextures(withWaterTexture(this.waterTexturesState(), terrain, variant));
   }
 
   // Mirror projectMapScale, projectScaleBar and projectGrid, because settings is mutated in place by the setters.

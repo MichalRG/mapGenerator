@@ -484,8 +484,10 @@ Variant and randomisation edits each support one-step Undo/Redo; reselecting a v
 
 ## Biome textures (P3 T1)
 
-The native **Biome textures** checkbox (`#map-biome-textures`) immediately follows Soft coast in
-every theme. It is off at startup, after New and after resized Generate; same-size Generate retains
+The native **Biome textures** checkbox (`#biome-textures`) sits in the Properties panel while a
+biome brush is active: a **Biome settings** fieldset, then a separator, then the **Biome look**
+fieldset of the active biome. It is map-wide, works in every theme and is disabled while a
+generation runs. It is off at startup, after New and after resized Generate; same-size Generate retains
 it, and detail maps inherit it. A toggle marks the document dirty once without changing Undo, Redo,
 selection or view. Files save only `settings.biomeTextures: true`; missing or false opens off, and
 other types are rejected before replacing the document. Existing versions 1–4 need no migration,
@@ -525,12 +527,16 @@ Elsewhere in this guide, "raster-only" describes the default textures-off cap fa
 
 ## Water textures
 
-The **Water textures** checkbox (`#map-water-textures`) follows Biome textures. While it is on, two
-selects, **Sea** (`#map-water-sea`) and **Lakes** (`#map-water-lakes`), choose one of four built-in
-procedural variants each: **Waves** (staggered rows of small scalloped crests), **Ripples** (fine,
+The Properties panel shows a **Sea texture** fieldset while the Sea brush is active and a **Lake
+texture** fieldset while the Water brush is active (no other tool shows them). Each holds five radio
+swatches in the Biome look style, labelled `Sea texture: Waves`, `Lake texture: None` and so on:
+**None** and the four built-in procedural variants. Variant previews are the real tile for the
+current theme (redrawn on a theme switch), falling back to the plain terrain colour without a
+canvas; the fieldset is disabled while a generation runs. The variants are **Waves** (staggered rows of small scalloped crests), **Ripples** (fine,
 slightly wavy horizontal lines), **Currents** (long gentle diagonal swirl strokes with soft mottling)
-and **Stipple** (irregular dots, denser in a soft pattern). Turning it on starts with Waves for the
-sea and Ripples for the lakes. A change marks the document dirty without adding an Undo step.
+and **Stipple** (irregular dots, denser in a soft pattern). Sea and lakes are independent: None
+removes only that area's texture, and an untextured lake keeps its flat colour even under a sea
+texture. A change marks the document dirty without adding an Undo step.
 
 Tiles are seamless, deterministic 96 x 96 images coloured from the theme's Sea or Water terrain
 colour, with a darker and a lighter shade at low contrast so labels and symbols stay readable; every
@@ -542,9 +548,10 @@ PNG/JPEG, tiles and SVG alike. An imported A2 sea texture (drawn in Parchment, P
 place on all water, and hiding
 the Water layer hides them.
 
-Files save `settings.waterTextures: { sea, water }` only while on; without it every output is
-unchanged. File versions 2 and later accept the key; an unknown variant (for example
-`settings.waterTextures.sea must be one of waves, ripples, currents, stipple`) rejects the file.
+Files save `settings.waterTextures: { sea?, water? }` with at least one key, and drop the key when
+both are None; without it every output is unchanged. File versions 2 and later accept the key;
+files with both keys open unchanged. An empty object, an unknown key or an unknown variant (for
+example `settings.waterTextures.sea must be one of waves, ripples, currents, stipple`) rejects the file.
 
 ## Soft coast (P3 B2)
 

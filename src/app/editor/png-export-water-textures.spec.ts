@@ -134,6 +134,37 @@ describe('water textures in the image exports', () => {
     await expect(TestBed.inject(PngEncoder).encode(islandWithLake('coloured'))).rejects.toThrow('the water textures could not be drawn');
   });
 
+  it('Export PNG with only the sea textured fills only the sea pattern, clipped off the Water cells', async () => {
+    const project = islandWithLake('coloured', false);
+    setProjectWaterTextures(project, { sea: 'waves' });
+    await TestBed.inject(PngEncoder).encode(project);
+    const [sea, water] = waterPatterns('coloured');
+    expect(sea?.image).toBe(waterTextureCanvas('coloured', 'sea', 'waves'));
+    expect(water).toBeUndefined();
+    const seaAt = log.findIndex((c) => c[0] === 'set:fillStyle' && c[1] === sea);
+    expect(seaAt).toBeGreaterThan(-1);
+    // Even-odd clip of the map rectangle plus the Water cells (rows 9..12, columns 10..13) before it.
+    const before = log.slice(0, seaAt);
+    const clip = before.map((c) => c[0]).lastIndexOf('clip');
+    expect(before[clip]).toEqual(['clip', 'evenodd']);
+    const path = before.slice(before.map((c) => c[0]).lastIndexOf('beginPath'), clip);
+    const cell = project.cellSize;
+    expect(path.filter((c) => c[0] === 'rect').map((c) => c.slice(1))).toEqual([
+      [0, 0, WIDTH, HEIGHT],
+      [10 * cell, 9 * cell, 4 * cell, 4 * cell],
+    ]);
+  });
+
+  it('Export PNG with only the lakes textured fills only the lake pattern', async () => {
+    const project = islandWithLake('coloured', false);
+    setProjectWaterTextures(project, { water: 'ripples' });
+    await TestBed.inject(PngEncoder).encode(project);
+    const lake = waterTextureCanvas('coloured', 'water', 'ripples');
+    const filled = patterns.filter((p) => log.some((c) => c[0] === 'set:fillStyle' && c[1] === p));
+    expect(filled.map((p) => p.image)).toEqual([lake]);
+    expect(patterns.some((p) => p.image === waterTextureCanvas('coloured', 'sea', 'waves'))).toBe(false);
+  });
+
   it('makes no water pattern without the setting', async () => {
     await TestBed.inject(PngEncoder).encode(islandWithLake('coloured', false));
     expect(waterPatterns('coloured')).toEqual([]);
@@ -166,6 +197,19 @@ describe('water textures in the image exports', () => {
       expectWaterDrawn('coloured');
     }
     job.release();
+  });
+
+  it('embeds only the sea tile as an SVG pattern when only the sea is textured', async () => {
+    const project = islandWithLake('monochrome', false);
+    setProjectWaterTextures(project, { sea: 'waves' });
+    const blob = await TestBed.inject(SvgEncoder).encode(project);
+    const doc = new DOMParser().parseFromString(await blob.text(), 'image/svg+xml');
+    const href = PNG_PREFIX + btoa('96x96');
+    const tilePatterns = Array.from(doc.querySelectorAll('pattern')).filter(
+      (p) => p.querySelector('image')?.getAttribute('xlink:href') === href,
+    );
+    expect(tilePatterns.length).toBe(1);
+    expect(doc.querySelector(`[fill="url(#${tilePatterns[0].getAttribute('id')})"]`)).not.toBeNull();
   });
 
   it('embeds both tiles as SVG patterns and fills the water with them', async () => {

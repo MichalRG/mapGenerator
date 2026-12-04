@@ -6,7 +6,7 @@ import { buildPaperLook } from './paper-look';
 import type { WaterTextureFills } from './texture-render';
 import { setProjectTheme, type MapTheme } from './themes';
 import { emptyCoastline } from './coastline-cap';
-import { waterLakeRects, waterTextureAreas } from './water-textures';
+import { waterCellRects, waterLakeRects, waterTextureAreas } from './water-textures';
 
 type Call = [string, ...unknown[]];
 
@@ -71,6 +71,38 @@ describe('water textures in the coastline drawing', () => {
     expect(between.filter((c) => c[0] === 'rect').map((c) => c.slice(1))).toEqual(lakes.map((r) => [r.x, r.y, r.width, r.height]));
     expect(between.at(-1)).toEqual(['clip']);
     expect(log.findIndex((c) => c[0] === 'stroke')).toBeGreaterThan(water);
+  });
+
+  it('draws only the textured area when one fill is missing, keeping a sea-only texture off the lakes', () => {
+    const project = islandWithLake();
+    const geometry = buildCoastline(project, 'coloured');
+    const cells = waterCellRects(project).map((r) => [r.x, r.y, r.width, r.height]);
+
+    const lakesOnly = recorder();
+    drawCoastline(lakesOnly.ctx, geometry, 'coloured', null, undefined, null, null, { ...waterFills(lakesOnly.log, project), sea: null });
+    expect(at(lakesOnly.log, 'fill:sea')).toBe(-1);
+    expect(at(lakesOnly.log, 'fill:water')).toBeGreaterThan(-1);
+
+    const seaOnly = recorder();
+    drawCoastline(seaOnly.ctx, geometry, 'coloured', null, undefined, null, null, { ...waterFills(seaOnly.log, project), water: null });
+    const sea = at(seaOnly.log, 'fill:sea');
+    expect(sea).toBeGreaterThan(-1);
+    expect(at(seaOnly.log, 'fill:water')).toBe(-1);
+    // The sea is clipped to the map minus the Water cells (even-odd), not minus the grown lake halo,
+    // so open sea beside the lake stays textured.
+    const before = seaOnly.log.slice(0, sea);
+    const clip = before.map((c) => c[0]).lastIndexOf('clip');
+    expect(before[clip]).toEqual(['clip', 'evenodd']);
+    const path = before.slice(before.map((c) => c[0]).lastIndexOf('beginPath'), clip);
+    const excluded = path.filter((c) => c[0] === 'rect').map((c) => c.slice(1));
+    expect(excluded).toEqual([[0, 0, 128, 128], ...cells]);
+    expect(excluded.slice(1)).not.toEqual(waterLakeRects(project).map((r) => [r.x, r.y, r.width, r.height]));
+
+    const neither = recorder();
+    drawCoastline(neither.ctx, geometry, 'coloured', null, undefined, null, null, { ...waterFills(neither.log, project), sea: null, water: null });
+    const plain = recorder();
+    drawCoastline(plain.ctx, geometry, 'coloured');
+    expect(neither.log).toEqual(plain.log);
   });
 
   it('skips the lake texture on a map without Water cells and still draws on a map without a coast', () => {

@@ -317,14 +317,14 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   // An imported sea texture (A2, paper themes only) covers all water, so no water patterns are made.
   if (drawing.water && visibility?.water !== false && !(look && loaded?.sea)) {
     const fills = waterTextureFills(ctx, drawing.water, width, height);
-    const guard = (fill: TextureFill): TextureFill => (): void => {
+    const guard = (fill: TextureFill | null): TextureFill | null => fill && ((): void => {
       try {
         fill();
       } catch (error) {
         waterFailed = true;
         throw error;
       }
-    };
+    });
     waterFills = { ...fills, sea: guard(fills.sea), water: guard(fills.water) };
   }
   const allVisible = { land: true, water: true };
