@@ -60,7 +60,7 @@ describe('Toolbar', () => {
       const byLabel = (label: string) => groups.find((g) => g.getAttribute('aria-label') === label);
       const labelsIn = (g: HTMLElement | undefined) =>
         Array.from(g?.querySelectorAll('button[aria-pressed]') ?? []).map((b) => b.textContent?.trim());
-      expect(labelsIn(byLabel('View'))).toEqual(['Pan']);
+      expect(labelsIn(byLabel('View'))).toEqual(['Pan', 'Measure']);
       expect(labelsIn(byLabel('Terrain'))).toEqual(['Land', 'Water', 'Sea']);
       expect(labelsIn(byLabel('Biomes'))).toEqual(
         TOOLS.filter((t) => t.group === 'biome').map((t) => t.label),

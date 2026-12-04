@@ -36,6 +36,8 @@ import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, isLayerOrder, normalizeL
 import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, regionPaletteColor, DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
 import { regionThemeBorderColor } from './region-render';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
+import { MAX_SCALE_DISTANCE, MAX_SCALE_UNIT_LENGTH, MIN_SCALE_DISTANCE, isScaleDistance, isScaleUnit, projectMapScale, projectScaleBar } from './map-scale';
+import { MAX_GRID_SIZE, MIN_GRID_SIZE, GRID_SHAPES, isGridShape, isGridSize, projectGrid } from './map-grid';
 import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
 import { itemNotes, isNoteName, isNoteDescription, MAX_NOTE_NAME_LENGTH, MAX_NOTE_DESCRIPTION_LENGTH, type PlaceNotes } from './place-notes';
 import {
@@ -145,7 +147,7 @@ const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
-const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation']);
+const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -158,6 +160,13 @@ function serializeSettings(project: MapProject): MapSettings {
   if (description) settings.description = description;
   if (projectBorderFrame(project)) settings.borderFrame = true;
   if (projectCompassRose(project)) settings.compassRose = true;
+  const mapScale = projectMapScale(project);
+  if (mapScale) {
+    settings.mapScale = { distance: mapScale.distance, unit: mapScale.unit };
+    if (projectScaleBar(project)) settings.scaleBar = true;
+  }
+  const grid = projectGrid(project);
+  if (grid) settings.grid = { shape: grid.shape, size: grid.size };
   if (projectSoftCoast(project)) settings.softCoast = true;
   if (projectBiomeTextures(project)) settings.biomeTextures = true;
   const looks = copyBiomeLooks(project.settings.biomeLooks);
@@ -405,6 +414,34 @@ function parseTexture(item: unknown, at: string): MapTexture {
     reject(`${at}.data must be a PNG data URL`);
   }
   return { name, data: data as string };
+}
+
+/** settings.mapScale: absent, or exactly { distance, unit } within the allowed ranges. */
+function parseMapScale(raw: unknown): MapSettings['mapScale'] {
+  if (raw === undefined) return undefined;
+  if (!isPlainObject(raw)) reject('settings.mapScale must be an object');
+  for (const key of Object.keys(raw)) {
+    if (key !== 'distance' && key !== 'unit') reject(`settings.mapScale has an unknown key ${quoteKey(key)}`);
+  }
+  const distance = own(raw, 'distance');
+  if (!isScaleDistance(distance)) reject(`settings.mapScale.distance must be a number from ${MIN_SCALE_DISTANCE} to ${MAX_SCALE_DISTANCE}`);
+  const unit = own(raw, 'unit');
+  if (!isScaleUnit(unit)) reject(`settings.mapScale.unit must be a trimmed string of 1 to ${MAX_SCALE_UNIT_LENGTH} characters`);
+  return { distance, unit };
+}
+
+/** settings.grid: absent, or exactly { shape, size } with a known shape and a whole size in range. */
+function parseGrid(raw: unknown): MapSettings['grid'] {
+  if (raw === undefined) return undefined;
+  if (!isPlainObject(raw)) reject('settings.grid must be an object');
+  for (const key of Object.keys(raw)) {
+    if (key !== 'shape' && key !== 'size') reject(`settings.grid has an unknown key ${quoteKey(key)}`);
+  }
+  const shape = own(raw, 'shape');
+  if (!isGridShape(shape)) reject(`settings.grid.shape must be one of ${GRID_SHAPES.join(', ')}`);
+  const size = own(raw, 'size');
+  if (!isGridSize(size)) reject(`settings.grid.size must be a whole number from ${MIN_GRID_SIZE} to ${MAX_GRID_SIZE}`);
+  return { shape, size };
 }
 
 function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
@@ -835,6 +872,10 @@ function parseOrReject(text: string): MapProject {
   if (rawSoftCoast !== undefined && typeof rawSoftCoast !== 'boolean') reject('settings.softCoast must be a boolean');
   const rawBiomeTextures = own(settings, 'biomeTextures');
   if (rawBiomeTextures !== undefined && typeof rawBiomeTextures !== 'boolean') reject('settings.biomeTextures must be a boolean');
+  const mapScale = parseMapScale(own(settings, 'mapScale'));
+  const rawScaleBar = own(settings, 'scaleBar');
+  if (rawScaleBar !== undefined && typeof rawScaleBar !== 'boolean') reject('settings.scaleBar must be a boolean');
+  const grid = parseGrid(own(settings, 'grid'));
   const hiddenLayers = parseLayerList(own(settings, 'hiddenLayers'), 'hiddenLayers', version);
   const lockedLayers = parseLayerList(own(settings, 'lockedLayers'), 'lockedLayers', version);
   const layerOrder = parseLayerOrder(own(settings, 'layerOrder'), version);
@@ -842,6 +883,10 @@ function parseOrReject(text: string): MapProject {
   if (description) parsedSettings.description = description;
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
+  if (mapScale) parsedSettings.mapScale = mapScale;
+  // The scale bar is drawn only with a scale, so without one it is normalised away like false.
+  if (mapScale && rawScaleBar === true) parsedSettings.scaleBar = true;
+  if (grid) parsedSettings.grid = grid;
   if (rawSoftCoast === true) parsedSettings.softCoast = true;
   if (rawBiomeTextures === true) parsedSettings.biomeTextures = true;
   const biomeLooks = parseBiomeLooks(own(settings, 'biomeLooks'));

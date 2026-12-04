@@ -20,6 +20,7 @@ import { symbolThumbnail } from '../../map/symbol-render';
 import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
 import { MAP_THEME_CATALOG, themeSymbolColor } from '../../map/themes';
+import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE, isGridShape } from '../../map/map-grid';
 import { EditorStore } from '../editor-store';
 import { NavigationPreferences, NAVIGATION_ZOOM_SPEEDS } from '../navigation-preferences';
 import { ExportDialog } from '../export-dialog/export-dialog';
@@ -212,6 +213,32 @@ export class Toolbar implements TextureMessageSink {
   onCompassRoseChange(event: Event): void {
     const box = event.target as HTMLInputElement;
     if (!this.store.setCompassRose(box.checked)) box.checked = this.store.compassRose();
+  }
+
+  /** Switches the scale bar; a rejected change (for example without a scale) puts the box back. */
+  onScaleBarChange(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!this.store.setScaleBar(box.checked)) box.checked = this.store.scaleBar();
+  }
+
+  readonly minGridSize = MIN_GRID_SIZE;
+  readonly maxGridSize = MAX_GRID_SIZE;
+
+  /** None removes the grid; Square or Hex keeps the current size, or starts at the default size. */
+  onGridShapeChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const value = select.value;
+    if (value === 'none') this.store.setGrid(null);
+    else if (isGridShape(value)) this.store.setGrid({ shape: value, size: this.store.grid()?.size ?? DEFAULT_GRID_SIZE });
+    select.value = this.store.grid()?.shape ?? 'none';
+  }
+
+  /** Applies a typed grid size, clamped to 16..1024; anything that is not a number puts the field back. */
+  onGridSizeChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const grid = this.store.grid();
+    if (grid && input.value.trim() !== '') this.store.setGrid({ shape: grid.shape, size: Number(input.value) });
+    input.value = String(this.store.grid()?.size ?? '');
   }
 
   onSoftCoastChange(event: Event): void {

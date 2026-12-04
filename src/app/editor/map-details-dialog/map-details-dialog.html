@@ -18,5 +18,16 @@
     <textarea id="map-description" rows="6" [maxLength]="maxDescriptionLength" [value]="store.mapDescription()"
       (blur)="commit($event, 'description')" (keydown.escape)="revert($event, 'description')"></textarea>
   </div>
+  <fieldset class="field scale">
+    <legend>Map width represents</legend>
+    <div class="scale-inputs">
+      <input #scaleDistance id="map-scale-distance" type="text" inputmode="decimal" aria-label="Scale distance"
+        placeholder="none" [value]="scaleDistanceText()"
+        (blur)="commitScale($event)" (keydown.enter)="commitScale($event)" (keydown.escape)="revertScale($event)" />
+      <input #scaleUnit id="map-scale-unit" type="text" aria-label="Scale unit" [maxLength]="maxScaleUnitLength"
+        [value]="scaleUnitText()"
+        (blur)="commitScale($event)" (keydown.enter)="commitScale($event)" (keydown.escape)="revertScale($event)" />
+    </div>
+  </fieldset>
   <div class="actions"><button type="button" (click)="close()">Close</button></div>
 </section>

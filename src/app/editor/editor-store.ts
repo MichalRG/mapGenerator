@@ -135,6 +135,8 @@ import {
   setProjectBorderFrame,
   setProjectCompassRose,
 } from '../map/map-decorations';
+import { formatMeasurement, measureLength, normalizeMapScale, projectMapScale, projectScaleBar, setProjectMapScale, setProjectScaleBar, type MapScale, type MeasurementMark } from '../map/map-scale';
+import { normalizeMapGrid, projectGrid, setProjectGrid, type MapGrid } from '../map/map-grid';
 import {
   isMapLayer,
   mapLayerEntry,
@@ -519,6 +521,44 @@ export interface MapDecorationsChoice {
 }
 
 /**
+ * The map scale, the scale bar and the grid of the current project, and the Measure tool's transient
+ * measurement. A change of scale, scale bar or grid marks the document dirty but is not an undo step;
+ * measuring never changes the document.
+ */
+export interface MapScaleGridChoice {
+  /** settings.mapScale of the current project, or null; New gives null and Open the file's value. */
+  readonly mapScale: Signal<MapScale | null>;
+  /** settings.scaleBar of the current project; always false without a scale. */
+  readonly scaleBar: Signal<boolean>;
+  /** settings.grid of the current project, or null. */
+  readonly grid: Signal<MapGrid | null>;
+  /**
+   * null clears the scale (and the scale bar); a { distance, unit } with a distance of 0.001 to
+   * 1 000 000 and a unit of 1 to 16 characters after trimming sets it. Returns true when the project
+   * changed; invalid input returns false without change. Never throws.
+   */
+  setMapScale(input: unknown): boolean;
+  /** Accepts a boolean that differs from the current value; true needs a scale. */
+  setScaleBar(input: unknown): boolean;
+  /** null removes the grid; { shape, size } sets it with the size rounded and clamped to 16..1024. */
+  setGrid(input: unknown): boolean;
+  /** Emits after an accepted scale, scale bar or grid change. New and Open emit only projectReplaced. */
+  readonly scaleGridChanged: Observable<void>;
+  /** The current measurement (start, end and its text), or null. */
+  readonly measurement: Signal<MeasurementMark | null>;
+  /** Emits after every change of the measurement, once the signal reflects it. */
+  readonly measurementChanged: Observable<void>;
+  /** Starts a new measurement at a map point under the Measure tool; anything else is ignored. */
+  beginMeasure(point: unknown): boolean;
+  /** Moves the end of the measurement being dragged. */
+  extendMeasure(point: unknown): void;
+  /** Ends the drag; the measurement stays shown. */
+  endMeasure(): void;
+  /** Removes the measurement; true when there was one. */
+  clearMeasurement(): boolean;
+}
+
+/**
  * The imported icons of the current project and the active palette choice (A1). Importing is not an
  * undo step, and undo and redo never add or remove icons.
  */
@@ -792,7 +832,7 @@ export const FREEHAND_PATH_SEED_SOURCE = new InjectionToken<() => number>(
 @Injectable()
 export class EditorStore
   implements PathEditing, LabelEditing, LabelCurveEditing, MapGeneration, GenerateDialogState, GenerateKeepChoice, ThemeChoice,
-    MapDecorationsChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
+    MapDecorationsChoice, MapScaleGridChoice, IconChoice, IconRemoval, TextureChoice, LayerVisibility, LayerLocking,
     LayerOrdering, ExportDialogState, ExportRunState, ExportTileChoice, ExportTileRunState, CanvasProblemReport,
     CanvasProblemDismissal, StrokeActivity, MapDetailsChoice, ItemNotes, RegionEditing, PlaceNavigation, DetailDialogState,
     DesktopDocumentState
@@ -1211,6 +1251,98 @@ export class EditorStore
     this.compassRoseState.set(input);
     this.decorationsSubject.next();
     return true;
+  }
+
+  // Mirror projectMapScale, projectScaleBar and projectGrid, because settings is mutated in place by the setters.
+  private readonly mapScaleState = signal<MapScale | null>(projectMapScale(this.projectState()));
+  readonly mapScale: Signal<MapScale | null> = this.mapScaleState.asReadonly();
+  private readonly scaleBarState = signal<boolean>(projectScaleBar(this.projectState()) && projectMapScale(this.projectState()) !== null);
+  readonly scaleBar: Signal<boolean> = this.scaleBarState.asReadonly();
+  private readonly gridState = signal<MapGrid | null>(projectGrid(this.projectState()));
+  readonly grid: Signal<MapGrid | null> = this.gridState.asReadonly();
+  private readonly scaleGridSubject = new Subject<void>();
+  readonly scaleGridChanged: Observable<void> = this.scaleGridSubject.asObservable();
+
+  setMapScale(input: unknown): boolean {
+    const scale = input === null ? null : normalizeMapScale(input);
+    if (input !== null && scale === null) return false;
+    const current = this.mapScaleState();
+    if (scale === null ? current === null : current !== null && current.distance === scale.distance && current.unit === scale.unit) return false;
+    // Not an undo step, like the other map decorations.
+    setProjectMapScale(this.project, scale);
+    this.documentChanged();
+    this.mapScaleState.set(projectMapScale(this.project));
+    this.scaleBarState.set(projectScaleBar(this.project));
+    this.refreshMeasurementText();
+    this.scaleGridSubject.next();
+    return true;
+  }
+
+  setScaleBar(input: unknown): boolean {
+    if (typeof input !== 'boolean' || input === this.scaleBarState()) return false;
+    if (input && this.mapScaleState() === null) return false;
+    setProjectScaleBar(this.project, input);
+    this.documentChanged();
+    this.scaleBarState.set(input);
+    this.scaleGridSubject.next();
+    return true;
+  }
+
+  setGrid(input: unknown): boolean {
+    const grid = input === null ? null : normalizeMapGrid(input);
+    if (input !== null && grid === null) return false;
+    const current = this.gridState();
+    if (grid === null ? current === null : current !== null && current.shape === grid.shape && current.size === grid.size) return false;
+    setProjectGrid(this.project, grid);
+    this.documentChanged();
+    this.gridState.set(projectGrid(this.project));
+    this.scaleGridSubject.next();
+    return true;
+  }
+
+  private readonly measurementState = signal<MeasurementMark | null>(null);
+  readonly measurement: Signal<MeasurementMark | null> = this.measurementState.asReadonly();
+  private readonly measurementSubject = new Subject<void>();
+  readonly measurementChanged: Observable<void> = this.measurementSubject.asObservable();
+  private measuring = false;
+
+  private setMeasurement(mark: MeasurementMark | null): void {
+    this.measurementState.set(mark);
+    this.measurementSubject.next();
+  }
+
+  beginMeasure(point: unknown): boolean {
+    if (this.activeToolId() !== 'measure' || !isFinitePoint(point as Point)) return false;
+    const start = { x: (point as Point).x, y: (point as Point).y };
+    this.measuring = true;
+    this.setMeasurement(this.measurementMark(start, start));
+    return true;
+  }
+
+  extendMeasure(point: unknown): void {
+    const current = this.measurementState();
+    if (!this.measuring || !current || !isFinitePoint(point as Point)) return;
+    this.setMeasurement(this.measurementMark(current.start, { x: (point as Point).x, y: (point as Point).y }));
+  }
+
+  endMeasure(): void {
+    this.measuring = false;
+  }
+
+  clearMeasurement(): boolean {
+    this.measuring = false;
+    if (this.measurementState() === null) return false;
+    this.setMeasurement(null);
+    return true;
+  }
+
+  private measurementMark(start: Point, end: Point): MeasurementMark {
+    return { start, end, text: formatMeasurement(measureLength(start, end), this.mapScaleState(), this.project.width) };
+  }
+
+  private refreshMeasurementText(): void {
+    const current = this.measurementState();
+    if (current) this.setMeasurement(this.measurementMark(current.start, current.end));
   }
 
   // Mirrors projectHiddenLayers(project), because settings is mutated in place by setLayerVisible.
@@ -1657,6 +1789,10 @@ export class EditorStore
   private readonly baseStatusText = computed(() => {
     const tool = this.activeTool();
     const size = this.brushRadius();
+    if (tool.id === 'measure') {
+      const measurement = this.measurementState();
+      return measurement ? `${tool.label}: ${measurement.text}` : tool.label;
+    }
     if (tool.group === 'view') return tool.label;
     if (tool.group === 'region') return tool.label;
     if (tool.group === 'symbol') {
@@ -1694,6 +1830,7 @@ export class EditorStore
     this.endRegionDrag();
     if (tool.id !== 'draw-region' && this.draftRegion()) this.finishRegion();
     if (tool.id !== 'draw-path' && this.draftPath()) this.finishPath();
+    if (tool.id !== this.activeToolId()) this.clearMeasurement();
     this.activeToolIdState.set(tool.id);
     this.labelMessageState.set('');
     this.regionMessageState.set('');
@@ -3438,6 +3575,10 @@ export class EditorStore
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
+    this.mapScaleState.set(projectMapScale(project));
+    this.scaleBarState.set(projectScaleBar(project) && projectMapScale(project) !== null);
+    this.gridState.set(projectGrid(project));
+    this.clearMeasurement();
     this.softCoastState.set(projectSoftCoast(project));
     this.biomeTexturesState.set(projectBiomeTextures(project));
     this.publishBiomeLooks(false);

@@ -24,7 +24,8 @@ export type ToolId =
   | 'select-region'
   | 'add-label'
   | 'select-label'
-  | 'erase-label';
+  | 'erase-label'
+  | 'measure';
 
 export interface ToolDef {
   id: ToolId;
@@ -54,6 +55,8 @@ function biomeTool(id: ToolId, biome: BiomeCode): ToolDef {
 
 export const TOOLS: readonly ToolDef[] = [
   { id: 'pan', label: 'Pan', group: 'view', brush: null },
+  // Measure shows the distance of a dragged line; it never changes the document.
+  { id: 'measure', label: 'Measure', group: 'view', brush: null },
   terrainTool('land', TerrainCode.Land),
   terrainTool('water', TerrainCode.Water),
   terrainTool('sea', TerrainCode.Sea),
@@ -103,7 +106,7 @@ export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS, ...PATH
 /**
  * The map layer a tool works on (P1 LAYERS L1), for the status-line note: symbol, path and label tools
  * give their layer; the Land terrain tool and every biome tool give 'land'; the Water and Sea terrain
- * tools give 'water'; Pan gives null.
+ * tools give 'water'; Pan and Measure give null.
  */
 export function toolLayer(tool: ToolDef): MapLayer | null {
   switch (tool.group) {

@@ -35,6 +35,8 @@ import { LABEL_HIT_TOLERANCE_PX, type PlacedLabel } from '../../map/labels';
 import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
+import { drawGrid, projectGrid } from '../../map/map-grid';
+import { drawMeasurement, drawScaleBar, projectMapScale, projectScaleBar, scaleBarLayout } from '../../map/map-scale';
 import type { CellRect, MapProject } from '../../map/map-project';
 import { isBundledLabelFont, labelFontMetrics, prepareLabelFonts } from '../label-fonts';
 import { buildRiverBand, pathSegments, samplePlacedPath } from '../../map/path-geometry';
@@ -152,6 +154,8 @@ export class MapCanvas {
   private biomeLoad: Promise<void> | null = null;
   private biomeLookSettings: BiomeLooks | undefined;
   private decorationSubscription: Subscription | null = null;
+  private scaleGridSubscription: Subscription | null = null;
+  private measurementSubscription: Subscription | null = null;
   private iconSubscription: Subscription | null = null;
   private texturesSubscription: Subscription | null = null;
   private textureImageSubscription: Subscription | null = null;
@@ -235,6 +239,8 @@ export class MapCanvas {
     regions: null,
     compass: null,
     margin: null,
+    grid: null,
+    'scale-bar': null,
     legend: null,
     frame: null,
   };
@@ -247,6 +253,7 @@ export class MapCanvas {
   private stroking = false;
   private scattering = false;
   private freehandDrawing = false;
+  private measuring = false;
   // Whether the current press is a Select symbol drag (place and erase act once on press).
   private symbolDragging = false;
   // Whether the current press is a Select path drag.
@@ -318,6 +325,13 @@ export class MapCanvas {
     });
     // Also here, so a decoration toggle is a safe no-op under jsdom.
     this.decorationSubscription = this.store.decorationsChanged.subscribe(() => this.onDecorationsChanged());
+    // The grid and the scale bar are drawn from the settings alone, so only the items layer is redrawn.
+    this.scaleGridSubscription = this.store.scaleGridChanged.subscribe(() => {
+      if (!this.destroyed) this.itemLayer?.batchDraw();
+    });
+    this.measurementSubscription = this.store.measurementChanged.subscribe(() => {
+      if (!this.destroyed) this.overlayLayer?.batchDraw();
+    });
     // Also here, so a finished icon decode is a safe no-op under jsdom.
     this.iconSubscription = this.images.changed.subscribe(() => {
       if (!this.destroyed) this.redraw('icons');
@@ -666,6 +680,27 @@ export class MapCanvas {
     drawCompassRose(ctx, compass, this.store.theme());
   }
 
+  /** The grid over every item layer, as in Export PNG; never hidden by a layer toggle. */
+  private drawGridLayer(ctx: CanvasRenderingContext2D): void {
+    const project = this.store.project;
+    try {
+      drawGrid(ctx, projectGrid(project), project.width, project.height, this.store.theme(), projectBorderFrame(project));
+    } catch {
+      this.store.reportCanvasProblem('The grid could not be drawn.');
+    }
+  }
+
+  /** The scale bar, as in Export PNG. */
+  private drawScaleBarLayer(ctx: CanvasRenderingContext2D): void {
+    const project = this.store.project;
+    try {
+      const layout = projectScaleBar(project) ? scaleBarLayout(project, projectMapScale(project), projectBorderFrame(project)) : null;
+      drawScaleBar(ctx, layout, this.store.theme());
+    } catch {
+      this.store.reportCanvasProblem('The scale bar could not be drawn.');
+    }
+  }
+
   /** The margin paper of the border frame, as in Export PNG. */
   private drawMarginLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
@@ -841,6 +876,7 @@ export class MapCanvas {
     this.drawPathMarks(ctx);
     this.drawLabelOutline(ctx);
     this.drawRegionMarks(ctx);
+    drawMeasurement(ctx, this.store.measurement(), this.store.view().scale);
   }
 
   private regionOutline(points: readonly Point[]): RegionOutline {
@@ -1272,6 +1308,8 @@ export class MapCanvas {
       regions: (c) => this.drawRegionLayer(c),
       compass: (c) => this.drawCompassLayer(c),
       margin: (c) => this.drawMarginLayer(c),
+      grid: (c) => this.drawGridLayer(c),
+      'scale-bar': (c) => this.drawScaleBarLayer(c),
       frame: (c) => this.drawFrameLayer(c),
     };
     for (const id of itemGroupOrder(this.store.layerOrder())) {
@@ -1511,6 +1549,9 @@ export class MapCanvas {
       case 'erase-label':
         this.store.eraseLabelAt(mapPoint);
         return;
+      case 'measure':
+        this.measuring = this.store.beginMeasure(mapPoint);
+        return;
     }
     if (this.store.paintMode() === 'bucket') {
       this.store.fillAt(mapPoint);
@@ -1628,6 +1669,7 @@ export class MapCanvas {
     if (this.pathDragging) this.store.dragPath(mapPoint);
     if (this.labelDragging) this.store.dragLabel(mapPoint);
     if (this.regionDragging) this.store.dragRegionPoint(mapPoint);
+    if (this.measuring) this.store.extendMeasure(mapPoint);
     this.updateHover(p, mapPoint);
   }
 
@@ -1701,6 +1743,10 @@ export class MapCanvas {
       this.regionDragging = false;
       this.store.endRegionDrag();
     }
+    if (this.measuring) {
+      this.measuring = false;
+      this.store.endMeasure();
+    }
     this.panning = false;
     this.previewPanning.set(this.spacePan.held);
     this.lastScreen = null;
@@ -1758,6 +1804,10 @@ export class MapCanvas {
     this.softCoastSubscription = null;
     this.decorationSubscription?.unsubscribe();
     this.decorationSubscription = null;
+    this.scaleGridSubscription?.unsubscribe();
+    this.scaleGridSubscription = null;
+    this.measurementSubscription?.unsubscribe();
+    this.measurementSubscription = null;
     this.iconSubscription?.unsubscribe();
     this.iconSubscription = null;
     this.texturesSubscription?.unsubscribe();

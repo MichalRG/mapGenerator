@@ -28,6 +28,7 @@ const EXPECTED: Record<ToolId | 'draw-region' | 'select-region', MapLayer[]> = {
   'add-label': ['labels'],
   'select-label': ['labels'],
   'erase-label': ['labels'],
+  measure: [],
 };
 
 describe('toolLockLayers', () => {

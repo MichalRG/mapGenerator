@@ -151,4 +151,16 @@ describe('MapEditor with a decoration checkbox focused (jsdom, 2D context forced
       space('keyup', document.body);
     }
   });
+
+  it('clears the Measure measurement on Escape and prevents the default', () => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    store.selectTool(tid('measure'));
+    store.beginMeasure({ x: 10, y: 10 });
+    store.extendMeasure({ x: 110, y: 10 });
+    store.endMeasure();
+    expect(store.measurement()).not.toBeNull();
+    expect(key({ key: 'Escape' }, document.body).defaultPrevented).toBe(true);
+    expect(store.measurement()).toBeNull();
+    expect(key({ key: 'Escape' }, document.body).defaultPrevented).toBe(false);
+  });
 });

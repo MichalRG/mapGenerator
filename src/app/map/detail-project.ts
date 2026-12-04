@@ -7,6 +7,8 @@ import { copyPlacedLabel, MAX_LABEL_SIZE } from './labels';
 import { copyPlacedPath, MAX_PATH_POINTS, MAX_PATHS, MAX_PATH_WIDTH } from './paths';
 import { copyPlacedRegion, MAX_REGION_POINTS } from './regions';
 import type { Point } from './coordinates';
+import { projectMapScale, setProjectMapScale } from './map-scale';
+import { clampGridSize, projectGrid, setProjectGrid } from './map-grid';
 
 export function buildDetailProject(source: MapProject, options: DetailOptions): MapProject {
   const valid = validateDetailOptions(options, source);
@@ -61,6 +63,13 @@ export function buildDetailProject(source: MapProject, options: DetailOptions): 
   delete project.settings.generation;
   if (source.settings.biomeLooks) project.settings.biomeLooks = copyBiomeLooks(source.settings.biomeLooks);
   if (options.addCoastlineDetail) project.settings.detailSeed = options.seed;
+  // The detail spans only area.width of the parent's width, and its map units are scaled up.
+  const mapScale = projectMapScale(source);
+  if (mapScale) setProjectMapScale(project, { distance: mapScale.distance * area.width / source.width, unit: mapScale.unit });
+  else delete project.settings.mapScale;
+  const grid = projectGrid(source);
+  if (grid) setProjectGrid(project, { shape: grid.shape, size: clampGridSize(grid.size * scale) as number });
+  else delete project.settings.grid;
   return project;
 }
 import { copyBiomeLooks } from './biome-looks';

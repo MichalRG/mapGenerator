@@ -24,9 +24,10 @@ describe('SYMBOL_TOOLS', () => {
     }
   });
 
-  it('leaves TOOLS with its 11 entries in the original order', () => {
+  it('leaves TOOLS with its 12 entries in the original order', () => {
     expect(TOOLS.map((t) => t.id)).toEqual([
       'pan',
+      'measure',
       'land',
       'water',
       'sea',

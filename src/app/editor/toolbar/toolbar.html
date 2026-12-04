@@ -35,6 +35,20 @@
     <input type="checkbox" id="map-legend" [checked]="store.legend()?.visible === true"
       (change)="onLegendChange($event)" />
     <label for="map-legend">Legend</label>
+    <input type="checkbox" id="map-scale-bar" [checked]="store.scaleBar()" [disabled]="store.mapScale() === null"
+      [attr.title]="store.mapScale() === null ? 'Set the map scale in Map details first' : null"
+      (change)="onScaleBarChange($event)" />
+    <label for="map-scale-bar">Scale bar</label>
+    <label for="map-grid">Grid</label>
+    <select id="map-grid" (change)="onGridShapeChange($event)">
+      <option value="none" [selected]="store.grid() === null">None</option>
+      <option value="square" [selected]="store.grid()?.shape === 'square'">Square</option>
+      <option value="hex" [selected]="store.grid()?.shape === 'hex'">Hex</option>
+    </select>
+    @if (store.grid(); as grid) {
+      <input type="number" id="map-grid-size" aria-label="Grid size" step="1" [min]="minGridSize" [max]="maxGridSize"
+        [value]="grid.size" (change)="onGridSizeChange($event)" />
+    }
   </div>
   <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileChosen($event)" />
   <div class="menu-view">

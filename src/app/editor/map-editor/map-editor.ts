@@ -51,7 +51,7 @@ export class MapEditor {
         if (this.store.finishPath() || this.store.finishRegion()) e.preventDefault();
         return;
       }
-      if (isPathCancelKey(e) && (this.store.cancelFreehandPath() || this.store.cancelPath() || this.store.cancelRegion())) e.preventDefault();
+      if (isPathCancelKey(e) && (this.store.cancelFreehandPath() || this.store.cancelPath() || this.store.cancelRegion() || this.store.clearMeasurement())) e.preventDefault();
       return;
     }
     e.preventDefault();

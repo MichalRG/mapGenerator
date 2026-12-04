@@ -24,6 +24,8 @@ import { itemDrawSteps, projectLayerOrder } from '../map/layer-order';
 import { projectHiddenLayers, terrainVisibility, type TerrainVisibility } from '../map/layers';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../map/map-decorations';
 import { drawCompassRose, drawFrameLines, drawFrameMargin, type DecorationContext } from '../map/map-decorations-render';
+import { drawGrid, projectGrid } from '../map/map-grid';
+import { drawScaleBar, projectMapScale, projectScaleBar, scaleBarLayout } from '../map/map-scale';
 import type { MapProject } from '../map/map-project';
 import { buildPaperLook, paperTheme, type PaperLook } from '../map/paper-look';
 import { drawPaperGrain, type PaperLookContext } from '../map/paper-look-render';
@@ -45,6 +47,8 @@ import { labelFontMetrics, prepareExportLabelFonts } from './label-fonts';
 const PAPER_FAILED = 'the paper texture could not be drawn';
 const FRAME_FAILED = 'the border frame could not be drawn';
 const COMPASS_FAILED = 'the compass rose could not be drawn';
+const GRID_FAILED = 'the grid could not be drawn';
+const SCALE_BAR_FAILED = 'the scale bar could not be drawn';
 export const JPEG_BACKGROUND = '#ffffff';
 
 /**
@@ -146,6 +150,8 @@ export function snapshotProject(project: MapProject): MapProject {
   if (settings.hiddenLayers) settings.hiddenLayers = settings.hiddenLayers.slice();
   if (settings.lockedLayers) settings.lockedLayers = settings.lockedLayers.slice();
   if (settings.layerOrder) settings.layerOrder = settings.layerOrder.slice();
+  if (settings.mapScale) settings.mapScale = { ...settings.mapScale };
+  if (settings.grid) settings.grid = { ...settings.grid };
   if (project.assets) copy.assets = project.assets.map((a) => ({ ...a }));
   if (project.textures) {
     const { land, sea } = project.textures;
@@ -283,8 +289,8 @@ export function buildMapLayers(project: MapProject, theme: MapTheme): { geometry
 
 /**
  * Draws everything after the raster, in map units on the given context: the coastline with the paper
- * look and textures, the item layers with the compass and margin paper in the layer order, then the
- * frame lines. Texture patterns are created on this context.
+ * look and textures, the item layers with the compass and margin paper in the layer order, the grid
+ * and the scale bar, the legend, then the frame lines. Texture patterns are created on this context.
  */
 export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void {
   const { project, theme, visibility, lookup, loaded, geometry, look } = drawing;
@@ -435,6 +441,24 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
           }
         }
         break;
+    }
+  }
+  // The grid and the scale bar lie over every item layer and under the legend and the frame lines;
+  // neither depends on the visibility of a layer.
+  const grid = projectGrid(project);
+  if (grid) {
+    try {
+      drawGrid(ctx, grid, width, height, theme, frameOn);
+    } catch {
+      throw new Error(GRID_FAILED);
+    }
+  }
+  const scaleBar = projectScaleBar(project) ? scaleBarLayout(project, projectMapScale(project), frameOn) : null;
+  if (scaleBar) {
+    try {
+      drawScaleBar(ctx, scaleBar, theme);
+    } catch {
+      throw new Error(SCALE_BAR_FAILED);
     }
   }
   if (project.legend?.visible && drawing.legendLayout) {

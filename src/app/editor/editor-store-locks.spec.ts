@@ -432,7 +432,7 @@ describe('EditorStore layer locks', () => {
 
     /** The note of each tool when every layer is locked, as the owner described them. */
     const expected = (toolId: string): MapLayer[] => {
-      if (toolId === 'pan') return [];
+      if (toolId === 'pan' || toolId === 'measure') return [];
       if (toolId === 'land' || toolId === 'water' || toolId === 'sea') return ['land', 'water'];
       if (['grass', 'sand', 'rocks', 'forest', 'snow', 'swamp', 'hills'].includes(toolId)) return ['land'];
       if (toolId.endsWith('symbol')) return ['symbols'];
@@ -448,7 +448,7 @@ describe('EditorStore layer locks', () => {
         expect(plain, tool.id).not.toContain('locked');
         for (const id of MAP_LAYERS) lock(id);
         const suffix = expected(tool.id).map(NOTE).join('');
-        if (tool.id === 'pan') expect(suffix).toBe('');
+        if (tool.id === 'pan' || tool.id === 'measure') expect(suffix).toBe('');
         else expect(suffix, tool.id).not.toBe('');
         expect(store.statusText(), tool.id).toBe(plain + suffix);
         for (const id of MAP_LAYERS) unlock(id);

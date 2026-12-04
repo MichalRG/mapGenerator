@@ -18,6 +18,7 @@ describe('PATH_TOOLS', () => {
     expect(PATH_TOOLS.length).toBe(3);
     expect(TOOLS.map((t) => t.id)).toEqual([
       'pan',
+      'measure',
       'land',
       'water',
       'sea',
@@ -30,6 +31,7 @@ describe('PATH_TOOLS', () => {
       'hills',
     ]);
     expect(TOOLS.map((t) => t.group)).toEqual([
+      'view',
       'view',
       'terrain',
       'terrain',

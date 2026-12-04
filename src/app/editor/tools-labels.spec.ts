@@ -49,6 +49,7 @@ describe('LABEL_TOOLS', () => {
     expect(DEFAULT_TOOL_ID).toBe('land');
     expect(TOOLS.map((t) => t.id)).toEqual([
       'pan',
+      'measure',
       'land',
       'water',
       'sea',

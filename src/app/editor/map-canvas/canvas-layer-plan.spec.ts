@@ -35,7 +35,7 @@ const VALID_ORDERS: readonly (readonly string[])[] = [
   ['regions', 'paths', 'symbols', 'labels'],
 ];
 const INVALID_ORDERS: readonly unknown[] = [undefined, ['labels', 'labels', 'paths'], ['labels', 'symbols', 'rivers']];
-const DEFAULT_ITEMS = ['regions', 'paths', 'symbols', 'compass', 'margin', 'labels', 'legend', 'frame'];
+const DEFAULT_ITEMS = ['regions', 'paths', 'symbols', 'compass', 'margin', 'labels', 'grid', 'scale-bar', 'legend', 'frame'];
 
 const plan = (order: unknown): CanvasLayerPlanEntry[] => canvasLayerPlan(order);
 const layerIds = (order: unknown): string[] => plan(order).map((entry) => entry.id);
@@ -73,28 +73,28 @@ describe('canvas layer plan', () => {
   });
 
   it('stacks the items for the order labels, symbols, paths', () => {
-    expect(itemsContents(VALID_ORDERS[0])).toEqual([...itemDrawSteps(VALID_ORDERS[0]), 'legend', 'frame']);
-    expect(itemGroupOrder(VALID_ORDERS[0])).toEqual([...itemDrawSteps(VALID_ORDERS[0]), 'legend', 'frame']);
+    expect(itemsContents(VALID_ORDERS[0])).toEqual([...itemDrawSteps(VALID_ORDERS[0]), 'grid', 'scale-bar', 'legend', 'frame']);
+    expect(itemGroupOrder(VALID_ORDERS[0])).toEqual([...itemDrawSteps(VALID_ORDERS[0]), 'grid', 'scale-bar', 'legend', 'frame']);
   });
   it('stacks the items for the order labels, paths, symbols', () => {
-    expect(itemsContents(VALID_ORDERS[1])).toEqual([...itemDrawSteps(VALID_ORDERS[1]), 'legend', 'frame']);
-    expect(itemGroupOrder(VALID_ORDERS[1])).toEqual([...itemDrawSteps(VALID_ORDERS[1]), 'legend', 'frame']);
+    expect(itemsContents(VALID_ORDERS[1])).toEqual([...itemDrawSteps(VALID_ORDERS[1]), 'grid', 'scale-bar', 'legend', 'frame']);
+    expect(itemGroupOrder(VALID_ORDERS[1])).toEqual([...itemDrawSteps(VALID_ORDERS[1]), 'grid', 'scale-bar', 'legend', 'frame']);
   });
   it('stacks the items for the order symbols, labels, paths', () => {
-    expect(itemsContents(VALID_ORDERS[2])).toEqual([...itemDrawSteps(VALID_ORDERS[2]), 'legend', 'frame']);
-    expect(itemGroupOrder(VALID_ORDERS[2])).toEqual([...itemDrawSteps(VALID_ORDERS[2]), 'legend', 'frame']);
+    expect(itemsContents(VALID_ORDERS[2])).toEqual([...itemDrawSteps(VALID_ORDERS[2]), 'grid', 'scale-bar', 'legend', 'frame']);
+    expect(itemGroupOrder(VALID_ORDERS[2])).toEqual([...itemDrawSteps(VALID_ORDERS[2]), 'grid', 'scale-bar', 'legend', 'frame']);
   });
   it('stacks the items for the order symbols, paths, labels', () => {
-    expect(itemsContents(VALID_ORDERS[3])).toEqual([...itemDrawSteps(VALID_ORDERS[3]), 'legend', 'frame']);
-    expect(itemGroupOrder(VALID_ORDERS[3])).toEqual([...itemDrawSteps(VALID_ORDERS[3]), 'legend', 'frame']);
+    expect(itemsContents(VALID_ORDERS[3])).toEqual([...itemDrawSteps(VALID_ORDERS[3]), 'grid', 'scale-bar', 'legend', 'frame']);
+    expect(itemGroupOrder(VALID_ORDERS[3])).toEqual([...itemDrawSteps(VALID_ORDERS[3]), 'grid', 'scale-bar', 'legend', 'frame']);
   });
   it('stacks the items for the order paths, labels, symbols', () => {
-    expect(itemsContents(VALID_ORDERS[4])).toEqual([...itemDrawSteps(VALID_ORDERS[4]), 'legend', 'frame']);
-    expect(itemGroupOrder(VALID_ORDERS[4])).toEqual([...itemDrawSteps(VALID_ORDERS[4]), 'legend', 'frame']);
+    expect(itemsContents(VALID_ORDERS[4])).toEqual([...itemDrawSteps(VALID_ORDERS[4]), 'grid', 'scale-bar', 'legend', 'frame']);
+    expect(itemGroupOrder(VALID_ORDERS[4])).toEqual([...itemDrawSteps(VALID_ORDERS[4]), 'grid', 'scale-bar', 'legend', 'frame']);
   });
   it('stacks the items for the order paths, symbols, labels', () => {
-    expect(itemsContents(VALID_ORDERS[5])).toEqual([...itemDrawSteps(VALID_ORDERS[5]), 'legend', 'frame']);
-    expect(itemGroupOrder(VALID_ORDERS[5])).toEqual([...itemDrawSteps(VALID_ORDERS[5]), 'legend', 'frame']);
+    expect(itemsContents(VALID_ORDERS[5])).toEqual([...itemDrawSteps(VALID_ORDERS[5]), 'grid', 'scale-bar', 'legend', 'frame']);
+    expect(itemGroupOrder(VALID_ORDERS[5])).toEqual([...itemDrawSteps(VALID_ORDERS[5]), 'grid', 'scale-bar', 'legend', 'frame']);
   });
 
   it('gives the default item stacking for an undefined order', () => {
@@ -113,7 +113,7 @@ describe('canvas layer plan', () => {
   it('holds every item step and the frame exactly once, only in the items layer', () => {
     for (const order of VALID_ORDERS) {
       const all = plan(order).flatMap((entry) => entry.contents.map((content) => `${entry.id}:${content}`));
-      for (const step of ['regions', 'paths', 'symbols', 'labels', 'compass', 'margin', 'legend', 'frame']) {
+      for (const step of ['regions', 'paths', 'symbols', 'labels', 'compass', 'margin', 'grid', 'scale-bar', 'legend', 'frame']) {
         expect(all.filter((c) => c.endsWith(`:${step}`)), step).toEqual([`items:${step}`]);
       }
     }
@@ -125,7 +125,7 @@ describe('canvas layer plan', () => {
         .filter((entry) => entry.id !== 'overlay')
         .flatMap((entry) => [...entry.contents])
         .filter((content) => content !== 'land-mask' && content !== 'water-mask');
-      expect(sequence, order.join()).toEqual(['raster', 'coastline', ...itemDrawSteps(order), 'legend', 'frame']);
+      expect(sequence, order.join()).toEqual(['raster', 'coastline', ...itemDrawSteps(order), 'grid', 'scale-bar', 'legend', 'frame']);
     }
   });
 

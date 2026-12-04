@@ -6,6 +6,7 @@ describe('TOOLS', () => {
     const ids: ToolId[] = TOOLS.map((t) => t.id);
     expect(ids).toEqual([
       'pan',
+      'measure',
       'land',
       'water',
       'sea',
@@ -26,6 +27,7 @@ describe('TOOLS', () => {
   it('uses the documented labels', () => {
     expect(TOOLS.map((t) => t.label)).toEqual([
       'Pan',
+      'Measure',
       'Land',
       'Water',
       'Sea',

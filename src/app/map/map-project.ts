@@ -26,6 +26,12 @@ export interface MapSettings {
   borderFrame?: true;
   /** The compass rose (P1 THEME T3). The key exists only while true (see setProjectCompassRose in map-decorations.ts). */
   compassRose?: true;
+  /** The map scale: the full map width spans distance unit (see setProjectMapScale in map-scale.ts). */
+  mapScale?: import('./map-scale').MapScale;
+  /** The scale bar. The key exists only while true (see setProjectScaleBar in map-scale.ts). */
+  scaleBar?: true;
+  /** The square or hex grid overlay (see setProjectGrid in map-grid.ts). */
+  grid?: import('./map-grid').MapGrid;
   softCoast?: true;
   biomeTextures?: true;
   biomeLooks?: import('./biome-looks').BiomeLooks;

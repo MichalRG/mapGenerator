@@ -30,6 +30,26 @@ describe('DT1 editable detail construction', () => {
     expect(source.settings.generation?.options.seed).toBe(42);
   });
 
+  it('rescales the map scale to the detail area and the grid size by the detail scale', () => {
+    const source = createMapProject({ width: 256, height: 256 });
+    source.settings.mapScale = { distance: 512, unit: 'km' };
+    source.settings.scaleBar = true;
+    source.settings.grid = { shape: 'hex', size: 40 };
+    const detail = buildDetailProject(source, projectOptions());
+    expect(detail.settings.mapScale).toEqual({ distance: 256, unit: 'km' });
+    expect(detail.settings.scaleBar).toBe(true);
+    expect(detail.settings.grid).toEqual({ shape: 'hex', size: 80 });
+    expect(source.settings.mapScale).toEqual({ distance: 512, unit: 'km' });
+    expect(source.settings.grid).toEqual({ shape: 'hex', size: 40 });
+    source.settings.grid = { shape: 'square', size: 1000 };
+    expect(buildDetailProject(source, projectOptions()).settings.grid).toEqual({ shape: 'square', size: 1024 });
+    delete source.settings.mapScale;
+    delete source.settings.grid;
+    const plain = buildDetailProject(source, projectOptions()).settings;
+    expect(Object.hasOwn(plain, 'mapScale')).toBe(false);
+    expect(Object.hasOwn(plain, 'grid')).toBe(false);
+  });
+
   it('DT1 copies boundary anchors scales and clamps item sizes and preserves notes without aliasing', () => {
     const source = createMapProject({ width: 256, height: 256 });
     source.symbols.push(

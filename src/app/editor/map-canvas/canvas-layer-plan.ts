@@ -15,7 +15,7 @@ export const MAX_CANVAS_LAYERS = 5;
 export type CanvasLayerId = 'terrain' | 'coastline' | 'items' | 'overlay';
 
 /** One Konva group inside the items layer. */
-export type ItemGroupId = ItemDrawStep | 'legend' | 'frame';
+export type ItemGroupId = ItemDrawStep | 'grid' | 'scale-bar' | 'legend' | 'frame';
 
 export type CanvasContent = 'raster' | 'land-mask' | 'water-mask' | 'coastline' | ItemGroupId | 'overlay';
 
@@ -26,9 +26,12 @@ export interface CanvasLayerPlanEntry {
   readonly contents: readonly CanvasContent[];
 }
 
-/** The groups of the items layer, bottom to top: the item draw steps, then the frame lines. A fresh array. */
+/**
+ * The groups of the items layer, bottom to top: the item draw steps, the grid and the scale bar, the
+ * legend, then the frame lines. A fresh array.
+ */
 export function itemGroupOrder(order: unknown): ItemGroupId[] {
-  return [...itemDrawSteps(order), 'legend', 'frame'];
+  return [...itemDrawSteps(order), 'grid', 'scale-bar', 'legend', 'frame'];
 }
 
 /** The layers bottom to top for an item layer order (invalid input gives the default order). Fresh arrays. */

@@ -662,6 +662,20 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 Exactly one tool is active at a time. Its button in the Tools strip is highlighted and has `aria-pressed="true"`.
 The editor is mounted in the App shell (`src/app/app.html`, `src/app/app.ts`).
 
+## Map scale, Measure tool and grids
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| Map scale | `settings.mapScale = { distance, unit }`: the map's full width spans `distance` (0.001–1 000 000) `unit` (1–16 characters, trimmed). Edited in **Map details…** as *Map width represents [distance] [unit]* (commit on blur or Enter; a blank distance removes the key and the scale bar; a bad value is refused and the fields revert). Units per map pixel = distance / width. Marks the document dirty; not an undo step. | `src/app/map/map-scale.ts`, `src/app/editor/map-details-dialog/*`, `src/app/editor/editor-store.ts` (`MapScaleGridChoice`: `mapScale`, `setMapScale`) |
+| Scale bar | `settings.scaleBar: true` (key only while true, only with a scale; a file with a bar and no scale opens without it). Menu-bar checkbox `#map-scale-bar`, disabled without a scale. Bottom-left, inset like the compass rose (inside the frame when it is on); a nice 1/2/5 × 10ⁿ length of 15–30 % of the map width (the nearest nice value when none fits), outlined with its left half filled, label `<value> <unit>` above it in the theme serif and ink. Not drawn when min(width, height) < 128. Export failure: `the scale bar could not be drawn.` | `src/app/map/map-scale.ts` (`niceScaleBarValue`, `scaleBarLayout`, `drawScaleBar`), `src/app/editor/toolbar/*` |
+| Grid | `settings.grid = { shape: 'square' \| 'hex', size }`, size 16–1024 (whole map units, the centre-to-centre distance; the store and toolbar clamp, Open rejects out-of-range values). Menu-bar select `#map-grid` (None/Square/Hex) and size field `#map-grid-size` (shown while a grid is on; default 64). Origin at the top-left corner; hexes are flat-topped with the first centre on the corner. 1-unit theme-ink lines at 35 % opacity, clipped to the map (to the inside of the frame margin while the border frame is on). A detail map gets the parent scale for its area (distance × area width / parent width) and the grid size times the detail scale, clamped to 16–1024. Drawn after every item layer and before the scale bar, legend and frame lines, on the canvas (its own `grid` group in the items layer, never hidden by a layer toggle) and in every export (`drawMapLayers`, so PNG/JPEG, tiles and SVG). Export failure: `the grid could not be drawn.` | `src/app/map/map-grid.ts`, `src/app/editor/png-export.ts`, `src/app/editor/map-canvas/canvas-layer-plan.ts`, `src/app/editor/map-canvas/map-canvas.ts` |
+| Measure tool | `ToolId 'measure'`, View group. Press–drag–release draws a dashed line on the overlay layer with the text at its end: `<d> <unit>` (at most 2 decimals) with a scale, else `<d> px`; the status line shows `Measure: <text>`. The measurement stays until the next press, Escape or a tool switch (and is dropped on New/Open). Never an undo step and never changes the document or its dirty flag. | `src/app/editor/tools.ts`, `src/app/editor/editor-store.ts` (`measurement`, `beginMeasure`, `extendMeasure`, `endMeasure`, `clearMeasurement`), `src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/map-editor/map-editor.ts` |
+
+Project file: `mapScale`, `scaleBar` and `grid` are written after `compassRose`, only while set, and are
+accepted in files of version 2 and later. Open rejects a bad value with `settings.mapScale ...`,
+`settings.scaleBar must be a boolean` or `settings.grid ...` (for example
+`settings.grid.shape must be one of square, hex`).
+
 ## Autosave and recovery
 
 `Autosave` (`src/app/editor/autosave.ts`, provided and started by `MapEditor`) keeps one snapshot of an

@@ -195,9 +195,9 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       }
     });
 
-    it('keeps View to Pan only, with no zoom or reset buttons', () => {
-      expect(labelsIn(group('View'))).toEqual(['Pan']);
-      expect(all('button', group('View')).map(text)).toEqual(['Pan']);
+    it('keeps View to Pan and Measure only, with no zoom or reset buttons', () => {
+      expect(labelsIn(group('View'))).toEqual(['Pan', 'Measure']);
+      expect(all('button', group('View')).map(text)).toEqual(['Pan', 'Measure']);
     });
 
     it('lists Land, Water and Sea under Terrain and the biome tools under Biomes in TOOLS order', () => {
@@ -357,7 +357,7 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       for (const box of all<HTMLInputElement>('input[type="checkbox"]')) {
         if (box.closest('[aria-label="Properties"]') &&
             (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture') continue;
-        expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures', 'map-legend'], `unexpected checkbox #${box.id}`).toContain(box.id);
+        expect(['map-frame', 'map-compass', 'map-soft-coast', 'map-biome-textures', 'map-legend', 'map-scale-bar'], `unexpected checkbox #${box.id}`).toContain(box.id);
         expect(box.closest('nav.menu-bar'), `#${box.id} must sit in the menu bar`).not.toBeNull();
       }
       // P1 LAYERS L1: the one Layers list may carry layer and visibility names, on itself and inside it.

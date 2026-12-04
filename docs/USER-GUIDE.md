@@ -9,10 +9,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 ## The editor at a glance
 
 - **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose, Soft coast, Biome textures,
-  Map details…, Places…, Detail map…, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
+  Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
 - **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
   the four item layers can also be moved up and down.
-- **Tools strip** (left): View, Terrain, Biomes, Symbols, Paths, Regions and Labels tools.
+- **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Paths, Regions and Labels tools.
 - **Map canvas** (centre) with pan and zoom.
 - **Properties panel** (right): the settings of the active tool or the selected item, including place notes.
 - **Status bar** (bottom): the active tool and its settings, and the pointer's map coordinates.
@@ -696,6 +696,23 @@ Invalid style fields on Open leave your current map and Undo history intact.
   PNG textures for Land and for Sea and water.
 - **Border frame** adds a decorative double frame with a paper margin; **Compass rose** adds a compass in
   the bottom-right corner.
+- **Map scale**: in **Map details…**, *Map width represents* takes a distance (0.001 to 1 000 000) and a
+  unit (1 to 16 characters, for example `mi`, `km` or `leagues`): the whole width of the map spans that
+  distance. The fields commit on Enter or when you leave them; clear the distance to remove the scale. A
+  value that is not a positive number is refused and the field returns to the saved value.
+- **Scale bar** (menu bar, available once the map has a scale) draws a bar in the bottom-left corner,
+  inside the border frame, with a round length (1, 2 or 5 × a power of ten) of about 15–30 % of the map
+  width and its label, for example `100 km`, in the theme ink.
+- **Grid** (menu bar): **None**, **Square** or **Hex**, with a size field (16–1024 map units, the
+  distance between neighbouring cell centres; other values are clamped). Hexes are flat-topped and the
+  grid starts at the map's top-left corner. The grid is drawn over all items, under the legend and frame
+  lines, as thin ink lines at 35 % opacity; hiding a layer never hides it.
+- The scale, scale bar and grid are saved with the map, appear in every export (PNG/JPEG, tiles and
+  SVG), and mark the map as changed, but are not undo steps.
+- **Measure** (View tools): press and drag on the map to draw a dashed line; its length shows at the end
+  of the line and in the status bar, in the scale's unit (for example `125 km`) or in `px` without a
+  scale. The last measurement stays until the next press, **Escape** or a tool switch. Measuring never
+  changes the map.
 - **Soft coast**, beside these map settings, adds a slightly ragged ink edge, a short fading inland
   shadow and a lighter shallow-water glow in every theme. It styles all Land shores, including lakes
   and painted Water, but not Sea–Water or biome boundaries. In Parchment and Monochrome it replaces

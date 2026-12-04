@@ -131,4 +131,64 @@ describe('M1 Map details dialog', () => {
     await settle(fixture);
     expect(root.textContent?.replace(/\s+/g, ' ')).toContain('Generated with seed 42 (generator v1)');
   });
+  describe('map scale', () => {
+    const scale = () => (store as unknown as { mapScale(): { distance: number; unit: string } | null }).mapScale();
+
+    it('reads "Map width represents" with a distance and a unit that default to none and km', () => {
+      expect(root.querySelector('fieldset.scale legend')?.textContent?.trim()).toBe('Map width represents');
+      expect(field(root, 'Scale distance').value).toBe('');
+      expect(field(root, 'Scale unit').value).toBe('km');
+    });
+
+    it('commits the scale on Enter and on blur, marks the document dirty and adds no undo step', async () => {
+      store.markDocumentSaved(store.documentRevision());
+      const undoable = store.canUndo();
+      const distance = field(root, 'Scale distance');
+      type(distance, '512');
+      key(distance, 'Enter');
+      await settle(fixture);
+      expect(scale()).toEqual({ distance: 512, unit: 'km' });
+      expect(store.documentDirty()).toBe(true);
+      expect(store.canUndo()).toBe(undoable);
+      const unit = field(root, 'Scale unit');
+      type(unit, ' leagues ');
+      unit.blur();
+      await settle(fixture);
+      expect(scale()).toEqual({ distance: 512, unit: 'leagues' });
+      expect(unit.value).toBe('leagues');
+    });
+
+    it('rejects a distance that is not a positive number and puts the field back', async () => {
+      const distance = field(root, 'Scale distance');
+      type(distance, '100');
+      key(distance, 'Enter');
+      for (const bad of ['abc', '0', '-5']) {
+        type(distance, bad);
+        key(distance, 'Enter');
+        await settle(fixture);
+        expect(scale(), bad).toEqual({ distance: 100, unit: 'km' });
+        expect(distance.value, bad).toBe('100');
+      }
+    });
+
+    it('accepts a decimal comma in the distance', async () => {
+      const distance = field(root, 'Scale distance');
+      type(distance, '1,5');
+      key(distance, 'Enter');
+      await settle(fixture);
+      expect(scale()).toEqual({ distance: 1.5, unit: 'km' });
+      expect(distance.value).toBe('1.5');
+    });
+
+    it('removes the scale when the distance is cleared', async () => {
+      const distance = field(root, 'Scale distance');
+      type(distance, '100');
+      key(distance, 'Enter');
+      type(distance, '');
+      key(distance, 'Enter');
+      await settle(fixture);
+      expect(scale()).toBeNull();
+      expect(Object.hasOwn(store.project.settings, 'mapScale')).toBe(false);
+    });
+  });
 });

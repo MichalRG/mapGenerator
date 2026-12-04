@@ -33,3 +33,24 @@ textarea {
   font: inherit;
   resize: vertical;
 }
+
+fieldset.scale {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+}
+
+.scale-inputs {
+  display: flex;
+  gap: 0.5rem;
+
+  input:last-child {
+    width: 7rem;
+    flex: none;
+  }
+}
