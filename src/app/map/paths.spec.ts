@@ -20,8 +20,8 @@ import {
 const PROTOTYPE_NAMES = ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf'];
 
 describe('path constants', () => {
-  it('lists the path kinds river, road and sea-route in that order', () => {
-    expect([...PATH_KINDS]).toEqual(['river', 'road', 'sea-route']);
+  it('lists the path kinds river, road, sea-route and cliff in that order', () => {
+    expect([...PATH_KINDS]).toEqual(['river', 'road', 'sea-route', 'cliff']);
   });
 
   it('uses river as the default path kind', () => {
@@ -54,8 +54,8 @@ describe('PATH_CATALOG', () => {
     expect(PATH_CATALOG.map((e: { kind: string }) => e.kind)).toEqual([...PATH_KINDS]);
   });
 
-  it('labels the kinds River, Road and Sea route', () => {
-    expect(PATH_CATALOG.map((e: { label: string }) => e.label)).toEqual(['River', 'Road', 'Sea route']);
+  it('labels the kinds River, Road, Sea route and Cliff', () => {
+    expect(PATH_CATALOG.map((e: { label: string }) => e.label)).toEqual(['River', 'Road', 'Sea route', 'Cliff']);
   });
 
   it('is frozen, and so is every entry', () => {

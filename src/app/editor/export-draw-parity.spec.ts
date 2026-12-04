@@ -68,6 +68,7 @@ function combinedProject(): MapProject {
   });
   project.symbols.push({ kind: 'castle', x: 43, y: 47, scale: 0.5 });
   project.paths.push({ kind: 'road', width: 3, points: [{ x: 12, y: 31 }, { x: 39, y: 26 }, { x: 78, y: 55 }] });
+  project.paths.push({ kind: 'cliff', width: 6, cliffSide: 'left', points: [{ x: 14, y: 60 }, { x: 44, y: 52 }, { x: 80, y: 64 }] });
   project.labels.push({
     text: 'Hidden CL2 label', x: 48, y: 35, size: 12, font: 'serif', color: 'ink',
     bold: false, italic: false, halo: true, letterSpacing: 0,
@@ -151,9 +152,15 @@ function normalizeValue(value: unknown): unknown {
   return value;
 }
 
-function capture(draw: (ctx: MapLayersContext) => void): Cl2Recording {
+/** Records one drawing; `alpha` replays the globalAlpha a shared context already held, unlogged. */
+function capture(draw: (ctx: MapLayersContext) => void, alpha?: unknown): Cl2Recording {
   const recording = new Cl2Recording();
-  draw(recording.context());
+  const ctx = recording.context();
+  if (typeof alpha === 'number') {
+    ctx.globalAlpha = alpha;
+    recording.log.length = 0;
+  }
+  draw(ctx);
   return recording;
 }
 
@@ -388,9 +395,14 @@ describe('CL2 shared drawing export regressions', () => {
     const ctx = expected.context();
     drawCoastline(ctx, geometry, theme, look, () => expected.call('paper-grain'),
       { land: texturePatternFill(ctx, LAND_PATTERN, project.width, project.height) });
-    for (const layer of visible) itemDraws[layer](ctx);
+    // Cliff faces scale the context's globalAlpha, so each scope is captured with the alpha it met.
+    const alphas: Partial<Record<ItemLayer, unknown>> = {};
+    for (const layer of visible) {
+      alphas[layer] = Reflect.get(ctx, 'globalAlpha');
+      itemDraws[layer](ctx);
+    }
     const itemLogs: Partial<Record<ItemLayer, Cl2DrawOp[]>> = {};
-    for (const layer of visible) itemLogs[layer] = capture(itemDraws[layer]).log;
+    for (const layer of visible) itemLogs[layer] = capture(itemDraws[layer], alphas[layer]).log;
     const textureScope = capture((ctx) => texturePatternFill(ctx, LAND_PATTERN, project.width, project.height)()).log;
     let previous: Cl2DrawOp[] | null = null;
     for (const kind of ['png2', 'tile', 'svg'] as const) {

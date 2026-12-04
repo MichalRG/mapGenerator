@@ -194,10 +194,13 @@ import {
   isPathKind,
   copyPlacedPath,
   defaultPathLineStyle,
+  defaultPathWidth,
   isPathLineStyle,
   isPathColor,
   normalizePathWidth,
+  pathKindHasLineStyle,
   pathEntry,
+  type CliffSide,
   type PathKind,
   type PathLineStyle,
   type PlacedPath,
@@ -1754,6 +1757,9 @@ export class EditorStore
   private readonly pathColorModeState = signal<'theme' | 'custom'>('theme');
   readonly pathColorMode = this.pathColorModeState.asReadonly();
   readonly pathColorValue = computed(() => this.pathColorState() ?? pathThemeColor(this.activePathKind(), this.theme()));
+  private readonly pathCliffSideState = signal<'left' | undefined>(undefined);
+  /** The drop side of a cliff: the face is on this side of the drawing direction. */
+  readonly pathCliffSide = computed<CliffSide>(() => this.pathCliffSideState() ?? 'right');
   private readonly selectedPathIndexState = signal(-1);
   readonly selectedPathIndex = this.selectedPathIndexState.asReadonly();
   private readonly draftPathState = signal<readonly Point[] | null>(null);
@@ -1767,7 +1773,7 @@ export class EditorStore
   private freehand: {
     samples: FreehandPathSamples; start: Point; distance: number;
     kind: PathKind; width: number; wobble: PathWobble; seed: number;
-    lineStyle?: PathLineStyle; color?: string; continuation: RiverContinuation | null;
+    lineStyle?: PathLineStyle; color?: string; cliffSide?: 'left'; continuation: RiverContinuation | null;
   } | null = null;
   private draftContinuation: RiverContinuation | null = null;
 
@@ -2791,16 +2797,24 @@ export class EditorStore
   selectPathKind(kind: unknown): void {
     if (!isPathKind(kind)) return;
     this.endPathDrag();
-    const changed = this.activePathKind() !== kind;
+    const previous = this.activePathKind();
+    const changed = previous !== kind;
     this.activePathKindState.set(kind);
+    let width: number | undefined;
     if (changed) {
       const overrides = this.pathOverrides();
-      if (kind === 'river' || overrides.lineStyle === defaultPathLineStyle(kind)) delete overrides.lineStyle;
+      if (!pathKindHasLineStyle(kind) || overrides.lineStyle === defaultPathLineStyle(kind)) delete overrides.lineStyle;
       if (this.theme() !== 'parchment-tinted' &&
           overrides.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete overrides.color;
+      if (kind !== 'cliff') delete overrides.cliffSide;
       this.loadPathOverrides(overrides);
+      // A width still at the previous kind's default follows the new kind's default (14 for cliffs).
+      if (this.pathWidth() === defaultPathWidth(previous) && defaultPathWidth(kind) !== this.pathWidth()) {
+        width = defaultPathWidth(kind);
+        this.pathWidthState.set(width);
+      }
     }
-    this.applyPathStyle({ kind }, changed);
+    this.applyPathStyle(width === undefined ? { kind } : { kind, width }, changed);
   }
 
   /** Sets the path width default; under Select path it also restyles the selected path. */
@@ -2814,12 +2828,22 @@ export class EditorStore
   }
 
   setPathLineStyle(input: unknown): void {
-    if (!isPathLineStyle(input) || this.activePathKind() === 'river') return;
+    if (!isPathLineStyle(input) || !pathKindHasLineStyle(this.activePathKind())) return;
     this.endPathDrag();
     const lineStyle = input === defaultPathLineStyle(this.activePathKind()) ? undefined : input;
     const changed = this.pathLineStyleState() !== lineStyle;
     this.pathLineStyleState.set(lineStyle);
     this.applyPathStyle({ lineStyle }, changed);
+  }
+
+  /** Sets the drop side of cliffs; under Select path it also flips the selected cliff (one undo step). */
+  setPathCliffSide(input: unknown): void {
+    if ((input !== 'left' && input !== 'right') || this.activePathKind() !== 'cliff') return;
+    this.endPathDrag();
+    const cliffSide = input === 'left' ? input : undefined;
+    const changed = this.pathCliffSideState() !== cliffSide;
+    this.pathCliffSideState.set(cliffSide);
+    this.applyPathStyle({ cliffSide }, changed);
   }
 
   setPathColorMode(input: unknown): void {
@@ -2855,22 +2879,26 @@ export class EditorStore
       : null;
   }
 
-  private pathOverrides(source: { lineStyle?: PathLineStyle; color?: string } = {
-    lineStyle: this.pathLineStyleState(), color: this.pathColorState(),
-  }): Pick<PlacedPath, 'lineStyle' | 'color'> {
+  private pathOverrides(source: { lineStyle?: PathLineStyle; color?: string; cliffSide?: 'left' } = {
+    lineStyle: this.pathLineStyleState(), color: this.pathColorState(), cliffSide: this.pathCliffSideState(),
+  }): Pick<PlacedPath, 'lineStyle' | 'color' | 'cliffSide'> {
     return {
       ...(source.lineStyle !== undefined ? { lineStyle: source.lineStyle } : {}),
       ...(source.color !== undefined ? { color: source.color } : {}),
+      ...(source.cliffSide !== undefined ? { cliffSide: source.cliffSide } : {}),
     };
   }
 
-  private loadPathOverrides(path: Pick<PlacedPath, 'lineStyle' | 'color'>): void {
+  private loadPathOverrides(path: Pick<PlacedPath, 'lineStyle' | 'color' | 'cliffSide'>): void {
+    this.pathCliffSideState.set(path.cliffSide);
     this.pathLineStyleState.set(path.lineStyle);
     this.pathColorState.set(path.color);
     this.pathColorModeState.set(path.color ? 'custom' : 'theme');
   }
 
-  private applyPathStyle(style: Partial<Pick<PlacedPath, 'kind' | 'width' | 'lineStyle' | 'color'>>, defaultChanged: boolean): void {
+  private applyPathStyle(
+    style: Partial<Pick<PlacedPath, 'kind' | 'width' | 'lineStyle' | 'color' | 'cliffSide'>>, defaultChanged: boolean,
+  ): void {
     const tool = this.activeToolId();
     if (tool === 'draw-path') {
       if (defaultChanged && this.draftPath()) this.pathsSubject.next();
@@ -2885,14 +2913,15 @@ export class EditorStore
     const before = copyPath(path);
     const after: PlacedPath = { ...copyPath(path), ...style, kind, width };
     if (style.kind !== undefined && style.kind !== path.kind) {
-      if (kind === 'river' || after.lineStyle === defaultPathLineStyle(kind)) delete after.lineStyle;
+      if (!pathKindHasLineStyle(kind) || after.lineStyle === defaultPathLineStyle(kind)) delete after.lineStyle;
       if (this.theme() !== 'parchment-tinted' &&
           after.color?.toLowerCase() === pathThemeColor(kind, this.theme()).toLowerCase()) delete after.color;
     }
     if (after.lineStyle === undefined) delete after.lineStyle;
     if (after.color === undefined) delete after.color;
+    if (kind !== 'cliff' || after.cliffSide !== 'left') delete after.cliffSide;
     if (kind === path.kind && width === path.width && after.lineStyle === path.lineStyle &&
-      after.color?.toLowerCase() === path.color?.toLowerCase()) return;
+      after.cliffSide === path.cliffSide && after.color?.toLowerCase() === path.color?.toLowerCase()) return;
     this.loadPathOverrides(after);
     this.project.paths[index] = after;
     this.pushHistory({ type: 'path-edit', index, before, after });

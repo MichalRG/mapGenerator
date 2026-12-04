@@ -51,6 +51,7 @@ import {
   isPathLineStyle,
   isPathColor,
   defaultPathLineStyle,
+  pathKindHasLineStyle,
   type PlacedPath,
 } from './paths';
 import {
@@ -119,7 +120,7 @@ const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 // A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
 const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade']);
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
-const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color']);
+const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color', 'cliffSide']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
 const REGION_KEY_SET = new Set(['kind', 'color', 'borderStyle', 'points', 'name', 'description', 'borderColor', 'fillColor', 'borderWidth', 'fillOpacity']);
 // letterSpacing is optional when reading (absent means 0) and always written. curve (C1) is optional
@@ -270,9 +271,10 @@ export function serializeProject(project: MapProject): string {
       width: p.width,
       points: p.points.map((q) => ({ x: q.x, y: q.y })),
       ...(p.geometry ? { geometry: p.geometry } : {}),
-      ...(p.kind !== 'river' && p.lineStyle && p.lineStyle !== defaultPathLineStyle(p.kind) ? { lineStyle: p.lineStyle } : {}),
+      ...(pathKindHasLineStyle(p.kind) && p.lineStyle && p.lineStyle !== defaultPathLineStyle(p.kind) ? { lineStyle: p.lineStyle } : {}),
       ...(p.color && (projectTheme(project) === 'parchment-tinted' ||
         p.color.toLowerCase() !== pathThemeColor(p.kind, projectTheme(project)).toLowerCase()) ? { color: p.color } : {}),
+      ...(p.kind === 'cliff' && p.cliffSide === 'left' ? { cliffSide: 'left' } : {}),
     })),
     // The ten fields in their fixed order, then curve only for a curved label.
     labels: project.labels.map((l) => copyPlacedLabel(l)),
@@ -714,10 +716,14 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number,
       if (!PATH_KEY_SET.has(key) && !(version === 4 && key === 'geometry')) reject(`${at} has an unknown key ${quoteKey(key)}`);
     }
     const kind = own(item, 'kind');
-    if (!isPathKind(kind)) reject(`${at}.kind must be a known path kind`);
+    if (!isPathKind(kind) || (kind === 'cliff' && version < 2)) reject(`${at}.kind must be a known path kind`);
     const lineStyle = own(item, 'lineStyle');
-    if (Object.hasOwn(item, 'lineStyle') && (kind === 'river' || !isPathLineStyle(lineStyle))) {
+    if (Object.hasOwn(item, 'lineStyle') && (!pathKindHasLineStyle(kind) || !isPathLineStyle(lineStyle))) {
       reject(`${at}.lineStyle must be a known road or sea-route line style`);
+    }
+    const cliffSide = own(item, 'cliffSide');
+    if (Object.hasOwn(item, 'cliffSide') && (kind !== 'cliff' || cliffSide !== 'left')) {
+      reject(`${at}.cliffSide must be left and only on a cliff`);
     }
     const color = own(item, 'color');
     if (Object.hasOwn(item, 'color') && !isPathColor(color)) reject(`${at}.color must be a six-digit #RRGGBB colour`);
@@ -749,6 +755,7 @@ function parsePaths(obj: Record<string, unknown>, width: number, height: number,
     paths.push({ kind, width: pathWidth, points, ...(geometry === 'linear' ? { geometry } : {}),
       ...(isPathLineStyle(lineStyle) && lineStyle !== defaultPathLineStyle(kind) ? { lineStyle } : {}),
       ...(isPathColor(color) ? { color } : {}),
+      ...(cliffSide === 'left' ? { cliffSide } : {}),
     });
   }
   return paths;

@@ -1,6 +1,6 @@
 import { BIOME_TYPES, TERRAIN_TYPES } from './catalog';
 import type { MapProject, MapSettings } from './map-project';
-import { RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
+import { CLIFF_FACE_COLOR, RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
 import { INK } from './symbol-art';
 import type { PathKind } from './paths';
 
@@ -50,6 +50,8 @@ export interface MapThemePalette {
   readonly river: string;
   readonly road: string;
   readonly seaRoute: string;
+  /** The shaded drop face of a cliff. */
+  readonly cliff: string;
 }
 
 function byCode(entries: readonly { code: number; color: string }[]): string[] {
@@ -68,6 +70,7 @@ const COLOURED: MapThemePalette = {
   river: RIVER_COLOR,
   road: ROAD_COLOR,
   seaRoute: SEA_ROUTE_COLOR,
+  cliff: CLIFF_FACE_COLOR,
 };
 
 // Index order: TerrainCode Sea, Water, Land; BiomeCode None, Grass, Sand, Rocks, Forest, Snow, Swamp, Hills.
@@ -80,6 +83,7 @@ const PARCHMENT: MapThemePalette = {
   river: '#5f7f96',
   road: '#3b2a1a',
   seaRoute: '#4a5e70',
+  cliff: '#6f5537',
 };
 
 const MONOCHROME: MapThemePalette = {
@@ -91,12 +95,13 @@ const MONOCHROME: MapThemePalette = {
   river: '#808080',
   road: '#000000',
   seaRoute: '#404040',
+  cliff: '#6e6e6e',
 };
 
 const PALETTES: ReadonlyMap<MapTheme, MapThemePalette> = new Map<MapTheme, MapThemePalette>([
   ['coloured', COLOURED],
   ['parchment', PARCHMENT],
-  ['parchment-tinted', { ...PARCHMENT, river: '#526f68' }],
+  ['parchment-tinted', { ...PARCHMENT, river: '#526f68', cliff: '#64584c' }],
   ['monochrome', MONOCHROME],
 ]);
 

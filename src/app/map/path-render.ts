@@ -1,5 +1,6 @@
 import type { Point } from './coordinates';
 import { TerrainCode } from './catalog';
+import { drawCliff } from './cliff-render';
 import { riverMouthCell, type RiverMouthTerrain } from './river-mouth';
 import { projectWaterColors } from './water-textures';
 import {
@@ -46,7 +47,7 @@ export type PathContext = Pick<
 export type GradientPathContext = PathContext &
   Pick<CanvasRenderingContext2D, 'createLinearGradient' | 'clip'>;
 
-export { RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
+export { CLIFF_FACE_COLOR, RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
 
 /** Dash and gap lengths for a sea route of this width. */
 export function seaRouteDash(width: number): number[] {
@@ -147,6 +148,9 @@ function paintPath(
             drawDecorated(ctx, path, style);
           else drawCurve(ctx, path);
         }
+        break;
+      case 'cliff':
+        drawCliff(ctx, path, palette.ink, color);
         break;
       case 'river': {
         if (receivingTerrain(path, terrain) !== undefined) {

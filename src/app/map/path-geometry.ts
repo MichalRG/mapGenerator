@@ -573,6 +573,10 @@ export function hitTestPath(
         return i;
       continue;
     }
+    if (path.kind === 'cliff') {
+      if (hitsCliff(path, point, tolerance)) return i;
+      continue;
+    }
     const samples =
       path.lineStyle || viewScale > 1
         ? sampleStyledPath(path)
@@ -659,6 +663,37 @@ function riverFootprint(
     rings.push(sector);
   }
   return rings;
+}
+
+/** A cliff's footprint: the band from its edge to the foot of its face on the drop side. */
+function hitsCliff(path: PlacedPath, point: Point, tolerance: number): boolean {
+  const width = Number.isFinite(path.width) ? Math.max(1, path.width) : 1;
+  const samples = sampleStyledPath(path);
+  if (samples.length === 1) {
+    return Math.hypot(point.x - samples[0].x, point.y - samples[0].y) <= width / 2 + tolerance;
+  }
+  if (samples.length < 2) return false;
+  const side = path.cliffSide === 'left' ? -1 : 1;
+  // The face spans from about 0.35 × width behind the centreline (edge jitter) to 1.65 × width ahead
+  // (jitter plus a face up to 1.3 × width deep); test the band around its middle, 0.65 × width ahead.
+  const half = width * 0.65;
+  const centre = samples.map((p, i) => {
+    let a = samples[Math.max(0, i - 1)];
+    let b = samples[Math.min(samples.length - 1, i + 1)];
+    // A path doubling back gives a zero central difference; fall back to the adjacent segment,
+    // which is never zero-length because the samples are compacted.
+    if (a.x === b.x && a.y === b.y) [a, b] = i > 0 ? [samples[i - 1], p] : [p, samples[i + 1]];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    return {
+      x: p.x - ((b.y - a.y) / length) * half * side,
+      y: p.y + ((b.x - a.x) / length) * half * side,
+    };
+  });
+  const reach = width + tolerance;
+  for (let j = 1; j < centre.length; j++) {
+    if (distanceToSegment(point, centre[j - 1], centre[j]) <= reach) return true;
+  }
+  return false;
 }
 
 function hitsRing(

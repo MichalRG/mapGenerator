@@ -2,11 +2,11 @@ import type { Point } from './coordinates';
 import { parseNumericInput } from './numeric-input';
 
 /**
- * Rivers, roads and sea routes: editable curved paths through control points.
+ * Rivers, roads, sea routes and cliffs: editable curved paths through control points.
  * Pure TypeScript: no DOM, Angular or Konva.
  */
 
-export const PATH_KINDS = ['river', 'road', 'sea-route'] as const;
+export const PATH_KINDS = ['river', 'road', 'sea-route', 'cliff'] as const;
 
 export type PathKind = (typeof PATH_KINDS)[number];
 export const PATH_LINE_STYLES = [
@@ -36,8 +36,20 @@ export function isPathColor(value: unknown): value is string {
 export function defaultPathLineStyle(
   kind: PathKind,
 ): PathLineStyle | undefined {
-  return kind === 'river' ? undefined : kind === 'road' ? 'solid' : 'dashed';
+  return kind === 'river' || kind === 'cliff'
+    ? undefined
+    : kind === 'road'
+      ? 'solid'
+      : 'dashed';
 }
+
+/** Whether a path of this kind has a line style (rivers and cliffs have none). */
+export function pathKindHasLineStyle(kind: PathKind): boolean {
+  return kind === 'road' || kind === 'sea-route';
+}
+
+/** A cliff's drop face is on the right of the drawing direction unless cliffSide is 'left'. */
+export type CliffSide = 'left' | 'right';
 
 export const DEFAULT_PATH_KIND: PathKind = 'river';
 
@@ -49,6 +61,8 @@ export interface PlacedPath {
   geometry?: 'linear';
   lineStyle?: PathLineStyle;
   color?: string;
+  /** Cliffs only: the drop face is on the left of the drawing direction (absent means right). */
+  cliffSide?: 'left';
 }
 
 export interface GeneratedRiver extends PlacedPath {
@@ -72,12 +86,19 @@ export function copyPlacedPath(path: PlacedPath): PlacedPath {
     ...(path.geometry === 'linear' ? { geometry: 'linear' as const } : {}),
     ...(path.lineStyle !== undefined ? { lineStyle: path.lineStyle } : {}),
     ...(path.color !== undefined ? { color: path.color } : {}),
+    ...(path.cliffSide === 'left' ? { cliffSide: 'left' as const } : {}),
   };
 }
 
 export const MIN_PATH_WIDTH = 1;
 export const MAX_PATH_WIDTH = 32;
 export const DEFAULT_PATH_WIDTH = 4;
+/** The default width of a new cliff: the depth of its drop face. */
+export const DEFAULT_CLIFF_WIDTH = 14;
+
+export function defaultPathWidth(kind: PathKind): number {
+  return kind === 'cliff' ? DEFAULT_CLIFF_WIDTH : DEFAULT_PATH_WIDTH;
+}
 export const PATH_WIDTH_STEP = 1;
 export const MIN_PATH_POINTS = 2;
 export const MAX_PATH_POINTS = 500;
@@ -101,6 +122,7 @@ const LABELS: Readonly<Record<PathKind, string>> = {
   river: 'River',
   road: 'Road',
   'sea-route': 'Sea route',
+  cliff: 'Cliff',
 };
 
 export const PATH_CATALOG: readonly PathCatalogEntry[] = Object.freeze(

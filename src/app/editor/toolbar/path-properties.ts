@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { PATH_CATALOG, PATH_LINE_STYLE_CATALOG } from '../../map/paths';
+import { PATH_CATALOG, PATH_LINE_STYLE_CATALOG, pathKindHasLineStyle } from '../../map/paths';
 import { EditorStore } from '../editor-store';
 
 @Component({
@@ -45,7 +45,23 @@ import { EditorStore } from '../editor-store';
       </select>
     </div>
     @if (store.activeToolId() !== 'erase-path') {
-      @if (store.activePathKind() !== 'river') {
+      @if (store.activePathKind() === 'cliff') {
+        <fieldset>
+          <legend>Drop side</legend>
+          @for (side of cliffSides; track side.side) {
+            <label>
+              <input
+                type="radio"
+                name="path-cliff-side"
+                [value]="side.side"
+                [checked]="store.pathCliffSide() === side.side"
+                (change)="onCliffSide($event)"
+              />
+              {{ side.label }}
+            </label>
+          }
+        </fieldset>
+      } @else if (hasLineStyle(store.activePathKind())) {
         <div>
           <label for="path-line-style">Line style</label>
           <select
@@ -112,12 +128,36 @@ import { EditorStore } from '../editor-store';
     label {
       width: 100%;
     }
+    fieldset {
+      border: 0;
+      margin: 0 0 0.5rem;
+      padding: 0;
+    }
+    fieldset label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      width: auto;
+      margin-right: 0.75rem;
+    }
+    fieldset input {
+      width: auto;
+    }
   `,
 })
 export class PathProperties {
   readonly store = inject(EditorStore);
   readonly kinds = PATH_CATALOG;
   readonly lineStyles = PATH_LINE_STYLE_CATALOG;
+  readonly hasLineStyle = pathKindHasLineStyle;
+  readonly cliffSides = [
+    { side: 'right', label: 'Right' },
+    { side: 'left', label: 'Left' },
+  ] as const;
+
+  onCliffSide(event: Event): void {
+    this.store.setPathCliffSide((event.target as HTMLInputElement).value);
+  }
 
   onLineStyle(event: Event): void {
     this.store.setPathLineStyle((event.target as HTMLSelectElement).value);

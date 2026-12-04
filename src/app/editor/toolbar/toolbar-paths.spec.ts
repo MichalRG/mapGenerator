@@ -143,7 +143,7 @@ describe('Toolbar Paths group and path controls (Toolbar mounted alone)', () => 
   });
 
   describe('Path kind and Path width controls', () => {
-    it('renders a labelled Path kind select with River, Road and Sea route for every path tool', async () => {
+    it('renders a labelled Path kind select with River, Road, Sea route and Cliff for every path tool', async () => {
       for (const tool of PATH_TOOLS) {
         await useTool(tool.id);
         const select = kindSelect();
@@ -152,8 +152,8 @@ describe('Toolbar Paths group and path controls (Toolbar mounted alone)', () => 
         expect(labels.length, tool.id).toBe(1);
         expect(text(labels[0]), tool.id).toBe('Path kind');
         const options = all<HTMLOptionElement>('option', select as HTMLSelectElement);
-        expect(options.map(text), tool.id).toEqual(['River', 'Road', 'Sea route']);
-        expect(options.map((o) => o.value), tool.id).toEqual(['river', 'road', 'sea-route']);
+        expect(options.map(text), tool.id).toEqual(['River', 'Road', 'Sea route', 'Cliff']);
+        expect(options.map((o) => o.value), tool.id).toEqual(['river', 'road', 'sea-route', 'cliff']);
         expect((select as HTMLSelectElement).value, tool.id).toBe('river');
         expect(options.filter((o) => o.selected).map((o) => o.value), tool.id).toEqual(['river']);
       }

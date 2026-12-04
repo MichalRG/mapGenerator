@@ -532,9 +532,9 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Removal restores the remembered built-in choice, leaving remaining Custom previews unselected; removing
   the last icon returns to categories. New/Open clear the custom choice and show only the new project's icons.
 
-### Rivers, roads and sea routes
+### Rivers, roads, sea routes and cliffs
 
-- **Draw path**: choose River, Road or Sea route and a width (1–32), click points, then finish with a
+- **Draw path**: choose River, Road, Sea route or Cliff and a width (1–32), click points, then finish with a
   double-click or Enter (Escape cancels). Roads default to Solid; sea routes default to Dashed.
 - In **Draw path** and **Select path** Properties, **Line style** offers **Solid**, **Dashed**,
   **Dotted**, **Slashes** (standalone diagonal marks) and **Double** (parallel lines) for roads and
@@ -597,8 +597,18 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Roads and sea routes keep their existing hit areas and centreline highlights. Selection, erasure
   and highlights follow the original path geometry even when consecutive saved control points coincide;
   all saved handles stay in place, and later revisits to the same point remain part of the path.
+- **Cliffs**: choose **Cliff** as the Path kind to draw an escarpment, inland (canyon rims, ridges)
+  or along a coastline (draw along the coast with the drop facing the sea; nothing snaps to the coast).
+  A cliff draws as a jagged ink top edge with short crag strokes running into a brownish shaded
+  drop face. **Path width** is the depth of the face; new cliffs start at **14** (switching kind
+  while the width is still the previous kind's default switches it too). Instead of Line style,
+  cliffs offer **Drop side**: **Right** (default) puts the face on the right of the direction you
+  drew in, **Left** on the left; flipping a selected cliff is one undo step. A custom **Colour**
+  recolours the face; the edge and crags stay in theme ink. The jagged look is repeatable: the
+  same cliff always draws the same way on the canvas and in every export. Cliffs select, drag,
+  erase, hide and lock with the Paths layer like other paths and never continue a river.
 - **Drawing** in Draw path Properties defaults to **Click points**. Choose **Freehand** to press and
-  drag a River, Road or Sea route, then release to add one editable path and one Undo step.
+  drag a River, Road, Sea route or Cliff, then release to add one editable path and one Undo step.
   The stroke captures the kind and width at press. Move more than 4 screen pixels; smaller gestures
   do nothing at any zoom. Traces are simplified to at most 500 points; a map holds at most 2,000 paths.
 - In Freehand, **Wobble** offers **Off** (default), **Low** and **High**. Low and High add a small,

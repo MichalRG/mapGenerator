@@ -591,6 +591,8 @@ describe('CL2 mounted duplicate-point paths', () => {
     for (const version of [1, 2, 3, 4]) {
       const input = { ...file, version };
       if (version < 3) delete input.regions;
+      // Cliffs need version 2 or later.
+      if (version === 1) input.paths = file.paths.filter((p: { kind: string }) => p.kind !== 'cliff');
       const result = parseProjectFile(JSON.stringify(input));
       if (!result.ok) throw new Error(result.error);
       expect(result.project.symbols).toEqual(project.symbols);
