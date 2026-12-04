@@ -11,8 +11,10 @@ Generate the foundations, shape every detail, and export a map worth exploring.
 
 **Seeded worlds | Hand-drawn style | Editable projects | Browser + macOS**
 
-[Quick start](#quick-start) | [Features](#features) | [Desktop app](#desktop-app-macos) |
-[Development](#development) | [Roadmap](#suggested-next-features)
+[Quick start](#quick-start) | [Gallery](#gallery) | [Features](#features) | [Desktop app](#desktop-app-macos) |
+[Development](#development) | [Roadmap](#roadmap) | [License](#license)
+
+![Four generated maps: The Sundered Realms in Coloured, Isles of the Amber Sea in Parchment, Marches of Varn in tinted parchment with a hex grid, and Pangaea Obscura in Monochrome](docs/images/mosaic.jpg)
 
 </div>
 
@@ -41,7 +43,22 @@ Open **http://localhost:4800**.
 3. Choose a theme, add a legend and export your map.
 4. **Save** an editable JSON project so you can keep building later.
 
-Save explicitly: local-first does not mean autosave, and image exports are not editable project files.
+Unsaved work is autosaved locally and offered back after a crash or reload, but autosave is a safety
+net: keep your maps in saved project files. Image exports are not editable project files.
+
+## Gallery
+
+Every map below was generated in the editor from a seed, then given a theme, a title banner and
+decorations. No hand painting.
+
+![The editor: tool palette on the left, the map with a legend and compass in the centre, legend properties on the right](docs/images/editor-screenshot.jpg)
+
+| | |
+| --- | --- |
+| ![The Sundered Realms: a coloured continent map with rivers, forests, mountains, a legend and a compass rose](docs/images/map-coloured-continents.jpg) | ![Isles of the Amber Sea: a parchment-style island map with forests, mountains and harbour towns](docs/images/map-parchment-islands.jpg) |
+| **The Sundered Realms**: Coloured theme, biome textures, legend | **Isles of the Amber Sea**: Parchment theme |
+| ![Marches of Varn: a tinted parchment map with a hex grid, scale bar, roads and marker settlements](docs/images/map-tinted-hex-campaign.jpg) | ![Pangaea Obscura: a monochrome supercontinent with rivers and mountain ranges](docs/images/map-monochrome-pangaea.jpg) |
+| **Marches of Varn**: Tinted parchment, hex grid, scale bar | **Pangaea Obscura**: Monochrome theme |
 
 ## Features
 
@@ -51,7 +68,8 @@ Save explicitly: local-first does not mean autosave, and image exports are not e
 | **Shape the landscape** | Paint or fill terrain and biomes, with smooth coastlines and editable paths. |
 | **Tell its stories** | Place illustrated symbols, label landmarks, define kingdoms and keep searchable place notes. |
 | **Set the atmosphere** | Switch between colour, parchment, tinted parchment and monochrome; add textures and a legend. |
-| **Take it anywhere** | Save editable JSON or export PNG, JPEG, tiled images and SVG. |
+| **Plan the journey** | Set a map scale, measure distances and overlay square or hex grids for tabletop play. |
+| **Take it anywhere** | Save editable JSON, export PNG, JPEG, tiled images and SVG, or settlement data for your game. |
 
 ### Generate a starting point, not a finished world
 
@@ -60,6 +78,8 @@ Save explicitly: local-first does not mean autosave, and image exports are not e
   shares, river networks, settlements, connecting roads and settlement names.
 - **Your choice of detail**: optional decorations, illustrated or marker-style settlements, and controls
   for river and settlement density. Generated items remain editable.
+- **Reproducible worlds**: every generated map records its seed, options and generator version. Reuse
+  them with **Use this map's settings**, or save your favourite setups as named **presets**.
 
 ### Craft every detail
 
@@ -76,6 +96,8 @@ Save explicitly: local-first does not mean autosave, and image exports are not e
   a searchable **Places** panel with go-to and hover names.
 - **Layers**: show/hide and lock; reorder Labels, Symbols, Paths and Regions.
 - **Undo/redo** for document edits.
+- **Scale, ruler and grids**: give the map a real-world scale, measure routes with the **Measure** tool,
+  and add a scale bar and a square or hex grid that also appear in exports.
 
 ### Give your world its own look
 
@@ -87,7 +109,10 @@ Save explicitly: local-first does not mean autosave, and image exports are not e
 ### Keep the project. Share the map.
 
 - **Save/Open** of fully editable JSON project files (all earlier file versions still open).
+- **Autosave and crash recovery**: unsaved changes are kept locally and offered back on the next start.
 - **Export**: PNG or JPEG at 1x/2x/4x, tiled ZIP export up to 8x, and SVG.
+- **Settlement data export**: a documented JSON file with every settlement's name, position, terrain,
+  coast access, nearby features and roads, ready for game systems such as building or economy rules.
 - **Detail maps**: a 2x or 4x regional map cut from a larger world, as a new editable project.
 - **Desktop app (macOS)**: native Open/Save/Save As dialogs, save to the same file, File menu shortcuts and an
   unsaved-changes prompt.
@@ -149,42 +174,37 @@ The output is written to `dist/map-generator/`.
 - Map width and height can each be from 1 to 8192 map units.
 - Single-image exports are limited to 16384 pixels per side and 100 million pixels; use tiled export
   for larger output.
-- Project files preserve the resulting terrain, biomes and placed items, not the World-generation seed
-  or options. World generation can evolve between editor versions, so keep the project file rather
-  than relying on a seed alone to reproduce a map.
-- Save projects explicitly. Unsaved-change prompts are not autosave or crash recovery.
+- Project files preserve the resulting terrain, biomes and placed items, plus the seed, options and
+  generator version of the last generation. World generation can evolve between editor versions; a
+  version mismatch is flagged, so keep the project file rather than relying on a seed alone.
+- Autosave keeps one local recovery copy per browser profile or desktop app. It complements saved
+  project files; it does not replace them.
 
 ## Not included
 
 Heightmap import/export, erosion simulation, asset packs as ZIP files or folders,
 cloud accounts and sharing, and Windows/Linux desktop builds are not part of the app.
 
-## Suggested next features
+## Roadmap
 
-Ideas for the next chapter, in suggested priority order. **These are proposals, not implemented
-features or delivery commitments.**
+The planned feature set is complete.
 
-1. **Autosave and crash recovery**: periodically save a local recovery copy and offer to restore it
-   after a crash or reload, without replacing an explicitly saved project.
-2. **Saved generation presets and provenance**: retain the seed, generation options and generator
-   version with a project, and reuse named presets. Version information would make reproducibility
-   limits explicit when generation algorithms change.
-3. **Map scale, distance ruler and optional grids**: define real-world units, measure routes and
-   display hex or square grids for travel planning and tabletop use.
-4. **Structured settlement and building data**: attach resource, building and ownership metadata to
-   settlements and export a documented game-data format, while keeping game simulation outside the
-   editor.
-5. **Reusable asset packs**: import and export collections of icons, textures and palettes so multiple
-   maps can share a consistent visual style.
+| Feature | Status |
+| --- | --- |
+| Autosave and crash recovery | Done |
+| Saved generation presets and provenance | Done |
+| Map scale, distance ruler and hex/square grids | Done |
+| Structured settlement data export | Done |
+| Reusable asset packs | Not planned |
 
-## Licensing and assets
+## License
 
-No project-wide source license is currently declared. Public availability is not a general grant of
-permission to reuse or redistribute the code or artwork.
+The source code, built-in symbol artwork and documentation are released under the [MIT License](LICENSE).
 
 Built-in symbols are rendered from [vector path data](src/app/map/symbol-art.ts), with
 [parchment styling](src/app/map/parchment-symbol-art.ts) derived from the same shapes, rather than a
 third-party icon pack. The app favicon is an [original compass design](public/favicon.svg).
 
-Bundled fonts have their own licenses and notices; see [font provenance and notices](public/fonts/README.md).
+Bundled fonts keep their own SIL Open Font License 1.1 notices; see
+[font provenance and notices](public/fonts/README.md).
 Use only imported icons and textures that you have permission to use and share.

@@ -1916,7 +1916,7 @@ The layout follows the owner's reference arrangement (S2a). The finished look is
   and erased on the map canvas and drawn into PNG exports.
 - **Importing the owner's own icons** is done in A1 (single PNG and SVG files, see *Imported icons*);
   importing the owner's own PNG textures for Land and for Sea and water is done in A2 (see *Imported
-  textures*); asset pack files (ZIP or folders) remain P1 **Asset packs** work.
+  textures*); asset pack files (ZIP or folders) are not planned.
 - No third-party artwork, textures or other assets are copied into the app.
 - **P1 status** (after D5): every P1 ticket of the owner's plan is merged: THEME (T1-T3), CURVE (C1, C2),
   ASSET (A1, A2), LAYERS (L1-L3), EXPORT (X1-X3) and DEBT (D1, D2, D2b, D3a, D3b, D4, D5, plus U1), so P1
