@@ -3,7 +3,7 @@ import { buildCoastlineLayers, countCoastalCells, MAX_COASTAL_CELLS } from '../m
 import { COASTLINE_WIDTH, drawVisibleCoastline } from '../map/coastline-render';
 import { EXPORT_TILE_SIZES } from '../map/export-tile-choices';
 import { setProjectLayerHidden, type TerrainVisibility } from '../map/layers';
-import { CELL_SIZE, createMapProject, setProjectSoftCoastStyle, type MapProject } from '../map/map-project';
+import { CELL_SIZE, createMapProject, setProjectCoastlineColor, setProjectSoftCoastStyle, type MapProject } from '../map/map-project';
 import { parseProjectFile, serializeProject } from '../map/project-file';
 import { SvgRecordingContext } from '../map/svg-recording-context';
 import { MAP_THEMES, setProjectTheme, type MapTheme } from '../map/themes';
@@ -222,6 +222,33 @@ describe('B2 Soft coast encoder contracts', () => {
       } finally { job.release(); }
       await new SvgEncoder().encode(project);
       expect(harness.svgs.at(-1)!.strokes, 'SVG').toEqual(wanted);
+    }
+  });
+
+  it('PNG tiles and SVG draw the custom coastline and glow colours like the canvas', async () => {
+    const harness = installOutputRecorder();
+    for (const theme of ['coloured', 'parchment'] as const) {
+      const project = coast(theme);
+      const plain = expected(project, theme, { land: true, water: true });
+      setProjectCoastlineColor(project, '#8b4513');
+      setProjectSoftCoastStyle(project, { strength: 1, width: 1, landColor: '#e8d39a', waterColor: '#40e0d0' });
+      const wanted = expected(project, theme, { land: true, water: true });
+      expect(wanted).not.toEqual(plain);
+      expect(wanted.filter((s) => s.width === COASTLINE_WIDTH).map((s) => s.color)).toEqual(['#8b4513']);
+      expect(wanted.some((s) => String(s.color).startsWith('rgba(232,211,154,'))).toBe(true);
+      expect(wanted.some((s) => String(s.color).startsWith('rgba(64,224,208,'))).toBe(true);
+      await new PngEncoder().encode(project, undefined, undefined, { format: 'png', scale: 2 });
+      expect(harness.outputs.at(-1)!.strokes, `${theme}: PNG`).toEqual(wanted);
+      const job = await new TileEncoder().prepareSnapshot(snapshotProject(project), undefined, undefined,
+        { format: 'png', scale: 2, tileSize: EXPORT_TILE_SIZES[0] });
+      try {
+        for (const tile of job.grid.tiles) {
+          await job.encodeTile(tile);
+          expect(harness.outputs.at(-1)!.strokes, `${theme}: tile at ${tile.x}`).toEqual(wanted);
+        }
+      } finally { job.release(); }
+      await new SvgEncoder().encode(project);
+      expect(harness.svgs.at(-1)!.strokes, `${theme}: SVG`).toEqual(wanted);
     }
   });
 

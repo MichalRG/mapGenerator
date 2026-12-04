@@ -297,7 +297,8 @@ describe('Toolbar file actions (Toolbar mounted alone, doubles for downloads and
 
     it('keeps the Tools strip and the Properties panel free of file controls', () => {
       const properties = root.querySelector('aside.properties');
-      expect(properties?.querySelectorAll('button').length).toBe(0);
+      // The Coast colour Reset buttons are the only Properties buttons.
+      expect(Array.from(properties?.querySelectorAll('button') ?? []).filter((b) => !b.matches('fieldset.coast button.coast-color-reset')).length).toBe(0);
       expect(properties?.querySelectorAll('input[type="file"]').length).toBe(0);
       const tools = root.querySelector('aside.tools');
       expect(tools?.querySelectorAll('input[type="file"]').length).toBe(0);
@@ -816,7 +817,7 @@ describe('Toolbar file actions inside the App (2D context forced to null)', () =
   });
 
   it('keeps the Properties panel free of buttons', () => {
-    expect(all('aside.properties button')).toEqual([]);
+    expect(all('aside.properties button').filter((b) => !b.matches('fieldset.coast button.coast-color-reset'))).toEqual([]);
   });
 
   it('shows a Could not export PNG alert in the menu bar and starts no download when the 2D context is null', async () => {

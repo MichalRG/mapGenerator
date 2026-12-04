@@ -126,7 +126,7 @@ describe('Toolbar Theme control', () => {
     it('shows no alert and adds no Properties button or checkbox after a change', async () => {
       await choose('parchment');
       expect(alerts().length).toBe(0);
-      expect(root.querySelectorAll('aside.properties button').length).toBe(0);
+      expect(Array.from(root.querySelectorAll('aside.properties button')).filter((b) => !b.matches('fieldset.coast button.coast-color-reset')).length).toBe(0);
       for (const box of Array.from(root.querySelectorAll<HTMLInputElement>('aside.properties input[type="checkbox"]')))
         expect(box.matches('fieldset.coast #map-soft-coast') ||
           (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture', `unexpected checkbox #${box.id}`).toBe(true);

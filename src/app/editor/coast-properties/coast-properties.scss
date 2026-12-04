@@ -39,3 +39,28 @@ legend {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+// Colour rows: label, swatch and Reset on one line.
+.color {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  column-gap: 0.35rem;
+  margin-top: 0.35rem;
+  min-width: 0;
+}
+.color label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.color input {
+  width: 2rem;
+  height: 1.4rem;
+  min-width: 0;
+  padding: 0;
+}
+.color button {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.3rem;
+}

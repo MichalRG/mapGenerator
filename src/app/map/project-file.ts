@@ -39,7 +39,7 @@ import { projectBorderFrame, projectCompassRose } from './map-decorations';
 import { isWaterTextureVariant, projectWaterTextures, WATER_TEXTURE_VARIANTS, type WaterTextureVariant } from './water-textures';
 import { MAX_SCALE_DISTANCE, MAX_SCALE_UNIT_LENGTH, MIN_SCALE_DISTANCE, isScaleDistance, isScaleUnit, projectMapScale, projectScaleBar } from './map-scale';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE, GRID_SHAPES, isGridShape, isGridSize, projectGrid } from './map-grid';
-import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectSoftCoastStyle, isDefaultSoftCoastStyle, isSoftCoastMultiplier, MIN_SOFT_COAST_MULTIPLIER, MAX_SOFT_COAST_MULTIPLIER, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
+import { CELL_SIZE, MAP_PROJECT_VERSION, MAX_MAP_DIMENSION, projectDescription, projectSoftCoast, projectSoftCoastStyle, isDefaultSoftCoastStyle, isSoftCoastMultiplier, isCoastColor, projectCoastlineColor, MIN_SOFT_COAST_MULTIPLIER, MAX_SOFT_COAST_MULTIPLIER, projectBiomeTextures, type MapProject, type MapSettings } from './map-project';
 import { itemNotes, isNoteName, isNoteDescription, MAX_NOTE_NAME_LENGTH, MAX_NOTE_DESCRIPTION_LENGTH, type PlaceNotes } from './place-notes';
 import {
   MAX_PATHS,
@@ -148,7 +148,7 @@ const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
-const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'softCoastStyle']);
+const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'softCoastStyle', 'coastlineColor']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -168,10 +168,13 @@ function serializeSettings(project: MapProject): MapSettings {
   }
   const grid = projectGrid(project);
   if (grid) settings.grid = { shape: grid.shape, size: grid.size };
+  const coastlineColor = projectCoastlineColor(project);
+  if (coastlineColor) settings.coastlineColor = coastlineColor;
   if (projectSoftCoast(project)) {
     settings.softCoast = true;
     const style = projectSoftCoastStyle(project);
-    if (!isDefaultSoftCoastStyle(style)) settings.softCoastStyle = { strength: style.strength, width: style.width };
+    // Strength and width are always written with the style, so files without colours stay as before.
+    if (!isDefaultSoftCoastStyle(style)) settings.softCoastStyle = { ...style };
   }
   if (projectBiomeTextures(project)) settings.biomeTextures = true;
   const looks = copyBiomeLooks(project.settings.biomeLooks);
@@ -451,23 +454,39 @@ function parseGrid(raw: unknown): MapSettings['grid'] {
   return { shape, size };
 }
 
+const SOFT_COAST_STYLE_KEYS = ['strength', 'width', 'landColor', 'waterColor'];
+
+/** settings.softCoastStyle: every key optional; multipliers default to 1 and colours to the theme's. */
 function parseSoftCoastStyle(raw: unknown, softCoast: boolean): MapSettings['softCoastStyle'] {
   if (raw === undefined) return undefined;
   if (!softCoast) reject('settings.softCoastStyle requires settings.softCoast to be true');
   if (!isPlainObject(raw)) reject('settings.softCoastStyle must be an object');
   for (const key of Object.keys(raw)) {
-    if (key !== 'strength' && key !== 'width') reject(`settings.softCoastStyle has an unknown key ${quoteKey(key)}`);
+    if (!SOFT_COAST_STYLE_KEYS.includes(key)) reject(`settings.softCoastStyle has an unknown key ${quoteKey(key)}`);
   }
-  const values: Record<'strength' | 'width', number> = { strength: 1, width: 1 };
+  const values: { strength: number; width: number; landColor?: string; waterColor?: string } = { strength: 1, width: 1 };
   for (const key of ['strength', 'width'] as const) {
     const value = own(raw, key);
+    if (value === undefined) continue;
     if (!isSoftCoastMultiplier(value)) {
       reject(`settings.softCoastStyle.${key} must be a number from ${MIN_SOFT_COAST_MULTIPLIER} to ${MAX_SOFT_COAST_MULTIPLIER} with at most two decimals`);
     }
     values[key] = value;
   }
-  // 100 %/100 % is the default look and is normalised away like an explicit false.
+  for (const key of ['landColor', 'waterColor'] as const) {
+    const value = own(raw, key);
+    if (value === undefined) continue;
+    if (!isCoastColor(value)) reject(`settings.softCoastStyle.${key} must be a six-digit RGB colour`);
+    values[key] = value.toLowerCase();
+  }
+  // 100 %/100 % with theme colours is the default look and is normalised away like an explicit false.
   return isDefaultSoftCoastStyle(values) ? undefined : values;
+}
+
+function parseCoastlineColor(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined;
+  if (!isCoastColor(raw)) reject('settings.coastlineColor must be a six-digit RGB colour');
+  return raw.toLowerCase();
 }
 
 function parseWaterTextures(raw: unknown): MapSettings['waterTextures'] {
@@ -915,6 +934,7 @@ function parseOrReject(text: string): MapProject {
   const rawSoftCoast = own(settings, 'softCoast');
   if (rawSoftCoast !== undefined && typeof rawSoftCoast !== 'boolean') reject('settings.softCoast must be a boolean');
   const softCoastStyle = parseSoftCoastStyle(own(settings, 'softCoastStyle'), rawSoftCoast === true);
+  const coastlineColor = parseCoastlineColor(own(settings, 'coastlineColor'));
   const rawBiomeTextures = own(settings, 'biomeTextures');
   if (rawBiomeTextures !== undefined && typeof rawBiomeTextures !== 'boolean') reject('settings.biomeTextures must be a boolean');
   const mapScale = parseMapScale(own(settings, 'mapScale'));
@@ -933,6 +953,7 @@ function parseOrReject(text: string): MapProject {
   // The scale bar is drawn only with a scale, so without one it is normalised away like false.
   if (mapScale && rawScaleBar === true) parsedSettings.scaleBar = true;
   if (grid) parsedSettings.grid = grid;
+  if (coastlineColor) parsedSettings.coastlineColor = coastlineColor;
   if (rawSoftCoast === true) parsedSettings.softCoast = true;
   if (softCoastStyle) parsedSettings.softCoastStyle = softCoastStyle;
   if (rawBiomeTextures === true) parsedSettings.biomeTextures = true;

@@ -1,5 +1,6 @@
 <fieldset class="coast">
   <legend>Coast</legend>
+  <ng-container *ngTemplateOutlet="colorRow; context: { $implicit: coastlineRow }" />
   <div class="toggle">
     <input type="checkbox" id="map-soft-coast" [checked]="store.softCoast()" (change)="onSoftCoastChange($event)" />
     <label for="map-soft-coast">Soft coast</label>
@@ -24,5 +25,27 @@
         <output [attr.for]="'soft-coast-' + slider.key" [class]="'soft-coast-' + slider.key + '-value'">{{ percent(slider.key) }} %</output>
       </div>
     }
+    @for (row of glowRows; track row.key) {
+      <ng-container *ngTemplateOutlet="colorRow; context: { $implicit: row }" />
+    }
   }
 </fieldset>
+
+<ng-template #colorRow let-row>
+  <div class="color">
+    <label [for]="'coast-color-' + row.key">{{ row.label }}</label>
+    <input
+      [id]="'coast-color-' + row.key"
+      type="color"
+      [value]="effectiveColor(row.key)"
+      (change)="onColorChange(row.key, $event)"
+    />
+    <button
+      type="button"
+      [class]="'coast-color-reset coast-color-' + row.key + '-reset'"
+      [disabled]="customColor(row.key) === null"
+      [attr.aria-label]="'Reset ' + row.label + ' colour'"
+      (click)="resetColor(row.key)"
+    >Reset</button>
+  </div>
+</ng-template>

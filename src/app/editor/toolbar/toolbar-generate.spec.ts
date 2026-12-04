@@ -374,7 +374,7 @@ describe('Generate… menu button and dialog', () => {
 
     it('keeps the Properties panel free of buttons and the Tools strip free of dialog controls', async () => {
       await open();
-      expect(all('aside.properties button').length).toBe(0);
+      expect(all('aside.properties button').filter((b) => !b.matches('fieldset.coast button.coast-color-reset')).length).toBe(0);
       for (const box of all<HTMLInputElement>('aside.properties input[type="checkbox"]'))
         expect(box.matches('fieldset.coast #map-soft-coast') ||
           (box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent?.trim()) === 'Randomise texture', `unexpected checkbox #${box.id}`).toBe(true);

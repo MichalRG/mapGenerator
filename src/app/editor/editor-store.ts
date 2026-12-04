@@ -165,7 +165,7 @@ import {
   terrainLocks,
 } from '../map/layer-locks';
 import { moveLayerInOrder, projectLayerOrder, setProjectLayerOrder, type ItemLayer } from '../map/layer-order';
-import { createMapProject, projectDescription, setProjectDescription, projectSoftCoast, setProjectSoftCoast, projectSoftCoastStyle, setProjectSoftCoastStyle, isSoftCoastMultiplier, projectBiomeTextures, setProjectBiomeTextures, type CellRect, type MapProject } from '../map/map-project';
+import { createMapProject, projectDescription, setProjectDescription, projectSoftCoast, setProjectSoftCoast, projectSoftCoastStyle, setProjectSoftCoastStyle, isSoftCoastMultiplier, isCoastColor, projectCoastlineColor, setProjectCoastlineColor, projectBiomeTextures, setProjectBiomeTextures, type CellRect, type MapProject } from '../map/map-project';
 import { itemNotes, normalizeNoteName, normalizeNoteDescription, type PlaceNotes } from '../map/place-notes';
 import { MAX_PROJECT_NAME_LENGTH } from '../map/project-file';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
@@ -1178,12 +1178,21 @@ export class EditorStore
   private readonly softCoastState = signal(projectSoftCoast(this.projectState()));
   readonly softCoast: Signal<boolean> = this.softCoastState.asReadonly();
   private readonly softCoastSubject = new Subject<boolean>();
+  /** Emits the soft coast state on any change of the coast drawing: Soft coast, its style or a coast colour. */
   readonly softCoastChanged: Observable<boolean> = this.softCoastSubject.asObservable();
   // Remembered for the session while soft coast is off; only written to the project while it is on.
   private readonly softCoastStrengthState = signal(projectSoftCoastStyle(this.projectState()).strength);
   readonly softCoastStrength: Signal<number> = this.softCoastStrengthState.asReadonly();
   private readonly softCoastWidthState = signal(projectSoftCoastStyle(this.projectState()).width);
   readonly softCoastWidth: Signal<number> = this.softCoastWidthState.asReadonly();
+  // The custom glow colours ('#rrggbb'), null for the theme colour; remembered like strength and width.
+  private readonly softCoastLandColorState = signal<string | null>(projectSoftCoastStyle(this.projectState()).landColor ?? null);
+  readonly softCoastLandColor: Signal<string | null> = this.softCoastLandColorState.asReadonly();
+  private readonly softCoastWaterColorState = signal<string | null>(projectSoftCoastStyle(this.projectState()).waterColor ?? null);
+  readonly softCoastWaterColor: Signal<string | null> = this.softCoastWaterColorState.asReadonly();
+  /** The custom coastline edge colour ('#rrggbb'), null for the theme ink; independent of Soft coast. */
+  private readonly coastlineColorState = signal<string | null>(projectCoastlineColor(this.projectState()));
+  readonly coastlineColor: Signal<string | null> = this.coastlineColorState.asReadonly();
 
   private readonly biomeTexturesState = signal(projectBiomeTextures(this.projectState()));
   readonly biomeTextures: Signal<boolean> = this.biomeTexturesState.asReadonly();
@@ -1296,8 +1305,46 @@ export class EditorStore
     return true;
   }
 
+  /** Sets the land-side glow colour ('#rrggbb', or null for the theme colour) while soft coast is on. Not an undo step. */
+  setSoftCoastLandColor(input: unknown): boolean {
+    return this.setSoftCoastColor(this.softCoastLandColorState, input);
+  }
+
+  /** Sets the water-side glow colour ('#rrggbb', or null for the theme colour) while soft coast is on. Not an undo step. */
+  setSoftCoastWaterColor(input: unknown): boolean {
+    return this.setSoftCoastColor(this.softCoastWaterColorState, input);
+  }
+
+  private setSoftCoastColor(state: WritableSignal<string | null>, input: unknown): boolean {
+    if (!this.softCoastState() || (input !== null && !isCoastColor(input))) return false;
+    const color = input === null ? null : input.toLowerCase();
+    if (color === state()) return false;
+    state.set(color);
+    this.writeSoftCoastStyle();
+    this.documentChanged();
+    this.softCoastSubject.next(true);
+    return true;
+  }
+
+  /** Sets the coastline edge colour ('#rrggbb', or null for the theme ink). Not an undo step. */
+  setCoastlineColor(input: unknown): boolean {
+    if (input !== null && !isCoastColor(input)) return false;
+    const color = input === null ? null : input.toLowerCase();
+    if (color === this.coastlineColorState()) return false;
+    setProjectCoastlineColor(this.project, color);
+    this.coastlineColorState.set(color);
+    this.documentChanged();
+    this.softCoastSubject.next(this.softCoastState());
+    return true;
+  }
+
   private writeSoftCoastStyle(): void {
-    setProjectSoftCoastStyle(this.project, { strength: this.softCoastStrengthState(), width: this.softCoastWidthState() });
+    const landColor = this.softCoastLandColorState();
+    const waterColor = this.softCoastWaterColorState();
+    setProjectSoftCoastStyle(this.project, {
+      strength: this.softCoastStrengthState(), width: this.softCoastWidthState(),
+      ...(landColor ? { landColor } : {}), ...(waterColor ? { waterColor } : {}),
+    });
   }
 
   setTheme(input: unknown): boolean {
@@ -3762,6 +3809,9 @@ export class EditorStore
     const softCoastStyle = projectSoftCoastStyle(project);
     this.softCoastStrengthState.set(softCoastStyle.strength);
     this.softCoastWidthState.set(softCoastStyle.width);
+    this.softCoastLandColorState.set(softCoastStyle.landColor ?? null);
+    this.softCoastWaterColorState.set(softCoastStyle.waterColor ?? null);
+    this.coastlineColorState.set(projectCoastlineColor(project));
     this.biomeTexturesState.set(projectBiomeTextures(project));
     this.publishBiomeLooks(false);
     this.publishGenerationProvenance();

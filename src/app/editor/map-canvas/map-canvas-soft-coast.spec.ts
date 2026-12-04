@@ -209,6 +209,24 @@ describe('B2 mounted canvas Soft coast integration', () => {
     expect(cachedDrawing()).toEqual(plain);
   });
 
+  it('coast colour changes immediately refresh the cached and displayed coast', () => {
+    const plain = cachedDrawing();
+    paints.length = 0;
+    expect(store.setCoastlineColor('#8b4513')).toBe(true);
+    drain();
+    const outlined = cachedDrawing();
+    expect(outlined.map((s) => s.color)).toContain('#8b4513');
+    for (const stroke of outlined) expect(paints, 'the mounted renderer painted the new cache').toContainEqual(stroke);
+    expect(soft().setSoftCoast(true)).toBe(true);
+    expect(store.setSoftCoastWaterColor('#40e0d0')).toBe(true);
+    drain();
+    expect(cachedDrawing().some((s) => String(s.color).startsWith('rgba(64,224,208,'))).toBe(true);
+    expect(soft().setSoftCoast(false)).toBe(true);
+    expect(store.setCoastlineColor(null)).toBe(true);
+    drain();
+    expect(cachedDrawing()).toEqual(plain);
+  });
+
   it('B2 inherited detail settings persist and prebuilt first drawing matches a saved v4 reopen', () => {
     const source = shore();
     Object.assign(source.settings, { softCoast: true });

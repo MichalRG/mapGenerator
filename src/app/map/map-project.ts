@@ -32,12 +32,14 @@ export interface MapSettings {
   scaleBar?: true;
   /** The square or hex grid overlay (see setProjectGrid in map-grid.ts). */
   grid?: import('./map-grid').MapGrid;
+  /** The coastline edge colour, lowercase '#rrggbb'. The key exists only while set (see setProjectCoastlineColor). */
+  coastlineColor?: string;
   softCoast?: true;
   /**
-   * Soft coast strength and width multipliers. The key exists only while softCoast is on and at least
-   * one value differs from 1 (see setProjectSoftCoastStyle).
+   * Soft coast strength and width multipliers and glow colours. The key exists only while softCoast is
+   * on and at least one value differs from its default (see setProjectSoftCoastStyle).
    */
-  softCoastStyle?: SoftCoastStyle;
+  softCoastStyle?: StoredSoftCoastStyle;
   biomeTextures?: true;
   biomeLooks?: import('./biome-looks').BiomeLooks;
   /** Built-in Sea and lake textures. The key exists only while on (see setProjectWaterTextures in water-textures.ts). */
@@ -108,10 +110,23 @@ export function setProjectSoftCoast(project: Pick<MapProject, 'settings'>, enabl
   }
 }
 
-/** Soft coast multipliers: strength scales the stroke opacities, width the stroke widths. */
+/**
+ * The soft coast look: strength scales the stroke opacities, width the stroke widths; landColor and
+ * waterColor ('#rrggbb') replace the theme colours of the land-side and water-side glow.
+ */
 export interface SoftCoastStyle {
   readonly strength: number;
   readonly width: number;
+  readonly landColor?: string;
+  readonly waterColor?: string;
+}
+
+/** The stored form: every field is optional; absent multipliers are 1 and absent colours the theme's. */
+export interface StoredSoftCoastStyle {
+  readonly strength?: number;
+  readonly width?: number;
+  readonly landColor?: string;
+  readonly waterColor?: string;
 }
 
 export const MIN_SOFT_COAST_MULTIPLIER = 0.25;
@@ -125,26 +140,53 @@ export function isSoftCoastMultiplier(value: unknown): value is number {
     Math.round(value * 100) / 100 === value;
 }
 
+/** A custom coast colour: '#rrggbb' in either case (stored lowercase). */
+export function isCoastColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
+}
+
 export function isDefaultSoftCoastStyle(style: SoftCoastStyle): boolean {
-  return style.strength === 1 && style.width === 1;
+  return style.strength === 1 && style.width === 1 && style.landColor === undefined && style.waterColor === undefined;
+}
+
+/** A copy with only the valid fields, colours lowercased; null when any present field is invalid. */
+function normalizeSoftCoastStyle(raw: StoredSoftCoastStyle): SoftCoastStyle | null {
+  const strength = raw.strength ?? 1;
+  const width = raw.width ?? 1;
+  if (!isSoftCoastMultiplier(strength) || !isSoftCoastMultiplier(width)) return null;
+  if ((raw.landColor !== undefined && !isCoastColor(raw.landColor)) || (raw.waterColor !== undefined && !isCoastColor(raw.waterColor))) return null;
+  return {
+    strength, width,
+    ...(raw.landColor !== undefined ? { landColor: raw.landColor.toLowerCase() } : {}),
+    ...(raw.waterColor !== undefined ? { waterColor: raw.waterColor.toLowerCase() } : {}),
+  };
 }
 
 /** The project's valid soft coast style, or the default while soft coast is off or the key is absent or invalid. */
 export function projectSoftCoastStyle(project: { settings?: MapSettings }): SoftCoastStyle {
   if (!projectSoftCoast(project)) return DEFAULT_SOFT_COAST_STYLE;
   const raw = Object.hasOwn(project.settings!, 'softCoastStyle') ? project.settings!.softCoastStyle : undefined;
-  if (!raw || !isSoftCoastMultiplier(raw.strength) || !isSoftCoastMultiplier(raw.width)) return DEFAULT_SOFT_COAST_STYLE;
-  return { strength: raw.strength, width: raw.width };
+  return (raw && normalizeSoftCoastStyle(raw)) || DEFAULT_SOFT_COAST_STYLE;
 }
 
 /** Stores a copy of the style while soft coast is on and the style is valid and not the default; otherwise removes the key. */
-export function setProjectSoftCoastStyle(project: Pick<MapProject, 'settings'>, style: SoftCoastStyle): void {
-  if (projectSoftCoast(project) && isSoftCoastMultiplier(style.strength) && isSoftCoastMultiplier(style.width) &&
-      !isDefaultSoftCoastStyle(style)) {
-    project.settings.softCoastStyle = { strength: style.strength, width: style.width };
-  } else {
-    delete project.settings.softCoastStyle;
-  }
+export function setProjectSoftCoastStyle(project: Pick<MapProject, 'settings'>, style: StoredSoftCoastStyle): void {
+  const normalized = projectSoftCoast(project) ? normalizeSoftCoastStyle(style) : null;
+  if (normalized && !isDefaultSoftCoastStyle(normalized)) project.settings.softCoastStyle = normalized;
+  else delete project.settings.softCoastStyle;
+}
+
+/** The custom coastline edge colour (lowercase '#rrggbb'), or null for the theme ink. */
+export function projectCoastlineColor(project: { settings?: MapSettings }): string | null {
+  const settings = project.settings;
+  const raw = settings && Object.hasOwn(settings, 'coastlineColor') ? settings.coastlineColor : undefined;
+  return isCoastColor(raw) ? raw.toLowerCase() : null;
+}
+
+/** Stores a valid colour lowercased; null (or an invalid value) removes the key. */
+export function setProjectCoastlineColor(project: Pick<MapProject, 'settings'>, color: string | null): void {
+  if (isCoastColor(color)) project.settings.coastlineColor = color.toLowerCase();
+  else delete project.settings.coastlineColor;
 }
 
 export function projectBiomeTextures(project: { settings?: MapSettings }): boolean {

@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { BiomeCode, TerrainCode } from '../../map/catalog';
 import { createMapProject } from '../../map/map-project';
 import { serializeProject } from '../../map/project-file';
+import { defaultCoastlineColor, defaultSoftCoastColors } from '../../map/coastline-render';
 import { MAP_THEMES } from '../../map/themes';
 import { EditorStore } from '../editor-store';
 import { FileDownload } from '../file-download';
@@ -339,5 +340,110 @@ describe('B2 Soft coast map control and transactions', () => {
     expect(valueText('width')).toBe('50 %');
     expect(slider('width')!.value).toBe('50');
     expect(slider('width')!.getAttribute('aria-valuetext')).toBe('50 %');
+  });
+
+  function colorInput(key: 'coastline' | 'land' | 'water'): HTMLInputElement | null {
+    return root.querySelector<HTMLInputElement>(`[aria-label="Properties"] fieldset.coast #coast-color-${key}`);
+  }
+
+  function resetButton(key: 'coastline' | 'land' | 'water'): HTMLButtonElement | null {
+    return root.querySelector<HTMLButtonElement>(`[aria-label="Properties"] fieldset.coast .coast-color-${key}-reset`);
+  }
+
+  async function pick(key: 'coastline' | 'land' | 'water', value: string): Promise<void> {
+    colorInput(key)!.value = value;
+    colorInput(key)!.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(fixture);
+  }
+
+  it('shows the Coastline colour always and the glow colours under the sliders while soft coast is on', async () => {
+    store.selectTool('land');
+    await settle(fixture);
+    expect(colorInput('coastline')?.type).toBe('color');
+    expect(root.querySelector('label[for=coast-color-coastline]')?.textContent?.trim()).toBe('Coastline');
+    expect(colorInput('land')).toBeNull();
+    expect(colorInput('water')).toBeNull();
+    expect(resetButton('coastline')!.disabled).toBe(true);
+
+    const theme = root.querySelector<HTMLSelectElement>('#map-theme')!;
+    theme.value = 'parchment';
+    theme.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(fixture);
+    expect(colorInput('coastline')!.value).toBe(defaultCoastlineColor('parchment'));
+
+    box().click();
+    await settle(fixture);
+    expect(root.querySelector('label[for=coast-color-land]')?.textContent?.trim()).toBe('Land glow');
+    expect(root.querySelector('label[for=coast-color-water]')?.textContent?.trim()).toBe('Water glow');
+    expect(colorInput('land')!.value).toBe(defaultSoftCoastColors('parchment').land);
+    expect(colorInput('water')!.value).toBe(defaultSoftCoastColors('parchment').water);
+    const rows = Array.from(root.querySelectorAll('fieldset.coast input')).map((input) => input.id);
+    expect(rows.indexOf('coast-color-land')).toBeGreaterThan(rows.indexOf('soft-coast-width'));
+    expect(rows.indexOf('coast-color-water')).toBeGreaterThan(rows.indexOf('coast-color-land'));
+  });
+
+  it('commits colours on change, resets them to the theme and keeps them off the undo history', async () => {
+    store.selectTool('sea');
+    box().click();
+    await settle(fixture);
+    const seen: boolean[] = [];
+    const subscription = store.softCoastChanged.subscribe((enabled) => seen.push(enabled));
+    try {
+      expect(store.markDocumentSaved(store.documentRevision())).toBe(true);
+      const undoable = store.canUndo(), redoable = store.canRedo();
+      await pick('coastline', '#8b4513');
+      expect(store.documentDirty()).toBe(true);
+      expect(store.coastlineColor()).toBe('#8b4513');
+      expect(store.project.settings.coastlineColor).toBe('#8b4513');
+      expect(resetButton('coastline')!.disabled).toBe(false);
+      await pick('land', '#e8d39a');
+      await pick('water', '#40e0d0');
+      expect(store.project.settings.softCoastStyle).toEqual({ strength: 1, width: 1, landColor: '#e8d39a', waterColor: '#40e0d0' });
+      expect(colorInput('water')!.value).toBe('#40e0d0');
+      expect([store.canUndo(), store.canRedo()]).toEqual([undoable, redoable]);
+      expect(seen.length).toBe(3);
+
+      resetButton('coastline')!.click();
+      await settle(fixture);
+      expect(Object.hasOwn(store.project.settings, 'coastlineColor')).toBe(false);
+      expect(colorInput('coastline')!.value).toBe(defaultCoastlineColor('coloured'));
+      expect(resetButton('coastline')!.disabled).toBe(true);
+      resetButton('land')!.click();
+      await settle(fixture);
+      expect(store.project.settings.softCoastStyle).toEqual({ strength: 1, width: 1, waterColor: '#40e0d0' });
+      expect(seen.length).toBe(5);
+    } finally { subscription.unsubscribe(); }
+    for (const invalid of ['red', '#12', 1, undefined]) {
+      expect(store.setCoastlineColor(invalid)).toBe(false);
+      expect(store.setSoftCoastWaterColor(invalid)).toBe(false);
+    }
+    expect(store.setCoastlineColor(null)).toBe(false);
+  });
+
+  it('remembers the glow colours while soft coast is off and loads colours on New and Open', async () => {
+    expect(store.setSoftCoastLandColor('#e8d39a')).toBe(false);
+    expect(store.setSoftCoast(true)).toBe(true);
+    expect(store.setSoftCoastLandColor('#E8D39A')).toBe(true);
+    expect(store.setSoftCoastWaterColor('#40e0d0')).toBe(true);
+    expect(store.setCoastlineColor('#8b4513')).toBe(true);
+    expect(store.setSoftCoast(false)).toBe(true);
+    expect(Object.hasOwn(store.project.settings, 'softCoastStyle')).toBe(false);
+    expect(store.project.settings.coastlineColor).toBe('#8b4513');
+    expect([store.softCoastLandColor(), store.softCoastWaterColor()]).toEqual(['#e8d39a', '#40e0d0']);
+    expect(store.setSoftCoast(true)).toBe(true);
+    expect(store.project.settings.softCoastStyle).toEqual({ strength: 1, width: 1, landColor: '#e8d39a', waterColor: '#40e0d0' });
+
+    const file = JSON.parse(serializeProject(createMapProject({ width: 128, height: 128 })));
+    file.settings.softCoast = true;
+    file.settings.softCoastStyle = { waterColor: '#0000ff' };
+    file.settings.coastlineColor = '#00ff00';
+    await open(JSON.stringify(file));
+    expect([store.coastlineColor(), store.softCoastLandColor(), store.softCoastWaterColor()]).toEqual(['#00ff00', null, '#0000ff']);
+    file.settings.coastlineColor = 'red';
+    await open(JSON.stringify(file));
+    expect(root.querySelector('nav.menu-bar [role=alert]')?.textContent).toContain('settings.coastlineColor');
+    expect(store.coastlineColor()).toBe('#00ff00');
+    store.newProject();
+    expect([store.coastlineColor(), store.softCoastLandColor(), store.softCoastWaterColor()]).toEqual([null, null, null]);
   });
 });

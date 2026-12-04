@@ -171,7 +171,8 @@ describe('DT1 editable detail construction', () => {
       name: 'Northreach', description: 'A world', theme: 'parchment', borderFrame: true, compassRose: true,
       hiddenLayers: ['symbols'], lockedLayers: ['symbols'], layerOrder: ['regions', 'paths', 'symbols', 'labels'],
       detailOf: { parentTitle: 'Older world', x: 0, y: 0, width: 128, height: 128, scale: 2 }, detailSeed: 1,
-      softCoast: true, softCoastStyle: { strength: 1.5, width: 0.75 },
+      softCoast: true, softCoastStyle: { strength: 1.5, width: 0.75, landColor: '#e8d39a', waterColor: '#40e0d0' },
+      coastlineColor: '#8b4513',
     });
     const detail = buildDetailProject(source, projectOptions());
     expect(detail.assets).toEqual([source.assets[0]]);
@@ -188,7 +189,8 @@ describe('DT1 editable detail construction', () => {
     expect(detail.settings.lockedLayers).not.toBe(source.settings.lockedLayers);
     expect(detail.settings.layerOrder).not.toBe(source.settings.layerOrder);
     expect(detail.settings.softCoast).toBe(true);
-    expect(detail.settings.softCoastStyle).toEqual({ strength: 1.5, width: 0.75 });
+    expect(detail.settings.softCoastStyle).toEqual({ strength: 1.5, width: 0.75, landColor: '#e8d39a', waterColor: '#40e0d0' });
+    expect(detail.settings.coastlineColor).toBe('#8b4513');
     expect(detail.settings.softCoastStyle).not.toBe(source.settings.softCoastStyle);
     expect(detail.assets![0]).not.toBe(source.assets[0]);
     expect(detail.textures!.land).not.toBe(source.textures.land);

@@ -170,7 +170,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       expect(scaleRange()).toBeNull();
       expect(scaleBox()).toBeNull();
       expect(palette()).toBeNull();
-      expect(all('button', panel)).toEqual([]);
+      expect(all('button', panel).filter((b) => !b.matches('fieldset.coast button.coast-color-reset'))).toEqual([]);
     });
 
     it('shows only Brush size for every terrain and biome tool', async () => {
@@ -181,7 +181,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         expect(scaleRange(), tool.id).toBeNull();
         expect(scaleBox(), tool.id).toBeNull();
         expect(palette(), tool.id).toBeNull();
-        if (tool.group === 'terrain') expect(all('button', panel), tool.id).toEqual([]);
+        if (tool.group === 'terrain') expect(all('button', panel).filter((b) => !b.matches('fieldset.coast button.coast-color-reset')), tool.id).toEqual([]);
       }
     });
 

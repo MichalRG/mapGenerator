@@ -170,12 +170,28 @@ function fillBiomeRegions(ctx: CoastlineContext, biomes: BiomeBorders): void {
   }
 }
 
-/** The ink outline of every contour, in the theme ink. */
+/** The theme's coastline edge colour: the ink. */
+export function defaultCoastlineColor(theme: MapTheme | undefined): string {
+  return mapThemePalette(theme).ink.toLowerCase();
+}
+
+/** The theme's soft coast glow colours ('#rrggbb'): the ink on the land side, the Water colour lightened halfway to white on the water side. */
+export function defaultSoftCoastColors(theme: MapTheme | undefined): { readonly land: string; readonly water: string } {
+  const palette = mapThemePalette(theme);
+  const water = hexRgb(palette.terrainColors[TerrainCode.Water]).map((c) => Math.round((c + 255) / 2));
+  return { land: palette.ink.toLowerCase(), water: `#${water.map(hex2).join('')}` };
+}
+
+function hexRgb(color: string): number[] {
+  return [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+}
+
+/** The outline of every contour, in the custom coastline colour or else the theme ink. */
 function strokeOutline(ctx: CoastlineContext, geometry: CoastlineGeometry, theme: MapTheme | undefined): void {
   const { contours } = geometry;
   if (contours.length === 0) return;
   ctx.setLineDash([]);
-  ctx.strokeStyle = mapThemePalette(theme).ink;
+  ctx.strokeStyle = geometry.coastlineColor ?? mapThemePalette(theme).ink;
   ctx.lineWidth = COASTLINE_WIDTH;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -211,13 +227,13 @@ function drawSoftCoast(
   ctx: CoastlineContext, geometry: CoastlineGeometry, theme: MapTheme | undefined, land = true, water = true,
 ): void {
   if (!geometry.softCoast || geometry.contours.length === 0) return;
-  const palette = mapThemePalette(theme);
-  const strokes = softCoastStrokes(geometry.softCoastStyle);
+  const defaults = defaultSoftCoastColors(theme);
+  const style = geometry.softCoastStyle;
+  const strokes = softCoastStrokes(style);
   for (const outside of [false, true]) {
     if (outside ? !water : !land) continue;
-    const color = outside ? palette.terrainColors[TerrainCode.Water] : palette.ink;
-    const rgb = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
-    if (outside) for (let i = 0; i < rgb.length; i++) rgb[i] = Math.round((rgb[i] + 255) / 2);
+    // A custom colour is used as-is, without the water-side lightening.
+    const rgb = hexRgb(outside ? style?.waterColor ?? defaults.water : style?.landColor ?? defaults.land);
     ctx.save();
     try {
       ctx.beginPath();

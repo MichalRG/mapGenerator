@@ -1,7 +1,8 @@
 import { BiomeCode, TerrainCode } from './catalog';
 import { buildCoastline } from './coastline';
-import { COASTLINE_WIDTH, drawCoastline, softCoastStrokes } from './coastline-render';
-import { createMapProject, setProjectSoftCoast, setProjectSoftCoastStyle, type MapProject } from './map-project';
+import { COASTLINE_WIDTH, defaultCoastlineColor, defaultSoftCoastColors, drawCoastline, drawVisibleCoastline, softCoastStrokes } from './coastline-render';
+import { createMapProject, projectCoastlineColor, setProjectCoastlineColor, setProjectSoftCoast, setProjectSoftCoastStyle, type MapProject } from './map-project';
+import { MAP_THEMES, mapThemePalette, type MapTheme } from './themes';
 import { parseProjectFile, serializeProject } from './project-file';
 import type { PaperLookContext } from './paper-look-render';
 
@@ -95,7 +96,7 @@ describe('Soft coast strength and width', () => {
       [{ strength: 0.2, width: 1 }, true, 3, 'settings.softCoastStyle.strength must be a number'],
       [{ strength: 1.234, width: 1 }, true, 3, 'settings.softCoastStyle.strength must be a number'],
       [{ strength: '1', width: 1 }, true, 3, 'settings.softCoastStyle.strength must be a number'],
-      [{ strength: 1 }, true, 3, 'settings.softCoastStyle.width must be a number'],
+      [{ strength: 1, width: null }, true, 3, 'settings.softCoastStyle.width must be a number'],
       [{ strength: 1, width: 2, extra: 1 }, true, 3, 'settings.softCoastStyle has an unknown key'],
       [[1, 2], true, 3, 'settings.softCoastStyle must be an object'],
       [{ strength: 2, width: 2 }, false, 3, 'settings.softCoastStyle requires settings.softCoast'],
@@ -117,6 +118,156 @@ describe('Soft coast strength and width', () => {
       if (version < 3) delete file.regions;
       file.settings.softCoastStyle = { strength: 0.25, width: 3 };
       expect(reopen(JSON.stringify(file)).settings.softCoastStyle).toEqual({ strength: 0.25, width: 3 });
+    }
+  });
+});
+
+/** Every stroke as [lineWidth, strokeStyle], drawn with the given theme (and visibility when given). */
+function allStrokes(project: MapProject, theme?: MapTheme, visibility?: { land: boolean; water: boolean }): [number, string][] {
+  const strokes: [number, string][] = [];
+  const state: Record<string, unknown> = {};
+  const context = new Proxy(state, {
+    get: (target, key) => key in target ? target[String(key)] : key === 'stroke'
+      ? () => { strokes.push([Number(state['lineWidth']), String(state['strokeStyle'])]); }
+      : () => undefined,
+    set: (target, key, value) => { target[String(key)] = value; return true; },
+  }) as unknown as PaperLookContext;
+  const geometry = buildCoastline(project, theme);
+  if (visibility) drawVisibleCoastline(context, geometry, visibility, theme, null);
+  else drawCoastline(context, geometry, theme, null, () => undefined);
+  return strokes;
+}
+
+const outline = (strokes: [number, string][]) => strokes.filter(([w]) => w === COASTLINE_WIDTH).map(([, c]) => c);
+const glow = (strokes: [number, string][]) => strokes.filter(([w]) => w !== COASTLINE_WIDTH).map(([, c]) => c);
+
+describe('Coast colours', () => {
+  it('draws exactly as before without custom colours, and again after a reset', () => {
+    const project = shore();
+    setProjectSoftCoast(project, true);
+    setProjectSoftCoastStyle(project, { strength: 1.5, width: 1 });
+    const plain = allStrokes(project, 'parchment');
+    const file = serializeProject(project);
+    setProjectCoastlineColor(project, '#8B4513');
+    setProjectSoftCoastStyle(project, { strength: 1.5, width: 1, landColor: '#e8d39a', waterColor: '#40e0d0' });
+    expect(allStrokes(project, 'parchment')).not.toEqual(plain);
+    setProjectCoastlineColor(project, null);
+    setProjectSoftCoastStyle(project, { strength: 1.5, width: 1 });
+    expect(Object.hasOwn(project.settings, 'coastlineColor')).toBe(false);
+    expect(allStrokes(project, 'parchment')).toEqual(plain);
+    expect(serializeProject(project)).toBe(file);
+    expect(Object.hasOwn(buildCoastline(project), 'coastlineColor')).toBe(false);
+  });
+
+  it('strokes the outline in the custom coastline colour in every theme, with or without soft coast', () => {
+    const project = shore();
+    setProjectCoastlineColor(project, '#8B4513');
+    expect(projectCoastlineColor(project)).toBe('#8b4513');
+    for (const theme of MAP_THEMES) {
+      expect(outline(allStrokes(project, theme)), theme).toEqual(['#8b4513']);
+      setProjectSoftCoast(project, true);
+      expect(outline(allStrokes(project, theme)), theme).toEqual(['#8b4513']);
+      expect(glow(allStrokes(project, theme)).every((c) => !c.startsWith('rgba(139,69,19,')), theme).toBe(true);
+      setProjectSoftCoast(project, false);
+    }
+    expect(outline(allStrokes(project, 'coloured', { land: true, water: false }))).toEqual(['#8b4513']);
+    setProjectCoastlineColor(project, null);
+    expect(outline(allStrokes(project, 'parchment'))).toEqual([mapThemePalette('parchment').ink]);
+  });
+
+  it('uses the custom glow colours as-is, keeping the Strength-scaled opacities', () => {
+    const project = shore();
+    setProjectSoftCoast(project, true);
+    setProjectSoftCoastStyle(project, { strength: 2, width: 1, landColor: '#e8d39a', waterColor: '#40e0d0' });
+    for (const theme of MAP_THEMES) {
+      expect(glow(allStrokes(project, theme)), theme).toEqual([
+        'rgba(232,211,154,0.08)', 'rgba(232,211,154,0.12)', 'rgba(232,211,154,0.18)', 'rgba(232,211,154,0.28)',
+        'rgba(64,224,208,0.08)', 'rgba(64,224,208,0.12)', 'rgba(64,224,208,0.18)', 'rgba(64,224,208,0.28)',
+      ]);
+    }
+    expect(glow(allStrokes(project, 'coloured', { land: false, water: true }))).toEqual(
+      ['rgba(64,224,208,0.08)', 'rgba(64,224,208,0.12)', 'rgba(64,224,208,0.18)', 'rgba(64,224,208,0.28)']);
+    // Only one side custom: the other keeps the theme colour (the water side lightened).
+    setProjectSoftCoastStyle(project, { strength: 1, width: 1, landColor: '#e8d39a' });
+    const water = defaultSoftCoastColors('coloured').water;
+    const rgb = [1, 3, 5].map((i) => parseInt(water.slice(i, i + 2), 16)).join(',');
+    expect(glow(allStrokes(project, 'coloured'))[4]).toBe(`rgba(${rgb},0.04)`);
+  });
+
+  it('gives the theme defaults the pickers show', () => {
+    for (const theme of MAP_THEMES) {
+      const palette = mapThemePalette(theme);
+      expect(defaultCoastlineColor(theme)).toBe(palette.ink.toLowerCase());
+      expect(defaultSoftCoastColors(theme).land).toBe(palette.ink.toLowerCase());
+      expect(defaultSoftCoastColors(theme).water).toMatch(/^#[\da-f]{6}$/);
+    }
+    const project = shore();
+    setProjectSoftCoast(project, true);
+    const strokes = glow(allStrokes(project, 'parchment'));
+    const hex = (c: string) => '#' + c.match(/^rgba\((\d+),(\d+),(\d+),/)!.slice(1).map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+    expect(hex(strokes[0])).toBe(defaultSoftCoastColors('parchment').land);
+    expect(hex(strokes[4])).toBe(defaultSoftCoastColors('parchment').water);
+  });
+
+  it('round-trips all three colours with 150 %/75 % and opens previous files unchanged', () => {
+    const project = shore();
+    setProjectSoftCoast(project, true);
+    setProjectCoastlineColor(project, '#8b4513');
+    setProjectSoftCoastStyle(project, { strength: 1.5, width: 0.75, landColor: '#E8D39A', waterColor: '#40e0d0' });
+    const text = serializeProject(project);
+    const settings = JSON.parse(text).settings;
+    expect(settings.coastlineColor).toBe('#8b4513');
+    expect(settings.softCoastStyle).toEqual({ strength: 1.5, width: 0.75, landColor: '#e8d39a', waterColor: '#40e0d0' });
+    const opened = reopen(text);
+    expect(opened.settings.softCoastStyle).toEqual(settings.softCoastStyle);
+    expect(opened.settings.coastlineColor).toBe('#8b4513');
+    expect(serializeProject(opened)).toBe(text);
+
+    const colourOnly = shore();
+    setProjectSoftCoast(colourOnly, true);
+    setProjectSoftCoastStyle(colourOnly, { landColor: '#e8d39a' });
+    expect(reopen(serializeProject(colourOnly)).settings.softCoastStyle).toEqual({ strength: 1, width: 1, landColor: '#e8d39a' });
+
+    const old = shore();
+    setProjectSoftCoast(old, true);
+    const file = JSON.parse(serializeProject(old));
+    file.settings.softCoastStyle = { strength: 1.5, width: 1 };
+    const oldText = JSON.stringify(file);
+    expect(serializeProject(reopen(oldText))).toBe(serializeProject(reopen(serializeProject(reopen(oldText)))));
+    expect(JSON.parse(serializeProject(reopen(oldText))).settings.softCoastStyle).toEqual({ strength: 1.5, width: 1 });
+    file.settings.softCoastStyle = { width: 2 };
+    expect(reopen(JSON.stringify(file)).settings.softCoastStyle).toEqual({ strength: 1, width: 2 });
+  });
+
+  it('rejects invalid colours, unknown keys and glow colours without soft coast', () => {
+    const project = shore();
+    setProjectSoftCoast(project, true);
+    const base = JSON.parse(serializeProject(project));
+    const cases: [Record<string, unknown>, number, string][] = [
+      [{ coastlineColor: 'red' }, 3, 'settings.coastlineColor must be a six-digit RGB colour'],
+      [{ coastlineColor: '#12345' }, 3, 'settings.coastlineColor must be a six-digit RGB colour'],
+      [{ coastlineColor: 0x123456 }, 3, 'settings.coastlineColor must be a six-digit RGB colour'],
+      [{ coastlineColor: '#123456' }, 1, 'settings has an unknown key'],
+      [{ softCoastStyle: { landColor: '#12' } }, 3, 'settings.softCoastStyle.landColor must be a six-digit RGB colour'],
+      [{ softCoastStyle: { waterColor: 'turquoise' } }, 3, 'settings.softCoastStyle.waterColor must be a six-digit RGB colour'],
+      [{ softCoastStyle: { landColor: '#123456', glowColor: '#123456' } }, 3, 'settings.softCoastStyle has an unknown key'],
+      [{ softCoast: undefined, softCoastStyle: { landColor: '#123456' } }, 3, 'settings.softCoastStyle requires settings.softCoast'],
+    ];
+    for (const [settings, version, message] of cases) {
+      const file = structuredClone(base);
+      file.version = version;
+      if (version < 3) delete file.regions;
+      Object.assign(file.settings, settings);
+      const result = parseProjectFile(JSON.stringify(file));
+      expect(result.ok, JSON.stringify(settings)).toBe(false);
+      if (!result.ok) expect(result.error).toContain(message);
+    }
+    for (const version of [2, 3]) {
+      const file = structuredClone(base);
+      file.version = version;
+      if (version < 3) delete file.regions;
+      file.settings.coastlineColor = '#ABCDEF';
+      expect(reopen(JSON.stringify(file)).settings.coastlineColor).toBe('#abcdef');
     }
   });
 });

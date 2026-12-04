@@ -591,6 +591,23 @@ boolean values, normalizes false away, and rejects other values with
 and detail saves v4. Old files need no migration and keep their appearance; older editors may reject
 enabled saves because they do not recognize this setting.
 
+**Coast colours.** The Coast fieldset also has native colour inputs with a **Reset** button each:
+**Coastline** (`#coast-color-coastline`, always shown) for the coastline edge, and **Land glow** and
+**Water glow** (`#coast-color-land`, `#coast-color-water`, under the sliders while Soft coast is on)
+for the inland and seaward soft coast strokes. Each input shows the effective colour (custom, else the
+theme's: ink for the edge and land glow, the Water colour lightened halfway to white for the water
+glow); Reset is enabled only while a custom colour is set and removes it. Colours commit on `change`,
+redraw the editor and every export (PNG/JPEG, tiles, SVG), mark the document unsaved and are not undo
+steps. A custom colour replaces the theme colour as-is in every theme (no water-side lightening);
+stroke opacities still come from Strength. Saves contain `settings.coastlineColor: '#rrggbb'` while an
+edge colour is set (independent of Soft coast), and the glow colours as optional `landColor` /
+`waterColor` in `settings.softCoastStyle` (which then always also carries `strength` and `width`).
+All four `softCoastStyle` keys are optional on Open (multipliers default to 1). Turning Soft coast off
+removes the style, glow colours included, but keeps them for the session. Colours are stored
+lowercase; files from version 2 accept them, and values other than `#rrggbb`, extra keys or glow
+colours without `settings.softCoast` reject the file. Detail maps inherit the colours. Maps without
+custom colours save and draw exactly as before.
+
 The existing D3b cap is unchanged: at or below **262,144 coastal cells**, even a large sparse-coast map
 is eligible; strictly above it, every output keeps the raster-only fallback with no Soft coast or
 paper coastline effects. The checkbox remains saved and the existing cap notice is unchanged.

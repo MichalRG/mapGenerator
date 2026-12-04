@@ -747,6 +747,17 @@ Invalid style fields on Open leave your current map and Undo history intact.
   Strictly above **262,144 coastal cells**, the existing D3b raster-only fallback suppresses Soft coast
   and paper coastline effects in every output, but keeps the saved checkbox state. Maps at the cap
   and larger grids with sparse shores remain eligible.
+- **Coast colours**, also in the **Coast** section: **Coastline** sets the colour of the coastline edge
+  and is always shown; **Land glow** and **Water glow** set the colours of the soft coast's inland
+  shadow and shallow-water glow and appear under the sliders while Soft coast is on. Each colour box
+  shows the colour in use: the theme's (ink for the edge and land glow, a lightened Water colour for
+  the water glow) until you pick your own. A picked colour is used exactly as chosen in every theme;
+  Strength still sets the glow's transparency. **Reset** (enabled only while a colour is picked)
+  returns to the theme colour. Colours are saved per map, inherited by detail maps and used by every
+  export. Picking or resetting marks the map unsaved but is not an Undo step. Turning Soft coast off
+  removes the glow colours from the map but remembers them for the session; the Coastline colour is
+  independent of Soft coast. Maps without picked colours save and draw exactly as before. Open
+  rejects colours that are not six-digit `#rrggbb` values.
 - **Layers**: hide or show any layer (eye button), lock a layer against edits (padlock), and reorder Labels,
   Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
 
