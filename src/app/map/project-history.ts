@@ -52,7 +52,7 @@ export interface GenerateRemovedItems {
 }
 
 /**
- * One landmass generation: the packed cells ((terrain << 3) | biome, one byte per cell) before and
+ * One landmass generation: the packed cells ((wilds << 6) | (terrain << 3) | biome, one byte per cell) before and
  * after it, the decorations it inserted at insertIndex and, optionally, the items it removed
  * (GenerateRemovedItems). Costs 2 bytes per cell plus the copies of the items.
  */
@@ -87,13 +87,36 @@ export interface GenerateHistoryEffect {
   regions?: boolean;
 }
 
-/** Packs each cell as (terrain << 3) | biome into a fresh array. */
-export function packCells(terrain: Uint8Array, biome: Uint8Array): Uint8Array {
+/** Packs each cell as (wilds << 6) | (terrain << 3) | biome into a fresh array; absent Wilds pack as 0. */
+export function packCells(terrain: Uint8Array, biome: Uint8Array, wilds?: Uint8Array): Uint8Array {
   const packed = new Uint8Array(terrain.length);
   for (let i = 0; i < packed.length; i++) {
-    packed[i] = ((terrain[i] & 7) << 3) | (biome[i] & 7);
+    packed[i] = ((wilds?.[i] ?? 0) & 3) << 6 | ((terrain[i] & 7) << 3) | (biome[i] & 7);
   }
   return packed;
+}
+
+/**
+ * Writes packCells output back into the project rasters when the length matches; the Wilds raster is
+ * created for a non-zero value and removed when every cell is 0.
+ */
+export function unpackCells(project: MapProject, packed: Uint8Array): void {
+  if (packed.length !== project.terrain.length || packed.length !== project.biome.length) return;
+  let wilds = project.wilds && project.wilds.length === packed.length ? project.wilds : null;
+  let any = false;
+  for (let i = 0; i < packed.length; i++) {
+    const v = packed[i];
+    project.terrain[i] = (v >> 3) & 7;
+    project.biome[i] = v & 7;
+    const w = v >> 6;
+    if (w !== 0) {
+      any = true;
+      wilds ??= new Uint8Array(packed.length);
+    }
+    if (wilds) wilds[i] = w;
+  }
+  if (any && wilds) project.wilds = wilds;
+  else delete project.wilds;
 }
 
 /** What an undo or redo changed, or null for an empty stack. Metadata effects do not redraw the map. */
@@ -349,13 +372,7 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         if (removedLabels.length > 0) project.labels.splice(0, removedLabels.length);
         if (removedRegions.length > 0) project.regions.splice(0, removedRegions.length);
       }
-      if (packed.length === project.terrain.length && packed.length === project.biome.length) {
-        for (let i = 0; i < packed.length; i++) {
-          const v = packed[i];
-          project.terrain[i] = v >> 3;
-          project.biome[i] = v & 7;
-        }
-      }
+      unpackCells(project, packed);
       if (direction === 'redo' && entry.symbols.length > 0) {
         insertCopies(project.symbols, entry.insertIndex, entry.symbols, copySymbol);
       }
@@ -482,7 +499,9 @@ export function historyEntryBytes(entry: HistoryEntry): number {
         p.terrainBefore.byteLength +
         p.terrainAfter.byteLength +
         p.biomeBefore.byteLength +
-        p.biomeAfter.byteLength;
+        p.biomeAfter.byteLength +
+        (p.wildsBefore?.byteLength ?? 0) +
+        (p.wildsAfter?.byteLength ?? 0);
       break;
     }
     case 'symbol-add':

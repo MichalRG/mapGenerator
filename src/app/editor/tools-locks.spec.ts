@@ -17,6 +17,7 @@ const EXPECTED: Record<ToolId | 'draw-region' | 'select-region', MapLayer[]> = {
   snow: ['land'],
   swamp: ['land'],
   hills: ['land'],
+  wilds: ['land'],
   'place-symbol': ['symbols'],
   'select-symbol': ['symbols'],
   'erase-symbol': ['symbols'],

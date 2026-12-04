@@ -434,6 +434,35 @@ describe('F1 mounted Bucket input and rendering contracts', () => {
     expect(store.canUndo()).toBe(true);
   });
 
+  it('Wilds keep brush painting and the preview while Paint mode is Bucket fill', () => {
+    bucket();
+    store.loadProject(shoreFixture());
+    drain();
+    store.selectTool('wilds');
+    store.setBrushRadius(2 * CELL_SIZE);
+    pointer('pointermove', { x: 40, y: 60 });
+    expect(fixture.componentInstance.brushPreview()).not.toBeNull();
+    const p = store.project,
+      terrain = p.terrain.slice(),
+      biome = p.biome.slice();
+    const from = { x: 40, y: 60 },
+      to = { x: 80, y: 60 };
+    const drag = new Set([
+      ...rasterizeSegment(p, from, from, store.brushRadius(), store.brushShape()),
+      ...rasterizeSegment(p, from, to, store.brushRadius(), store.brushShape()),
+    ]);
+    pointer('pointerdown', from);
+    pointer('pointermove', to);
+    pointer('pointerup', to);
+    expect(p.wilds).toBeDefined();
+    expect(
+      Array.from(p.wilds!).every((w, i) => w === (drag.has(i) && p.terrain[i] === T.Land ? 1 : 0)),
+    ).toBe(true);
+    expect(p.terrain).toEqual(terrain);
+    expect(p.biome).toEqual(biome);
+    expect(store.canUndo()).toBe(true);
+  });
+
   it('F1 fill rebuilds the mounted coastline once on the final raster next frame and small-grid edits coalesce', () => {
     const api = bucket(),
       side = Math.floor(Math.sqrt(LIVE_COASTLINE_MAX_CELLS));

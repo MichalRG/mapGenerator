@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { App } from '../../app';
 import { fitView } from '../../map/coordinates';
 import { EditorStore } from '../editor-store';
-import { TOOLS } from '../tools';
+import { TOOLS, WILDS_TOOLS } from '../tools';
 
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   await fixture.whenStable();
@@ -210,7 +210,7 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
     it('lists Land, Water and Sea under Terrain and the biome tools under Biomes in TOOLS order', () => {
       expect(labelsIn(group('Terrain'))).toEqual(['Land', 'Water', 'Sea']);
       expect(labelsIn(group('Biomes'))).toEqual(
-        TOOLS.filter((t) => t.group === 'biome').map((t) => t.label),
+        [...TOOLS, ...WILDS_TOOLS].filter((t) => t.group === 'biome').map((t) => t.label),
       );
     });
 

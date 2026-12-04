@@ -1,0 +1,36 @@
+<fieldset class="wilds">
+  <legend>Wilds</legend>
+  <div class="choices" role="radiogroup" aria-labelledby="wilds-mode-label">
+    <span id="wilds-mode-label" class="choices-label">Mode</span>
+    @for (mode of modes; track mode.value) {
+      <label class="choice">
+        <input
+          type="radio"
+          name="wilds-mode"
+          [class]="'wilds-mode-' + mode.value"
+          [value]="mode.value"
+          [checked]="store.wildsMode() === mode.value"
+          (change)="store.setWildsMode(mode.value)"
+        />
+        {{ mode.label }}
+      </label>
+    }
+  </div>
+  <div class="choices" role="radiogroup" aria-labelledby="wilds-style-label">
+    <span id="wilds-style-label" class="choices-label">Style</span>
+    @for (style of styles; track style.value) {
+      <label class="choice">
+        <input
+          type="radio"
+          name="wilds-style"
+          [class]="'wilds-style-' + style.value"
+          [value]="style.value"
+          [checked]="store.wildsStyle() === style.value"
+          [disabled]="store.wildsMode() === 'erase'"
+          (change)="store.setWildsStyle(style.value)"
+        />
+        {{ style.label }}
+      </label>
+    }
+  </div>
+</fieldset>

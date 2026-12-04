@@ -314,6 +314,24 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Shapes do not change coastline rendering or the existing large-grid coastline limits (D3b).
 - By default, coastlines and biome borders are drawn smooth with an ink outline at every zoom, on screen and in exports.
 
+#### Wilds (dust and grass tufts)
+
+- **Wilds** is the last button of the **Biomes** group. It paints an overlay over Land without changing
+  the biome underneath: dirty, mottled dust (dark olive-brown blotches and fine grit; sepia on Parchment,
+  grey in Monochrome) that darkens the ground, and small ink grass tufts and specks scattered on some
+  cells. The dust fades out over a ragged edge, so painted areas blend into the ground around them.
+- The **Wilds** fieldset in Properties has **Mode** (**Add** or **Erase**) and **Style** (**Tufts and dust**,
+  **Dust only** or **Tufts only**; disabled in Erase mode). Add paints the chosen style, Erase removes Wilds.
+- Wilds use the usual **Brush size** and **Brush shape**; they paint with the brush only, so Paint mode is
+  hidden and Bucket fill does not apply. Each stroke is one Undo step.
+- Wilds only stay on Land: Sea, Water and lakes are never painted, and painting Water or Sea (brush,
+  Bucket fill or Generate) over Wilds removes them in the same Undo step. New clears them.
+- They are drawn over biome colours and textures and under the coastline, paths, symbols and labels, at map
+  scale. Hiding the **Land** layer hides them; locking it blocks Wilds strokes like the biome brushes.
+  Saved projects, detail maps and every PNG, JPEG, tile and SVG export keep them. The look is fixed by the
+  cell position, so redraws and exports are identical. Above the large-map coastline limit (D3b) only the
+  raster is drawn, so Wilds are not shown there either.
+
 ### Symbols
 
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click

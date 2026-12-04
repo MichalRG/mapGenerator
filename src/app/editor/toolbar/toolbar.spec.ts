@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { fitView } from '../../map/coordinates';
 import { EditorStore } from '../editor-store';
-import { TOOLS } from '../tools';
+import { TOOLS, WILDS_TOOLS } from '../tools';
 import { Toolbar } from './toolbar';
 
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -63,7 +63,7 @@ describe('Toolbar', () => {
       expect(labelsIn(byLabel('View'))).toEqual(['Pan', 'Measure']);
       expect(labelsIn(byLabel('Terrain'))).toEqual(['Land', 'Water', 'Sea']);
       expect(labelsIn(byLabel('Biomes'))).toEqual(
-        TOOLS.filter((t) => t.group === 'biome').map((t) => t.label),
+        [...TOOLS, ...WILDS_TOOLS].filter((t) => t.group === 'biome').map((t) => t.label),
       );
     });
 

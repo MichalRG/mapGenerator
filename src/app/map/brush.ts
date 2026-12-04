@@ -3,8 +3,13 @@ import type { Point } from './coordinates';
 import type { MapProject } from './map-project';
 import { createNoise2D } from './noise';
 import { hash2 } from './prng';
+import type { WildsCode } from './wilds';
 
-export type Brush = { kind: 'terrain'; terrain: TerrainCode } | { kind: 'biome'; biome: BiomeCode };
+/** A Wilds brush writes its code (0 erases) on Land cells only and never changes terrain or biome. */
+export type Brush =
+  | { kind: 'terrain'; terrain: TerrainCode }
+  | { kind: 'biome'; biome: BiomeCode }
+  | { kind: 'wilds'; wilds: WildsCode };
 export type BrushShape = 'hard' | 'soft' | 'rough';
 
 export const MIN_BRUSH_RADIUS = 4;
@@ -40,7 +45,17 @@ export function resolveCell(
     }
     return { terrain: brush.terrain, biome: BiomeCode.None };
   }
+  if (brush.kind === 'wilds') return { terrain, biome };
   return terrain === TerrainCode.Land ? { terrain, biome: brush.biome } : { terrain, biome };
+}
+
+/**
+ * The Wilds value of a cell after the brush, given its resolved terrain: a Wilds brush writes its code
+ * on Land; any other brush keeps the value on Land and clears it where the cell is no longer Land.
+ */
+export function resolveWilds(brush: Brush, nextTerrain: number, wilds: number): number {
+  if (nextTerrain !== TerrainCode.Land) return 0;
+  return brush.kind === 'wilds' ? brush.wilds : wilds;
 }
 
 /**

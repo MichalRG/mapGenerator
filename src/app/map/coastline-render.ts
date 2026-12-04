@@ -9,6 +9,7 @@ import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } 
 import { drawPaperArea, drawPaperSurface, drawWaterTextures, hasTextureFills, waterTextureParts, type TextureFills, type WaterTextureFills } from './texture-render';
 import { mapThemePalette, type MapTheme } from './themes';
 import type { SoftCoastStyle } from './map-project';
+import { drawWilds } from './wilds-render';
 
 export type { PaperLookContext } from './paper-look-render';
 
@@ -27,7 +28,8 @@ export interface BiomeTexturePaint {
  * Order: a clip to the map rectangle; the Land fringe cells in their neighbour colour outside the
  * smoothed land; the non-Land fringe cells in their Land colour inside it; then the smooth biome
  * regions (P1 DEBT D5), when the geometry has them, inside the smoothed land (inside the map clip
- * alone on a map without a coast); then the ink outline.
+ * alone on a map without a coast); then the Wilds overlay (wilds-render.ts) while Land is shown, after
+ * the paper surface and biome textures on paper themes; then the ink outline.
  */
 
 /** The subset of CanvasRenderingContext2D that coastline drawing uses. */
@@ -314,7 +316,7 @@ export function drawCoastline(
   }
   const waterPaint = activeWater(geometry, water, look, textures);
   // Nothing to draw touches no context member at all.
-  if (!biomePaint && !waterPaint && isBlank(geometry, true)) return;
+  if (!biomePaint && !waterPaint && !geometry.wilds && isBlank(geometry, true)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -323,6 +325,7 @@ export function drawCoastline(
     ctx.clip();
     fillGroup(ctx, geometry, outside, true);
     fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
+    drawWilds(ctx, geometry, theme);
     if (waterPaint) drawWaterTextures(ctx, geometry, waterPaint);
     drawSoftCoast(ctx, geometry, theme);
     strokeOutline(ctx, geometry, theme);
@@ -354,6 +357,7 @@ function drawWithPaperLook(
     else if (drawGrain) drawGrain();
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
     biomePaint?.afterPaper?.(ctx);
+    drawWilds(ctx, geometry, theme);
     if (!geometry.softCoast) drawInnerShading(ctx, geometry, look);
     drawRipples(ctx, look);
     drawSoftCoast(ctx, geometry, theme);
@@ -399,7 +403,7 @@ export function drawVisibleCoastline(
   if (!land && !water) return;
   const waterPaint = water ? activeWater(geometry, waterFills, look, textures) : null;
   // The biome regions belong to Land, so with Land hidden they count as nothing to draw.
-  if (!look && !biomePaint && !waterPaint && isBlank(geometry, land)) return;
+  if (!look && !biomePaint && !waterPaint && !(land && geometry.wilds) && isBlank(geometry, land)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -409,6 +413,7 @@ export function drawVisibleCoastline(
     if (land) {
       fillGroup(ctx, geometry, hiddenBatch(outside), true);
       fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
+      if (!look) drawWilds(ctx, geometry, theme);
     } else {
       fillGroup(ctx, geometry, outside, true);
       fillGroup(ctx, geometry, hiddenBatch(inside), false);
@@ -417,7 +422,10 @@ export function drawVisibleCoastline(
     if (look) {
       const area = land ? 'land' : 'sea';
       drawPaperArea(ctx, geometry, area, look, drawGrain, textures?.[area]);
-      if (land) biomePaint?.afterPaper?.(ctx);
+      if (land) {
+        biomePaint?.afterPaper?.(ctx);
+        drawWilds(ctx, geometry, theme);
+      }
       if (land && !geometry.softCoast) drawInnerShading(ctx, geometry, look);
       if (water) drawRipples(ctx, look);
     }

@@ -1,4 +1,4 @@
-import { ALL_TOOLS, DEFAULT_TOOL_ID, PATH_TOOLS, SYMBOL_TOOLS, TOOLS } from './tools';
+import { ALL_TOOLS, DEFAULT_TOOL_ID, PATH_TOOLS, SYMBOL_TOOLS, TOOLS, WILDS_TOOLS } from './tools';
 
 describe('PATH_TOOLS', () => {
   it('lists Draw path, Select path and Erase path exactly, in that order', () => {
@@ -9,8 +9,8 @@ describe('PATH_TOOLS', () => {
     ]);
   });
 
-  it('starts ALL_TOOLS with TOOLS, SYMBOL_TOOLS and PATH_TOOLS, in order', () => {
-    const leading = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS];
+  it('starts ALL_TOOLS with TOOLS, WILDS_TOOLS, SYMBOL_TOOLS and PATH_TOOLS, in order', () => {
+    const leading = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS];
     expect(ALL_TOOLS.slice(0, leading.length)).toEqual(leading);
   });
 

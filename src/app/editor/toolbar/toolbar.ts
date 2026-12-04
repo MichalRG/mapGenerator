@@ -5,6 +5,7 @@ import { isPaintableBiome } from '../../map/biome-looks';
 import { BiomeLookProperties } from '../biome-look-properties/biome-look-properties';
 import { WaterTextureProperties } from '../water-texture-properties/water-texture-properties';
 import { CoastProperties } from '../coast-properties/coast-properties';
+import { WildsProperties } from '../wilds-properties/wilds-properties';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
 import {
@@ -60,7 +61,10 @@ interface ToolButton extends ToolDef {
   color: string | null;
 }
 
+const WILDS_SWATCH = '#8a7f55';
+
 function swatch(brush: Brush | null): string | null {
+  if (brush?.kind === 'wilds') return WILDS_SWATCH;
   return (brush && brushCatalogEntry(brush)?.color) ?? null;
 }
 
@@ -79,7 +83,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -163,6 +167,7 @@ export class Toolbar implements TextureMessageSink {
     const brush = this.store.activeTool().brush;
     return brush?.kind === 'biome' && isPaintableBiome(brush.biome) ? brush.biome : null;
   });
+  readonly wildsToolActive = computed(() => this.store.activeToolId() === 'wilds');
   readonly coastToolActive = computed(() => {
     const id = this.store.activeToolId();
     return id === 'land' || id === 'water' || id === 'sea';

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Point } from '../../map/coordinates';
 import type { PlacedPath } from '../../map/paths';
 import { EditorStore, type PathEditing } from '../editor-store';
-import { PATH_TOOLS, SYMBOL_TOOLS, TOOLS, type ToolId } from '../tools';
+import { PATH_TOOLS, SYMBOL_TOOLS, TOOLS, WILDS_TOOLS, type ToolId } from '../tools';
 import { Toolbar } from './toolbar';
 
 /**
@@ -101,7 +101,7 @@ describe('Toolbar Paths group and path controls (Toolbar mounted alone)', () => 
 
     it('starts the aria-pressed buttons with the TOOLS, SYMBOL_TOOLS and PATH_TOOLS labels, all in the Tools strip', () => {
       const pressed = all<HTMLButtonElement>('button[aria-pressed]');
-      const leading = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS].map((t) => t.label);
+      const leading = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS].map((t) => t.label);
       expect(pressed.map(text).slice(0, leading.length)).toEqual(leading);
       const strip = toolsStrip();
       for (const b of pressed) expect(strip.contains(b), text(b)).toBe(true);

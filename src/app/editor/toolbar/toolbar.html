@@ -113,14 +113,19 @@
   @if (waterTextureTerrain(); as terrain) {
     <app-water-texture-properties [terrain]="terrain" />
   }
+  @if (wildsToolActive()) {
+    <app-wilds-properties />
+  }
   @if (brushToolActive()) {
-    <div class="field">
-      <label for="paint-mode">Paint mode</label>
-      <select id="paint-mode" [value]="store.paintMode()" (change)="onPaintMode($event)">
-        <option value="brush">Brush</option>
-        <option value="bucket">Bucket fill</option>
-      </select>
-    </div>
+    @if (!wildsToolActive()) {
+      <div class="field">
+        <label for="paint-mode">Paint mode</label>
+        <select id="paint-mode" [value]="store.paintMode()" (change)="onPaintMode($event)">
+          <option value="brush">Brush</option>
+          <option value="bucket">Bucket fill</option>
+        </select>
+      </div>
+    }
     <div class="field">
       <label for="brush-size">Brush size</label>
       <input
@@ -130,11 +135,11 @@
         min="4"
         max="256"
         [value]="store.brushRadius()"
-        [disabled]="store.paintMode() === 'bucket'"
+        [disabled]="store.bucketFillActive()"
         (change)="onBrushSize($event)"
       />
     </div>
-    <fieldset class="brush-shapes" [disabled]="store.paintMode() === 'bucket'">
+    <fieldset class="brush-shapes" [disabled]="store.bucketFillActive()">
       <legend>Brush shape</legend>
       @for (shape of brushShapes; track shape.value) {
         <input

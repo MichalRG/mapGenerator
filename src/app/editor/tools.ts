@@ -14,6 +14,7 @@ export type ToolId =
   | 'snow'
   | 'swamp'
   | 'hills'
+  | 'wilds'
   | 'place-symbol'
   | 'select-symbol'
   | 'erase-symbol'
@@ -36,9 +37,15 @@ export interface ToolDef {
 
 /** The TERRAIN_TYPES or BIOME_TYPES entry a brush paints, if any. */
 export function brushCatalogEntry(brush: Brush): CatalogEntry | undefined {
+  if (brush.kind === 'wilds') return undefined;
   return brush.kind === 'terrain'
     ? TERRAIN_TYPES.find((e) => e.code === brush.terrain)
     : BIOME_TYPES.find((e) => e.code === brush.biome);
+}
+
+/** Whether the tool can Bucket fill: terrain and biome brushes can; Wilds paint with the brush only. */
+export function toolSupportsBucket(tool: ToolDef): boolean {
+  return tool.brush !== null && tool.brush.kind !== 'wilds';
 }
 
 function brushTool(id: ToolId, group: ToolDef['group'], brush: Brush): ToolDef {
@@ -71,6 +78,15 @@ export const TOOLS: readonly ToolDef[] = [
 
 export const DEFAULT_TOOL_ID: ToolId = 'land';
 
+/**
+ * The Wilds overlay brush (dust and grass tufts on Land), kept apart from TOOLS like the other groups but
+ * listed right after it, so the Biomes group shows it after the biome brushes. The store sets the
+ * painted code from the Wilds Mode and Style.
+ */
+export const WILDS_TOOLS: readonly ToolDef[] = [
+  { id: 'wilds', label: 'Wilds', group: 'biome', brush: { kind: 'wilds', wilds: 1 } },
+];
+
 /** Symbol tools, kept apart from TOOLS so the terrain and biome tool list stays unchanged. */
 export const SYMBOL_TOOLS: readonly ToolDef[] = [
   { id: 'place-symbol', label: 'Place symbol', group: 'symbol', brush: null },
@@ -98,10 +114,10 @@ export const REGION_TOOLS: readonly ToolDef[] = [
 ];
 
 /**
- * Every selectable tool: TOOLS, SYMBOL_TOOLS, PATH_TOOLS, REGION_TOOLS and LABEL_TOOLS. The store and the toolbar both use this list,
+ * Every selectable tool: TOOLS, WILDS_TOOLS, SYMBOL_TOOLS, PATH_TOOLS, REGION_TOOLS and LABEL_TOOLS. The store and the toolbar both use this list,
  * so they cannot drift apart. Look ids up with find, never through an object index.
  */
-export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS];
+export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS];
 
 /**
  * The map layer a tool works on (P1 LAYERS L1), for the status-line note: symbol, path and label tools

@@ -16,6 +16,8 @@ export function prepareBucketFill(
     return null;
   const sourceTerrain = terrain[seedIndex];
   const sourceBiome = biome[seedIndex];
+  // Wilds paint with the brush only; Bucket fill is not offered for them.
+  if (brush.kind === 'wilds') return null;
   if (brush.kind === 'biome' && sourceTerrain !== TerrainCode.Land) return null;
   const next = resolveCell(brush, sourceTerrain, sourceBiome);
   if (next.terrain === sourceTerrain && next.biome === sourceBiome) return null;
@@ -64,12 +66,25 @@ export function prepareBucketFill(
     terrainBefore[i] = terrain[indices[i]];
     biomeBefore[i] = biome[indices[i]];
   }
+  // Cells that stop being Land lose their Wilds in the same step.
+  let wildsBefore: Uint8Array | null = null;
+  const wilds = project.wilds;
+  if (wilds && next.terrain !== TerrainCode.Land) {
+    const values = new Uint8Array(tail);
+    let any = false;
+    for (let i = 0; i < tail; i++) {
+      values[i] = wilds[indices[i]];
+      if (values[i] !== 0) any = true;
+    }
+    if (any) wildsBefore = values;
+  }
   return {
     indices,
     terrainBefore,
     terrainAfter: new Uint8Array(tail).fill(next.terrain),
     biomeBefore,
     biomeAfter: new Uint8Array(tail).fill(next.biome),
+    ...(wildsBefore ? { wildsBefore, wildsAfter: new Uint8Array(tail) } : {}),
     bounds: { minCol, minRow, maxCol, maxRow },
   };
 }

@@ -15,6 +15,7 @@ import type { DesktopDocumentState } from './desktop-bridge';
 import { isMapDimension, type MapSize } from '../map/map-size';
 import { Observable, Subject } from 'rxjs';
 import { DEFAULT_BRUSH_RADIUS, normalizeBrushRadius, rasterizeSegment, type Brush, type BrushShape } from '../map/brush';
+import { TerrainCode } from '../map/catalog';
 import { prepareBucketFill } from '../map/bucket-fill';
 import {
   ZOOM_STEP,
@@ -216,6 +217,7 @@ import { isMapTheme, projectTheme, setProjectTheme, pathThemeColor, type MapThem
 import {
   ProjectHistory,
   packCells,
+  unpackCells,
   type GenerateRemovedItems,
   type HistoryEffect,
   type HistoryEntry,
@@ -242,7 +244,8 @@ import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './p
 import { admitGenerationItems, checkGenerationResult, generationResultMatchesRequest, type CheckedGenerationResult } from './generation-result';
 import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
-import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, toolLockLayers, type ToolDef, type ToolId } from './tools';
+import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, toolLockLayers, toolSupportsBucket, type ToolDef, type ToolId } from './tools';
+import { DEFAULT_WILDS_STYLE, WILDS_STYLES, isWildsStyle, type WildsMode, type WildsStyle } from '../map/wilds';
 
 export type PaintMode = 'brush' | 'bucket';
 export type SymbolPlacementMode = 'single' | 'scatter';
@@ -1939,6 +1942,15 @@ export class EditorStore
   readonly brushRadius = this.brushRadiusState.asReadonly();
   private readonly paintModeState = signal<PaintMode>('brush');
   readonly paintMode: Signal<PaintMode> = this.paintModeState.asReadonly();
+  /** True while a click Bucket fills: Paint mode is Bucket fill and the active tool supports it (not Wilds). */
+  readonly bucketFillActive: Signal<boolean> = computed(
+    () => this.paintModeState() === 'bucket' && toolSupportsBucket(this.activeTool()),
+  );
+  // The Wilds Mode and Style (Properties panel), for the editor session like the brush size.
+  private readonly wildsModeState = signal<WildsMode>('add');
+  readonly wildsMode: Signal<WildsMode> = this.wildsModeState.asReadonly();
+  private readonly wildsStyleState = signal<WildsStyle>(DEFAULT_WILDS_STYLE);
+  readonly wildsStyle: Signal<WildsStyle> = this.wildsStyleState.asReadonly();
   private readonly brushShapeState = signal<BrushShape>('hard');
   readonly brushShape: Signal<BrushShape> = this.brushShapeState.asReadonly();
   readonly effectiveBrushFootprint: Signal<Readonly<{ radius: number; shape: BrushShape }>> = computed(
@@ -2009,6 +2021,11 @@ export class EditorStore
       if (tool.id !== 'add-label') return tool.label;
       const label = labelFontEntry(this.labelFont())?.label ?? this.labelFont();
       return `${tool.label}: ${label} · Size ${String(this.labelSize())}`;
+    }
+    if (tool.id === 'wilds') {
+      const style = this.wildsMode() === 'erase' ? 'Erase'
+        : WILDS_STYLES.find((entry) => entry.value === this.wildsStyle())?.label ?? '';
+      return `Wilds brush: ${style} · Size ${size}`;
     }
     if (this.paintMode() === 'bucket') return `Bucket fill: ${tool.label}`;
     const kind = tool.group === 'terrain' ? 'Terrain brush' : 'Biome brush';
@@ -3208,9 +3225,24 @@ export class EditorStore
     if (input === 'brush' || input === 'bucket') this.paintModeState.set(input);
   }
 
+  setWildsMode(input: unknown): void {
+    if (input === 'add' || input === 'erase') this.wildsModeState.set(input);
+  }
+
+  setWildsStyle(input: unknown): void {
+    const value = typeof input === 'string' ? Number(input) : input;
+    if (isWildsStyle(value)) this.wildsStyleState.set(value);
+  }
+
+  /** The brush a stroke paints with: the tool's brush, or for Wilds the code of the current Mode and Style. */
+  private toolBrush(tool: ToolDef): Brush | null {
+    if (tool.brush?.kind !== 'wilds') return tool.brush;
+    return { kind: 'wilds', wilds: this.wildsMode() === 'erase' ? 0 : this.wildsStyle() };
+  }
+
   fillAt(point: Point): void {
     const brush = this.activeTool().brush;
-    if (this.paintMode() !== 'bucket' || !brush || this.modalDialogOpen() ||
+    if (!this.bucketFillActive() || !brush || this.modalDialogOpen() ||
         this.recorder || !isFinitePoint(point)) return;
     let patch;
     try {
@@ -3269,7 +3301,7 @@ export class EditorStore
   }
 
   beginStroke(p: Point): void {
-    const brush = this.activeTool().brush;
+    const brush = this.toolBrush(this.activeTool());
     if (!brush || !isFinitePoint(p)) return;
     this.endStroke();
     this.recorder = new StrokeRecorder(this.project);
@@ -3286,6 +3318,11 @@ export class EditorStore
     const next = { x: p.x, y: p.y };
     this.paintSegment(this.lastPoint, next);
     this.lastPoint = next;
+  }
+
+  /** True while the open stroke paints Wilds (which leave terrain and biomes unchanged). */
+  isWildsStroke(): boolean {
+    return this.recorder !== null && this.strokeBrush?.kind === 'wilds';
   }
 
   endStroke(): void {
@@ -3696,8 +3733,11 @@ export class EditorStore
     const removing = clearItems && hasPlacedItems(project);
     const { symbols: accepted, paths, labels, message } = admitGenerationItems(
       checked, removing ? { symbols: [], paths: [], labels: [] } : project);
-    const before = packCells(project.terrain, project.biome);
-    const after = packCells(checked.terrain, checked.biome);
+    const before = packCells(project.terrain, project.biome, project.wilds);
+    // Wilds stay on cells that are still Land and are cleared where the result is not Land.
+    const keptWilds = project.wilds && project.wilds.length === checked.terrain.length
+      ? project.wilds.map((w, i) => (checked.terrain[i] === TerrainCode.Land ? w : 0)) : undefined;
+    const after = packCells(checked.terrain, checked.biome, keptWilds);
     const biomeLooks = copyBiomeLooks(project.settings.biomeLooks);
     const clearingLooks = Object.keys(biomeLooks).length > 0;
     const oldProvenance = project.settings.generation;
@@ -3723,8 +3763,7 @@ export class EditorStore
     try {
       delete project.settings.biomeLooks;
       if (provenanceChanged) project.settings.generation = copyGenerationProvenance(newProvenance);
-      project.terrain.set(checked.terrain);
-      project.biome.set(checked.biome);
+      unpackCells(project, after);
       if (removing) {
         project.symbols.length = 0;
         project.paths.length = 0;
@@ -3751,10 +3790,7 @@ export class EditorStore
       setProjectBiomeLooks(project, biomeLooks);
       if (oldProvenance) project.settings.generation = oldProvenance;
       else delete project.settings.generation;
-      for (let i = 0; i < before.length; i++) {
-        project.terrain[i] = before[i] >> 3;
-        project.biome[i] = before[i] & 7;
-      }
+      unpackCells(project, before);
       restoreArray(project.symbols, oldSymbols);
       restoreArray(project.paths, oldPaths);
       restoreArray(project.labels, oldLabels);
@@ -3879,7 +3915,9 @@ export class EditorStore
     if (!this.recorder || !this.strokeBrush) return;
     const indices = rasterizeSegment(this.project, from, to, this.strokeRadius, this.strokeShape);
     const locks = terrainLocks(this.lockedLayersState());
-    const changed: number[] | undefined = defersStrokeCoastline(this.project.columns, this.project.rows) ? [] : undefined;
+    // Wilds never change the biome fills, so their cells are not reported for the deferred biome mask.
+    const changed: number[] | undefined =
+      defersStrokeCoastline(this.project.columns, this.project.rows) && this.strokeBrush.kind !== 'wilds' ? [] : undefined;
     if (!locks.land && !locks.water) {
       this.emit(this.recorder.paint(this.strokeBrush, indices, changed));
       if (changed?.length) this.strokeCellsSubject.next(changed);

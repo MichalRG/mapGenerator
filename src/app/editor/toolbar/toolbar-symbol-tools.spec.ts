@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
-import { SYMBOL_TOOLS, TOOLS } from '../tools';
+import { SYMBOL_TOOLS, TOOLS, WILDS_TOOLS } from '../tools';
 import { Toolbar } from './toolbar';
 
 /**
@@ -156,7 +156,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
 
     it('starts the aria-pressed buttons with the TOOLS then SYMBOL_TOOLS labels, all in the Tools strip', () => {
       const pressed = all<HTMLButtonElement>('button[aria-pressed]');
-      const leading = [...TOOLS, ...SYMBOL_TOOLS].map((t) => t.label);
+      const leading = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS].map((t) => t.label);
       expect(pressed.map(text).slice(0, leading.length)).toEqual(leading);
       const strip = toolsStrip();
       for (const b of pressed) expect(strip.contains(b), text(b)).toBe(true);

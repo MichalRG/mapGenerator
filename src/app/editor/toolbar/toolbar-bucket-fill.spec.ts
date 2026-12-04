@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { serializeProject } from '../../map/project-file';
 import { EditorStore } from '../editor-store';
-import { ALL_TOOLS } from '../tools';
+import { ALL_TOOLS, toolSupportsBucket } from '../tools';
 import { Toolbar } from './toolbar';
 
 describe('F1 Bucket Properties', () => {
@@ -94,7 +94,8 @@ describe('F1 Bucket Properties', () => {
           .filter((button) => button.getAttribute('aria-pressed') === 'true')
           .map((button) => button.textContent?.trim()),
       ).toEqual([tool.label]);
-      if (tool.brush) {
+      // Wilds paint with the brush only, so they show no Paint mode selector.
+      if (toolSupportsBucket(tool)) {
         expect(mode().value).toBe('bucket');
         expect(mode().disabled).toBe(false);
       } else {

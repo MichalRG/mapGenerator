@@ -136,7 +136,7 @@ export class MapCanvas {
     if (this.store.activeToolId() === 'place-symbol' && this.store.symbolPlacementMode() === 'scatter') {
       return { ...pointer, shape: 'hard', diameter: 2 * this.store.effectiveScatterRadius() * this.store.view().scale };
     }
-    if (!this.store.activeTool().brush || this.store.paintMode() === 'bucket') return null;
+    if (!this.store.activeTool().brush || this.store.bucketFillActive()) return null;
     const footprint = this.store.effectiveBrushFootprint();
     return { ...pointer, shape: footprint.shape, diameter: 2 * footprint.radius * this.store.view().scale };
   });
@@ -1064,6 +1064,8 @@ export class MapCanvas {
    */
   private hideStaleBiomes(): void {
     const coastline = this.coastline;
+    // A Wilds stroke leaves the biome fills valid; its overlay appears with the rebuild at the stroke end.
+    if (this.store.isWildsStroke()) return;
     if (this.biomeless || !coastline || (!coastline.biomes && !this.store.biomeTextures() && !hasExplicitBiomeLooks(this.store.project)) || !this.coastlineSchedule?.deferred) return;
     this.biomeless = withoutBiomeBorders(coastline);
     this.coastlineLayer?.batchDraw();
@@ -1638,7 +1640,7 @@ export class MapCanvas {
         this.measuring = this.store.beginMeasure(mapPoint);
         return;
     }
-    if (this.store.paintMode() === 'bucket') {
+    if (this.store.bucketFillActive()) {
       this.store.fillAt(mapPoint);
       return;
     }

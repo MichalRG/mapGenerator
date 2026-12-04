@@ -6,6 +6,7 @@ import { hash2 } from './prng';
 import { cellColor } from './raster-renderer';
 import type { MapTheme } from './themes';
 import { projectWaterColors } from './water-textures';
+import { buildWildsOverlay, type WildsOverlay } from './wilds';
 
 /**
  * Smoothed coastline geometry from the terrain raster, shared by the canvas and the PNG export.
@@ -73,11 +74,13 @@ export interface CoastlineGeometry {
    * colour class and the map is under the biome-border cap; drawn over the inside fringe fills.
    */
   readonly biomes?: BiomeBorders;
+  /** The Wilds overlay (dust and tufts), present only when some Land cell holds Wilds; drawn over the biomes. */
+  readonly wilds?: WildsOverlay;
 }
 
 export const COASTLINE_SMOOTHING_PASSES = 2;
 
-type CoastlineSource = Pick<MapProject, 'width' | 'height' | 'columns' | 'rows' | 'terrain' | 'biome'> & Partial<Pick<MapProject, 'settings'>>;
+type CoastlineSource = Pick<MapProject, 'width' | 'height' | 'columns' | 'rows' | 'terrain' | 'biome'> & Partial<Pick<MapProject, 'settings' | 'wilds'>>;
 
 // Neighbour order of the fringe colour rule.
 const NEIGHBOURS: readonly (readonly [number, number])[] = [
@@ -107,10 +110,11 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
 
   const fringe = buildFringe(width, height, columns, rows, terrain, biome, theme, project);
   const biomes = buildBiomeBorders(project, theme);
+  const wilds = buildWildsOverlay(project);
   if (fringe.length === 0) {
-    // An all-Land map (or one without a coast) keeps only its biome borders.
+    // An all-Land map (or one without a coast) keeps only its biome borders and Wilds.
     const empty = emptyGeometry(width, height);
-    return biomes ? { ...empty, biomes } : empty;
+    return { ...empty, ...(biomes ? { biomes } : {}), ...(wilds ? { wilds } : {}) };
   }
 
   const loops = traceLoops(columns, rows, terrain);
@@ -141,7 +145,7 @@ export function buildCoastline(project: CoastlineSource, theme?: MapTheme): Coas
     ...(coastlineColor && contours.length ? { coastlineColor } : {}),
     ...(softCoast && contours.length && lakeColor ? { lakeColor } : {}),
   };
-  return biomes ? { ...geometry, biomes } : geometry;
+  return { ...geometry, ...(biomes ? { biomes } : {}), ...(wilds ? { wilds } : {}) };
 }
 
 function roughenStraightRuns(loop: Float64Array, width: number, height: number): void {

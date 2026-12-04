@@ -55,6 +55,7 @@ export function createWorkerDetailBuildClient(factory: () => Worker): DetailBuil
             return project.version === 1 && project.width === width && project.height === height && project.cellSize === 4 &&
               project.columns === columns && project.rows === rows && project.terrain instanceof Uint8Array &&
               project.biome instanceof Uint8Array && project.terrain.length === cells && project.biome.length === cells &&
+              (project.wilds === undefined || (project.wilds instanceof Uint8Array && project.wilds.length === cells)) &&
               Array.isArray(project.symbols) && Array.isArray(project.paths) && Array.isArray(project.labels) &&
               Array.isArray(project.regions) && project.settings?.name === request.options.name &&
               render.raster?.width === columns && render.raster.height === rows &&

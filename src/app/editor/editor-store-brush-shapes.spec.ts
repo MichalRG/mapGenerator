@@ -205,6 +205,8 @@ describe('B1 editor brush shape contracts', () => {
         const expected = before.terrain.map((terrain, i) => {
           const biome = before.biome[i];
           if (!covered.has(i)) return [terrain, biome];
+          // Wilds paint an overlay and never change terrain or biome.
+          if (brush.kind === 'wilds') return [terrain, biome];
           if (brush.kind === 'biome') {
             return [
               terrain,

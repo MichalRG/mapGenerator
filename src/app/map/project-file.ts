@@ -74,6 +74,7 @@ import {
   type ProjectTextures,
 } from './textures';
 import { MAP_THEMES, isMapTheme, projectTheme, pathThemeColor, type MapTheme } from './themes';
+import { MAX_WILDS_CODE, anyWilds } from './wilds';
 
 /**
  * Versioned JSON project files. Pure TypeScript: no DOM, Angular or Konva.
@@ -101,6 +102,8 @@ const FILE_KEYS = [
   'rows',
   'terrain',
   'biome',
+  // Optional (version 2 and later): written only while some cell holds Wilds, directly after biome.
+  'wilds',
   // Optional (A1): written only when the project has icons, directly before symbols.
   'assets',
   // Optional (A2): written only when the project has textures, after assets and before symbols.
@@ -249,6 +252,11 @@ export function serializeProject(project: MapProject): string {
     terrain: encodeBase64(project.terrain),
     biome: encodeBase64(project.biome),
   };
+  // Only Land cells may hold Wilds in a file, so any other value is written as 0.
+  if (project.wilds?.length === project.terrain.length) {
+    const wilds = project.wilds.map((w, i) => (project.terrain[i] === TerrainCode.Land ? w : 0));
+    if (anyWilds(wilds)) head['wilds'] = encodeBase64(wilds);
+  }
   if (assets.length > 0) head['assets'] = serializeAssets(assets);
   // The textures slot (A2) only with textures, land then sea, each entry as name then data.
   const textures = projectTextures(project);
@@ -375,7 +383,7 @@ function dimension(obj: Record<string, unknown>, field: 'width' | 'height'): num
   return value;
 }
 
-function raster(obj: Record<string, unknown>, field: 'terrain' | 'biome', cells: number): Uint8Array {
+function raster(obj: Record<string, unknown>, field: 'terrain' | 'biome' | 'wilds', cells: number): Uint8Array {
   const value = own(obj, field);
   if (typeof value !== 'string') reject(`${field} must be a base64 string`);
   if (value.length !== base64Length(cells)) {
@@ -891,7 +899,7 @@ function parseOrReject(text: string): MapProject {
   }
 
   for (const key of Object.keys(obj)) {
-    if (!FILE_KEY_SET.has(key) || (key === 'regions' && version < 3)) reject(`the file has an unknown key ${quoteKey(key)}`);
+    if (!FILE_KEY_SET.has(key) || (key === 'regions' && version < 3) || (key === 'wilds' && version < 2)) reject(`the file has an unknown key ${quoteKey(key)}`);
   }
 
   const width = dimension(obj, 'width');
@@ -912,6 +920,13 @@ function parseOrReject(text: string): MapProject {
     if (BIOME_ALLOWED[biome[i]] !== 1) reject(`biome has an unknown code ${biome[i]}`);
     if (terrain[i] !== TerrainCode.Land && biome[i] !== BiomeCode.None) {
       reject('biome must be None on cells whose terrain is not Land');
+    }
+  }
+  const wilds = own(obj, 'wilds') === undefined ? null : raster(obj, 'wilds', cells);
+  if (wilds) {
+    for (let i = 0; i < cells; i++) {
+      if (wilds[i] > MAX_WILDS_CODE) reject(`wilds has an unknown code ${wilds[i]}`);
+      if (wilds[i] !== 0 && terrain[i] !== TerrainCode.Land) reject('wilds must be 0 on cells whose terrain is not Land');
     }
   }
 
@@ -1044,6 +1059,8 @@ function parseOrReject(text: string): MapProject {
     regions,
     settings: parsedSettings,
   };
+  // An all-zero Wilds raster is normalised away.
+  if (wilds && anyWilds(wilds)) project.wilds = wilds;
   // The icon slot exists only with icons, so an explicit [] is normalised away.
   if (assets.length > 0) project.assets = assets;
   // Likewise the textures slot (A2): an explicit {} is normalised away.

@@ -11,6 +11,8 @@ export interface DetailTerrain {
   rows: number;
   terrain: Uint8Array;
   biome: Uint8Array;
+  /** Resampled from the source's Wilds; present only when some detail cell holds Wilds. */
+  wilds?: Uint8Array;
 }
 
 export function buildDetailTerrain(source: MapProject, options: DetailOptions): DetailTerrain {
@@ -40,6 +42,8 @@ export function buildDetailTerrain(source: MapProject, options: DetailOptions): 
     }
   }
   const noise = createNoise2D(options.seed ?? 0);
+  const sourceWilds = source.wilds && source.wilds.length === source.terrain.length ? source.wilds : null;
+  let wilds: Uint8Array | null = null;
   for (let row = 0; row < rows; row++) {
     const y = ys[row];
     for (let col = 0; col < columns; col++) {
@@ -67,9 +71,12 @@ export function buildDetailTerrain(source: MapProject, options: DetailOptions): 
       const region = biomeRows.find((entry) => inIntervals(entry.rows[row], x));
       biome[index] = region ? region.biome : source.terrain[sourceIndex] === TerrainCode.Land ?
         source.biome[sourceIndex] : adjacent(source, sc, sr, true, true);
+      // Wilds follow the nearest source cell, like the biome raster, and only onto detail Land.
+      const w = sourceWilds && source.terrain[sourceIndex] === TerrainCode.Land ? sourceWilds[sourceIndex] : 0;
+      if (w !== 0) (wilds ??= new Uint8Array(terrain.length))[index] = w;
     }
   }
-  const result = { columns, rows, terrain, biome };
+  const result: DetailTerrain = { columns, rows, terrain, biome, ...(wilds ? { wilds } : {}) };
   const capSource = { ...result, width, height };
   if (exceedsCoastlineCap(capSource) || exceedsBiomeBorderCap(capSource)) throw new RangeError('Detail geometry exceeds the rendering limit');
   return result;

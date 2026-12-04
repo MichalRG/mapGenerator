@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EditorStore } from '../editor-store';
-import { SYMBOL_TOOLS, TOOLS } from '../tools';
+import { SYMBOL_TOOLS, TOOLS, WILDS_TOOLS } from '../tools';
 import { MapEditor } from './map-editor';
 
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -55,7 +55,7 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
 
   describe('Tools strip', () => {
     it('starts the app-wide aria-pressed buttons with the TOOLS then SYMBOL_TOOLS labels', () => {
-      const leading = [...TOOLS, ...SYMBOL_TOOLS].map((t) => t.label);
+      const leading = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS].map((t) => t.label);
       expect(pressed().map(text).slice(0, leading.length)).toEqual(leading);
     });
 

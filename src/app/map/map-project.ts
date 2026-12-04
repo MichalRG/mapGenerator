@@ -76,6 +76,11 @@ export interface MapProject {
   // 1 byte per cell keeps a 2048 map at 256 KB per layer; S2 serializes these rasters.
   terrain: Uint8Array;
   biome: Uint8Array;
+  /**
+   * The Wilds overlay (dust and grass tufts), one WildsCode per cell like biome; non-zero only on Land.
+   * The key exists only while some cell is non-zero (see pruneWilds in wilds.ts).
+   */
+  wilds?: Uint8Array;
   /** Imported icons (A1), in order. The key exists only while the project has at least one icon. */
   assets?: MapAsset[];
   /** Imported textures (A2), land then sea. The key exists only while the project has at least one texture. */
