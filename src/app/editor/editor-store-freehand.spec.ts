@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { InjectionToken } from '@angular/core';
 import { mapToScreen, type Point } from '../map/coordinates';
 import { createMapProject } from '../map/map-project';
+import { buildRiverBand } from '../map/path-geometry';
 import { MAX_PATHS, MAX_PATH_POINTS, PATH_KINDS, PATH_MIN_POINT_SPACING_PX, type PlacedPath } from '../map/paths';
 import { parseProjectFile, serializeProject } from '../map/project-file';
 import * as editorModule from './editor-store';
@@ -19,6 +20,7 @@ interface FreehandEditor {
   extendFreehandPath(mapPoint: Point, screenPoint: Point): void;
   finishFreehandPath(mapPoint: Point, screenPoint: Point): boolean;
   cancelFreehandPath(): boolean;
+  continuedPathIndex(): number;
 }
 const start = { x: 100, y: 100 }, end = { x: 380, y: 100 };
 function api(store: EditorStore): FreehandEditor {
@@ -288,5 +290,221 @@ describe('W1 freehand editor transactions', () => {
     store.selectTool('erase-path');
     store.erasePathAt(before.points[0]);
     expect(store.project.paths).toEqual([]);
+  });
+});
+
+describe('Continuing a river from its end', () => {
+  const RIVER: PlacedPath = {
+    kind: 'river', width: 8, color: '#123456', points: [{ x: 100, y: 100 }, { x: 150, y: 100 }, { x: 200, y: 100 }],
+  };
+  function withRiver(...paths: PlacedPath[]): EditorStore {
+    const project = createMapProject({ width: 512, height: 512 });
+    project.paths = (paths.length ? paths : [RIVER]).map((path) => structuredClone(path));
+    const store = new EditorStore();
+    store.loadProject(project);
+    store.selectTool('draw-path');
+    expect(store.view().scale).toBe(1);
+    return store;
+  }
+  function stroke(store: EditorStore, points: Point[]): FreehandEditor {
+    const result = enable(store);
+    const [first, ...rest] = points;
+    expect(result.beginFreehandPath(first, mapToScreen(store.view(), first))).toBe(true);
+    for (const p of rest.slice(0, -1)) result.extendFreehandPath(p, mapToScreen(store.view(), p));
+    const last = rest[rest.length - 1];
+    result.finishFreehandPath(last, mapToScreen(store.view(), last));
+    return result;
+  }
+  function clicks(store: EditorStore, points: Point[]): void {
+    for (const p of points) store.addPathPoint(p);
+    store.finishPath();
+  }
+
+  it('appends a freehand stroke started near the mouth as one undoable edit that keeps the river style', () => {
+    const store = withRiver();
+    store.setPathWidth(20);
+    stroke(store, [{ x: 205, y: 100 }, { x: 300, y: 100 }, { x: 400, y: 100 }]);
+    const [river] = store.project.paths;
+    expect(store.project.paths.length).toBe(1);
+    expect(river.points.slice(0, 3)).toEqual(RIVER.points);
+    expect(river.points.length).toBeGreaterThan(3);
+    expect(river.points.at(-1)).toEqual({ x: 400, y: 100 });
+    expect(river.points.slice(3).every((p) => p.x > 200)).toBe(true);
+    expect(river).toMatchObject({ kind: 'river', width: 8, color: '#123456' });
+    expect(river.geometry).toBeUndefined();
+    const after = structuredClone(river);
+    store.undo();
+    expect(store.project.paths).toEqual([RIVER]);
+    expect(store.canUndo()).toBe(false);
+    store.redo();
+    expect(store.project.paths).toEqual([after]);
+  });
+
+  it('appends clicked points when a click draft starts on the mouth', () => {
+    const store = withRiver();
+    clicks(store, [{ x: 200, y: 100 }, { x: 260, y: 120 }, { x: 320, y: 100 }]);
+    expect(store.project.paths).toEqual([{ ...RIVER, points: [...RIVER.points, { x: 260, y: 120 }, { x: 320, y: 100 }] }]);
+    store.undo();
+    expect(store.project.paths).toEqual([RIVER]);
+  });
+
+  it('reverses and prepends a stroke started on the source, so the stroke end becomes the source', () => {
+    const store = withRiver();
+    clicks(store, [{ x: 100, y: 100 }, { x: 60, y: 80 }, { x: 20, y: 60 }]);
+    expect(store.project.paths).toEqual([{ ...RIVER, points: [{ x: 20, y: 60 }, { x: 60, y: 80 }, ...RIVER.points] }]);
+    const free = withRiver();
+    stroke(free, [{ x: 95, y: 100 }, { x: 20, y: 100 }]);
+    const points = free.project.paths[0].points;
+    expect(free.project.paths.length).toBe(1);
+    expect(points[0]).toEqual({ x: 20, y: 100 });
+    expect(points.slice(-3)).toEqual(RIVER.points);
+  });
+
+  it('shows the combined river as the preview and hides the original until the stroke ends; Escape leaves it untouched', () => {
+    const store = withRiver(), prefs = enable(store);
+    prefs.beginFreehandPath({ x: 203, y: 100 }, mapToScreen(store.view(), { x: 203, y: 100 }));
+    expect(store.continuedPathIndex()).toBe(-1);
+    prefs.extendFreehandPath({ x: 300, y: 100 }, mapToScreen(store.view(), { x: 300, y: 100 }));
+    expect(prefs.freehandPathPreview()).toEqual({ ...RIVER, points: [...RIVER.points, { x: 300, y: 100 }] });
+    expect(store.continuedPathIndex()).toBe(0);
+    expect(prefs.cancelFreehandPath()).toBe(true);
+    expect(store.continuedPathIndex()).toBe(-1);
+    expect(store.project.paths).toEqual([RIVER]);
+    expect(store.canUndo()).toBe(false);
+
+    prefs.setFreehandEnabled(false);
+    store.addPathPoint({ x: 200, y: 100 });
+    store.addPathPoint({ x: 260, y: 100 });
+    expect(store.clickPathPreview()).toEqual({ ...RIVER, points: [...RIVER.points, { x: 260, y: 100 }] });
+    expect(store.continuedPathIndex()).toBe(0);
+    expect(store.cancelPath()).toBe(true);
+    expect(store.continuedPathIndex()).toBe(-1);
+    expect(store.project.paths).toEqual([RIVER]);
+    expect(store.canUndo()).toBe(false);
+  });
+
+  it('starts a new river from the middle of a river, with roads, and at a road end', () => {
+    const middle = withRiver();
+    clicks(middle, [{ x: 150, y: 100 }, { x: 150, y: 200 }]);
+    expect(middle.project.paths.length).toBe(2);
+    const road = withRiver();
+    road.selectPathKind('road');
+    clicks(road, [{ x: 200, y: 100 }, { x: 300, y: 100 }]);
+    expect(road.project.paths.length).toBe(2);
+    expect(road.project.paths[1].kind).toBe('road');
+    const roadEnd = withRiver({ kind: 'road', width: 4, points: [{ x: 100, y: 300 }, { x: 200, y: 300 }] });
+    roadEnd.selectPathKind('river');
+    clicks(roadEnd, [{ x: 200, y: 300 }, { x: 300, y: 300 }]);
+    expect(roadEnd.project.paths.length).toBe(2);
+    expect(roadEnd.project.paths[0].points.length).toBe(2);
+  });
+
+  it('reaches max(12 screen px, half the full width) from an end', () => {
+    const near = withRiver();
+    clicks(near, [{ x: 211, y: 100 }, { x: 300, y: 100 }]);
+    expect(near.project.paths.length).toBe(1);
+    const far = withRiver();
+    clicks(far, [{ x: 213, y: 100 }, { x: 300, y: 100 }]);
+    expect(far.project.paths.length).toBe(2);
+    const wide = withRiver({ ...RIVER, width: 40 });
+    clicks(wide, [{ x: 219, y: 100 }, { x: 300, y: 100 }]);
+    expect(wide.project.paths.length).toBe(1);
+  });
+
+  it('continues the nearest end, and the topmost river on a tie', () => {
+    const a: PlacedPath = { kind: 'river', width: 4, points: [{ x: 100, y: 100 }, { x: 200, y: 100 }] };
+    const b: PlacedPath = { kind: 'river', width: 4, points: [{ x: 300, y: 104 }, { x: 210, y: 104 }] };
+    const nearest = withRiver(a, b);
+    clicks(nearest, [{ x: 206, y: 103 }, { x: 206, y: 200 }]);
+    expect(nearest.project.paths[0]).toEqual(a);
+    expect(nearest.project.paths[1].points).toEqual([...b.points, { x: 206, y: 200 }]);
+    const c: PlacedPath = { kind: 'river', width: 4, points: [{ x: 300, y: 100 }, { x: 210, y: 100 }] };
+    const tie = withRiver(a, c);
+    clicks(tie, [{ x: 205, y: 100 }, { x: 205, y: 200 }]);
+    expect(tie.project.paths[0]).toEqual(a);
+    expect(tie.project.paths[1].points).toEqual([...c.points, { x: 205, y: 200 }]);
+  });
+
+  it('reaches 12 screen pixels at zoom 2 and 0.5', () => {
+    for (const [scale, inside, outside] of [[2, 205.5, 206.5], [0.5, 223, 225]]) {
+      for (const [x, joined] of [[inside, true], [outside, false]] as const) {
+        const store = withRiver();
+        store.zoomAt({ x: 0, y: 0 }, scale);
+        expect(store.view().scale).toBe(scale);
+        clicks(store, [{ x, y: 100 }, { x: 300, y: 150 }]);
+        expect(store.project.paths.length, `scale ${scale} x ${x}`).toBe(joined ? 1 : 2);
+      }
+    }
+  });
+
+  it('fits a long stroke into the points left on a long river instead of starting a new one', () => {
+    const long: PlacedPath = {
+      kind: 'river', width: 4, points: Array.from({ length: 450 }, (_, i) => ({ x: 10 + i * 0.5, y: 100 })),
+    };
+    const store = withRiver(long);
+    const end = long.points.at(-1)!;
+    const zigzag = Array.from({ length: 200 }, (_, i) => ({ x: end.x + 1 + i * 1.2, y: 100 + (i % 2 ? 30 : -30) }));
+    stroke(store, [end, ...zigzag]);
+    expect(store.project.paths.length).toBe(1);
+    const points = store.project.paths[0].points;
+    expect(points.length).toBe(MAX_PATH_POINTS);
+    expect(points.slice(0, 450)).toEqual(long.points);
+    expect(points.at(-1)).toEqual(zigzag.at(-1));
+  });
+
+  it('drops added points that duplicate the joined end', () => {
+    const store = withRiver();
+    clicks(store, [{ x: 211, y: 100 }, { x: 203, y: 100 }, { x: 260, y: 100 }]);
+    expect(store.project.paths).toEqual([{ ...RIVER, points: [...RIVER.points, { x: 260, y: 100 }] }]);
+  });
+
+  it('adds a new path when the kind changes from River or Paths is hidden before the draft finishes', () => {
+    const road = withRiver();
+    road.addPathPoint({ x: 200, y: 100 });
+    road.addPathPoint({ x: 300, y: 100 });
+    road.selectPathKind('road');
+    expect(road.continuedPathIndex()).toBe(-1);
+    road.finishPath();
+    expect(road.project.paths).toEqual([RIVER, expect.objectContaining({ kind: 'road', points: [{ x: 200, y: 100 }, { x: 300, y: 100 }] })]);
+    const hidden = withRiver();
+    hidden.addPathPoint({ x: 200, y: 100 });
+    hidden.addPathPoint({ x: 300, y: 100 });
+    hidden.setLayerVisible('paths', false);
+    hidden.finishPath();
+    expect(hidden.project.paths).toEqual([RIVER, expect.objectContaining({ kind: 'river', points: [{ x: 200, y: 100 }, { x: 300, y: 100 }] })]);
+  });
+
+  it('adds a separate river when the combined river would exceed MAX_PATH_POINTS', () => {
+    const full: PlacedPath = {
+      kind: 'river', width: 4, points: Array.from({ length: MAX_PATH_POINTS }, (_, i) => ({ x: 10 + i * 0.5, y: 100 })),
+    };
+    const store = withRiver(full);
+    const end = full.points.at(-1)!;
+    clicks(store, [end, { x: end.x + 50, y: 150 }]);
+    expect(store.project.paths.length).toBe(2);
+    expect(store.project.paths[0]).toEqual(full);
+    expect(store.project.paths[1].points).toEqual([end, { x: end.x + 50, y: 150 }]);
+  });
+
+  it('does not continue on a hidden Paths layer and draws nothing on a locked one', () => {
+    const hidden = withRiver();
+    hidden.setLayerVisible('paths', false);
+    clicks(hidden, [{ x: 200, y: 100 }, { x: 300, y: 100 }]);
+    expect(hidden.project.paths.length).toBe(2);
+    const locked = withRiver();
+    locked.setLayerLocked('paths', true);
+    clicks(locked, [{ x: 200, y: 100 }, { x: 300, y: 100 }]);
+    expect(locked.project.paths).toEqual([RIVER]);
+  });
+
+  it('keeps the band radius non-decreasing along a river drawn in two strokes joined at the mouth', () => {
+    const store = editor();
+    stroke(store, [{ x: 100, y: 100 }, { x: 250, y: 100 }]);
+    stroke(store, [{ x: 252, y: 100 }, { x: 420, y: 100 }]);
+    expect(store.project.paths.length).toBe(1);
+    const band = buildRiverBand(store.project.paths[0])!;
+    const bank = band.outer.flat().filter((p) => p.y < 100).sort((p, q) => p.x - q.x || q.y - p.y);
+    expect(bank.length).toBeGreaterThan(20);
+    bank.slice(1).forEach((p, i) => expect(100 - p.y).toBeGreaterThanOrEqual(100 - bank[i].y - 1e-9));
   });
 });

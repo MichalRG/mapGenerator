@@ -273,6 +273,8 @@ export interface PathEditing {
   setPathWobble(input: unknown): void;
   freehandPathActive(): boolean;
   freehandPathPreview(): PlacedPath | null;
+  /** The index of the river a stroke or draft continues while the combined preview replaces it on screen, or -1. */
+  continuedPathIndex(): number;
   beginFreehandPath(mapPoint: Point, screenPoint: Point): boolean;
   extendFreehandPath(mapPoint: Point, screenPoint: Point): void;
   finishFreehandPath(mapPoint: Point, screenPoint: Point): boolean;
@@ -772,6 +774,33 @@ function copyPoints(points: readonly Point[]): Point[] {
 
 function copyPath(p: PlacedPath): PlacedPath {
   return copyPlacedPath(p);
+}
+
+/** A river a stroke started on an end of: the stroke's points join it instead of forming a new river. */
+interface RiverContinuation {
+  index: number;
+  /** The river as it was when the stroke started; a stroke whose river changed meanwhile adds a new river. */
+  path: PlacedPath;
+  end: 'mouth' | 'source';
+}
+
+/**
+ * Joins a stroke (its first point snapped onto the river's end) to the continued river, evenly thinned to fit
+ * MAX_PATH_POINTS; null when no point fits or none lies beyond minSpacing of the end.
+ */
+function continuedRiverPoints(continuation: RiverContinuation, stroke: readonly Point[], minSpacing: number): Point[] | null {
+  const existing = copyPoints(continuation.path.points);
+  const end = continuation.end === 'mouth' ? existing[existing.length - 1] : existing[0];
+  let first = 1;
+  while (first < stroke.length && Math.hypot(stroke[first].x - end.x, stroke[first].y - end.y) <= minSpacing) first++;
+  let added = copyPoints(stroke.slice(first));
+  const budget = MAX_PATH_POINTS - existing.length;
+  if (added.length === 0 || budget < 1) return null;
+  if (added.length > budget) {
+    const source = added;
+    added = Array.from({ length: budget }, (_, i) => source[Math.round(((i + 1) * source.length) / budget) - 1]);
+  }
+  return continuation.end === 'mouth' ? [...existing, ...added] : [...added.reverse(), ...existing];
 }
 
 function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
@@ -1615,8 +1644,9 @@ export class EditorStore
   private freehand: {
     samples: FreehandPathSamples; start: Point; distance: number;
     kind: PathKind; width: number; wobble: PathWobble; seed: number;
-    lineStyle?: PathLineStyle; color?: string;
+    lineStyle?: PathLineStyle; color?: string; continuation: RiverContinuation | null;
   } | null = null;
+  private draftContinuation: RiverContinuation | null = null;
 
   private readonly labelTextState = signal(DEFAULT_LABEL_TEXT);
   readonly labelText = this.labelTextState.asReadonly();
@@ -2361,9 +2391,70 @@ export class EditorStore
 
   freehandPathPreview(): PlacedPath | null {
     const stroke = this.freehand;
-    return stroke && stroke.distance > PATH_MIN_POINT_SPACING_PX
-      ? { kind: stroke.kind, width: stroke.width, ...this.pathOverrides(stroke), geometry: 'linear', points: stroke.samples.previewPoints() }
-      : null;
+    if (!stroke || stroke.distance <= PATH_MIN_POINT_SPACING_PX) return null;
+    const points = stroke.samples.previewPoints();
+    return this.continuedRiverPreview(stroke.continuation, points) ??
+      { kind: stroke.kind, width: stroke.width, ...this.pathOverrides(stroke), geometry: 'linear', points };
+  }
+
+  /** The index of the river a stroke or draft continues while its combined preview replaces it on screen, or -1. */
+  continuedPathIndex(): number {
+    const stroke = this.freehand;
+    if (stroke) {
+      return stroke.continuation && stroke.distance > PATH_MIN_POINT_SPACING_PX &&
+        this.continuedRiverPreview(stroke.continuation, stroke.samples.previewPoints()) ? stroke.continuation.index : -1;
+    }
+    const draft = this.draftPath();
+    const continuation = this.draftRiverContinuation();
+    return continuation && draft && draft.length >= MIN_PATH_POINTS &&
+      this.continuedRiverPreview(continuation, draft) ? continuation.index : -1;
+  }
+
+  /** The combined river, or null when the continuation no longer applies (a new path is drawn instead). */
+  private continuedRiverPreview(continuation: RiverContinuation | null, stroke: readonly Point[]): PlacedPath | null {
+    if (!continuation || this.project.paths[continuation.index] !== continuation.path || this.isLayerHidden('paths')) return null;
+    const points = continuedRiverPoints(continuation, stroke, PATH_MIN_POINT_SPACING_PX / this.viewScale());
+    return points ? { ...copyPath(continuation.path), points } : null;
+  }
+
+  /** A click draft continues its river only while River is still the active kind. */
+  private draftRiverContinuation(): RiverContinuation | null {
+    return this.activePathKind() === 'river' ? this.draftContinuation : null;
+  }
+
+  /**
+   * The river whose first or last point lies within max(12 screen px, half its width) of p, while drawing a river
+   * on a visible, unlocked Paths layer. The nearest end wins; ties go to the topmost river.
+   */
+  private riverContinuationAt(p: Point): RiverContinuation | null {
+    if (this.activePathKind() !== 'river' || this.isLayerHidden('paths') || this.isLayerLocked('paths')) return null;
+    const scale = this.viewScale();
+    let best: RiverContinuation | null = null;
+    let bestDistance = Infinity;
+    for (const [index, path] of this.project.paths.entries()) {
+      if (path.kind !== 'river' || path.points.length === 0) continue;
+      const reach = Math.max(12 / scale, path.width / 2);
+      const ends = [['source', path.points[0]], ['mouth', path.points[path.points.length - 1]]] as const;
+      for (const [end, q] of ends) {
+        const distance = Math.hypot(p.x - q.x, p.y - q.y);
+        if (distance <= reach && distance <= bestDistance) {
+          best = { index, path, end };
+          bestDistance = distance;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Commits a continued river as one path-edit entry; false when it no longer applies (a new river is added instead). */
+  private commitRiverContinuation(continuation: RiverContinuation | null, stroke: readonly Point[]): boolean {
+    const after = this.continuedRiverPreview(continuation, stroke);
+    if (!continuation || !after) return false;
+    const before = copyPath(continuation.path);
+    this.project.paths[continuation.index] = after;
+    this.pushHistory({ type: 'path-edit', index: continuation.index, before, after });
+    this.syncHistory();
+    return true;
   }
 
   beginFreehandPath(mapPoint: Point, screenPoint: Point): boolean {
@@ -2373,7 +2464,7 @@ export class EditorStore
     this.freehand = {
       samples: new FreehandPathSamples(mapPoint, this.viewScale()), start: { ...screenPoint }, distance: 0,
       kind: this.activePathKind(), width: this.pathWidth(), wobble, seed: wobble === 'off' ? 0 : this.freehandSeed(),
-      ...this.pathOverrides(),
+      ...this.pathOverrides(), continuation: this.riverContinuationAt(mapPoint),
     };
     return true;
   }
@@ -2397,7 +2488,7 @@ export class EditorStore
       if (points.length && !points.some((p) => p.x !== points[0].x || p.y !== points[0].y)) {
         points = stroke.samples.finish(stroke.kind);
       }
-      if (points.length >= MIN_PATH_POINTS) {
+      if (points.length >= MIN_PATH_POINTS && !this.commitRiverContinuation(stroke.continuation, points)) {
         const path: PlacedPath = { kind: stroke.kind, width: stroke.width, ...this.pathOverrides(stroke), geometry: 'linear', points };
         this.project.paths.push(path);
         this.pushHistory({ type: 'path-add', index: this.project.paths.length - 1, path });
@@ -2429,6 +2520,7 @@ export class EditorStore
     const point = { x: p.x, y: p.y };
     if (!draft) {
       if (this.project.paths.length >= MAX_PATHS) return;
+      this.draftContinuation = this.riverContinuationAt(point);
       this.draftPathState.set([point]);
       this.pathsSubject.next();
       return;
@@ -2444,10 +2536,13 @@ export class EditorStore
   finishPath(): boolean {
     const draft = this.draftPath();
     if (!draft) return false;
+    const continuation = this.draftRiverContinuation();
     this.draftPathState.set(null);
+    this.draftContinuation = null;
     const paths = this.project.paths;
     // Locking Paths finishes the draft first, so a draft left here while locked is dropped.
-    if (draft.length >= MIN_PATH_POINTS && paths.length < MAX_PATHS && !this.isLayerLocked('paths')) {
+    if (draft.length >= MIN_PATH_POINTS && paths.length < MAX_PATHS && !this.isLayerLocked('paths') &&
+        !this.commitRiverContinuation(continuation, draft)) {
       const path: PlacedPath = {
         kind: this.activePathKind(),
         width: this.pathWidth(),
@@ -2466,6 +2561,7 @@ export class EditorStore
   cancelPath(): boolean {
     if (!this.draftPath()) return false;
     this.draftPathState.set(null);
+    this.draftContinuation = null;
     this.pathsSubject.next();
     return true;
   }
@@ -2613,6 +2709,10 @@ export class EditorStore
 
   clickPathPreview(): PlacedPath | null {
     const points = this.draftPath();
+    if (points && points.length >= MIN_PATH_POINTS) {
+      const continued = this.continuedRiverPreview(this.draftRiverContinuation(), points);
+      if (continued) return continued;
+    }
     return points && points.length >= MIN_PATH_POINTS
       ? { kind: this.activePathKind(), width: this.pathWidth(), points: copyPoints(points), ...this.pathOverrides() }
       : null;
@@ -3598,6 +3698,7 @@ export class EditorStore
     this.selectedSymbolIndexState.set(-1);
     // The path draft, drag and selection too, without pathsChanged.
     this.draftPathState.set(null);
+    this.draftContinuation = null;
     this.pathDrag = null;
     this.selectedPathIndexState.set(-1);
     // The label drag, selection and message too, without labelsChanged; the label controls are kept.

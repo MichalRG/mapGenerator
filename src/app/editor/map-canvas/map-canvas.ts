@@ -1179,11 +1179,15 @@ export class MapCanvas {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, store.project.width, store.project.height); ctx.clip();
     }
     try {
-      drawPaths(ctx, store.project.paths, store.theme(), store.project);
       const freehand = store.freehandPathPreview();
-      if (freehand) drawPaths(ctx, [freehand], store.theme(), store.project);
       const draft = store.clickPathPreview();
-      if (draft) drawPaths(ctx, [draft], store.theme(), store.project);
+      // A river being continued is drawn once, as the combined preview, in its own place in the path order.
+      const continued = store.continuedPathIndex();
+      const combined = continued < 0 ? null : freehand ?? draft;
+      const paths = combined ? store.project.paths.map((path, i) => (i === continued ? combined : path)) : store.project.paths;
+      drawPaths(ctx, paths, store.theme(), store.project);
+      if (freehand && !combined) drawPaths(ctx, [freehand], store.theme(), store.project);
+      if (draft && !combined) drawPaths(ctx, [draft], store.theme(), store.project);
     } finally {
       if (clipped) ctx.restore();
     }

@@ -526,6 +526,17 @@ final confirmation. These candidate measurements are not guarantees for other ha
   theme on Save, it is omitted without changing the live map; reopening then inherits the theme.
   Legacy version 1-4 maps need no migration. Version selection stays unchanged, but files containing
   W3 override keys require a W3-capable reader.
+- **Continue a river**: with River chosen, start a new stroke or click draft on the end of an
+  existing river (within 12 screen pixels or half its full width, whichever is larger) and the new
+  points join that river instead of starting a thin new one, so the taper runs over the whole river
+  and pausing (for example to pan) leaves no narrowing. Starting at the mouth extends it downstream;
+  starting at the source extends it upstream and the stroke's end becomes the new source. The
+  continued river keeps its own width, colour and shape; the preview shows the combined river.
+  Finishing is one undo step and Escape leaves the river unchanged. The nearest end wins (the
+  topmost river on a tie). A long stroke is thinned to fit the river's 500-point limit. A new,
+  separate path is drawn as before when you start mid-river or away from a river end, draw a road
+  or sea route (or switch to one before finishing), the Paths layer is hidden (locked Paths
+  allow no drawing at all), or the river is already at 500 points.
 - Draw rivers **from source to mouth**: the first point starts at 12.5% of Path width and the last
   reaches the full width, including the thin theme-ink banks. Widening follows travelled distance,
   not point spacing, with eased growth concentrated in the upper course. The continuous interior
