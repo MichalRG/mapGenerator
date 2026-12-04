@@ -12,7 +12,7 @@ Generate the foundations, shape every detail, and export a map worth exploring.
 **Seeded worlds | Hand-drawn style | Editable projects | Browser + macOS**
 
 [Quick start](#quick-start) | [Gallery](#gallery) | [Features](#features) | [Desktop app](#desktop-app-macos) |
-[Development](#development) | [Roadmap](#roadmap) | [License](#license)
+[Development](#development) | [License](#license)
 
 ![Four generated maps: The Sundered Realms in Coloured, Isles of the Amber Sea in Parchment, Marches of Varn in tinted parchment with a hex grid, and Pangaea Obscura in Monochrome](docs/images/mosaic.jpg)
 
@@ -184,18 +184,6 @@ The output is written to `dist/map-generator/`.
 
 Heightmap import/export, erosion simulation, asset packs as ZIP files or folders,
 cloud accounts and sharing, and Windows/Linux desktop builds are not part of the app.
-
-## Roadmap
-
-The planned feature set is complete.
-
-| Feature | Status |
-| --- | --- |
-| Autosave and crash recovery | Done |
-| Saved generation presets and provenance | Done |
-| Map scale, distance ruler and hex/square grids | Done |
-| Structured settlement data export | Done |
-| Reusable asset packs | Not planned |
 
 ## License
 
