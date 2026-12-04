@@ -115,6 +115,7 @@ describe('S2 expanded symbol palette public behavior', () => {
     const additions = category.label === 'Mountains' ? [
       ['blended-peak', 'Blended peak'], ['blended-range', 'Blended range'],
       ['foothills', 'Foothills'], ['shaded-peak', 'Shaded peak'],
+      ['sketched-peak', 'Sketched peak'], ['sketched-range', 'Sketched range'], ['sketched-ridge', 'Sketched ridge'],
     ] : [];
     await click(category.label);
     expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual([

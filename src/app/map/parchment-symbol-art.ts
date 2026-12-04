@@ -14,7 +14,7 @@ export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: '
   if (cached) return cached;
   const marker = MARKER_KINDS.some((value) => value === kind);
   const neutral = tinted && neutralKinds.has(kind);
-  const foliageFill = kind === 'flying-dragon' || kind === 'sea-serpent' ? '#8e7757' : PAPER;
+  const foliageFill = kind === 'flying-dragon' || kind === 'sea-serpent' || kind === 'sea-snake' ? '#8e7757' : PAPER;
   const art: SymbolShape[] = [];
   source.forEach((shape, index) => {
     const strokes = hatches[kind]?.[index];
@@ -53,7 +53,8 @@ const mountains = new Set<SymbolKind>(SYMBOL_CATEGORIES.filter((c) => c.id === '
 const neutralKinds = new Set<SymbolKind>(SYMBOL_CATEGORIES.filter((c) =>
   c.id === 'settlements' || c.id === 'fortifications' || c.id === 'markers').flatMap((c) => [...c.kinds]));
 const NEUTRAL_INK = '#292929';
-const foliage = new Set(['#4f6b3a', '#5d7c45', '#6f8f4e', '#62755b', '#76875a']);
+// Includes the Sea snake's teal body and fin.
+const foliage = new Set(['#4f6b3a', '#5d7c45', '#6f8f4e', '#62755b', '#76875a', '#5f8c80', '#8fb3a5']);
 
 function neutralFill(color: string): string {
   const channels = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));

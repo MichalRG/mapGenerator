@@ -129,4 +129,31 @@ describe('S7 deterministic mountain generation', () => {
     ])
       expect(reached.has(`${kind}:${biome}`)).toBe(true);
   }, 120000);
+
+  it('Sketched keeps the Classic rasters and only swaps the four mountain kinds for the sketched art', () => {
+    const sketched: Readonly<Record<string, string>> = {
+      mountain: 'sketched-peak',
+      'mountain-trio': 'sketched-range',
+      'mountain-range': 'sketched-range',
+      hill: 'sketched-ridge',
+    };
+    const swapped = new Set<string>();
+    for (const { style } of fixtures) {
+      const options: GenerationOptions = { seed: 42, style, landAmount: 0.4, decorate: true };
+      const size = { width: 1025, height: 769 };
+      const classic = generateLandmass(options, size);
+      expect(hash(JSON.stringify(classic.symbols))).toBe(fixtures.find((f) => f.style === style)!.symbols);
+      const result = generateLandmass({ ...options, mountainStyle: 'sketched' }, size);
+      expect(result.terrain).toEqual(classic.terrain);
+      expect(result.biome).toEqual(classic.biome);
+      expect(result.symbols).toEqual(
+        classic.symbols.map((symbol) => ({ ...symbol, kind: sketched[symbol.kind] ?? symbol.kind })),
+      );
+      for (const symbol of result.symbols) if (symbol.kind.startsWith('sketched-')) swapped.add(symbol.kind);
+      const off = generateLandmass({ ...options, decorate: false, mountainStyle: 'sketched' }, size);
+      expect(off.symbols).toEqual([]);
+      expect(off.terrain).toEqual(classic.terrain);
+    }
+    expect([...swapped].sort()).toEqual(['sketched-peak', 'sketched-range', 'sketched-ridge']);
+  }, 120000);
 });

@@ -335,7 +335,7 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       expect(customRadios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
       await openCategory(/back|categories/i);
       await openCategory('Mountains');
-      expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['Mountain', 'Mountain range', 'Mountain trio', 'Snowy peak', 'Hill', 'Blended peak', 'Blended range', 'Foothills', 'Shaded peak']);
+      expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['Mountain', 'Mountain range', 'Mountain trio', 'Snowy peak', 'Hill', 'Blended peak', 'Blended range', 'Foothills', 'Shaded peak', 'Sketched peak', 'Sketched range', 'Sketched ridge']);
       expect(radios().some((r) => r.getAttribute('aria-checked') === 'true')).toBe(false);
     });
 

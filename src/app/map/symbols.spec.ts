@@ -83,6 +83,10 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['flat-conifer-group', 'Flat conifer group'],
   ['flat-deciduous', 'Flat deciduous tree'],
   ['flat-deciduous-group', 'Flat deciduous group'],
+  ['sketched-peak', 'Sketched peak'],
+  ['sketched-range', 'Sketched range'],
+  ['sketched-ridge', 'Sketched ridge'],
+  ['sea-snake', 'Sea snake'],
 ];
 const KINDS = EXPECTED_CATALOG.map(([kind]) => kind);
 

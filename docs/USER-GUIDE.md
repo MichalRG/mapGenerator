@@ -206,11 +206,13 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Kept user rivers do not affect the climate. Preset changes preserve area choices and Custom
   values; all climate preferences survive reopening, New, Open and switching Classic/World,
   without dirtying the map, adding undo steps or saving climate fields.
-- **Mountain style** in Generate offers **Classic** (default, unchanged output) and **Blended**.
-  Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and Mountain range,
-  and Foothills for Hill, including in Snow, Hills and Rocks. Snowy peak stays unchanged;
-  Shaded peak is manual-only. Positions, scales, spacing, counts, terrain and biomes stay identical
-  for the same seed and other options. With Decorations off neither mountain style adds decorations.
+- **Mountain style** in Generate offers **Classic** (default, unchanged output), **Blended** and
+  **Sketched**. Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and
+  Mountain range, and Foothills for Hill, including in Snow, Hills and Rocks. Sketched substitutes
+  Sketched peak for Mountain, Sketched range for Mountain trio and Mountain range, and Sketched ridge
+  for Hill. Every style leaves Snowy peak unchanged; Shaded peak is manual-only. Positions, scales,
+  spacing, counts, terrain and biomes stay identical for the same seed and other options. With
+  Decorations off no mountain style adds decorations.
   The choice alone does not edit the map. It is remembered across dialog reopening, New and Open
   for this editor session, not saved. Generate captures it at the press, including during
   confirmation; the select is disabled during confirmation and generation. Keep existing retains
@@ -316,7 +318,8 @@ final confirmation. These candidate measurements are not guarantees for other ha
 
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
-  Snowy peak, Hill, Blended peak, Blended range, Foothills, Shaded peak),
+  Snowy peak, Hill, Blended peak, Blended range, Foothills, Shaded peak, Sketched peak, Sketched range,
+  Sketched ridge),
   **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree, Jungle tree, Palm
   tree, Bush, Desert bush, Flat conifer, Flat conifer group, Flat deciduous tree, Flat deciduous group;
   the four Flat trees use the simple style of the README banner),
@@ -326,7 +329,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Fortifications** (castle, bastion, tower),
   **Landmarks** (Ancient ruins, Temple, Cave entrance, Bridge, Oasis),
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud),
-  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Beaver, Flying dragon, Griffin, Eagle, Sea serpent).
+  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake).
   **Custom**, when imported icons are present, stays last after these nine built-in categories.
   **Symbol scale** goes from 0.25 to 4.
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
@@ -344,22 +347,28 @@ final confirmation. These candidate measurements are not guarantees for other ha
   bodies let terrain show faintly through, and the lower roughly 40% fades smoothly to full
   transparency without bands. Existing saved blending mountains adopt this look when opened,
   without changing their placements or the project format.
-  They support Single, Scatter, independent randomisation, Shade, depth, names and notes.
-  Random variant samples all nine Mountains choices from any Mountains selection, independent of
+- **Sketched mountains** are three original hand-drawn-style designs: broad, low **Sketched peak**,
+  **Sketched range** with three overlapping peaks of different heights, and **Sketched ridge**, a long
+  low ridge with soft bumps that works as foothills. Each has soft curved slopes, a thin ink ridge line
+  along the top only (the base stays open), a light stone face, a darker shadow face with short brown
+  hatches and a few ground strokes; no snow caps.
+  All mountains support Single, Scatter, independent randomisation, Shade, depth, names and notes.
+  Random variant samples all twelve Mountains choices from any Mountains selection, independent of
   Generate's Mountain style. Canvas, PNG, joined tiles and SVG share artwork, fades and transforms.
 - **Creatures** are original ink-outlined vector pictures: an antlered stag, howling wolf, brown bear,
   light polar bear outlined for snow, single-hump caravan camel and flat-tailed beaver beside a log.
   Flying dragon spreads its wings above a faint shadow; Griffin has an eagle head, feathered wing
-  and lion body; Eagle soars with spread wings; Sea serpent raises coils above waves.
+  and lion body; Eagle soars with spread wings; Sea serpent raises coils above waves; Sea snake is a slim
+  teal serpent with a finned head swimming in low arches above short water lines.
   The terrestrial creatures and Griffin are side views, readable at scale 1 (64 map units).
   They support Single, Scatter, all four independent randomisation controls, Shade, Random shade,
   undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
-  layer. Random variant picks from all ten Creatures, including your chosen kind, even while
+  layer. Random variant picks from all eleven Creatures, including your chosen kind, even while
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
   Generate is unchanged: it has no new options and generates no Creatures.
-  To scatter Sea serpent, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
+  To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
   Selecting a creature never changes that checkbox. With it on, every creature skips Sea and Water;
-  with it off, Random variant still picks any of the ten kinds, without habitat filtering.
+  with it off, Random variant still picks any of the eleven kinds, without habitat filtering.
 - **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,
   cream walls, stone greys and ink outlines: **Walled town** has houses inside a curved wall and
   gate tower; **Castle town** has a hilltop keep and towers above houses; **Cathedral city** has a

@@ -58,7 +58,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     properties().querySelector<HTMLElement>('[role="group"][aria-label="Symbol palette"]');
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
   const categories = [
-    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak'] },
+    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge'] },
     { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'] },
     { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town'] },
     { label: 'Markers', kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'] },
@@ -66,7 +66,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'] },
     { label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
     { label: 'Weather', kinds: ['fog', 'cloud'] },
-    { label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'] },
+    { label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'] },
   ];
   async function openCategory(label: string): Promise<void> {
     const group = palette();

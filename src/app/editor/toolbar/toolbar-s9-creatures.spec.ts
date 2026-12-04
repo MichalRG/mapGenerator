@@ -15,6 +15,7 @@ const names = [
   'Griffin',
   'Eagle',
   'Sea serpent',
+  'Sea snake',
 ];
 const kinds = [
   'deer',
@@ -27,6 +28,7 @@ const kinds = [
   'griffin',
   'eagle',
   'sea-serpent',
+  'sea-snake',
 ];
 const categories = [
   'Mountains',

@@ -138,6 +138,7 @@
     <select id="generate-mountain-style" [disabled]="locked()" (change)="onMountainStyle($event)">
       <option value="classic" [selected]="store.generationMountainStyle() === 'classic'">Classic</option>
       <option value="blended" [selected]="store.generationMountainStyle() === 'blended'">Blended</option>
+      <option value="sketched" [selected]="store.generationMountainStyle() === 'sketched'">Sketched</option>
     </select>
   </div>
 

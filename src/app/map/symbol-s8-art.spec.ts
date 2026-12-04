@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
 import type { SymbolShape } from './symbol-art';
-import { FLAT_TREE_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
+import { FLAT_TREE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { symbolThumbnail, type SymbolThumbnailPath } from './symbol-render';
 import { SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry } from './symbols';
 
@@ -86,6 +86,9 @@ describe('S8 mountain body and ink coverage', () => {
       ['blended-range', 'Blended range'],
       ['foothills', 'Foothills'],
       ['shaded-peak', 'Shaded peak'],
+      ['sketched-peak', 'Sketched peak'],
+      ['sketched-range', 'Sketched range'],
+      ['sketched-ridge', 'Sketched ridge'],
     ]);
     expect(SYMBOL_DESIGN_SIZE).toBe(64);
     for (const kind of mountainKinds) {
@@ -240,6 +243,7 @@ describe('S8 mountain body and ink coverage', () => {
     const thumbnails = SYMBOL_CATALOG.filter(
       (entry) => entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
         !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind) &&
+        !SKETCHED_ADDITION_KINDS.includes(entry.kind) &&
         !FLAT_TREE_KINDS.includes(entry.kind),
     ).map((entry) => [
       entry.kind,

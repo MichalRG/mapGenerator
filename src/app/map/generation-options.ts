@@ -19,10 +19,10 @@ export type {
 export const LANDMASS_STYLES = ['continents', 'islands', 'archipelago', 'pangaea'] as const;
 export type LandmassStyle = (typeof LANDMASS_STYLES)[number];
 
-export type MountainStyle = 'classic' | 'blended';
+export type MountainStyle = 'classic' | 'blended' | 'sketched';
 
 export function isMountainStyle(value: unknown): value is MountainStyle {
-  return value === 'classic' || value === 'blended';
+  return value === 'classic' || value === 'blended' || value === 'sketched';
 }
 
 export interface LandmassStyleEntry {
@@ -260,8 +260,8 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   const options: GenerationOptions = { seed, style, landAmount, decorate };
   if (hasOwn(obj, 'mountainStyle')) {
     const value = obj['mountainStyle'];
-    if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic or blended' };
-    if (value === 'blended') options.mountainStyle = value;
+    if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic, blended or sketched' };
+    if (value !== 'classic') options.mountainStyle = value;
   }
   const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };

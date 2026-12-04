@@ -23,6 +23,7 @@ const creatures = [
   'griffin',
   'eagle',
   'sea-serpent',
+  'sea-snake',
 ];
 const off = { size: false, rotation: false, mirror: false, variant: false };
 function creature(kind: string, x = 128, y = 128): PlacedSymbol {

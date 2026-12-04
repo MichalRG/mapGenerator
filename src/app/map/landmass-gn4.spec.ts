@@ -8,6 +8,7 @@ import {
 } from './labels';
 import { generateLandmass } from './landmass';
 import { CELL_SIZE } from './map-project';
+import { SETTLEMENT_CLEARANCE } from './world-settlements';
 import type { PlacedPath } from './paths';
 import type { PlacedSymbol } from './symbols';
 
@@ -286,4 +287,25 @@ describe('GN4 real World pipeline', () => {
     expect(Reflect.get(old, 'labels') ?? []).toEqual([]);
     expect(old.biome.some((value) => value === BiomeCode.None)).toBe(true);
   }, 240000);
+
+  it('Sketched mountains are cleared around World settlement sites like the other mountains', () => {
+    const background = {
+      mountains: 'many',
+      rivers: 'many',
+      decorate: true,
+      style: 'continents',
+      landAmount: 0.4,
+      mountainStyle: 'sketched',
+    };
+    const sites = generate({ ...background, settlements: 'many', roads: 'none', decorate: false }).symbols;
+    expect(sites.length).toBeGreaterThan(0);
+    const near = (symbol: PlacedSymbol) =>
+      sites.some((site) => Math.hypot(symbol.x - site.x, symbol.y - site.y) < SETTLEMENT_CLEARANCE);
+    const sketched = (map: Output) => map.symbols.filter((symbol) => symbol.kind.startsWith('sketched-'));
+    const unsettled = sketched(generate({ ...background, settlements: 'none' }));
+    expect(unsettled.some(near), 'some sketched mountains start inside a clearing').toBe(true);
+    const settled = sketched(generate({ ...background, settlements: 'many', roads: 'none' }));
+    expect(settled.length).toBeGreaterThan(0);
+    expect(settled.filter(near)).toEqual([]);
+  });
 });

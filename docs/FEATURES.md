@@ -729,7 +729,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Generate… | **Generate…** button in the menu bar, after **Export PNG** and **Export…** (X1) and before **Undo**. Always enabled, also while a generation runs. Opens the **Generate map** dialog; pressing it again while the dialog is open does nothing more (S5b) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onGenerateClosed`), `src/app/editor/editor-store.ts` (`openGenerateDialog`, `generateDialogOpen`) |
 | Generate map dialog | A modal `role="dialog"` (`aria-modal="true"`, labelled by its **Generate map** heading) with a full-viewport backdrop (`data-testid="generate-backdrop"`, fixed positioning, above the map canvas). It is rendered by the Toolbar after the Properties panel, only while it is open, outside the menu bar, the Tools strip, the Properties panel and the map canvas. Clicking the backdrop does not close it. It has no `<form>` and no `<dialog>` element (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.scss`, `src/app/editor/toolbar/toolbar.html` |
 | Generate: Style | **Style** select in the dialog: Continents (default), Islands, Archipelago, Pangaea, in `LANDMASS_STYLE_CATALOG` order. Kept while the editor is open (also across Close, New and Open); not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationStyle`, `setGenerationStyle`), `src/app/map/generation-options.ts` |
-| Generate: Mountain style (S7) | Labelled native select with **Classic** (default) and **Blended**. Selecting alone does not edit the map. Remembered across reopening, New and Open for the editor lifetime; not serialized. Disabled during confirmation and generation; captured at Generate, including after confirmation. Blended changes only generated kinds: Mountain to Blended peak, Mountain trio/range to Blended range, Hill to Foothills. Snowy peak stays unchanged; Shaded peak is manual-only. No change to rasters, positions, scales, order, spacing or limits. Decorations off adds none; Keep existing preserves retained kinds | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts` |
+| Generate: Mountain style (S7) | Labelled native select with **Classic** (default), **Blended** and **Sketched**. Selecting alone does not edit the map. Remembered across reopening, New and Open for the editor lifetime; not serialized. Disabled during confirmation and generation; captured at Generate, including after confirmation. Blended changes only generated kinds: Mountain to Blended peak, Mountain trio/range to Blended range, Hill to Foothills. Sketched maps Mountain to Sketched peak, Mountain trio/range to Sketched range, Hill to Sketched ridge. Snowy peak stays unchanged; Shaded peak is manual-only. No change to rasters, positions, scales, order, spacing or limits. Decorations off adds none; Keep existing preserves retained kinds | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts` |
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
 | Generate: Seed | **Seed** number field (an integer 0–4294967295, step 1) and the **New seed** button. Every opening of the dialog shows a fresh random seed, also while a generation is pending; **New seed** picks another. Typed values are rounded and clamped through `normalizeSeed` on change and at the Generate press; blank or non-numeric entries revert. After a generation the field still shows the seed that was used. The seed is not saved in the project file (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`seed`, `newSeed`), `src/app/editor/seed-source.ts` (`SeedSource`, `randomSeed`), `src/app/map/generation-options.ts` (`normalizeSeed`) |
 | Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place biome decorations and a few symbols in open seas*. Snow uses mostly Snowy peak with some Mountain; Hills mostly Hill with some Mountain; Rocks uses Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group, Deciduous group and occasional Dead tree; Swamp has occasional Dead tree. Sand/Desert adds sparse Desert bush and rare Oasis (S4, policy below); other Land biomes stay undecorated. Open Sea may receive up to five Ship, Sailing ship, Big fish or Whirlpool symbols, at least 48 map units from Land cell centres, never on Water lakes. All centres are at least 24 units apart; at most **3000 decorations per generation**, subject to the separate **10000 project-symbol limit** and remaining capacity when Keep existing is on. Off adds no decorations. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts`, `src/app/map/landmass-decoration-policy.ts` |
@@ -1250,14 +1250,14 @@ editors reject records containing either transform key**, even with an identity 
 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill, blended-peak, blended-range,
-foothills, shaded-peak), **Trees** (conifer, deciduous,
+foothills, shaded-peak, sketched-peak, sketched-range, sketched-ridge), **Trees** (conifer, deciduous,
 conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush),
 **Settlements** (city, village, camp, port, hamlet, town, walled-town, castle-town,
 cathedral-city, market-town, manor, harbour-town),
 **Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
 **Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge, oasis),
 **Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud),
-**Creatures** (deer, wolf, brown-bear, polar-bear, camel, beaver, flying-dragon, griffin, eagle, sea-serpent).
+**Creatures** (deer, wolf, brown-bear, polar-bear, camel, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake).
 Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
@@ -1336,6 +1336,10 @@ not category palette order):
 | `flat-conifer-group` | Flat conifer group |
 | `flat-deciduous` | Flat deciduous tree |
 | `flat-deciduous-group` | Flat deciduous group |
+| `sketched-peak` | Sketched peak |
+| `sketched-range` | Sketched range |
+| `sketched-ridge` | Sketched ridge |
+| `sea-snake` | Sea snake |
 
 The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
 deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
@@ -1480,14 +1484,15 @@ Existing S7 placements adopt this new look without changing saved placement fiel
 fade metadata belongs only to artwork and is not accepted on saved placements.
 
 Single, Scatter, independent R2 controls, R3 shade, stable stored-y/x depth, Places and history
-retain their normal contracts. Random variant samples all nine Mountains kinds from any Mountains
+retain their normal contracts. Random variant samples all twelve Mountains kinds from any Mountains
 selection, independent of Generate's Mountain style. Canvas, PNG, adjacent PNG tiles and vector
 SVG share art, theme colours, shade, transforms, fades and Symbols visibility.
 
-The optional own generation key `mountainStyle` accepts only `classic` or `blended`. Omitted,
-inherited and explicit Classic normalize to the existing four-field options shape; only Blended
-is forwarded. Invalid own values (including undefined) and unknown keys are rejected at existing
-editor, worker and direct-generation boundaries. Kind substitution occurs after decoration
+The optional own generation key `mountainStyle` accepts only `classic`, `blended` or `sketched`.
+Omitted, inherited and explicit Classic normalize to the existing four-field options shape; only
+Blended and Sketched are forwarded (and recorded in provenance and presets). Invalid own values
+(including undefined) and unknown keys are rejected at existing editor, worker and
+direct-generation boundaries. Kind substitution occurs after decoration
 placement, including the Mountain and Hill choices in Snow, Hills and Rocks, without consuming
 random draws or changing Classic output.
 
@@ -1497,6 +1502,22 @@ recognize the format version. Files without these IDs gain no S7-specific restri
 kind IDs and supported symbol properties, never vector art or Mountain style. No fields or file
 versions are added; ordinary Save remains v3 unless detail provenance or a linear path requires v4.
 
+**Sketched mountains and Sea snake** append three original **Mountains** designs and one
+**Creatures** design. **Sketched peak**, **Sketched range** (three overlapping peaks) and
+**Sketched ridge** (a long low ridge usable as foothills) are broad, low, ink-sketched mountains:
+curved slopes, a thin ink ridge along the top only with an open base, a light stone face, a darker
+shadow face right of a curving spine with short brown hatches, and a few ground strokes. **Sea snake**
+is a slim teal serpent with a finned head, an eye, two low body arches and a tapering tail above short
+water lines, distinct from the bulky Sea serpent. Generate's **Sketched** Mountain style swaps
+Mountain to Sketched peak, Mountain trio and Mountain range to Sketched range and Hill to Sketched
+ridge after decoration placement; terrain, biomes, positions, scales and order equal the Classic
+run for the same seed, and Classic and Blended output and the generator version are unchanged.
+The new kinds work in every theme, export, Scatter and Random variant; like other mountains, the
+sketched kinds are cleared around generated settlements. Older readers reject the new kind IDs as
+unknown; no file version changes. Maps generated with Sketched also record `mountainStyle: 'sketched'`
+in their generation provenance, which older editors reject as an invalid Mountain style even when
+no sketched symbol remains on the map.
+
 S9 adds **Creatures** immediately after Weather, with ten original ink-outlined vector designs
 readable at the native 64-unit size: **Deer** is an antlered stag; **Wolf** howls; **Brown bear**
 has a heavy brown body; **Polar bear** has a light fill and visible ink outline on snow;
@@ -1504,15 +1525,16 @@ has a heavy brown body; **Polar bear** has a light fill and visible ink outline 
 **Flying dragon** spreads its wings above a faint shadow; **Griffin** combines an eagle head,
 feathered wing and lion body; **Eagle** soars with spread wings; **Sea serpent** raises coils
 above waves. Terrestrial creatures and Griffin use side views. There are no bundled assets.
+The later **Sea snake** addition (see Sketched mountains and Sea snake) brings Creatures to eleven.
 
 They use ordinary Single and Scatter placement, independent R2 controls, fixed and Random shade,
 undoable shade edits, transformed design-box hits and stored-y/x depth; flying creatures have no
 separate layer. Canvas, PNG, adjacent PNG tiles and vector SVG share artwork, shade, transforms
-and the dragon shadow. Random variant samples all ten Creatures, including the selected kind,
+and the dragon shadow. Random variant samples all eleven Creatures, including the selected kind,
 even while browsing another category. **Only on land** skips both Sea and Water for every creature.
-Explicitly uncheck it to scatter Sea serpent, Flying dragon, Griffin or Eagle over sea. Selecting
-artwork never changes this checkbox; with it off, Random variant still samples all ten kinds,
-not a habitat-filtered pool. Generate has no new options and generates no Creatures.
+Explicitly uncheck it to scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea.
+Selecting artwork never changes this checkbox; with it off, Random variant still samples all
+eleven kinds, not a habitat-filtered pool. Generate has no new options and generates no Creatures.
 
 **S9 compatibility is one-way**: valid older v1-v4 files still open without migration, but pre-S9
 readers reject any file containing `deer`, `wolf`, `brown-bear`, `polar-bear`, `camel`, `beaver`,

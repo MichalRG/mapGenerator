@@ -100,6 +100,21 @@ describe('S7 remembered Generate Mountain style', () => {
     return result;
   }
 
+  it('Sketched Mountain style is sent with the generation request and remembered', async () => {
+    await mount();
+    await select('sketched');
+    expect(store.generationMountainStyle()).toBe('sketched');
+    const index = calls.length;
+    await click('Generate');
+    expect(calls).toHaveLength(index + 1);
+    expect(calls[index].request.options).toHaveProperty('mountainStyle', 'sketched');
+    const result = await finish(index);
+    expect(store.project.symbols).toEqual(result.symbols);
+    expect(store.project.settings.generation?.options).toHaveProperty('mountainStyle', 'sketched');
+    await mount();
+    expect(mountain().value).toBe('sketched');
+  });
+
   it('S7 Mountain style is remembered without edits and snapshots through locked confirmation same-size history and resized replacement', async () => {
     await mount();
     expect(
@@ -110,6 +125,7 @@ describe('S7 remembered Generate Mountain style', () => {
     ).toEqual([
       ['classic', 'Classic'],
       ['blended', 'Blended'],
+      ['sketched', 'Sketched'],
     ]);
     expect(mountain().value).toBe('classic');
     const before = serializeProject(store.project),

@@ -78,6 +78,10 @@ const SYMBOL_KINDS = [
   'flat-conifer-group',
   'flat-deciduous',
   'flat-deciduous-group',
+  'sketched-peak',
+  'sketched-range',
+  'sketched-ridge',
+  'sea-snake',
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -180,6 +184,10 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'flat-conifer-group': 'Flat conifer group',
   'flat-deciduous': 'Flat deciduous tree',
   'flat-deciduous-group': 'Flat deciduous group',
+  'sketched-peak': 'Sketched peak',
+  'sketched-range': 'Sketched range',
+  'sketched-ridge': 'Sketched ridge',
+  'sea-snake': 'Sea snake',
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(

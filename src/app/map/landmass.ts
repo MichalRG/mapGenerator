@@ -1,5 +1,5 @@
 import { BiomeCode, TerrainCode } from './catalog';
-import { validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle } from './generation-options';
+import { validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle, type MountainStyle } from './generation-options';
 import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from './landmass-decoration-policy';
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
@@ -147,6 +147,12 @@ const STYLE_INDEX: Readonly<Record<LandmassStyle, number>> = {
 
 const ELEVATION_LEVELS = 65536;
 const MOISTURE_LEVELS = 1024;
+/** Decoration kinds each non-classic mountain style swaps in after placement. */
+const MOUNTAIN_STYLE_KINDS: Readonly<Partial<Record<MountainStyle, Partial<Record<SymbolKind, SymbolKind>>>>> = {
+  blended: { mountain: 'blended-peak', 'mountain-trio': 'blended-range', 'mountain-range': 'blended-range', hill: 'foothills' },
+  sketched: { mountain: 'sketched-peak', 'mountain-trio': 'sketched-range', 'mountain-range': 'sketched-range', hill: 'sketched-ridge' },
+};
+
 /** Width of the band along the map frame where elevation fades out, as a share of the longer side. */
 const EDGE_FADE = 0.08;
 
@@ -255,13 +261,8 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
     }
   }
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height, rivers.riverCells) : [];
-  if (mountainStyle === 'blended') {
-    const kinds: Partial<Record<SymbolKind, SymbolKind>> = {
-      mountain: 'blended-peak',
-      'mountain-trio': 'blended-range',
-      'mountain-range': 'blended-range',
-      hill: 'foothills',
-    };
+  const kinds = mountainStyle ? MOUNTAIN_STYLE_KINDS[mountainStyle] : undefined;
+  if (kinds) {
     for (const symbol of symbols) {
       const kind = symbol.kind === 'custom' ? undefined : kinds[symbol.kind];
       if (kind) symbol.kind = kind;

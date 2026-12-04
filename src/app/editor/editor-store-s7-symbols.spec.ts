@@ -5,7 +5,7 @@ import { randomisePlacedSymbol } from '../map/symbol-placement';
 import { isSymbolKind, type PlacedSymbol } from '../map/symbols';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from './editor-store';
 
-const additions = ['blended-peak', 'blended-range', 'foothills', 'shaded-peak'];
+const additions = ['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge'];
 const mountains = [
   'mountain',
   'mountain-range',

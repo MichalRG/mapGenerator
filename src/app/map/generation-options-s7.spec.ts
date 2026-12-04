@@ -96,6 +96,31 @@ describe('S7 generation boundary contract', () => {
     }
   });
 
+  it('Sketched Mountain style survives normalization and the editor while unknown styles stay rejected', async () => {
+    const sketched = { ...base, mountainStyle: 'sketched' as const };
+    expect(accepted(accepted(sketched))).toEqual(sketched);
+    const rejected = validateGenerationOptions({ ...base, mountainStyle: 'Sketched' });
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) expect(rejected.reason).toContain('mountainStyle');
+    const store = TestBed.runInInjectionContext(() => new EditorStore());
+    store.loadProject(createMapProject(size));
+    store.setGenerationClient({
+      generate: async (request) => {
+        const response = handleGenerationRequest({ ...request, id: 9 });
+        if (!response.ok) throw new Error(response.error);
+        return response;
+      },
+      dispose: () => undefined,
+    });
+    try {
+      expect(await store.generateMapFromDialog(sketched, false)).toBe('applied');
+      expect(store.project.settings.generation?.options).toEqual(sketched);
+      expect(store.project.symbols).toEqual(generateLandmass(sketched, size).symbols);
+    } finally {
+      store.setGenerationClient(null);
+    }
+  });
+
   it('S7 invalid own Mountain style and unknown keys fail at editor worker and direct boundaries without mutation', async () => {
     const store = TestBed.runInInjectionContext(() => new EditorStore());
     store.loadProject(createMapProject(size));

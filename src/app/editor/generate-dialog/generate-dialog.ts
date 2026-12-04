@@ -460,7 +460,8 @@ export class GenerateDialog {
       if (this.store.generationColdNorth() !== (preset === 'cold'))
         options.coldNorth = this.store.generationColdNorth();
     }
-    if (this.store.generationMountainStyle() === 'blended') options.mountainStyle = 'blended';
+    const mountainStyle = this.store.generationMountainStyle();
+    if (mountainStyle !== 'classic') options.mountainStyle = mountainStyle;
     return options;
   }
 

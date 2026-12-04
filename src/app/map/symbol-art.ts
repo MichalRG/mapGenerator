@@ -674,6 +674,124 @@ const seaSerpent: SymbolArt = [
   shape([M(6, 50), Q(11, 47, 16, 51), M(28, 50), Q(33, 47, 37, 50), M(49, 51), Q(55, 48, 59, 50)], null, SAIL, 1.1),
 ];
 
+const SKETCH_LIGHT = '#ddd2b8';
+const SKETCH_SHADE = '#b9ab8d';
+const SKETCH_HATCH = '#7a5a3c';
+const SNAKE = '#5f8c80';
+const SNAKE_BACK = '#3f6559';
+const SNAKE_FIN = '#8fb3a5';
+
+const half = (value: number): number => Math.round(value * 2) / 2;
+
+type Shoulder = 'left' | 'right' | 'none';
+
+/**
+ * One broad ink-sketched mountain: a light face, a shadow face right of a curving spine, an ink
+ * ridge along the top only (the base stays open) with an asymmetric notched summit and an optional
+ * slope shoulder, ink spurs running into the body, slope-parallel shadow hatches and a few lit-side ticks.
+ */
+function sketchedMountain(left: number, peakX: number, peakY: number, right: number, base: number, hatchCount: number, shoulder: Shoulder): SymbolShape[] {
+  const rise = base - peakY;
+  const summitLeft = [peakX - 2, peakY + 1.5] as const;
+  const notch = [peakX + 1.5, peakY + 2] as const;
+  const knob = [peakX + 3, peakY + 1] as const;
+  let leftSlope: PathCommand[];
+  let rightSlope: PathCommand[];
+  let shoulderSpur: PathCommand[];
+  if (shoulder === 'none') {
+    leftSlope = [Q(half(left + (peakX - left) * 0.45), half(peakY + rise * 0.22), summitLeft[0], summitLeft[1])];
+    rightSlope = [Q(half(knob[0] + (right - knob[0]) * 0.35), half(peakY + rise * 0.5), right, base)];
+    shoulderSpur = [];
+  } else if (shoulder === 'left') {
+    const sx = half(left + (summitLeft[0] - left) * 0.5), sy = half(peakY + rise * 0.48);
+    leftSlope = [
+      Q(half(left + (sx - left) * 0.5), half(sy + (base - sy) * 0.42), sx, sy),
+      Q(sx + 1.5, sy - 1, sx + 3, sy),
+      Q(half(sx + 3 + (summitLeft[0] - sx - 3) * 0.45), half(peakY + rise * 0.18), summitLeft[0], summitLeft[1]),
+    ];
+    rightSlope = [Q(half(knob[0] + (right - knob[0]) * 0.35), half(peakY + rise * 0.5), right, base)];
+    shoulderSpur = [M(sx + 1.5, sy), Q(sx + 2, half(sy + rise * 0.12), sx + 4, half(sy + rise * 0.22))];
+  } else {
+    const sx = half(knob[0] + (right - knob[0]) * 0.5), sy = half(peakY + rise * 0.5);
+    leftSlope = [Q(half(left + (peakX - left) * 0.45), half(peakY + rise * 0.22), summitLeft[0], summitLeft[1])];
+    rightSlope = [
+      Q(half(knob[0] + (sx - 2 - knob[0]) * 0.5), half(knob[1] + (sy - knob[1]) * 0.45), sx - 2, sy),
+      Q(sx - 0.5, sy - 1, sx + 1.5, sy - 0.5),
+      Q(half(sx + (right - sx) * 0.5), half(sy + (base - sy) * 0.35), right, base),
+    ];
+    shoulderSpur = [M(sx - 0.5, sy - 0.5), Q(sx - 1.5, half(sy + rise * 0.1), sx - 3, half(sy + rise * 0.2))];
+  }
+  const summit = [Q(peakX - 1, peakY - 0.5, peakX, peakY), L(notch[0], notch[1]), Q(peakX + 2.5, peakY + 0.5, knob[0], knob[1])];
+  const spine = [peakX + 0.5, half(peakY + rise * 0.55)] as const;
+  const spineAt = (y: number) => peakX + 1 + (3 * (y - peakY)) / rise;
+  const slopeX = right - knob[0], slopeY = base - knob[1], slopeLength = Math.hypot(slopeX, slopeY);
+  const ux = slopeX / slopeLength, uy = slopeY / slopeLength;
+  const hatches: PathCommand[] = [];
+  for (let i = 0; i < hatchCount; i++) {
+    const t = (i + 0.5) / hatchCount;
+    const y = knob[1] + 3 + t * rise * 0.72;
+    const width = (slopeX * (y - knob[1])) / slopeY * 0.75;
+    const x = spineAt(y) + 1 + width * [0.08, 0.4, 0.22][i % 3];
+    const length = Math.min(2 + 4 * t, (spineAt(y) + width * 0.85 - x) / ux, (base - 1.5 - y) / uy);
+    hatches.push(M(half(x), half(y)), L(half(x + length * ux), half(y + length * uy)));
+  }
+  const spurEnd = [peakX - 8, half(peakY + rise * 0.55)] as const;
+  const litTicks: PathCommand[] = [0.4, 0.7].flatMap((f) => {
+    const x = summitLeft[0] + (spurEnd[0] - summitLeft[0]) * f + 2.5, y = summitLeft[1] + 1.5 + (spurEnd[1] - summitLeft[1] - 1.5) * f;
+    return [M(half(x), half(y)), L(half(x - 0.8), half(y + 2))];
+  });
+  const ridge = [M(left, base), ...leftSlope, ...summit, ...rightSlope];
+  return [
+    shape([...ridge, L(peakX + 4, base), Z], SKETCH_LIGHT, null),
+    shape([M(notch[0], notch[1]), Q(peakX + 2.5, peakY + 0.5, knob[0], knob[1]), ...rightSlope, L(peakX + 4, base), Q(spine[0], spine[1], notch[0], notch[1]), Z], SKETCH_SHADE, null),
+    shape(ridge, null, INK, 1.2),
+    shape([M(notch[0], notch[1]), Q(spine[0], half(peakY + rise * 0.35), peakX + 1.5, half(peakY + rise * 0.6))], null, INK, 0.9),
+    shape([M(summitLeft[0], summitLeft[1] + 1.5), Q(peakX - 5, half(peakY + rise * 0.3), spurEnd[0], spurEnd[1]), ...shoulderSpur], null, INK, 1),
+    shape([...hatches, ...litTicks], null, SKETCH_HATCH, 0.9),
+  ];
+}
+
+const sketchedPeak: SymbolArt = [
+  ...sketchedMountain(4, 30, 23, 60, 56, 7, 'right'),
+  shape([M(1, 57), L(6, 57), M(12, 58), L(16, 58), M(46, 58), L(51, 58), M(57, 57), L(62, 57)], null, SKETCH_HATCH, 0.8),
+];
+
+const sketchedRange: SymbolArt = [
+  ...sketchedMountain(2, 17, 30, 35, 55, 5, 'none'),
+  ...sketchedMountain(30, 48, 26, 63, 55, 5, 'right'),
+  ...sketchedMountain(9, 31, 20, 55, 57, 7, 'right'),
+  shape([M(2, 58), L(7, 58), M(14, 59), L(19, 59), M(52, 58), L(57, 58)], null, SKETCH_HATCH, 0.8),
+];
+
+const sketchedRidge: SymbolArt = [
+  shape([M(2, 56), Q(7, 40, 14, 36.5), Q(17, 35, 19, 36), L(20, 37.5), Q(23, 37.5, 26, 40), Q(31, 32, 37, 31.5), Q(39, 30.5, 40, 31), L(41.5, 32.5), Q(46, 32, 50, 37), Q(51.5, 39.5, 53, 40.5), Q(55, 39.5, 57, 40.5), Q(60, 45, 62, 56), Z], SKETCH_LIGHT, null),
+  shape([M(20, 37.5), Q(23, 37.5, 26, 40), Q(24, 48, 27, 56), L(22, 56), Q(19, 46, 20, 37.5), Z], SKETCH_SHADE, null),
+  shape([M(41.5, 32.5), Q(46, 32, 50, 37), Q(51.5, 39.5, 53, 40.5), Q(55, 39.5, 57, 40.5), Q(60, 45, 62, 56), L(44, 56), Q(40, 45, 41.5, 32.5), Z], SKETCH_SHADE, null),
+  shape([M(2, 56), Q(7, 40, 14, 36.5), Q(17, 35, 19, 36), L(20, 37.5), Q(23, 37.5, 26, 40), Q(31, 32, 37, 31.5), Q(39, 30.5, 40, 31), L(41.5, 32.5), Q(46, 32, 50, 37), Q(51.5, 39.5, 53, 40.5), Q(55, 39.5, 57, 40.5), Q(60, 45, 62, 56)], null, INK, 1.2),
+  shape([M(20, 37.5), Q(19.5, 42, 20.5, 46), M(41.5, 32.5), Q(40.5, 38, 41.5, 44)], null, INK, 0.9),
+  shape([M(36, 33), Q(33, 37, 31, 42), M(15, 37.5), Q(12, 41, 11, 45), M(56, 41), Q(55, 44, 53, 47)], null, INK, 1),
+  shape([
+    M(43.5, 36), L(45, 38), M(44, 40), L(46.5, 42.5), M(47, 40), L(49, 42.5), M(44.5, 45), L(47.5, 48.5),
+    M(49, 45), L(51.5, 48), M(45.5, 50), L(49, 54), M(51, 50), L(54, 53.5),
+    M(21, 40), L(22.5, 42), M(21.5, 44), L(23.5, 46.5), M(22, 48.5), L(24, 51),
+    M(35.5, 36.5), L(35, 38.5), M(34, 40), L(33.5, 42), M(13, 43), L(12.5, 45),
+  ], null, SKETCH_HATCH, 0.9),
+  shape([M(1, 57), L(6, 57), M(30, 58), L(36, 58), M(58, 57), L(63, 57)], null, SKETCH_HATCH, 0.8),
+];
+
+const seaSnake: SymbolArt = [
+  shape([M(13, 30), Q(16, 41, 11, 50), L(18, 50), Q(22, 40, 20, 28), Z], SNAKE, INK, 1.4),
+  shape([M(24, 50), Q(31, 30, 38, 50), L(33, 50), Q(31, 40, 29, 50), Z], SNAKE, INK, 1.4),
+  shape([M(42, 50), Q(48, 34, 54, 50), L(50, 50), Q(48, 42, 46, 50), Z], SNAKE, INK, 1.4),
+  shape([M(56, 50), Q(59, 44, 63, 40), Q(61, 46, 60, 50), Z], SNAKE, INK, 1.2),
+  shape([M(16, 21), L(18, 15), L(20, 20), L(23, 16), L(23, 23), Z], SNAKE_FIN, INK, 1),
+  shape([M(5, 27), Q(7, 21, 15, 21), Q(22, 21, 21, 28), Q(18, 32, 12, 31), Q(6, 31, 5, 27), Z], SNAKE, INK, 1.4),
+  shape([M(19, 32), Q(20, 41, 17, 48), M(26, 46), Q(31, 36, 36, 46), M(44, 46), Q(48, 38, 52, 46), M(57, 48), Q(59, 45, 61, 43)], null, SNAKE_BACK, 1.2),
+  shape([M(10, 24), Q(11, 23, 12, 24), Q(11, 25, 10, 24), Z], INK, INK, 1),
+  shape([M(5, 28), L(11, 29), M(15, 25), L(18, 24)], null, INK, 0.9),
+  shape([M(2, 52), Q(7, 49, 12, 52), M(17, 53), Q(22, 50, 27, 53), M(35, 53), Q(40, 50, 45, 53), M(52, 53), Q(57, 50, 62, 53), M(8, 57), Q(13, 55, 18, 57), M(40, 57), Q(45, 55, 50, 57)], null, WATER, 1.3),
+];
+
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   mountain,
@@ -735,4 +853,8 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   'flat-conifer-group': flatConiferGroup,
   'flat-deciduous': flatDeciduous,
   'flat-deciduous-group': flatDeciduousGroup,
+  'sketched-peak': sketchedPeak,
+  'sketched-range': sketchedRange,
+  'sketched-ridge': sketchedRidge,
+  'sea-snake': seaSnake,
 };

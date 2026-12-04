@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { FLAT_TREE_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
+import { FLAT_TREE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { MARKER_KINDS } from './settlement-markers';
 import { drawSymbol } from './symbol-render';
 import {
@@ -285,9 +285,14 @@ describe('TH1 placed Parchment ink', () => {
         `${kind}: shadow flank strokes, not recolouring alone`,
       ).toBeGreaterThanOrEqual(2);
       if (
-        !['blended-peak', 'blended-range', 'foothills', 'shaded-peak'].includes(
-          kind,
-        )
+        ![
+          'blended-peak',
+          'blended-range',
+          'foothills',
+          'shaded-peak',
+          // The sketched mountains draw their own shadow hatching in every theme.
+          ...SKETCHED_ADDITION_KINDS,
+        ].includes(kind)
       ) {
         const old = shortStrokes(render(placed(kind), 'coloured').paths);
         expect(
@@ -398,7 +403,7 @@ describe('TH1 placed Parchment ink', () => {
   it('TH1 Coloured and Monochrome keep fixed pre-TH1 transformed shaded gradient paint traces', () => {
     const traces: string[] = [];
     for (const theme of ['coloured', 'monochrome'] as const)
-      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind)))
+      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind)))
         for (const shade of [-0.37, 0, 0.61])
           traces.push(
             render(
