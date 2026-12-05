@@ -251,11 +251,23 @@
     </div>
     <p id="generate-resources-hint" class="hint">Wood, stone, ores, crops, fish and more on matching terrain (Resources layer)</p>
     <div class="field">
-      <label for="generate-crests">Crests</label>
-      <input id="generate-crests" type="checkbox" aria-describedby="generate-crests-hint"
-        [checked]="store.generationCrests()" [disabled]="locked()" (change)="onCrests($event)" />
+      <label for="generate-resource-placement">Resource placement</label>
+      <select id="generate-resource-placement" aria-describedby="generate-resource-placement-hint"
+        [disabled]="locked() || store.generationResources() === 'none'" (change)="onResourcePlacement($event)">
+        <option value="map" [selected]="store.generationResourcePlacement() === 'map'">Whole map</option>
+        <option value="settlements" [selected]="store.generationResourcePlacement() === 'settlements'">Near settlements</option>
+      </select>
     </div>
-    <p id="generate-crests-hint" class="hint">Coats of arms by the largest settlements (World generator with settlements only; Crests layer)</p>
+    <p id="generate-resource-placement-hint" class="hint">{{ resourcePlacementHint() }}</p>
+    <div class="field">
+      <label for="generate-crests">Crests</label>
+      <select id="generate-crests" aria-describedby="generate-crests-hint" [disabled]="locked()" (change)="onCrests($event)">
+        <option value="off" [selected]="store.generationCrests() === 'off'">Off</option>
+        <option value="cities" [selected]="store.generationCrests() === 'cities'">Cities</option>
+        <option value="regions" [selected]="store.generationCrests() === 'regions'">Regions</option>
+      </select>
+    </div>
+    <p id="generate-crests-hint" class="hint">{{ crestsHint() }}</p>
   </fieldset>
 
   <div class="field">

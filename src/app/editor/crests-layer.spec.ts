@@ -496,7 +496,7 @@ describe('Crests layer: generation', () => {
     expect(crests.length).toBeGreaterThanOrEqual(3);
     expect(crests.length).toBeLessThanOrEqual(6);
     expect(new Set(crests.map((c) => c.kind)).size).toBe(crests.length);
-    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: true }));
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: 'cities' }));
     store.undo();
     expect(store.project.symbols).toEqual([]);
   });

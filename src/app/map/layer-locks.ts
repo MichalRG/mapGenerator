@@ -1,7 +1,7 @@
 import { resolveCell, type Brush } from './brush';
 import { TerrainCode } from './catalog';
 import { MAP_LAYERS, mapLayerEntry, type MapLayer } from './layers';
-import type { GenerationOptions } from './generation-options';
+import { crestsModeOf, type GenerationOptions } from './generation-options';
 
 /**
  * Layer lock rules (P1 LAYERS L2): which terrain cells a brush may change while Land or Water is
@@ -44,7 +44,7 @@ export interface GenerationLockRequest {
   readonly decorate: boolean;
   /** The request adds resources (the Resources layer). */
   readonly resources?: boolean;
-  /** The request adds crests by the largest settlements (the Crests layer). */
+  /** The request adds crests (the Crests layer): by the largest settlements, or per region or landmass. */
   readonly crests?: boolean;
   /** The request removes every symbol, path and label (a keep-off dialog generation). */
   readonly clearItems: boolean;
@@ -53,11 +53,13 @@ export interface GenerationLockRequest {
 export function generationIntent(options: GenerationOptions, clearItems: boolean): GenerationLockRequest {
   const world = options.generator === 'world';
   const settlements = world && options.settlements !== 'none';
+  const crests = crestsModeOf(options);
   return {
     decorate: options.decorate,
     clearItems,
-    ...(options.resources !== undefined && options.resources !== 'none' ? { resources: true } : {}),
-    ...(settlements && options.crests === true ? { crests: true } : {}),
+    ...(options.resources !== undefined && options.resources !== 'none' &&
+      (options.resourcePlacement !== 'settlements' || settlements) ? { resources: true } : {}),
+    ...((settlements && crests === 'cities') || crests === 'regions' ? { crests: true } : {}),
     rivers: world && options.rivers !== 'none',
     settlements,
     roads: settlements && options.roads !== 'none',

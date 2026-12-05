@@ -33,6 +33,12 @@ export type WildsAmount = 'none' | 'light' | 'heavy';
 export type TreeStyle = 'classic' | 'flat';
 /** Generated resources on matching terrain, on the Resources layer ('none' is the absent behaviour). */
 export type ResourceAmount = 'none' | 'few' | 'some' | 'many';
+/** Where generated resources go: scattered over the whole map ('map', the absent behaviour) or around settlements. */
+export type ResourcePlacement = 'map' | 'settlements';
+/** Where generated crests go: by the largest settlements or one per region (or landmass). */
+export type CrestsMode = 'cities' | 'regions';
+/** The Generate dialog's Crests choice: off or a crests mode. */
+export type CrestsChoice = 'off' | CrestsMode;
 
 /** The Generate dialog's Extras defaults for a fresh editor (the options' absent behaviour is none/classic/false). */
 export const DEFAULT_DIALOG_CLIFFS: Cliffs = 'some';
@@ -40,7 +46,8 @@ export const DEFAULT_DIALOG_WILDS: WildsAmount = 'light';
 export const DEFAULT_DIALOG_TREE_STYLE: TreeStyle = 'classic';
 export const DEFAULT_DIALOG_SEA_CREATURES = true;
 export const DEFAULT_DIALOG_RESOURCES: ResourceAmount = 'some';
-export const DEFAULT_DIALOG_CRESTS = true;
+export const DEFAULT_DIALOG_RESOURCE_PLACEMENT: ResourcePlacement = 'map';
+export const DEFAULT_DIALOG_CRESTS: CrestsChoice = 'cities';
 
 export function isCliffs(value: unknown): value is Cliffs {
   return value === 'none' || value === 'few' || value === 'some' || value === 'many';
@@ -52,6 +59,25 @@ export function isWildsAmount(value: unknown): value is WildsAmount {
 
 export function isResourceAmount(value: unknown): value is ResourceAmount {
   return value === 'none' || value === 'few' || value === 'some' || value === 'many';
+}
+
+export function isResourcePlacement(value: unknown): value is ResourcePlacement {
+  return value === 'map' || value === 'settlements';
+}
+
+export function isCrestsMode(value: unknown): value is CrestsMode {
+  return value === 'cities' || value === 'regions';
+}
+
+export function isCrestsChoice(value: unknown): value is CrestsChoice {
+  return value === 'off' || isCrestsMode(value);
+}
+
+/** The crests mode of (possibly unvalidated) options: legacy `crests: true` means 'cities'. */
+export function crestsModeOf(options: { readonly crests?: unknown }): CrestsMode | null {
+  const value = options.crests;
+  if (value === true) return 'cities';
+  return isCrestsMode(value) ? value : null;
 }
 
 export function isTreeStyle(value: unknown): value is TreeStyle {
@@ -155,8 +181,14 @@ interface SharedGenerationOptions {
   treeStyle?: TreeStyle;
   seaCreatures?: boolean;
   resources?: ResourceAmount;
-  /** Crests by the largest settlements (World generator with settlements only); absent means false. */
-  crests?: boolean;
+  /** Where the resources go; absent means 'map'. Valid only with resources. */
+  resourcePlacement?: ResourcePlacement;
+  /**
+   * Crests by the largest settlements ('cities', World generator with settlements only) or one per
+   * region or landmass ('regions'); absent means off. Legacy `true`/`false` are accepted as input and
+   * validate to 'cities'/absent.
+   */
+  crests?: CrestsMode | boolean;
 }
 
 export interface ClassicGenerationOptions extends SharedGenerationOptions {
@@ -238,6 +270,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'treeStyle',
   'seaCreatures',
   'resources',
+  'resourcePlacement',
   'crests',
   'generator',
   'mountains',
@@ -335,10 +368,20 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     if (!isResourceAmount(value)) return { ok: false, reason: 'resources must be none, few, some or many' };
     if (value !== 'none') options.resources = value;
   }
+  if (hasOwn(obj, 'resourcePlacement')) {
+    const value = obj['resourcePlacement'];
+    if (!isResourcePlacement(value)) return { ok: false, reason: 'resourcePlacement must be map or settlements' };
+    if (options.resources === undefined) return { ok: false, reason: 'resourcePlacement requires resources' };
+    if (value !== 'map') options.resourcePlacement = value;
+  }
   if (hasOwn(obj, 'crests')) {
     const value = obj['crests'];
-    if (typeof value !== 'boolean') return { ok: false, reason: 'crests must be true or false' };
-    if (value) options.crests = true;
+    if (typeof value !== 'boolean' && !isCrestsMode(value)) {
+      return { ok: false, reason: 'crests must be cities or regions (or legacy true or false)' };
+    }
+    // Legacy true (saved before the crests modes) is the cities mode.
+    if (value === true) options.crests = 'cities';
+    else if (value !== false) options.crests = value;
   }
   const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };

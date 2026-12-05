@@ -78,7 +78,8 @@ decorations. No hand painting.
   shares, river networks, settlements, connecting roads and settlement names.
 - **Your choice of detail**: optional decorations, illustrated or marker-style settlements, and controls
   for river and settlement density. **Extras** add generated cliffs, Wilds patches, flat banner trees,
-  sea creatures, resources on matching terrain and crests by the largest settlements. Generated items
+  sea creatures, resources on matching terrain (over the whole map or around settlements) and crests
+  by the largest settlements or for each region (or landmass). Generated items
   remain editable.
 - **Reproducible worlds**: every generated map records its seed, options and generator version. Reuse
   them with **Use this map's settings**, or save your favourite setups as named **presets**.

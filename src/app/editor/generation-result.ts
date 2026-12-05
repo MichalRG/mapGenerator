@@ -34,7 +34,7 @@ import {
   type PlacedLabel,
 } from '../map/labels';
 import { isLandSegment } from '../map/land-segment';
-import type { GenerationOptions } from '../map/generation-options';
+import { crestsModeOf, type GenerationOptions } from '../map/generation-options';
 import {
   checkRoadLinks,
   admitRoadLinks,
@@ -78,8 +78,10 @@ export function generationResultMatchesRequest(
   const settlements = world && options.settlements !== 'none';
   if (result.cliffs?.length && (options.cliffs ?? 'none') === 'none') return false;
   if (result.wilds && (options.wilds ?? 'none') === 'none') return false;
-  if (result.resources?.length && (options.resources ?? 'none') === 'none') return false;
-  if (result.crests?.length && (!settlements || options.crests !== true)) return false;
+  if (result.resources?.length && ((options.resources ?? 'none') === 'none' ||
+    (options.resourcePlacement === 'settlements' && !settlements))) return false;
+  const crests = crestsModeOf(options);
+  if (result.crests?.length && (crests === null || (crests === 'cities' && !settlements))) return false;
   if (!settlements && result.settlementCount !== undefined) return false;
   if (result.roadCapacityOmitted && (!settlements || options.roads === 'none'))
     return false;

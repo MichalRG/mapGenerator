@@ -144,6 +144,19 @@ export class GenerateDialog {
   );
   /** The option controls and Generate are disabled while a request runs or the confirmation is shown. */
   readonly locked = computed(() => this.store.generating() || this.confirming());
+  private readonly hasSettlements = computed(() =>
+    this.store.generationGenerator() === 'world' && this.store.generationSettlements() !== 'none');
+  readonly resourcePlacementHint = computed(() => {
+    if (this.store.generationResourcePlacement() === 'map') return 'Scattered over the whole map';
+    return this.hasSettlements() ? 'Around each generated settlement' : 'Needs the World generator with settlements';
+  });
+  readonly crestsHint = computed(() => {
+    switch (this.store.generationCrests()) {
+      case 'off': return 'No generated crests';
+      case 'regions': return 'One coat of arms per kept region, or per large landmass without regions (Crests layer)';
+      default: return 'Coats of arms by the largest settlements (World generator with settlements only; Crests layer)';
+    }
+  });
   /** A store message wins over the success note. */
   readonly statusText = computed(
     () => this.store.generationMessage() || (this.store.dialogGenerationApplied() ? 'Map generated.' : ''),
@@ -319,10 +332,16 @@ export class GenerateDialog {
     select.value = this.store.generationResources();
   }
 
+  onResourcePlacement(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationResourcePlacement(select.value);
+    select.value = this.store.generationResourcePlacement();
+  }
+
   onCrests(event: Event): void {
-    const box = event.target as HTMLInputElement;
-    this.store.setGenerationCrests(box.checked);
-    box.checked = this.store.generationCrests();
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationCrests(select.value);
+    select.value = this.store.generationCrests();
   }
 
   onDecorate(event: Event): void {
@@ -508,7 +527,9 @@ export class GenerateDialog {
     if (this.store.generationSeaCreatures()) options.seaCreatures = true;
     const resources = this.store.generationResources();
     if (resources !== 'none') options.resources = resources;
-    if (this.store.generationCrests()) options.crests = true;
+    if (resources !== 'none' && this.store.generationResourcePlacement() === 'settlements') options.resourcePlacement = 'settlements';
+    const crests = this.store.generationCrests();
+    if (crests !== 'off') options.crests = crests;
     return options;
   }
 

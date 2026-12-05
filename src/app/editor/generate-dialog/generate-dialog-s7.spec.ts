@@ -182,7 +182,7 @@ describe('S7 remembered Generate Mountain style', () => {
         wilds: 'light',
         seaCreatures: true,
         resources: 'some',
-        crests: true,
+        crests: 'cities',
       });
       expect(mountain().disabled).toBe(true);
       const result = await finish(index);

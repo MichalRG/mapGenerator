@@ -1,5 +1,6 @@
 import { BiomeCode, TerrainCode } from './catalog';
 import type { ResourceAmount } from './generation-options';
+import type { Point } from './coordinates';
 import { CELL_SIZE } from './map-project';
 import { createPrng, hash2, type Prng } from './prng';
 import type { ResourceKind } from './resources';
@@ -67,6 +68,118 @@ export interface ResourceGrid {
   readonly riverCells?: Uint8Array;
 }
 
+/** Ring around a settlement centre, in map units, where its resources go ('settlements' placement). */
+export const SETTLEMENT_RESOURCE_MIN_DISTANCE = 40;
+export const SETTLEMENT_RESOURCE_MAX_DISTANCE = 150;
+/** Resources per settlement for each amount: [smaller settlements, cities and castle towns]. */
+export const SETTLEMENT_RESOURCE_COUNTS: Readonly<Record<Exclude<ResourceAmount, 'none'>, readonly [number, number]>> = {
+  few: [1, 1],
+  some: [1, 2],
+  many: [2, 3],
+};
+
+/** A generated settlement for the 'settlements' placement; `large` for cities and castle towns. */
+export interface ResourceSettlement extends Point {
+  readonly large: boolean;
+}
+
+/** The resource count of an amount for this grid: the amount's range scaled by the Land area. */
+function resourceCount(prng: Prng, terrain: Uint8Array, amount: Exclude<ResourceAmount, 'none'>): number {
+  let land = 0;
+  for (let i = 0; i < terrain.length; i++) if (terrain[i] === TerrainCode.Land) land++;
+  const [min, max] = RESOURCE_COUNTS[amount];
+  const nominal = min + prng.next() * (max - min);
+  return Math.min(MAX_RESOURCES, Math.max(1, Math.round(nominal * (land / REFERENCE_LAND_CELLS))));
+}
+
+function symbolClearance(s: PlacedSymbol): number {
+  return SETTLEMENT_KINDS.has(s.kind)
+    ? Math.max(RESOURCE_SYMBOL_SPACING, (SYMBOL_DESIGN_SIZE / 2) * s.scale + SETTLEMENT_MARGIN) : RESOURCE_SYMBOL_SPACING;
+}
+
+/**
+ * The resources around the settlements (listed largest first): each gets SETTLEMENT_RESOURCE_COUNTS
+ * of the amount (the upper value for `large` ones; 'few' only for as many settlements as the map's
+ * Few count), in the ring SETTLEMENT_RESOURCE_MIN_DISTANCE to SETTLEMENT_RESOURCE_MAX_DISTANCE around
+ * it, on cells suiting the kind, with the same spacing as the whole-map placement and a different kind
+ * for each resource of one settlement while the terrain around offers one. [] for 'none' or without
+ * settlements.
+ */
+export function placeSettlementResources(
+  seed: number,
+  grid: ResourceGrid,
+  existing: readonly PlacedSymbol[],
+  amount: ResourceAmount,
+  settlements: readonly ResourceSettlement[],
+): PlacedSymbol[] {
+  if (amount === 'none' || settlements.length === 0) return [];
+  const { columns, rows } = grid;
+  if (columns <= 2 * EDGE_CELLS || rows <= 2 * EDGE_CELLS) return [];
+  const candidates = suitableCells(grid);
+  const masks = new Uint16Array(columns * rows);
+  KINDS.forEach((kind, bit) => { for (const cell of candidates[kind]) masks[cell] |= 1 << bit; });
+  const prng = createPrng(hash2(seed, RESOURCE_SALT, 1));
+  const towns = amount === 'few' ? settlements.slice(0, resourceCount(prng, grid.terrain, 'few')) : settlements;
+  const [smaller, larger] = SETTLEMENT_RESOURCE_COUNTS[amount];
+  const placed: PlacedSymbol[] = [];
+  const inner = SETTLEMENT_RESOURCE_MIN_DISTANCE, outer = SETTLEMENT_RESOURCE_MAX_DISTANCE;
+  const near = (x: number, y: number): boolean =>
+    placed.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < RESOURCE_SPACING * RESOURCE_SPACING) ||
+    existing.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < symbolClearance(s) * symbolClearance(s));
+  for (const town of towns) {
+    if (placed.length >= MAX_RESOURCES) break;
+    const ring = new Map<ResourceKind, number[]>();
+    const reach = Math.ceil(outer / CELL_SIZE) + 1;
+    const tc = Math.floor(town.x / CELL_SIZE), tr = Math.floor(town.y / CELL_SIZE);
+    for (let r = Math.max(0, tr - reach); r <= Math.min(rows - 1, tr + reach); r++) {
+      for (let c = Math.max(0, tc - reach); c <= Math.min(columns - 1, tc + reach); c++) {
+        const mask = masks[r * columns + c];
+        if (mask === 0) continue;
+        const dx = (c + 0.5) * CELL_SIZE - town.x, dy = (r + 0.5) * CELL_SIZE - town.y;
+        const d = dx * dx + dy * dy;
+        if (d < inner * inner || d > outer * outer) continue;
+        KINDS.forEach((kind, bit) => {
+          if (mask & (1 << bit)) {
+            const list = ring.get(kind);
+            if (list) list.push(r * columns + c);
+            else ring.set(kind, [r * columns + c]);
+          }
+        });
+      }
+    }
+    // Kinds in KINDS order, so the weighted pick does not depend on the scan order above.
+    const weights = new Map(KINDS.filter((kind) => ring.has(kind)).map((kind) => [kind, WEIGHTS[kind]]));
+    let wanted = town.large ? larger : smaller;
+    let repeats = false;
+    while (wanted > 0 && placed.length < MAX_RESOURCES) {
+      if (weights.size === 0) {
+        // Every kind around was tried once: a settlement with one kind of terrain repeats it.
+        if (repeats) break;
+        repeats = true;
+        for (const kind of KINDS) if (ring.has(kind)) weights.set(kind, WEIGHTS[kind]);
+        if (weights.size === 0) break;
+      }
+      const kind = pickKind(prng, weights);
+      // Each kind once per settlement before any repeats, so each settlement shows a mix.
+      weights.delete(kind);
+      const cells = ring.get(kind)!;
+      for (let attempt = 0; attempt < ATTEMPTS_PER_RESOURCE; attempt++) {
+        const cell = cells[prng.nextUint32() % cells.length];
+        const jx = prng.next(), jy = prng.next();
+        const c = cell % columns;
+        const x = (c + 0.25 + jx * 0.5) * CELL_SIZE;
+        const y = ((cell - c) / columns + 0.25 + jy * 0.5) * CELL_SIZE;
+        const d = (x - town.x) * (x - town.x) + (y - town.y) * (y - town.y);
+        if (d < inner * inner || d > outer * outer || near(x, y)) continue;
+        placed.push({ kind, x: round2(x), y: round2(y), scale: 1 });
+        wanted--;
+        break;
+      }
+    }
+  }
+  return placed;
+}
+
 /**
  * The resources for this grid, given the symbols already generated; [] for 'none' or when no cell
  * suits any resource.
@@ -83,18 +196,13 @@ export function placeResources(
   const candidates = suitableCells(grid);
   const kinds = KINDS.filter((kind) => candidates[kind].length > 0);
   if (kinds.length === 0) return [];
-  let land = 0;
-  for (let i = 0; i < terrain.length; i++) if (terrain[i] === TerrainCode.Land) land++;
   const prng = createPrng(hash2(seed, RESOURCE_SALT, 0));
-  const [min, max] = RESOURCE_COUNTS[amount];
-  const nominal = min + prng.next() * (max - min);
-  const count = Math.min(MAX_RESOURCES, Math.max(1, Math.round(nominal * (land / REFERENCE_LAND_CELLS))));
+  const count = resourceCount(prng, terrain, amount);
   const weights = new Map(kinds.map((kind) => [kind, WEIGHTS[kind]]));
   const placed: PlacedSymbol[] = [];
   const near = (x: number, y: number, list: readonly PlacedSymbol[], spacing: number): boolean =>
     list.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < spacing * spacing);
-  const clearance = (s: PlacedSymbol): number => SETTLEMENT_KINDS.has(s.kind)
-    ? Math.max(RESOURCE_SYMBOL_SPACING, (SYMBOL_DESIGN_SIZE / 2) * s.scale + SETTLEMENT_MARGIN) : RESOURCE_SYMBOL_SPACING;
+  const clearance = symbolClearance;
   const nearSymbol = (x: number, y: number): boolean =>
     existing.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < clearance(s) * clearance(s));
   for (let n = 0; n < count; n++) {

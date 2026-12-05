@@ -220,7 +220,7 @@ describe('GN2 Generate dialog acceptance', () => {
       wilds: 'light',
       seaCreatures: true,
       resources: 'some',
-      crests: true,
+      crests: 'cities',
     });
     await finish(0);
     store.newProject(size);
@@ -241,7 +241,7 @@ describe('GN2 Generate dialog acceptance', () => {
       wilds: 'light',
       seaCreatures: true,
       resources: 'some',
-      crests: true,
+      crests: 'cities',
     });
     await finish(1);
   }, 120000);
@@ -430,7 +430,7 @@ describe('GN2 Generate dialog acceptance', () => {
           wilds: 'light',
           seaCreatures: true,
           resources: 'some',
-          crests: true,
+          crests: 'cities',
         },
       });
       store.setGenerationGenerator('world');

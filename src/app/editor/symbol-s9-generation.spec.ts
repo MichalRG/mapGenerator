@@ -38,6 +38,7 @@ const sharedLabels = [
   'Tree style',
   'Sea creatures',
   'Resources',
+  'Resource placement',
   'Crests',
   'Keep existing symbols, paths, labels and regions',
   'Presets',

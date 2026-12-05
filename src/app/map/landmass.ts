@@ -1,5 +1,5 @@
 import { BiomeCode, TerrainCode } from './catalog';
-import { validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle, type MountainStyle } from './generation-options';
+import { crestsModeOf, validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle, type MountainStyle } from './generation-options';
 import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from './landmass-decoration-policy';
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
@@ -18,8 +18,8 @@ import { buildWorldRoads } from './world-roads';
 import { generateCliffs } from './generated-cliffs';
 import { generateWilds } from './generated-wilds';
 import { placeSeaCreatures } from './generated-sea-creatures';
-import { placeResources } from './generated-resources';
-import { placeCrests } from './generated-crests';
+import { placeResources, placeSettlementResources, type ResourceSettlement } from './generated-resources';
+import { placeCrests, placeRegionCrests, type RegionAnchor } from './generated-crests';
 import type { Point } from './coordinates';
 import type { GeneratedCliff } from './paths';
 
@@ -60,7 +60,7 @@ export interface GeneratedLandmass {
   wilds?: Uint8Array;
   /** Generated resource badges (options.resources) for the Resources layer; absent when none. */
   resources?: PlacedSymbol[];
-  /** Generated crests (options.crests) by the largest settlements, for the Crests layer; absent when none. */
+  /** Generated crests (options.crests) by the largest settlements or per region, for the Crests layer; absent when none. */
   crests?: PlacedSymbol[];
 }
 
@@ -222,8 +222,14 @@ function checkDimension(name: 'width' | 'height', value: unknown): number {
 /**
  * Generates terrain, biomes and (when options.decorate) decorations for a map of the given
  * size. Invalid options or size throw a RangeError. Every call returns fresh arrays.
+ * `regionAnchors` are the visual centres of the regions the generation keeps, for 'regions' crests.
  */
-export function generateLandmass(options: GenerationOptions, size: { width: number; height: number }, nameBounds?: readonly SettlementNameBounds[]): GeneratedLandmass {
+export function generateLandmass(
+  options: GenerationOptions,
+  size: { width: number; height: number },
+  nameBounds?: readonly SettlementNameBounds[],
+  regionAnchors?: readonly RegionAnchor[],
+): GeneratedLandmass {
   const checked = validateGenerationOptions(options);
   if (!checked.ok) throw new RangeError('Invalid generation options: ' + checked.reason);
   const { seed, style, landAmount, decorate, mountainStyle, treeStyle } = checked.options;
@@ -301,23 +307,34 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
       checked.options.cliffs ?? 'none', { paths, sites }, MAX_PATHS - paths.length);
     return { ...(cliffs.length ? { cliffs } : {}), ...(wilds ? { wilds } : {}) };
   };
+  const crestsMode = crestsModeOf(checked.options);
+  const regionCrests = (settlements: readonly PlacedSymbol[], labels: readonly PlacedLabel[]): PlacedSymbol[] =>
+    placeRegionCrests(seed, { width, height }, { columns, rows, terrain }, regionAnchors, settlements, labels);
   // Resources come after everything else, spaced from the final symbols (settlements and crests included).
-  const withResources = (result: GeneratedLandmass): GeneratedLandmass => {
-    const resources = placeResources(seed, { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells },
-      result.crests ? [...result.symbols, ...result.crests] : result.symbols, checked.options.resources ?? 'none');
+  const withResources = (result: GeneratedLandmass, towns: readonly ResourceSettlement[] = []): GeneratedLandmass => {
+    const grid = { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells };
+    const existing = result.crests ? [...result.symbols, ...result.crests] : result.symbols;
+    const amount = checked.options.resources ?? 'none';
+    const resources = checked.options.resourcePlacement === 'settlements'
+      ? placeSettlementResources(seed, grid, existing, amount, towns)
+      : placeResources(seed, grid, existing, amount);
     return resources.length ? { ...result, resources } : result;
   };
   const layout = settlementGrid && world
     ? planWorldSettlements(seed, settlementGrid, world.settlements ?? 'some', nameBounds) : { sites: [], labels: [] };
   const sites = layout.sites;
-  if (!sites.length || !settlementGrid || !world)
+  if (!sites.length || !settlementGrid || !world) {
+    const crests = crestsMode === 'regions' ? regionCrests([], []) : [];
     return withResources({ columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}),
-      ...extras(rivers.paths, sites) });
+      ...extras(rivers.paths, sites), ...(crests.length ? { crests } : {}) });
+  }
   const settlements = materializeWorldSettlements(seed, sites, world.settlementStyle ?? 'illustrated');
   const roads = buildWorldRoads(settlementGrid, sites, world.roads ?? 'main', MAX_PATHS - rivers.paths.length, seed);
   const paths: GeneratedPath[] = [...rivers.paths, ...roads.paths];
   const labels = world.nameSettlements !== false ? layout.labels : [];
-  const crests = checked.options.crests ? placeCrests(seed, { width, height }, sites, settlements, labels) : [];
+  const crests = crestsMode === 'cities' ? placeCrests(seed, { width, height }, sites, settlements, labels)
+    : crestsMode === 'regions' ? regionCrests(settlements, labels) : [];
+  const towns = settlements.map((town, i) => ({ x: town.x, y: town.y, large: sites[i].tier === 'capital' || sites[i].tier === 'large' }));
   return withResources({ columns, rows, terrain, biome,
     symbols: [...settlements, ...clearSettlementDecorations(symbols, sites)],
     settlementCount: settlements.length,
@@ -328,7 +345,7 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
     ...(roads.roadSpanCounts ? { roadSpanCounts: roads.roadSpanCounts } : {}),
     ...(roads.roadCapacityOmitted ? { roadCapacityOmitted: true } : {}),
     ...(crests.length ? { crests } : {}),
-  });
+  }, towns);
 }
 
 function makeBlobs(prng: Prng, shape: StyleShape, spanX: number, spanY: number): Blob[] {

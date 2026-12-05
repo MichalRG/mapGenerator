@@ -7,6 +7,7 @@ import type { PlacedLabel } from '../map/labels';
 import { errorText } from './error-text';
 import { validSettlementNameBounds, type SettlementNameBounds } from '../map/world-settlement-name-runs';
 import type { GeneratedRoadLink } from '../map/world-road-network';
+import { validRegionAnchors, type RegionAnchor } from '../map/generated-crests';
 
 /**
  * The message protocol between the editor and the landmass generation worker.
@@ -20,6 +21,8 @@ export interface GenerationRequest {
   width: number;
   height: number;
   nameBounds?: readonly SettlementNameBounds[];
+  /** The visual centres of the regions the generation keeps, for 'regions' crests. */
+  regionAnchors?: readonly RegionAnchor[];
 }
 
 /** The generated rasters and decorations carried by a successful response. */
@@ -52,6 +55,7 @@ export type LandmassGenerator = (
   options: GenerationOptions,
   size: { width: number; height: number },
   nameBounds?: readonly SettlementNameBounds[],
+  regionAnchors?: readonly RegionAnchor[],
 ) => GeneratedLandmass;
 
 function isMapDimension(value: unknown): value is number {
@@ -96,8 +100,12 @@ export function handleGenerationRequest(
     let landmass: GeneratedLandmass;
     if (Object.hasOwn(request, 'nameBounds') && !validSettlementNameBounds(validated.options.seed, request.nameBounds))
       return { id, ok: false, error: 'Invalid settlement name measurements.' };
+    if (Object.hasOwn(request, 'regionAnchors') && !validRegionAnchors(request.regionAnchors))
+      return { id, ok: false, error: 'invalid request: regionAnchors must be a list of at most 500 points with a radius' };
     try {
-      landmass = generate(validated.options, { width, height }, request.nameBounds);
+      landmass = Object.hasOwn(request, 'regionAnchors')
+        ? generate(validated.options, { width, height }, request.nameBounds, request.regionAnchors)
+        : generate(validated.options, { width, height }, request.nameBounds);
     } catch (error) {
       return { id, ok: false, error: 'the generator failed: ' + errorText(error) };
     }

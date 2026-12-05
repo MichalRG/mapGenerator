@@ -220,7 +220,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   placed symbols with their original kinds rather than converting them.
 - The **Extras** section of Generate (after Decorations) adds the newer map features, for both
   generators. A fresh editor starts with **Cliffs** Some, **Wilds** Light, **Tree style** Classic,
-  **Sea creatures** on, **Resources** Some and **Crests** on; the dialog remembers your last choices for the session, like the other
+  **Sea creatures** on, **Resources** Some, **Resource placement** Whole map and **Crests** Cities; the dialog remembers your last choices for the session, like the other
   controls, and presets, *Use this map's settings* and the map's generation record keep them.
   - **Cliffs** (None/Few/Some/Many) draws ordinary, editable Cliff paths: coastal cliffs along high
     coastline runs with the drop facing the sea, and inland escarpments along strong steps at the edges
@@ -245,10 +245,26 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
     (Many), scaled with the amount of Land. Resources keep at least 80 map units apart and clear of
     settlements and the other generated symbols. A locked **Resources** layer blocks a generation that
     adds resources, like a locked Symbols layer blocks decorations.
-  - **Crests** (checkbox, on in a fresh editor) places one built-in [crest](#crests) next to each of the
-    3–6 largest settlements of a **World** map (cities and castle towns first), each a different crest,
-    to the upper right of the town and clear of its name where possible. The Classic generator and World
-    maps without settlements place none. A locked **Crests** layer blocks a generation that adds crests.
+  - **Resource placement** (next to Resources, disabled while Resources is None) chooses where the
+    resources go. **Whole map** (the default) scatters them as described above. **Near settlements**
+    gives each generated settlement its own resources 40–150 map units around it, on ground that suits
+    them (fish by coastal towns, wood by forest towns …), a different kind for each where the ground
+    allows: Few gives 1 each to the largest settlements (as many as Few would place on the whole map),
+    Some 1–2 and Many 2–3, cities and castle towns getting the higher number. The same spacing applies.
+    Near settlements needs the **World** generator with settlements: otherwise no resources are placed
+    and the dialog says *Needs the World generator with settlements*.
+  - **Crests** (**Off / Cities / Regions**, Cities in a fresh editor) places built-in [crests](#crests).
+    **Cities** puts one next to each of the 3–6 largest settlements of a **World** map (cities and
+    castle towns first), each a different crest, to the upper right of the town and clear of its name
+    where possible; the Classic generator and World maps without settlements place none. **Regions** puts
+    one crest at the visual centre of each of the map's [regions](#regions-and-kingdoms) that the generation keeps
+    (with **Keep existing** on), each a different crest (past ten regions the ten crests repeat in a
+    shuffled order), at 70% size, moved off settlement names, towns and other crests where a nearby spot
+    is clear and kept on the map. Without kept regions (Keep existing off, or a map without regions)
+    Regions crowns the landmasses instead: one crest at the centre of each connected Land area holding
+    at least about 2% of the map's land, largest first, at most ten. Regions works with both generators.
+    A locked **Crests** layer blocks a generation that adds crests. Maps, presets and generation records
+    saved when Crests was a checkbox (on) load as **Cities**.
   Each extra uses its own random stream, so turning one on or off never changes the terrain, biomes,
   rivers, settlements, roads, names or other decorations for the same seed. Maps, presets and
   generation records made before the Extras load as before, with every extra off.

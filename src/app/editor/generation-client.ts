@@ -2,6 +2,7 @@ import type { GenerationOptions } from '../map/generation-options';
 import { errorText } from './error-text';
 import type { GenerationRequest, GenerationResult } from './generation-protocol';
 import type { SettlementNameBounds } from '../map/world-settlement-name-runs';
+import type { RegionAnchor } from '../map/generated-crests';
 
 /**
  * Talks to the landmass generation worker: lazy worker creation through an injectable factory,
@@ -17,6 +18,7 @@ export interface GenerationClientRequest {
   width: number;
   height: number;
   nameBounds?: readonly SettlementNameBounds[];
+  regionAnchors?: readonly RegionAnchor[];
 }
 
 export interface GenerationClient {
@@ -143,6 +145,7 @@ export function createWorkerGenerationClient(
             width: request.width,
             height: request.height,
             ...(request.nameBounds ? { nameBounds: request.nameBounds } : {}),
+            ...(request.regionAnchors ? { regionAnchors: request.regionAnchors } : {}),
           });
         } catch (error) {
           owner.pending.delete(id);

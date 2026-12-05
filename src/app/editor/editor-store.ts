@@ -57,6 +57,10 @@ import {
   isWildsAmount,
   isTreeStyle,
   isResourceAmount,
+  isResourcePlacement,
+  isCrestsChoice,
+  crestsModeOf,
+  DEFAULT_DIALOG_RESOURCE_PLACEMENT,
   DEFAULT_DIALOG_CLIFFS,
   DEFAULT_DIALOG_WILDS,
   DEFAULT_DIALOG_TREE_STYLE,
@@ -71,6 +75,8 @@ import {
   type WildsAmount,
   type TreeStyle,
   type ResourceAmount,
+  type ResourcePlacement,
+  type CrestsChoice,
   type GenerationGenerator,
   type Mountains,
   type MountainPasses,
@@ -190,6 +196,7 @@ import { itemNotes, normalizeNoteName, normalizeNoteDescription, type PlaceNotes
 import { MAX_PROJECT_NAME_LENGTH } from '../map/project-file';
 import { hitTestHandle, hitTestPath } from '../map/path-geometry';
 import { hitTestRegion } from '../map/region-geometry';
+import { regionAnchors } from '../map/region-anchors';
 import {
   copyPlacedRegion, defaultRegionBorder, DEFAULT_REGION_COLOR, DEFAULT_REGION_KIND,
   DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, regionPaletteColor,
@@ -480,8 +487,10 @@ export interface GenerateDialogState {
   readonly generationSeaCreatures: Signal<boolean>;
   /** The Extras Resources control (Resources layer badges on matching terrain). */
   readonly generationResources: Signal<ResourceAmount>;
-  /** The Extras Crests control (crests by the largest settlements of a World map). */
-  readonly generationCrests: Signal<boolean>;
+  /** The Extras Resource placement control (whole map or near settlements). */
+  readonly generationResourcePlacement: Signal<ResourcePlacement>;
+  /** The Extras Crests control: off, by the largest settlements of a World map, or per region/landmass. */
+  readonly generationCrests: Signal<CrestsChoice>;
   /** Accepts only a catalog style id. */
   setGenerationStyle(input: unknown): void;
   setGenerationMountainStyle(input: unknown): void;
@@ -509,7 +518,8 @@ export interface GenerateDialogState {
   /** Accepts only a boolean. */
   setGenerationSeaCreatures(input: unknown): void;
   setGenerationResources(input: unknown): void;
-  /** Accepts only a boolean. */
+  setGenerationResourcePlacement(input: unknown): void;
+  /** Accepts 'off', 'cities' or 'regions' (and legacy booleans: true is 'cities', false 'off'). */
   setGenerationCrests(input: unknown): void;
   /**
    * Sets every remembered control from validated options (a preset or a map's provenance); Classic
@@ -1994,7 +2004,9 @@ export class EditorStore
   readonly generationSeaCreatures = this.generationSeaCreaturesState.asReadonly();
   private readonly generationResourcesState = signal<ResourceAmount>(DEFAULT_DIALOG_RESOURCES);
   readonly generationResources = this.generationResourcesState.asReadonly();
-  private readonly generationCrestsState = signal(DEFAULT_DIALOG_CRESTS);
+  private readonly generationResourcePlacementState = signal<ResourcePlacement>(DEFAULT_DIALOG_RESOURCE_PLACEMENT);
+  readonly generationResourcePlacement = this.generationResourcePlacementState.asReadonly();
+  private readonly generationCrestsState = signal<CrestsChoice>(DEFAULT_DIALOG_CRESTS);
   readonly generationCrests = this.generationCrestsState.asReadonly();
   private readonly generationProvenanceState = signal<GenerationProvenance | null>(
     this.project.settings.generation ? copyGenerationProvenance(this.project.settings.generation) : null);
@@ -3784,8 +3796,13 @@ export class EditorStore
     if (isResourceAmount(input)) this.generationResourcesState.set(input);
   }
 
+  setGenerationResourcePlacement(input: unknown): void {
+    if (isResourcePlacement(input)) this.generationResourcePlacementState.set(input);
+  }
+
   setGenerationCrests(input: unknown): void {
-    if (typeof input === 'boolean') this.generationCrestsState.set(input);
+    if (typeof input === 'boolean') this.generationCrestsState.set(input ? 'cities' : 'off');
+    else if (isCrestsChoice(input)) this.generationCrestsState.set(input);
   }
 
   applyGenerationOptions(input: unknown): boolean {
@@ -3802,7 +3819,8 @@ export class EditorStore
     this.generationTreeStyleState.set(options.treeStyle ?? 'classic');
     this.generationSeaCreaturesState.set(options.seaCreatures ?? false);
     this.generationResourcesState.set(options.resources ?? 'none');
-    this.generationCrestsState.set(options.crests ?? false);
+    this.generationResourcePlacementState.set(options.resourcePlacement ?? 'map');
+    this.generationCrestsState.set(crestsModeOf(options) ?? 'off');
     if (options.generator !== 'world') {
       // World-only choices stay remembered, so switching back to World restores them.
       this.generationGeneratorState.set('classic');
@@ -3872,8 +3890,11 @@ export class EditorStore
     try {
       const client =
         this.customGenerationClient ?? (this.defaultGenerationClient ??= createDefaultGenerationClient());
+      // Regions survive a generation that keeps the items on the same map; their centres anchor 'regions' crests.
+      const anchors = crestsModeOf(validated.options) === 'regions' && !clearItems && !replacing
+        ? regionAnchors(project.regions, targetSize) : [];
       request = Promise.resolve(
-        client.generate({ options: validated.options, ...targetSize }),
+        client.generate({ options: validated.options, ...targetSize, ...(anchors.length ? { regionAnchors: anchors } : {}) }),
       );
     } catch (error) {
       request = Promise.reject(error);

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TerrainCode } from '../../map/catalog';
 import { MAP_GENERATOR_VERSION } from '../../map/generation-provenance';
 import { createMapProject } from '../../map/map-project';
+import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { EditorStore } from '../editor-store';
 import type { GenerationClient, GenerationClientRequest } from '../generation-client';
 import { GENERATION_PRESETS_KEY } from '../generation-presets';
@@ -223,65 +224,164 @@ describe('GenerateDialog Extras', () => {
     expect(store.project.paths.length).toBe(paths);
   });
 
-  it('shows Crests checked, sends it, omits it unchecked, remembers it and restores it from presets', async () => {
+  it('shows Crests at Cities, sends it, omits Off, remembers it and restores it from presets', async () => {
     localStorage.setItem(GENERATION_PRESETS_KEY, JSON.stringify([
       { name: 'Old', generatorVersion: MAP_GENERATOR_VERSION, options: { seed: 5, style: 'islands', landAmount: 0.4, decorate: true } },
     ]));
     store.setGenerationGenerator('world');
     await mount();
-    expect(control('Crests').checked).toBe(true);
+    const crests = (): string => control<HTMLSelectElement>('Crests').value;
+    expect(crests()).toBe('cities');
     expect(root().querySelector('#generate-crests-hint')?.textContent).toContain('World generator with settlements only');
     await click('Generate');
-    expect(requests[0].options).toEqual(expect.objectContaining({ crests: true }));
+    expect(requests[0].options).toEqual(expect.objectContaining({ crests: 'cities' }));
     const placed = store.project.symbols.filter((s) => s.kind.startsWith('crest-'));
     expect(placed.length).toBeGreaterThanOrEqual(3);
     expect(placed.length).toBeLessThanOrEqual(6);
-    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: true }));
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: 'cities' }));
 
-    await toggle('Crests');
+    await set('Crests', 'off');
     await click('Generate');
     expect(Object.hasOwn(requests[requests.length - 1].options as object, 'crests')).toBe(false);
     expect(store.project.symbols.some((s) => s.kind.startsWith('crest-'))).toBe(false);
-    await toggle('Crests');
+    await set('Crests', 'cities');
     await mount();
-    expect(control('Crests').checked).toBe(true);
+    expect(crests()).toBe('cities');
 
     await set('Presets', 'Old');
     await click('Apply');
-    expect(control('Crests').checked).toBe(false);
+    expect(crests()).toBe('off');
   });
 
-  it('remembers Crests unchecked across a remount and restores it from a saved preset after an older one', async () => {
+  it('remembers Crests Off across a remount and restores it from a saved preset after an older one', async () => {
     localStorage.setItem(GENERATION_PRESETS_KEY, JSON.stringify([
       { name: 'Old', generatorVersion: MAP_GENERATOR_VERSION, options: { seed: 5, style: 'islands', landAmount: 0.4, decorate: true } },
     ]));
     await mount();
-    await toggle('Crests');
-    expect(control('Crests').checked).toBe(false);
+    const crests = (): string => control<HTMLSelectElement>('Crests').value;
+    await set('Crests', 'off');
+    expect(crests()).toBe('off');
     await mount();
-    expect(control('Crests').checked).toBe(false);
-    await toggle('Crests');
+    expect(crests()).toBe('off');
+    await set('Crests', 'cities');
     await click('Save as…');
     await set('Preset name', 'Heraldry');
     await click('Save');
     const saved = JSON.parse(localStorage.getItem(GENERATION_PRESETS_KEY) ?? '[]') as { name: string; options: object }[];
-    expect(saved.find((p) => p.name === 'Heraldry')?.options).toEqual(expect.objectContaining({ crests: true }));
+    expect(saved.find((p) => p.name === 'Heraldry')?.options).toEqual(expect.objectContaining({ crests: 'cities' }));
     await set('Presets', 'Old');
     await click('Apply');
-    expect(control('Crests').checked).toBe(false);
+    expect(crests()).toBe('off');
     await set('Presets', 'Heraldry');
     await click('Apply');
-    expect(control('Crests').checked).toBe(true);
-    expect(store.generationCrests()).toBe(true);
+    expect(crests()).toBe('cities');
+    expect(store.generationCrests()).toBe('cities');
   });
 
   it('sends Crests with the Classic generator too, which places no crest and reports no error', async () => {
     store.setGenerationGenerator('classic');
     await mount();
     await click('Generate');
-    expect(requests[0].options).toEqual(expect.objectContaining({ crests: true }));
+    expect(requests[0].options).toEqual(expect.objectContaining({ crests: 'cities' }));
     expect(store.generationMessage()).not.toMatch(/crest|not generated|failed/i);
-    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: true }));
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: 'cities' }));
     expect(store.project.symbols.some((s) => s.kind.startsWith('crest-'))).toBe(false);
+  });
+
+  it('offers Crests Off / Cities / Regions and places region crests on the landmasses without regions', async () => {
+    store.setGenerationGenerator('classic');
+    await mount();
+    expect([...control<HTMLSelectElement>('Crests').options].map((o) => o.textContent?.trim())).toEqual(['Off', 'Cities', 'Regions']);
+    await set('Crests', 'regions');
+    expect(root().querySelector('#generate-crests-hint')?.textContent).toContain('per kept region');
+    await click('Generate');
+    expect(requests[0].options).toEqual(expect.objectContaining({ crests: 'regions' }));
+    expect(store.project.symbols.some((s) => s.kind.startsWith('crest-'))).toBe(true);
+    await mount();
+    expect(control<HTMLSelectElement>('Crests').value).toBe('regions');
+  });
+
+  it('shows Resource placement at Whole map, disabled while Resources is None, and sends Near settlements only with resources', async () => {
+    store.setGenerationGenerator('world');
+    await mount();
+    const placement = (): HTMLSelectElement => control<HTMLSelectElement>('Resource placement');
+    expect(placement().value).toBe('map');
+    expect([...placement().options].map((o) => o.textContent?.trim())).toEqual(['Whole map', 'Near settlements']);
+    expect(placement().disabled).toBe(false);
+    await click('Generate');
+    expect(Object.hasOwn(requests[0].options as object, 'resourcePlacement')).toBe(false);
+
+    await set('Resource placement', 'settlements');
+    expect(root().querySelector('#generate-resource-placement-hint')?.textContent).toContain('Around each generated settlement');
+    await click('Generate');
+    expect(requests[1].options).toEqual(expect.objectContaining({ resources: 'some', resourcePlacement: 'settlements' }));
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ resourcePlacement: 'settlements' }));
+    expect(store.project.symbols.some((s) => s.kind.startsWith('resource-'))).toBe(true);
+
+    await set('Resources', 'none');
+    expect(placement().disabled).toBe(true);
+    await click('Generate');
+    expect(Object.hasOwn(requests[2].options as object, 'resourcePlacement')).toBe(false);
+    await set('Resources', 'some');
+    await mount();
+    expect(placement().value).toBe('settlements');
+  });
+
+  it('hints that Near settlements needs the World generator with settlements, and places no resources without them', async () => {
+    store.setGenerationGenerator('classic');
+    store.setGenerationResourcePlacement('settlements');
+    await mount();
+    expect(root().querySelector('#generate-resource-placement-hint')?.textContent).toBe('Needs the World generator with settlements');
+    await click('Generate');
+    expect(requests[0].options).toEqual(expect.objectContaining({ resourcePlacement: 'settlements' }));
+    expect(store.project.symbols.some((s) => s.kind.startsWith('resource-'))).toBe(false);
+    expect(store.generationMessage()).not.toMatch(/not generated|failed/i);
+    store.setGenerationGenerator('world');
+    store.setGenerationSettlements('none');
+    await settle();
+    expect(root().querySelector('#generate-resource-placement-hint')?.textContent).toBe('Needs the World generator with settlements');
+  });
+
+  it('saves Regions and Near settlements in a preset and restores them', async () => {
+    await mount();
+    await set('Crests', 'regions');
+    await set('Resource placement', 'settlements');
+    await click('Save as…');
+    await set('Preset name', 'Realms');
+    await click('Save');
+    const saved = JSON.parse(localStorage.getItem(GENERATION_PRESETS_KEY) ?? '[]') as { name: string; options: object }[];
+    expect(saved.find((p) => p.name === 'Realms')?.options).toEqual(expect.objectContaining({ crests: 'regions', resourcePlacement: 'settlements' }));
+    await set('Crests', 'off');
+    await set('Resource placement', 'map');
+    await set('Presets', 'Realms');
+    await click('Apply');
+    expect(control<HTMLSelectElement>('Crests').value).toBe('regions');
+    expect(control<HTMLSelectElement>('Resource placement').value).toBe('settlements');
+  });
+  it('applies a stored preset with legacy crests true as Cities', async () => {
+    localStorage.setItem(GENERATION_PRESETS_KEY, JSON.stringify([
+      { name: 'Legacy', generatorVersion: MAP_GENERATOR_VERSION, options: { seed: 5, style: 'islands', landAmount: 0.4, decorate: true, crests: true } },
+    ]));
+    store.setGenerationCrests('off');
+    await mount();
+    await set('Presets', 'Legacy');
+    await click('Apply');
+    expect(control<HTMLSelectElement>('Crests').value).toBe('cities');
+    expect(store.generationCrests()).toBe('cities');
+  });
+
+  it('reads a saved map whose generation options have legacy crests true as Cities', async () => {
+    const saved = createMapProject(SIZE);
+    saved.settings.generation = { generatorVersion: MAP_GENERATOR_VERSION, options: { seed: 5, style: 'islands', landAmount: 0.4, decorate: true, crests: true } };
+    const file = serializeProject(saved);
+    expect(file).toContain('"crests":true');
+    const parsed = parseProjectFile(file);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.project.settings.generation?.options.crests).toBe('cities');
+    store.loadProject(parsed.project);
+    store.setGenerationCrests('off');
+    await mount();
+    await click("Use this map's settings");
+    expect(control<HTMLSelectElement>('Crests').value).toBe('cities');
   });
 });
