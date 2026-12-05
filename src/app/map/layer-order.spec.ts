@@ -17,8 +17,8 @@ import { setProjectBorderFrame, setProjectCompassRose } from './map-decorations'
 import { setProjectTheme } from './themes';
 
 /**
- * The pure item-layer order of P1 LAYERS L3 (AC1 to AC7): the five movable layers Labels, Resources,
- * Symbols, Paths and Regions listed top first, the project setting settings.layerOrder, the swap helper, the rows of the
+ * The pure item-layer order of P1 LAYERS L3 (AC1 to AC7): the six movable layers Labels, Crests,
+ * Resources, Symbols, Paths and Regions listed top first, the project setting settings.layerOrder, the swap helper, the rows of the
  * Layers list and the one shared bottom-to-top drawing sequence of the canvas and Export PNG. Values
  * of the new module are read through casts to local types, so only the missing module fails at base.
  */
@@ -33,22 +33,28 @@ const moveIn = moveLayerInOrder as unknown as (order: unknown, layer: unknown, d
 const rows = layerListOrder as unknown as (order: unknown) => Id[];
 const steps = itemDrawSteps as unknown as (order: unknown) => Id[];
 
-const DEFAULT: Order = ['labels', 'resources', 'symbols', 'paths', 'regions'];
+const DEFAULT: Order = ['labels', 'crests', 'resources', 'symbols', 'paths', 'regions'];
 
 /**
- * A legacy order as it is read: Regions appended when missing and Resources directly above Symbols
- * (the Resources layer came after these orders).
+ * A legacy order as it is read: Regions appended when missing, Resources directly above Symbols and
+ * Crests directly above Resources (the Resources and Crests layers came after these orders).
  */
 function full(order: readonly Id[]): Order {
   const next = order.includes('regions') ? [...order] : [...order, 'regions'];
   if (!next.includes('resources')) next.splice(next.indexOf('symbols'), 0, 'resources');
+  if (!next.includes('crests')) next.splice(next.indexOf('resources'), 0, 'crests');
   return next;
 }
 
-/** The stored form of an order: Resources is left out while it sits directly above Symbols. */
+/**
+ * The stored form of an order: Crests is left out while it sits directly above Resources, and Resources
+ * while it sits directly above Symbols.
+ */
 function compact(order: readonly Id[]): Order {
   const next = full(order);
-  return next[next.indexOf('resources') + 1] === 'symbols' ? next.filter((id) => id !== 'resources') : next;
+  const dropCrests = next[next.indexOf('crests') + 1] === 'resources';
+  const dropResources = next[next.indexOf('resources') + 1] === 'symbols';
+  return next.filter((id) => !(id === 'crests' && dropCrests) && !(id === 'resources' && dropResources));
 }
 
 const LEGACY_PERMUTATIONS: Order[] = [
@@ -113,15 +119,15 @@ function projectWith(raw: unknown): MapProject {
 }
 
 describe('the item layers and the default order', () => {
-  it('lists Labels, Resources, Symbols, Paths and Regions, top first, as the default order equal to the first five canonical layers', () => {
-    expect([...ITEM_LAYERS].sort()).toEqual(['labels', 'paths', 'regions', 'resources', 'symbols']);
+  it('lists Labels, Crests, Resources, Symbols, Paths and Regions, top first, as the default order equal to the first six canonical layers', () => {
+    expect([...ITEM_LAYERS].sort()).toEqual(['crests', 'labels', 'paths', 'regions', 'resources', 'symbols']);
     expect([...DEFAULT_LAYER_ORDER]).toEqual(DEFAULT);
-    expect([...DEFAULT_LAYER_ORDER]).toEqual(MAP_LAYERS.slice(0, 5));
+    expect([...DEFAULT_LAYER_ORDER]).toEqual(MAP_LAYERS.slice(0, 6));
   });
 
   it('freezes the default order', () => {
     expect(Object.isFrozen(DEFAULT_LAYER_ORDER)).toBe(true);
-    expect(DEFAULT_LAYER_ORDER.length).toBe(5);
+    expect(DEFAULT_LAYER_ORDER.length).toBe(6);
   });
 });
 
@@ -305,7 +311,7 @@ describe('moveLayerInOrder', () => {
   it('swaps every legal move of the order Labels, Symbols, Paths', () => {
     const order = [...PERMUTATIONS[0]];
     const legal = legalMovesOf(order);
-    expect(legal.length).toBe(8);
+    expect(legal.length).toBe(10);
     for (const [layer, direction, expected] of legal) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
@@ -332,7 +338,7 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'symbols', 'down')).toEqual(['resources', 'paths', 'symbols', 'labels', 'regions']);
+    expect(moveIn(order, 'symbols', 'down')).toEqual(['crests', 'resources', 'paths', 'symbols', 'labels', 'regions']);
   });
 
   it('swaps every legal move of the order Paths, Labels, Symbols', () => {
@@ -340,7 +346,7 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'symbols', 'up')).toEqual(['paths', 'labels', 'symbols', 'resources', 'regions']);
+    expect(moveIn(order, 'symbols', 'up')).toEqual(['paths', 'labels', 'crests', 'symbols', 'resources', 'regions']);
   });
 
   it('swaps every legal move of the order Paths, Symbols, Labels', () => {
@@ -348,18 +354,18 @@ describe('moveLayerInOrder', () => {
     for (const [layer, direction, expected] of legalMovesOf(order)) {
       expect(moveIn([...order], layer, direction), `${layer} ${direction}`).toEqual(expected);
     }
-    expect(moveIn(order, 'labels', 'up')).toEqual(['paths', 'resources', 'labels', 'symbols', 'regions']);
+    expect(moveIn(order, 'labels', 'up')).toEqual(['paths', 'crests', 'resources', 'labels', 'symbols', 'regions']);
   });
 
   it('returns a fresh array and never changes the input order', () => {
     const order = ['labels', 'symbols', 'paths'];
     const result = moveIn(order, 'symbols', 'up');
-    expect(result).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
+    expect(result).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions']);
     expect(result).not.toBe(order);
     expect(order).toEqual(['labels', 'symbols', 'paths']);
     const frozen = Object.freeze(['labels', 'symbols', 'paths']);
     expect(() => moveIn(frozen, 'paths', 'up')).not.toThrow();
-    expect(moveIn(frozen, 'paths', 'up')).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions']);
+    expect(moveIn(frozen, 'paths', 'up')).toEqual(['labels', 'crests', 'resources', 'paths', 'symbols', 'regions']);
   });
 
   it('gives null for up at the top and down at the bottom, in every order', () => {
@@ -395,7 +401,7 @@ describe('layerListOrder', () => {
     // Anchor: another order gives another list.
     expect(rows(['paths', 'labels', 'symbols'])).toEqual([...full(['paths', 'labels', 'symbols']), 'land', 'water']);
     expect(rows([...DEFAULT])).toEqual([...MAP_LAYERS]);
-    expect(rows([...DEFAULT_LAYER_ORDER])).toEqual(['labels', 'resources', 'symbols', 'paths', 'regions', 'land', 'water']);
+    expect(rows([...DEFAULT_LAYER_ORDER])).toEqual(['labels', 'crests', 'resources', 'symbols', 'paths', 'regions', 'land', 'water']);
   });
 
   it('gives the item order followed by Land and then Water for every other order', () => {
@@ -409,39 +415,39 @@ describe('layerListOrder', () => {
     expect(rows(['paths', 'labels', 'symbols'])).toEqual([...full(['paths', 'labels', 'symbols']), 'land', 'water']);
     const a = rows([...DEFAULT]);
     a.reverse();
-    expect(rows([...DEFAULT])).toEqual(['labels', 'resources', 'symbols', 'paths', 'regions', 'land', 'water']);
+    expect(rows([...DEFAULT])).toEqual(['labels', 'crests', 'resources', 'symbols', 'paths', 'regions', 'land', 'water']);
   });
 });
 
 describe('itemDrawSteps', () => {
   it('draws paths, symbols, compass, margin, labels for the order Labels, Symbols, Paths (the T3 default)', () => {
-    expect(steps(['labels', 'symbols', 'paths'])).toEqual(['regions', 'paths', 'symbols', 'resources', 'compass', 'margin', 'labels']);
+    expect(steps(['labels', 'symbols', 'paths'])).toEqual(['regions', 'paths', 'symbols', 'resources', 'crests', 'compass', 'margin', 'labels']);
     // Anchor: another order gives another sequence.
-    expect(steps(['paths', 'symbols', 'labels'])).not.toEqual(['regions', 'paths', 'symbols', 'resources', 'compass', 'margin', 'labels']);
+    expect(steps(['paths', 'symbols', 'labels'])).not.toEqual(['regions', 'paths', 'symbols', 'resources', 'crests', 'compass', 'margin', 'labels']);
   });
 
   it('draws symbols, paths, compass, margin, labels for the order Labels, Paths, Symbols', () => {
-    expect(steps(['labels', 'paths', 'symbols'])).toEqual(['regions', 'symbols', 'resources', 'paths', 'compass', 'margin', 'labels']);
+    expect(steps(['labels', 'paths', 'symbols'])).toEqual(['regions', 'symbols', 'resources', 'crests', 'paths', 'compass', 'margin', 'labels']);
   });
 
   it('draws paths, margin, labels, compass, symbols for the order Symbols, Labels, Paths', () => {
-    expect(steps(['symbols', 'labels', 'paths'])).toEqual(['regions', 'paths', 'margin', 'labels', 'compass', 'symbols', 'resources']);
+    expect(steps(['symbols', 'labels', 'paths'])).toEqual(['regions', 'paths', 'margin', 'labels', 'compass', 'symbols', 'resources', 'crests']);
   });
 
   it('draws margin, labels, paths, compass, symbols for the order Symbols, Paths, Labels', () => {
-    expect(steps(['symbols', 'paths', 'labels'])).toEqual(['regions', 'margin', 'labels', 'paths', 'compass', 'symbols', 'resources']);
+    expect(steps(['symbols', 'paths', 'labels'])).toEqual(['regions', 'margin', 'labels', 'paths', 'compass', 'symbols', 'resources', 'crests']);
   });
 
   it('draws symbols, margin, labels, compass, paths for the order Paths, Labels, Symbols', () => {
-    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['regions', 'symbols', 'resources', 'margin', 'labels', 'compass', 'paths']);
+    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['regions', 'symbols', 'resources', 'crests', 'margin', 'labels', 'compass', 'paths']);
   });
 
   it('draws margin, labels, symbols, compass, paths for the order Paths, Symbols, Labels', () => {
-    expect(steps(['paths', 'symbols', 'labels'])).toEqual(['regions', 'margin', 'labels', 'symbols', 'resources', 'compass', 'paths']);
+    expect(steps(['paths', 'symbols', 'labels'])).toEqual(['regions', 'margin', 'labels', 'symbols', 'resources', 'crests', 'compass', 'paths']);
   });
 
   it('gives the default sequence for an invalid order', () => {
-    const defaultSteps = ['regions', 'paths', 'symbols', 'resources', 'compass', 'margin', 'labels'];
+    const defaultSteps = ['regions', 'paths', 'symbols', 'resources', 'crests', 'compass', 'margin', 'labels'];
     // Anchor: the default order itself gives that sequence, a custom order does not.
     expect(steps([...DEFAULT])).toEqual(defaultSteps);
     expect(steps(['paths', 'labels', 'symbols'])).not.toEqual(defaultSteps);
@@ -450,14 +456,15 @@ describe('itemDrawSteps', () => {
     }
   });
 
-  it('returns a fresh array of the seven steps, each once, for every order', () => {
-    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['regions', 'symbols', 'resources', 'margin', 'labels', 'compass', 'paths']);
+  it('returns a fresh array of the eight steps, each once, for every order', () => {
+    expect(steps(['paths', 'labels', 'symbols'])).toEqual(['regions', 'symbols', 'resources', 'crests', 'margin', 'labels', 'compass', 'paths']);
     for (const order of PERMUTATIONS) {
       const result = steps([...order]);
-      expect(result.length, order.join()).toBe(7);
-      expect([...result].sort(), order.join()).toEqual(['compass', 'labels', 'margin', 'paths', 'regions', 'resources', 'symbols']);
-      // The compass sits under the topmost layer other than Resources, which is drawn above its lower neighbour.
-      const others = order.filter((layer) => layer !== 'resources');
+      expect(result.length, order.join()).toBe(8);
+      expect([...result].sort(), order.join()).toEqual(['compass', 'crests', 'labels', 'margin', 'paths', 'regions', 'resources', 'symbols']);
+      // The compass sits under the topmost layer other than Resources and Crests, which are drawn above
+      // their lower neighbours.
+      const others = order.filter((layer) => layer !== 'resources' && layer !== 'crests');
       const compassLayer = others[0];
       const expectedSteps = [...others].reverse().flatMap((layer) => [
         ...(layer === compassLayer ? ['compass'] : []),
@@ -466,9 +473,10 @@ describe('itemDrawSteps', () => {
       ]);
       const below = order[order.indexOf('resources') + 1];
       expectedSteps.splice(below === undefined ? 0 : expectedSteps.indexOf(below) + 1, 0, 'resources');
+      expectedSteps.splice(expectedSteps.indexOf('resources') + 1, 0, 'crests');
       expect(result, order.join()).toEqual(expectedSteps);
       result.reverse();
-      expect(steps([...order]).length).toBe(7);
+      expect(steps([...order]).length).toBe(8);
       expect(steps([...order])).not.toBe(result);
     }
   });
@@ -479,7 +487,7 @@ describe('the Resources layer in legacy orders', () => {
     expect(isOrder(['labels', 'resources', 'symbols', 'paths'])).toBe(false);
     expect(isOrder(['resources', 'labels', 'symbols'])).toBe(false);
     expect(isOrder(['labels', 'paths', 'regions', 'symbols'])).toBe(true);
-    expect(getOrder(projectWith(['labels', 'paths', 'regions', 'symbols']))).toEqual(['labels', 'paths', 'regions', 'resources', 'symbols']);
+    expect(getOrder(projectWith(['labels', 'paths', 'regions', 'symbols']))).toEqual(['labels', 'paths', 'regions', 'crests', 'resources', 'symbols']);
   });
 
   it('stores an order without Resources while Resources sits directly above Symbols', () => {
@@ -488,24 +496,56 @@ describe('the Resources layer in legacy orders', () => {
     expect(compactLayerOrder(['resources', 'labels', 'symbols', 'paths', 'regions'])).toEqual(['resources', 'labels', 'symbols', 'paths', 'regions']);
   });
 
-  it('accepts all 120 orders of the five item layers, draws them by the rule and stores them losslessly', () => {
+  it('accepts all 720 orders of the six item layers, draws them by the rule and stores them losslessly', () => {
     const permutations = (items: readonly Id[]): Id[][] => items.length <= 1 ? [[...items]]
       : items.flatMap((item, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]));
-    const all = permutations(['labels', 'resources', 'symbols', 'paths', 'regions']);
-    expect(all.length).toBe(120);
+    const all = permutations(['labels', 'crests', 'resources', 'symbols', 'paths', 'regions']);
+    expect(all.length).toBe(720);
     for (const order of all) {
       expect(isOrder(order), order.join()).toBe(true);
-      const others = order.filter((layer) => layer !== 'resources');
+      const floating = (layer: Id): boolean => layer === 'resources' || layer === 'crests';
+      const others = order.filter((layer) => !floating(layer));
       const expected = [...others].reverse().flatMap((layer) => [
         ...(layer === others[0] ? ['compass'] : []),
         ...(layer === 'labels' ? ['margin'] : []),
         layer,
       ]);
-      const below = order[order.indexOf('resources') + 1];
-      expected.splice(below === undefined ? 0 : expected.indexOf(below) + 1, 0, 'resources');
+      // Bottom up: each floating layer directly above the layer under it.
+      for (let i = order.length - 1; i >= 0; i--) {
+        if (!floating(order[i])) continue;
+        const below = order[i + 1];
+        expected.splice(below === undefined ? 0 : expected.indexOf(below) + 1, 0, order[i]);
+      }
       expect(steps(order), order.join()).toEqual(expected);
       const compact = compactLayerOrder(order as unknown as Parameters<typeof compactLayerOrder>[0]);
       expect(normalizeLayerOrder(compact), order.join()).toEqual(order);
+      expect(isOrder(compact), order.join()).toBe(true);
     }
+  });
+});
+
+describe('the Crests layer in legacy orders', () => {
+  it('puts Crests directly above Resources in an order without it, wherever Resources sits', () => {
+    expect(normalizeLayerOrder(['labels', 'symbols', 'paths'])).toEqual(DEFAULT);
+    expect(normalizeLayerOrder(['paths', 'resources', 'labels', 'symbols', 'regions'])).toEqual(['paths', 'crests', 'resources', 'labels', 'symbols', 'regions']);
+    expect(normalizeLayerOrder(['labels', 'symbols', 'crests', 'paths', 'regions'])).toEqual(['labels', 'resources', 'symbols', 'crests', 'paths', 'regions']);
+  });
+
+  it('accepts Crests only together with Regions, and only valid item IDs', () => {
+    expect(isOrder(['labels', 'crests', 'symbols', 'paths'])).toBe(false);
+    expect(isOrder(['crests', 'labels', 'symbols'])).toBe(false);
+    expect(isOrder(['crests', 'labels', 'symbols', 'paths', 'regions'])).toBe(true);
+    expect(isOrder(['crests', 'labels', 'symbols', 'regions'])).toBe(false);
+  });
+
+  it('stores an order without Crests while Crests sits directly above Resources, so older orders stay byte-identical', () => {
+    expect(compactLayerOrder(['crests', 'resources', 'paths', 'symbols', 'labels', 'regions'])).toEqual(['resources', 'paths', 'symbols', 'labels', 'regions']);
+    expect(compactLayerOrder(['paths', 'crests', 'resources', 'symbols', 'labels', 'regions'])).toEqual(['paths', 'symbols', 'labels', 'regions']);
+    expect(compactLayerOrder(['crests', 'labels', 'resources', 'symbols', 'paths', 'regions'])).toEqual(['crests', 'labels', 'symbols', 'paths', 'regions']);
+    expect(compactLayerOrder(['labels', 'resources', 'crests', 'symbols', 'paths', 'regions'])).toEqual(['labels', 'resources', 'crests', 'symbols', 'paths', 'regions']);
+    const project = createMapProject({ width: 20, height: 8 });
+    setOrder(project, ['crests', 'labels', 'resources', 'symbols', 'paths', 'regions']);
+    expect((project.settings as unknown as Record<string, unknown>)['layerOrder']).toEqual(['crests', 'labels', 'symbols', 'paths', 'regions']);
+    expect(getOrder(project)).toEqual(['crests', 'labels', 'resources', 'symbols', 'paths', 'regions']);
   });
 });

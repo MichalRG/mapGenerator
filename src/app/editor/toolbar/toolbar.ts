@@ -57,6 +57,7 @@ import { ScatterProperties } from './scatter-properties';
 import { PathProperties } from './path-properties';
 import { LegendProperties } from '../legend-properties/legend-properties';
 import { ResourceProperties } from '../resource-properties/resource-properties';
+import { CrestProperties } from '../crest-properties/crest-properties';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -84,7 +85,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties, CrestProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -171,6 +172,8 @@ export class Toolbar implements TextureMessageSink {
   });
   readonly wildsToolActive = computed(() => this.store.activeToolId() === 'wilds');
   readonly resourceToolActive = computed(() => this.store.activeToolId() === 'resource');
+  readonly crestToolActive = computed(() => this.store.activeToolId() === 'crest');
+  readonly selectedCrestOpacityPercent = computed(() => Math.round((this.store.selectedCrestOpacity() ?? 1) * 100));
   readonly coastToolActive = computed(() => {
     const id = this.store.activeToolId();
     return id === 'land' || id === 'water' || id === 'sea';
@@ -753,6 +756,14 @@ export class Toolbar implements TextureMessageSink {
     const input = event.target as HTMLInputElement;
     this.store.setSymbolShadePreference(field, input.value);
     input.value = String(this.store.symbolShadePreferences()[field]);
+  }
+
+  /** The selected crest's Opacity slider, in percent; one undo step per committed change. */
+  onSelectedCrestOpacity(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const percent = Number(input.value);
+    if (input.value.trim() !== '' && Number.isFinite(percent)) this.store.setSelectedCrestOpacity(percent / 100);
+    input.value = String(Math.round((this.store.selectedCrestOpacity() ?? 1) * 100));
   }
 
   onSelectedSymbolShade(event: Event): void {

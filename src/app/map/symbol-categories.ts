@@ -33,6 +33,25 @@ export const RESOURCE_KIND_IDS = [
 ] as const;
 export const RESOURCE_KINDS: readonly SymbolKind[] = RESOURCE_KIND_IDS;
 
+/**
+ * The Crests layer's built-in heraldic crests (crests.ts). Like the resources they are in no category:
+ * the Crest tool has its own picker, and the Symbols palette, scatter and settlement export never list
+ * them. Kinds added after the S8/TH1 output hash pins were captured; crests-layer.spec.ts tests their art.
+ */
+export const CREST_KIND_IDS = [
+  'crest-lion',
+  'crest-eagle',
+  'crest-dragon',
+  'crest-tower',
+  'crest-crown',
+  'crest-swords',
+  'crest-stag',
+  'crest-rose',
+  'crest-wolf',
+  'crest-anchor',
+] as const;
+export const CREST_KINDS: readonly SymbolKind[] = CREST_KIND_IDS;
+
 export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',

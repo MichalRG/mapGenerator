@@ -40,6 +40,7 @@ export const DEFAULT_DIALOG_WILDS: WildsAmount = 'light';
 export const DEFAULT_DIALOG_TREE_STYLE: TreeStyle = 'classic';
 export const DEFAULT_DIALOG_SEA_CREATURES = true;
 export const DEFAULT_DIALOG_RESOURCES: ResourceAmount = 'some';
+export const DEFAULT_DIALOG_CRESTS = true;
 
 export function isCliffs(value: unknown): value is Cliffs {
   return value === 'none' || value === 'few' || value === 'some' || value === 'many';
@@ -154,6 +155,8 @@ interface SharedGenerationOptions {
   treeStyle?: TreeStyle;
   seaCreatures?: boolean;
   resources?: ResourceAmount;
+  /** Crests by the largest settlements (World generator with settlements only); absent means false. */
+  crests?: boolean;
 }
 
 export interface ClassicGenerationOptions extends SharedGenerationOptions {
@@ -235,6 +238,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'treeStyle',
   'seaCreatures',
   'resources',
+  'crests',
   'generator',
   'mountains',
   'mountainPasses',
@@ -330,6 +334,11 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     const value = obj['resources'];
     if (!isResourceAmount(value)) return { ok: false, reason: 'resources must be none, few, some or many' };
     if (value !== 'none') options.resources = value;
+  }
+  if (hasOwn(obj, 'crests')) {
+    const value = obj['crests'];
+    if (typeof value !== 'boolean') return { ok: false, reason: 'crests must be true or false' };
+    if (value) options.crests = true;
   }
   const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };

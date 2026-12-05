@@ -218,7 +218,8 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
         if (tool.id === 'place-symbol') continue;
         await useTool(tool.id);
         expect(importButtons().length, `Import icons… under ${tool.id}`).toBe(0);
-        expect(fileInputs().length, `file inputs under ${tool.id}`).toBe(1);
+        // The Crest tool has its own Import crest… input (crest-properties).
+        expect(fileInputs().length, `file inputs under ${tool.id}`).toBe(tool.id === 'crest' ? 2 : 1);
         expect(menuBar().contains(fileInputs()[0])).toBe(true);
       }
     });

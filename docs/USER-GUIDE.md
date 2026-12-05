@@ -10,10 +10,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 - **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose,
   Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
-- **Layers list** (top left): Labels, Resources, Symbols, Paths, Regions, Land and Water, each with show/hide
-  and lock; the five item layers can also be moved up and down.
-- **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Resources, Paths, Regions and
-  Labels tools.
+- **Layers list** (top left): Labels, Crests, Resources, Symbols, Paths, Regions, Land and Water, each with
+  show/hide and lock; the six item layers can also be moved up and down.
+- **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Resources (Resource and
+  Crest), Paths, Regions and Labels tools.
 - **Map canvas** (centre) with pan and zoom.
 - **Properties panel** (right): the settings of the active tool or the selected item, including place notes.
 - **Status bar** (bottom): the active tool and its settings, and the pointer's map coordinates.
@@ -219,8 +219,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   confirmation; the select is disabled during confirmation and generation. Keep existing retains
   placed symbols with their original kinds rather than converting them.
 - The **Extras** section of Generate (after Decorations) adds the newer map features, for both
-  generators. A fresh editor starts with **Cliffs** Some, **Wilds** Light, **Tree style** Classic and
-  **Sea creatures** on; the dialog remembers your last choices for the session, like the other
+  generators. A fresh editor starts with **Cliffs** Some, **Wilds** Light, **Tree style** Classic,
+  **Sea creatures** on, **Resources** Some and **Crests** on; the dialog remembers your last choices for the session, like the other
   controls, and presets, *Use this map's settings* and the map's generation record keep them.
   - **Cliffs** (None/Few/Some/Many) draws ordinary, editable Cliff paths: coastal cliffs along high
     coastline runs with the drop facing the sea, and inland escarpments along strong steps at the edges
@@ -245,6 +245,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
     (Many), scaled with the amount of Land. Resources keep at least 80 map units apart and clear of
     settlements and the other generated symbols. A locked **Resources** layer blocks a generation that
     adds resources, like a locked Symbols layer blocks decorations.
+  - **Crests** (checkbox, on in a fresh editor) places one built-in [crest](#crests) next to each of the
+    3–6 largest settlements of a **World** map (cities and castle towns first), each a different crest,
+    to the upper right of the town and clear of its name where possible. The Classic generator and World
+    maps without settlements place none. A locked **Crests** layer blocks a generation that adds crests.
   Each extra uses its own random stream, so turning one on or off never changes the terrain, biomes,
   rivers, settlements, roads, names or other decorations for the same seed. Maps, presets and
   generation records made before the Extras load as before, with every extra off.
@@ -588,6 +592,41 @@ final confirmation. These candidate measurements are not guarantees for other ha
   An older layer order without Resources opens with Resources directly above Symbols. Older versions of
   the editor reject files with resources or with the Resources layer hidden, locked or moved.
 
+### Crests
+
+- **Crests** mark realms, houses and cities with heraldic coats of arms. Ten built-in crests are heater
+  shields (about 40 × 48 map units at size 1) with a field, an optional division and a charge: **Lion**
+  (gold lion on red), **Eagle** (black eagle on gold), **Dragon** (red dragon on white), **Tower**
+  (silver tower on blue), **Crown** (gold crown on purple), **Swords** (crossed swords on black),
+  **Stag** (stag's head on green), **Rose** (red rose on white and green), **Wolf** (grey wolf's head
+  on blue and white) and **Anchor** (gold anchor on blue over waves). Parchment draws them in sepia
+  tones and Monochrome in greys, keeping the divisions and charges readable.
+- Choose the **Crest** tool in the **Resources** group of the Tools strip. The Properties panel shows the
+  **Crests** picker (the ten crests and every image imported into the map; arrow keys move the choice),
+  **Import crest…**, **Size** (0.25–4) and **Opacity** (10–100% in 5% steps, default 100%). Click the map to
+  place the chosen crest at that size and opacity; each placement is one undo step. Nothing is placed
+  while the Crests layer is hidden or locked; the status line says so.
+- **Import crest…** imports a PNG or SVG image exactly like **Import icons…** (same file types, size
+  limits and messages) and makes it the chosen crest; it is stored with the map's icons, so it is listed
+  in the picker for reuse (and in the Symbols palette's Custom section). Imported crests keep their own
+  colours in every theme.
+- **Opacity**: select a crest with **Select symbol** to change its **Opacity** in the Properties panel;
+  each change is one undo step. Translucent crests look the same on the canvas and in every export.
+- Crests live on their own **Crests** layer, directly above Resources in a new map: hide, lock or move it in
+  the Layers list. **Select symbol** and **Erase symbol** work on crests too (move, delete, place notes,
+  Undo), unless the Crests layer is hidden or locked; where items of several layers overlap, the layer
+  drawn in front is picked.
+- Crests are not in the Symbols palette, Scatter or the settlement export. The map legend can list the
+  built-in crests under the **Crests** group of **New entry symbol**. Every export (PNG, JPEG, tiles,
+  SVG) and detail maps draw them, with their opacity, exactly like the canvas. **Generate** can place
+  them for you (Extras → **Crests**).
+- Files: crests are saved as ordinary symbols (an imported crest is marked `"crest": true`, an opacity
+  below 100% is stored as `"opacity"`), so maps without crests save exactly as before. An older layer
+  order without Crests opens with Crests directly above Resources. Open rejects an opacity outside
+  0.1–1 or off the 5% steps, an opacity on anything but a crest, and `crest` on anything but an imported
+  image. Older versions of the editor reject files with crests or with the Crests layer hidden, locked
+  or moved.
+
 ### Rivers, roads, sea routes and cliffs
 
 - **Draw path**: choose River, Road, Sea route or Cliff and a width (1–32), click points, then finish with a
@@ -852,7 +891,7 @@ Invalid style fields on Open leave your current map and Undo history intact.
   independent of Soft coast. Maps without picked colours save and draw exactly as before. Open
   rejects colours that are not six-digit `#rrggbb` values.
 - **Layers**: hide or show any layer (eye button), lock a layer against edits (padlock), and reorder Labels,
-  Resources, Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
+  Crests, Resources, Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
 
 **Biome textures** sits in the Properties panel while a biome brush is active, in the **Biome
 settings** group above a separator and the **Biome look** of that biome. It is one map-wide switch
@@ -1083,7 +1122,7 @@ with no entries. Its Properties section offers **Aged parchment**, **Torn parchm
 The legend remains visible when Labels is hidden. Icons follow the current theme, including
 Parchment ink and Parchment (tinted) artwork.
 
-Choose a built-in symbol (or a resource, in the **Resources** group) from the grouped **New entry symbol** list, enter an **Entry label**,
+Choose a built-in symbol (or a resource or crest, in the **Resources** and **Crests** groups) from the grouped **New entry symbol** list, enter an **Entry label**,
 and press **Add entry**. Duplicate symbols are allowed. Change a row's symbol or label and press
 **Save entry**; **Earlier**, **Later**, and **Remove entry** affect that row only. The controls
 show the saved row order and selections after Undo/Redo and Open; unsaved row drafts are discarded.

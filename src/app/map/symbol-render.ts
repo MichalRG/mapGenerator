@@ -136,7 +136,7 @@ export function drawSymbol(
     const icon = icons ? icons(asset) : null;
     if (!icon) throw new Error(`missing icon "${asset}"`);
     const box = customSymbolBox(symbol, icon);
-    ctx.save();
+    const outerAlpha = applyOpacity(ctx, symbol);
     try {
       const shade = symbol.shade ?? 0;
       const amount = 0.28 * Math.abs(shade);
@@ -159,7 +159,7 @@ export function drawSymbol(
         ctx.drawShadedImage(icon.image, x, y, box.width, box.height, transform);
       else ctx.drawImage(icon.image, x, y, box.width, box.height);
     } finally {
-      ctx.restore();
+      restoreOpacity(ctx, outerAlpha);
     }
     return;
   }
@@ -169,7 +169,7 @@ export function drawSymbol(
   const art = paper ? parchmentSymbolArt(entry.kind, entry.art, theme) : entry.art;
   const colour = paper ? null : colourMapper(theme);
   const shadeStrokes = paper && !art.some((shape) => shape.fill !== null);
-  ctx.save();
+  const outerAlpha = applyOpacity(ctx, symbol);
   try {
     const half = (SYMBOL_DESIGN_SIZE / 2) * symbol.scale;
     if (symbol.rotation || symbol.mirror) {
@@ -224,8 +224,26 @@ export function drawSymbol(
       }
     }
   } finally {
-    ctx.restore();
+    restoreOpacity(ctx, outerAlpha);
   }
+}
+
+/**
+ * Saves the context and multiplies its alpha by a crest's opacity, so the opacity scales every fill,
+ * stroke and image of the item. Returns the alpha to put back, or null for an opaque item.
+ */
+function applyOpacity(ctx: SymbolContext, symbol: PlacedSymbol): number | null {
+  ctx.save();
+  if (symbol.opacity === undefined || symbol.opacity === 1) return null;
+  const outer = ctx.globalAlpha;
+  ctx.globalAlpha = outer * symbol.opacity;
+  return outer;
+}
+
+/** Restores the context; the alpha is also set back explicitly, so recorders without a state stack agree. */
+function restoreOpacity(ctx: SymbolContext, outerAlpha: number | null): void {
+  if (outerAlpha !== null) ctx.globalAlpha = outerAlpha;
+  ctx.restore();
 }
 
 function shadedFill(colour: string, shade: number): string {

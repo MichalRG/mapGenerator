@@ -119,6 +119,9 @@
   @if (resourceToolActive()) {
     <app-resource-properties />
   }
+  @if (crestToolActive()) {
+    <app-crest-properties />
+  }
   @if (brushToolActive()) {
     @if (!wildsToolActive()) {
       <div class="field">
@@ -354,6 +357,15 @@
       <label for="selected-symbol-shade">Shade</label>
       <input id="selected-symbol-shade" type="range" min="-1" max="1" step="any"
         [value]="store.selectedSymbolShade()" (change)="onSelectedSymbolShade($event)" />
+    </div>
+  }
+  @if (store.selectedCrestOpacity() !== null) {
+    <div class="scale">
+      <label for="selected-crest-opacity">Opacity</label>
+      <input id="selected-crest-opacity" type="range" min="10" max="100" step="5"
+        [value]="selectedCrestOpacityPercent()" (change)="onSelectedCrestOpacity($event)" />
+      <input type="number" aria-label="Selected crest opacity value (%)" min="10" max="100" step="5"
+        [value]="selectedCrestOpacityPercent()" (change)="onSelectedCrestOpacity($event)" />%
     </div>
   }
   @if (labelToolActive()) {

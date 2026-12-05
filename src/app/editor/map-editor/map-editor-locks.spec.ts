@@ -109,6 +109,7 @@ describe('Layer locks in the editor', () => {
       const inList = all<HTMLButtonElement>('button', list).filter((b) => /^(Lock|Unlock) /.test(b.getAttribute('aria-label') ?? ''));
       expect(inList.map((b) => b.getAttribute('aria-label'))).toEqual([
         'Lock Labels',
+        'Lock Crests',
         'Lock Resources',
         'Lock Symbols',
         'Lock Paths',
@@ -117,7 +118,7 @@ describe('Layer locks in the editor', () => {
         'Lock Water',
       ]);
       const everywhere = all<HTMLButtonElement>('button').filter((b) => /^(Lock|Unlock) /.test(b.getAttribute('aria-label') ?? ''));
-      expect(everywhere.length).toBe(7);
+      expect(everywhere.length).toBe(8);
     });
 
     it('locks and unlocks Symbols through the toggle in the editor and renames it', async () => {

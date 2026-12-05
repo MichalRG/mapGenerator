@@ -1,0 +1,100 @@
+<fieldset class="crests">
+  <legend>Crests</legend>
+  <div role="radiogroup" aria-label="Crests" class="picker" (keydown)="onArrow($event)">
+    @for (item of crests; track item.kind) {
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-label]="item.label"
+        [attr.aria-checked]="checked(item.kind, null)"
+        [attr.title]="item.label"
+        [attr.data-crest]="item.kind"
+        [tabIndex]="checked(item.kind, null) ? 0 : -1"
+        (click)="store.selectCrestKind(item.kind)"
+      >
+        <svg viewBox="9 6 46 53" aria-hidden="true">
+          @for (path of item.paths; track $index) {
+            <path
+              [attr.d]="path.d"
+              [attr.fill]="path.fill"
+              [attr.stroke]="path.stroke"
+              [attr.stroke-width]="path.width"
+              [attr.opacity]="path.opacity ?? null"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            />
+          }
+        </svg>
+        <span class="name" aria-hidden="true">{{ item.label }}</span>
+      </button>
+    }
+    @for (icon of store.icons(); track icon.id) {
+      <button
+        type="button"
+        role="radio"
+        class="imported"
+        [attr.aria-label]="icon.name"
+        [attr.aria-checked]="checked(null, icon.id)"
+        [attr.title]="icon.name"
+        [attr.data-crest-icon]="icon.id"
+        [tabIndex]="checked(null, icon.id) ? 0 : -1"
+        (click)="store.selectCrestIcon(icon.id)"
+      >
+        <img [src]="icon.data" alt="" aria-hidden="true" />
+        <span class="name" aria-hidden="true">{{ icon.name }}</span>
+      </button>
+    }
+  </div>
+  <button type="button" class="import-crest" (click)="crestInput.click()">Import crest…</button>
+  <input
+    #crestInput
+    type="file"
+    accept=".png,.svg,image/png,image/svg+xml"
+    hidden
+    (change)="onFilesChosen($event)"
+  />
+  <div class="slider">
+    <label for="crest-scale">Size</label>
+    <input
+      id="crest-scale"
+      type="range"
+      [min]="minScale"
+      [max]="maxScale"
+      [step]="scaleStep"
+      [value]="store.crestScale()"
+      (input)="onScale($event)"
+    />
+    <input
+      type="number"
+      aria-label="Crest size value"
+      [min]="minScale"
+      [max]="maxScale"
+      [step]="scaleStep"
+      [value]="store.crestScale()"
+      (change)="onScale($event)"
+    />
+  </div>
+  <div class="slider">
+    <label for="crest-opacity">Opacity</label>
+    <input
+      id="crest-opacity"
+      type="range"
+      [min]="minOpacity"
+      [max]="maxOpacity"
+      [step]="opacityStep"
+      [value]="opacityPercent()"
+      (input)="onOpacity($event)"
+    />
+    <span class="value">
+      <input
+        type="number"
+        aria-label="Crest opacity value (%)"
+        [min]="minOpacity"
+        [max]="maxOpacity"
+        [step]="opacityStep"
+        [value]="opacityPercent()"
+        (change)="onOpacity($event)"
+      />%
+    </span>
+  </div>
+</fieldset>

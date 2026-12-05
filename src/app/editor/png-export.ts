@@ -35,7 +35,7 @@ import { drawRegion, type RegionContext } from '../map/region-render';
 import { copyPlacedRegion } from '../map/regions';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols, type SymbolContext, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
-import { layerSymbols } from '../map/resources';
+import { layerSymbols, symbolItemLayer } from '../map/resources';
 import { isCustomSymbol } from '../map/symbols';
 import type { TextureFill, TextureFills, WaterTextureFills } from '../map/texture-render';
 import { TEXTURE_AREAS, projectTexture, type TextureArea, type TextureDrawable } from '../map/textures';
@@ -223,6 +223,15 @@ export type MapLayersContext = CoastlineContext &
   RegionContext &
   DecorationContext &
   Pick<CanvasRenderingContext2D, 'createPattern'>;
+
+/**
+ * Whether an export must load imported icons: a custom symbol or an imported crest sits on a shown layer.
+ * Without crests this is a shown Symbols layer with a custom symbol, as before the Crests layer.
+ */
+export function exportNeedsIcons(project: MapProject): boolean {
+  const hidden = projectHiddenLayers(project);
+  return project.symbols.some((s) => isCustomSymbol(s) && !hidden.includes(symbolItemLayer(s)));
+}
 
 /** The hidden layers of the project: what is shown, and the terrain visibility only when Land or Water is hidden. */
 export function exportVisibility(project: MapProject): { showSymbols: boolean; visibility: TerrainVisibility | null } {
@@ -440,6 +449,18 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
         }
         break;
       }
+      case 'crests': {
+        const crests = hidden.includes('crests') ? [] : layerSymbols(project.symbols, 'crests');
+        if (crests.length > 0) {
+          try {
+            if (lookup) drawSymbols(ctx, crests, theme, lookup);
+            else drawSymbols(ctx, crests, theme);
+          } catch {
+            throw new Error('the crests could not be drawn');
+          }
+        }
+        break;
+      }
       case 'resources': {
         const resources = hidden.includes('resources') ? [] : layerSymbols(project.symbols, 'resources');
         if (resources.length > 0) {
@@ -563,8 +584,8 @@ export class PngEncoder {
     const jpeg = format === 'jpeg';
     const quality = jpeg ? normalizeExportQuality(options?.quality, DEFAULT_EXPORT_QUALITY) : undefined;
     // L1: what you see is what you export. A hidden layer is left out, so hidden symbols need no icons.
-    const { showSymbols, visibility } = exportVisibility(project);
-    const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
+    const { visibility } = exportVisibility(project);
+    const lookup = exportNeedsIcons(project) ? await loadUsedIcons(project, icons) : null;
     // A2: only Parchment and Monochrome draw textures, so only they decode and wait for them.
     const loaded = await loadTextures(project, projectTheme(project), textures);
     await prepareExportLabelFonts(project);

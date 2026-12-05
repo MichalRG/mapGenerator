@@ -133,6 +133,14 @@ describe('buildSettlementExport', () => {
     expect(Object.keys(town.nearbySymbols).some((kind) => kind.startsWith('resource-'))).toBe(false);
   });
 
+  it('leaves crests, built-in and imported, out of the nearby symbol counts and the settlements', () => {
+    const project = landMap();
+    project.symbols.push(symbol('town', 200, 200), symbol('crest-lion', 220, 190), symbol('conifer', 210, 200),
+      { kind: 'custom', asset: 'icon-1', x: 205, y: 205, scale: 1, crest: true });
+    const town = only(project);
+    expect(town.nearbySymbols).toEqual({ conifer: 1 });
+  });
+
   it('exports only settlements, fortifications and markers, in project order', () => {
     const project = landMap();
     project.symbols.push(

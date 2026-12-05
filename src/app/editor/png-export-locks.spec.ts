@@ -196,6 +196,9 @@ describe('PngEncoder with locked layers', () => {
       if (String(id) === 'resources') {
         for (const project of [hiddenOnly, both, visibleProject]) project.symbols.push({ kind: 'resource-gold', x: 60, y: 60, scale: 1 });
       }
+      if (String(id) === 'crests') {
+        for (const project of [hiddenOnly, both, visibleProject]) project.symbols.push({ kind: 'crest-lion', x: 60, y: 60, scale: 1, opacity: 0.7 });
+      }
       setProjectLayerHidden(hiddenOnly, id, true);
       setProjectLayerHidden(both, id, true);
       lockAll(both, [id]);

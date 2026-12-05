@@ -222,4 +222,66 @@ describe('GenerateDialog Extras', () => {
     expect(store.project.wilds).toEqual(generated);
     expect(store.project.paths.length).toBe(paths);
   });
+
+  it('shows Crests checked, sends it, omits it unchecked, remembers it and restores it from presets', async () => {
+    localStorage.setItem(GENERATION_PRESETS_KEY, JSON.stringify([
+      { name: 'Old', generatorVersion: MAP_GENERATOR_VERSION, options: { seed: 5, style: 'islands', landAmount: 0.4, decorate: true } },
+    ]));
+    store.setGenerationGenerator('world');
+    await mount();
+    expect(control('Crests').checked).toBe(true);
+    expect(root().querySelector('#generate-crests-hint')?.textContent).toContain('World generator with settlements only');
+    await click('Generate');
+    expect(requests[0].options).toEqual(expect.objectContaining({ crests: true }));
+    const placed = store.project.symbols.filter((s) => s.kind.startsWith('crest-'));
+    expect(placed.length).toBeGreaterThanOrEqual(3);
+    expect(placed.length).toBeLessThanOrEqual(6);
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: true }));
+
+    await toggle('Crests');
+    await click('Generate');
+    expect(Object.hasOwn(requests[requests.length - 1].options as object, 'crests')).toBe(false);
+    expect(store.project.symbols.some((s) => s.kind.startsWith('crest-'))).toBe(false);
+    await toggle('Crests');
+    await mount();
+    expect(control('Crests').checked).toBe(true);
+
+    await set('Presets', 'Old');
+    await click('Apply');
+    expect(control('Crests').checked).toBe(false);
+  });
+
+  it('remembers Crests unchecked across a remount and restores it from a saved preset after an older one', async () => {
+    localStorage.setItem(GENERATION_PRESETS_KEY, JSON.stringify([
+      { name: 'Old', generatorVersion: MAP_GENERATOR_VERSION, options: { seed: 5, style: 'islands', landAmount: 0.4, decorate: true } },
+    ]));
+    await mount();
+    await toggle('Crests');
+    expect(control('Crests').checked).toBe(false);
+    await mount();
+    expect(control('Crests').checked).toBe(false);
+    await toggle('Crests');
+    await click('Save as…');
+    await set('Preset name', 'Heraldry');
+    await click('Save');
+    const saved = JSON.parse(localStorage.getItem(GENERATION_PRESETS_KEY) ?? '[]') as { name: string; options: object }[];
+    expect(saved.find((p) => p.name === 'Heraldry')?.options).toEqual(expect.objectContaining({ crests: true }));
+    await set('Presets', 'Old');
+    await click('Apply');
+    expect(control('Crests').checked).toBe(false);
+    await set('Presets', 'Heraldry');
+    await click('Apply');
+    expect(control('Crests').checked).toBe(true);
+    expect(store.generationCrests()).toBe(true);
+  });
+
+  it('sends Crests with the Classic generator too, which places no crest and reports no error', async () => {
+    store.setGenerationGenerator('classic');
+    await mount();
+    await click('Generate');
+    expect(requests[0].options).toEqual(expect.objectContaining({ crests: true }));
+    expect(store.generationMessage()).not.toMatch(/crest|not generated|failed/i);
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ crests: true }));
+    expect(store.project.symbols.some((s) => s.kind.startsWith('crest-'))).toBe(false);
+  });
 });

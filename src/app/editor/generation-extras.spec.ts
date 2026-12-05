@@ -149,6 +149,47 @@ describe('generated resources: result check', () => {
   });
 });
 
+describe('generated crests: result check', () => {
+  const project = createMapProject(SIZE);
+  const options = { ...OPTIONS, crests: true };
+  const base = generated(options);
+  const crests = base['crests'] as PlacedSymbol[];
+  const symbols = base['symbols'] as PlacedSymbol[];
+
+  it('rejects a crest kind inside the generated symbols or the resources', () => {
+    expect(crests.length).toBeGreaterThanOrEqual(3);
+    expect(checkGenerationResult(base, project)?.crests).toEqual(crests);
+    expect(checkGenerationResult({ ...base, symbols: [...symbols, crests[0]] }, project)).toBeNull();
+    expect(checkGenerationResult({ ...base, resources: [crests[0]] }, project)).toBeNull();
+  });
+
+  it('rejects a non-crest kind, an imported image or a malformed list inside the crests', () => {
+    expect(checkGenerationResult({ ...base, crests: [...crests, { kind: 'castle', x: 10, y: 10, scale: 1 }] }, project)).toBeNull();
+    expect(checkGenerationResult({ ...base, crests: [{ kind: 'custom', asset: 'icon-1', x: 10, y: 10, scale: 1, crest: true }] }, project)).toBeNull();
+    expect(checkGenerationResult({ ...base, crests: 'crest-lion' }, project)).toBeNull();
+    expect(checkGenerationResult({ ...base, crests: [{ ...crests[0], x: SIZE.width + 1 }] }, project)).toBeNull();
+  });
+
+  it('rejects crests the request did not ask for, or a request without World settlements', () => {
+    const checked = checkGenerationResult(base, project)!;
+    expect(generationResultMatchesRequest(checked, options as never)).toBe(true);
+    expect(generationResultMatchesRequest(checked, { ...options, crests: undefined } as never)).toBe(false);
+    expect(generationResultMatchesRequest(checked, { ...options, settlements: 'none' } as never)).toBe(false);
+  });
+
+  it('admits crests only into the symbol capacity left, after the resources, and says so', () => {
+    const checked = checkGenerationResult(base, project)!;
+    const room = 2;
+    const retained = Array.from({ length: MAX_SYMBOLS - checked.symbols.length - room }, () => ({ kind: 'castle', x: 1, y: 1, scale: 1 }) as PlacedSymbol);
+    const admitted = admitGenerationItems(checked, { symbols: retained, paths: [], labels: [] });
+    expect(admitted.symbols).toEqual([...checked.symbols, ...crests.slice(0, room)]);
+    expect(admitted.message).toContain(`Some generated crests were omitted because of the ${MAX_SYMBOLS} symbol limit.`);
+    const all = admitGenerationItems(checked, { symbols: [], paths: [], labels: [] });
+    expect(all.symbols).toEqual([...checked.symbols, ...crests]);
+    expect(all.message).not.toContain('crests were omitted');
+  });
+});
+
 describe('generator extras: store', () => {
   let store: EditorStore;
 

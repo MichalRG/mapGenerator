@@ -43,6 +43,7 @@ import {
 import { normalizeGeneratedRoads } from '../map/world-road-overlap';
 import { MAX_WILDS_CODE, anyWilds } from '../map/wilds';
 import { isResourceKind } from '../map/resources';
+import { isCrestKind } from '../map/crests';
 
 /**
  * Strict check of a generation result before the store applies it. The result comes from a worker,
@@ -65,6 +66,8 @@ export interface CheckedGenerationResult {
   wilds?: Uint8Array;
   /** Generated resources (Resources layer), admitted after the symbols within the symbol capacity. */
   resources?: PlacedSymbol[];
+  /** Generated crests (Crests layer), admitted after the resources within the symbol capacity. */
+  crests?: PlacedSymbol[];
 }
 
 export function generationResultMatchesRequest(
@@ -76,6 +79,7 @@ export function generationResultMatchesRequest(
   if (result.cliffs?.length && (options.cliffs ?? 'none') === 'none') return false;
   if (result.wilds && (options.wilds ?? 'none') === 'none') return false;
   if (result.resources?.length && (options.resources ?? 'none') === 'none') return false;
+  if (result.crests?.length && (!settlements || options.crests !== true)) return false;
   if (!settlements && result.settlementCount !== undefined) return false;
   if (result.roadCapacityOmitted && (!settlements || options.roads === 'none'))
     return false;
@@ -157,6 +161,8 @@ export function admitGenerationItems(
   const cliffsOmitted = cliffs.length < (checked.cliffs?.length ?? 0);
   const resources = (checked.resources ?? []).slice(0, Math.max(0, MAX_SYMBOLS - retained.symbols.length - symbols.length));
   const resourcesOmitted = resources.length < (checked.resources?.length ?? 0);
+  const crests = (checked.crests ?? []).slice(0, Math.max(0, MAX_SYMBOLS - retained.symbols.length - symbols.length - resources.length));
+  const crestsOmitted = crests.length < (checked.crests?.length ?? 0);
   const message = [
     clipped
       ? checked.settlementCount
@@ -173,10 +179,12 @@ export function admitGenerationItems(
       : '',
     cliffsOmitted ? `Some generated cliffs were omitted because of the ${MAX_PATHS} path limit.` : '',
     resourcesOmitted ? `Some generated resources were omitted because of the ${MAX_SYMBOLS} symbol limit.` : '',
+    crestsOmitted ? `Some generated crests were omitted because of the ${MAX_SYMBOLS} symbol limit.` : '',
   ]
     .filter(Boolean)
     .join(' ');
-  return { symbols: resources.length ? [...symbols, ...resources] : symbols, paths: cliffs.length ? [...paths, ...cliffs] : paths, labels, message };
+  const extra = [...resources, ...crests];
+  return { symbols: extra.length ? [...symbols, ...extra] : symbols, paths: cliffs.length ? [...paths, ...cliffs] : paths, labels, message };
 }
 
 /** Applies the oasis quota before capacity, retaining the generator's legacy-first order. */
@@ -263,8 +271,8 @@ export function checkGenerationResult(
     const symbols: PlacedSymbol[] = [];
     for (const raw of rawSymbols as unknown[]) {
       const symbol = checkSymbol(raw, project);
-      // Resources come only in their own list.
-      if (!symbol || isResourceKind(symbol.kind)) return null;
+      // Resources and crests come only in their own lists.
+      if (!symbol || isResourceKind(symbol.kind) || isCrestKind(symbol.kind)) return null;
       symbols.push(symbol);
     }
     let settlementCount: number | undefined;
@@ -508,6 +516,17 @@ export function checkGenerationResult(
         resources.push(resource);
       }
     }
+    let crests: PlacedSymbol[] | undefined;
+    if (Object.hasOwn(result, 'crests')) {
+      const rawCrests = result['crests'];
+      if (!Array.isArray(rawCrests) || rawCrests.length > MAX_SYMBOLS) return null;
+      crests = [];
+      for (const raw of rawCrests as unknown[]) {
+        const crest = checkSymbol(raw, project);
+        if (!crest || !isCrestKind(crest.kind)) return null;
+        crests.push(crest);
+      }
+    }
     if (!roadLinks && roadCount) {
       roadLinks = legacyLinks;
     }
@@ -546,6 +565,7 @@ export function checkGenerationResult(
       ...(cliffs?.length ? { cliffs } : {}),
       ...(wilds ? { wilds } : {}),
       ...(resources?.length ? { resources } : {}),
+      ...(crests?.length ? { crests } : {}),
     };
   } catch {
     return null;

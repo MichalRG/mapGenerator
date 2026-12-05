@@ -5,6 +5,7 @@ import { itemNotes, type PlaceNotes } from './place-notes';
 import { SYMBOL_ART, type SymbolArt } from './symbol-art';
 import { MARKER_KINDS, markerContainsPoint } from './settlement-markers';
 import { RESOURCE_KINDS, RESOURCE_LABELS, resourceContainsPoint } from './resources';
+import { CREST_CATALOG_LABELS, CREST_KINDS, crestContainsPoint } from './crests';
 
 /**
  * Placed map symbols and the built-in symbol catalog. Pure TypeScript: no DOM, Angular or Konva.
@@ -84,6 +85,7 @@ const SYMBOL_KINDS = [
   'sketched-ridge',
   'sea-snake',
   ...RESOURCE_KINDS,
+  ...CREST_KINDS,
 ] as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
@@ -99,6 +101,8 @@ export const CUSTOM_SYMBOL_KIND = 'custom';
  * {kind: 'custom', asset, x, y, scale}, where asset is the id of an icon in MapProject.assets.
  * Both may also carry optional plain-text place notes.
  * Read it through isCustomSymbol, never through the kind alone.
+ * A custom symbol with crest: true is an imported crest (Crests layer). Crests (built-in crest kinds and
+ * imported crests) may carry an opacity from 0.1 to 1 (crests.ts); absent means 1.
  */
 export interface PlacedSymbol extends PlaceNotes {
   kind: SymbolKind | typeof CUSTOM_SYMBOL_KIND;
@@ -109,6 +113,8 @@ export interface PlacedSymbol extends PlaceNotes {
   rotation?: number;
   mirror?: boolean;
   shade?: number;
+  crest?: boolean;
+  opacity?: number;
 }
 
 export function isSymbolShade(value: unknown): value is number {
@@ -191,6 +197,7 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'sketched-ridge': 'Sketched ridge',
   'sea-snake': 'Sea snake',
   ...RESOURCE_LABELS,
+  ...CREST_CATALOG_LABELS,
 };
 
 export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(
@@ -226,6 +233,8 @@ export function copyPlacedSymbol(s: PlacedSymbol): PlacedSymbol {
   if (s.rotation !== undefined) copy.rotation = s.rotation;
   if (s.mirror !== undefined) copy.mirror = s.mirror;
   if (s.shade !== undefined) copy.shade = s.shade;
+  if (s.crest !== undefined && isCustomSymbol(s)) copy.crest = s.crest;
+  if (s.opacity !== undefined) copy.opacity = s.opacity;
   return copy;
 }
 
@@ -249,8 +258,8 @@ export function compareSymbolDepth(a: PlacedSymbol, b: PlacedSymbol): number {
 }
 
 /**
- * Depth-front hit's original index, or -1. Markers use painted footprints, resources their round badge;
- * other kinds use design boxes.
+ * Depth-front hit's original index, or -1. Markers use painted footprints, resources their round badge,
+ * built-in crests their shield; other kinds use design boxes.
  */
 export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): number {
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return -1;
@@ -266,7 +275,8 @@ export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): n
     const tolerance = Number.EPSILON * 8 * Math.max(1, Math.abs(point.x), Math.abs(point.y), Math.abs(s.x), Math.abs(s.y), half);
     const markerHit = markerContainsPoint(
       s.kind, (s.mirror ? -x : x) / s.scale, y / s.scale, tolerance / s.scale,
-    ) ?? resourceContainsPoint(s.kind, x / s.scale, y / s.scale, tolerance / s.scale);
+    ) ?? resourceContainsPoint(s.kind, x / s.scale, y / s.scale, tolerance / s.scale)
+      ?? crestContainsPoint(s.kind, (s.mirror ? -x : x) / s.scale, y / s.scale, tolerance / s.scale);
     if (markerHit ?? (Math.abs(x) <= half + tolerance && Math.abs(y) <= half + tolerance)) {
       if (best < 0 || compareSymbolDepth(s, symbols[best]) > 0) best = i;
     }

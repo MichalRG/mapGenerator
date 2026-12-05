@@ -288,7 +288,7 @@ describe('Resources layer: the project file', () => {
     if (!parsed.ok) throw new Error(parsed.error);
     const store = new EditorStore();
     store.loadProject(parsed.project);
-    expect([...(store as unknown as LayerOrdering).layerOrder()]).toEqual(['paths', 'resources', 'symbols', 'labels', 'regions']);
+    expect([...(store as unknown as LayerOrdering).layerOrder()]).toEqual(['paths', 'crests', 'resources', 'symbols', 'labels', 'regions']);
     expect(serializeProject(parsed.project)).toBe(text);
   });
 

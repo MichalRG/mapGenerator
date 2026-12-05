@@ -40,6 +40,8 @@ export interface GenerationResult {
   wilds?: Uint8Array;
   /** Generated resources for the Resources layer. */
   resources?: PlacedSymbol[];
+  /** Generated crests for the Crests layer. */
+  crests?: PlacedSymbol[];
 }
 
 export type GenerationResponse =
@@ -116,6 +118,7 @@ export function handleGenerationRequest(
       ...(Object.hasOwn(landmass, 'cliffs') ? { cliffs: landmass.cliffs } : {}),
       ...(Object.hasOwn(landmass, 'wilds') ? { wilds: landmass.wilds } : {}),
       ...(Object.hasOwn(landmass, 'resources') ? { resources: landmass.resources } : {}),
+      ...(Object.hasOwn(landmass, 'crests') ? { crests: landmass.crests } : {}),
     };
   } catch (error) {
     return { id, ok: false, error: 'invalid request: ' + errorText(error) };

@@ -27,7 +27,8 @@ export type ToolId =
   | 'select-label'
   | 'erase-label'
   | 'measure'
-  | 'resource';
+  | 'resource'
+  | 'crest';
 
 export interface ToolDef {
   id: ToolId;
@@ -95,9 +96,13 @@ export const SYMBOL_TOOLS: readonly ToolDef[] = [
   { id: 'erase-symbol', label: 'Erase symbol', group: 'symbol', brush: null },
 ];
 
-/** The Resource tool (Resources layer): places the resource chosen in its own picker. */
+/**
+ * The Resource tool (Resources layer) and the Crest tool (Crests layer), each placing the item chosen in
+ * its own picker. Both sit in the Resources group of the toolbar.
+ */
 export const RESOURCE_TOOLS: readonly ToolDef[] = [
   { id: 'resource', label: 'Resource', group: 'resource', brush: null },
+  { id: 'crest', label: 'Crest', group: 'resource', brush: null },
 ];
 
 /** Path tools (rivers, roads, sea routes), kept apart from TOOLS and SYMBOL_TOOLS. */
@@ -135,7 +140,7 @@ export function toolLayer(tool: ToolDef): MapLayer | null {
     case 'symbol':
       return 'symbols';
     case 'resource':
-      return 'resources';
+      return tool.id === 'crest' ? 'crests' : 'resources';
     case 'path':
       return 'paths';
     case 'region':

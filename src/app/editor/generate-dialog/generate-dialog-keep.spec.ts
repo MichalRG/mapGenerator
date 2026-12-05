@@ -347,7 +347,7 @@ describe('GenerateDialog keep existing', () => {
     it('passes the options it shows together with the keep value', async () => {
       const spy = vi.spyOn(keep, 'generateMapFromDialog');
       await press(generateButton());
-      expect(spy.mock.calls[0][0]).toEqual({ seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some' });
+      expect(spy.mock.calls[0][0]).toEqual({ seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: true });
     });
 
     it('removes the items through the dialog when the box is off', async () => {

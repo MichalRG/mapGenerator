@@ -31,6 +31,7 @@ const EXPECTED: Record<ToolId | 'draw-region' | 'select-region', MapLayer[]> = {
   'erase-label': ['labels'],
   measure: [],
   resource: ['resources'],
+  crest: ['crests'],
 };
 
 describe('toolLockLayers', () => {

@@ -24,6 +24,7 @@ export type HistoryEntry =
   | { type: 'symbol-scatter'; index: number; symbols: readonly PlacedSymbol[] }
   | { type: 'symbol-move'; index: number; from: Point; to: Point }
   | { type: 'symbol-shade'; index: number; before: number | undefined; after: number | undefined }
+  | { type: 'symbol-opacity'; index: number; before: number | undefined; after: number | undefined }
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
   | { type: 'path-add'; index: number; path: PlacedPath }
   | { type: 'path-delete'; index: number; path: PlacedPath }
@@ -159,6 +160,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
     case 'details-edit':
     case 'note-edit':
     case 'symbol-shade':
+    case 'symbol-opacity':
       return { ...entry };
     case 'stroke':
       return { type: 'stroke', patch: entry.patch };
@@ -300,6 +302,15 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       if (target) {
         if (shade === undefined) delete target.shade;
         else target.shade = shade;
+      }
+      return { type: 'symbols' };
+    }
+    case 'symbol-opacity': {
+      const target = project.symbols[entry.index];
+      const opacity = direction === 'undo' ? entry.before : entry.after;
+      if (target) {
+        if (opacity === undefined) delete target.opacity;
+        else target.opacity = opacity;
       }
       return { type: 'symbols' };
     }
@@ -512,6 +523,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       total += MOVE_BYTES;
       break;
     case 'symbol-shade':
+    case 'symbol-opacity':
       total += 16;
       break;
     case 'path-add':

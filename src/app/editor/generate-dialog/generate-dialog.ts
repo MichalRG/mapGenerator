@@ -319,6 +319,12 @@ export class GenerateDialog {
     select.value = this.store.generationResources();
   }
 
+  onCrests(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    this.store.setGenerationCrests(box.checked);
+    box.checked = this.store.generationCrests();
+  }
+
   onDecorate(event: Event): void {
     const box = event.target as HTMLInputElement;
     this.store.setGenerationDecorate(box.checked);
@@ -502,6 +508,7 @@ export class GenerateDialog {
     if (this.store.generationSeaCreatures()) options.seaCreatures = true;
     const resources = this.store.generationResources();
     if (resources !== 'none') options.resources = resources;
+    if (this.store.generationCrests()) options.crests = true;
     return options;
   }
 

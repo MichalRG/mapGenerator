@@ -5,6 +5,64 @@ implement them. Every later slice keeps it up to date.
 
 For a shorter, user-facing description of every feature, see [USER-GUIDE.md](USER-GUIDE.md).
 
+## Crests layer
+
+Ten built-in crest kinds (`crest-lion`, `-eagle`, `-dragon`, `-tower`, `-crown`, `-swords`, `-stag`,
+`-rose`, `-wolf`, `-anchor`; picker labels Lion … Anchor, catalogue labels *Lion crest* … because Tower,
+Eagle and Wolf already name symbols) are built-in symbol kinds (`CREST_KINDS` in `symbol-categories.ts`,
+in no Symbols category, so they never reach the Symbols palette, Scatter or the settlement export). Their
+art (`crest-art.ts`) is a heater shield 40 × 48 units in the 64-unit box (`CREST_HALF_WIDTH` 20,
+`CREST_HALF_HEIGHT` 24) with a field tincture, an optional division clipped to the shield (per pale,
+per bend, wavy base), a charge, a solid ink depth edge, a lighter sheen, a light bevel and an ink
+outline; every paint is opaque. Parchment maps crest colours to a wide sepia ramp by lightness
+(`crestParchmentArt`), Parchment (tinted) mutes them, Monochrome greys them. A built-in crest's hit area
+is its shield box.
+
+- **Storage**: crests are `project.symbols` entries. An imported crest is `{kind: 'custom', asset, …,
+  crest: true}` (file: `asset` plus `"crest": true`). Crests may carry `opacity` (0.1–1 on the 0.05 grid,
+  written only below 1). Open rejects `crest` on a built-in kind or with any value but `true`, `opacity` on
+  a non-crest, and an opacity out of range or off the grid; an explicit `opacity: 1` is dropped. The
+  layer of an item is `symbolItemLayer` (crest kinds and `crest: true` items → `crests`). Maps without
+  crests save, draw and export byte-identically.
+- **Opacity**: `drawSymbol` multiplies the context alpha by the item's opacity (and sets it back
+  explicitly before `restore`), so canvas, PNG/JPEG, tiles, SVG and detail maps fade the whole crest or
+  imported image; opaque items make no extra calls.
+- **Layer**: `crests` (label **Crests**) is a map layer and a movable item layer, directly above Resources
+  by default (Labels, Crests, Resources, Symbols, Paths, Regions). Orders without it get Crests directly
+  above Resources (after Resources is placed above Symbols); `compactLayerOrder` leaves Crests out while it
+  sits directly above Resources, so older orders save unchanged. `itemDrawSteps` places the compass as if
+  Resources and Crests were absent and draws each directly above its lower neighbour. Exports load the
+  imported icons when a custom symbol or imported crest sits on a shown layer (`exportNeedsIcons`). Files
+  of version 1 or 2 may not name `crests` in a layer list or order.
+- **Crest tool** (`crest`, in the **Resources** group after Resource): `CrestProperties` shows the
+  **Crests** radiogroup (ten shields, then every project icon), **Import crest…** (the `IconImporter`
+  with target `crest`: same checks and messages as Import icons…, shown in the toolbar banner; the
+  first icon becomes the Crest choice, the Symbols palette choice is untouched), **Size** and **Opacity**
+  (10–100%, step 5). A click places one crest (`placeCrest`, one `symbol-add` step) unless the Crests
+  layer is hidden or locked. With Select symbol, a selected editable crest shows **Opacity** in the
+  Properties panel (`setSelectedCrestOpacity`, one `symbol-opacity` undo step).
+- **Legend**: **New entry symbol** has a **Crests** group; legend files accept crest kinds; a crest's
+  icon fills its row height.
+- **Generate** (Extras → **Crests**, `crests?: boolean`, dialog default on, sent for both generators):
+  `placeCrests` in `generated-crests.ts`, own seed salt 96, World maps with settlements only. It ranks
+  settlements by tier (capital, large, medium, small; cathedral cities, castle towns, cities and walled
+  towns first within a tier), takes 3–6 of them, gives each a different shuffled crest at scale 0.7 and
+  full opacity, offset to the upper right of the town (else upper left, right, left) avoiding the
+  settlement name boxes and the map edge. Resources then keep clear of the crests. The worker returns
+  them as `crests` (crest kinds only; regular symbols and resources may not hold crest kinds; rejected
+  unless the request is World with settlements and `crests: true`); the store appends them after the
+  resources within the symbol cap and the same undo step. A locked Crests layer blocks such a generation
+  (*Map not generated: the Crests layer is locked.*). Absent or `false` gives byte-identical output.
+
+Implementation: `src/app/map/crests.ts`, `src/app/map/crest-art.ts`, `src/app/map/parchment-symbol-art.ts`,
+`src/app/map/symbol-render.ts`, `src/app/map/symbols.ts`, `src/app/map/resources.ts`, `src/app/map/layers.ts`,
+`src/app/map/layer-order.ts`, `src/app/map/layer-locks.ts`, `src/app/map/project-file.ts`,
+`src/app/map/project-history.ts`, `src/app/map/generated-crests.ts`, `src/app/map/landmass.ts`,
+`src/app/map/legend-layout.ts`, `src/app/editor/tools.ts`, `src/app/editor/crest-properties/`,
+`src/app/editor/icon-import.ts`, `src/app/editor/editor-store.ts`, `src/app/editor/toolbar/`,
+`src/app/editor/map-canvas/map-canvas.ts`, `src/app/editor/png-export.ts`, `src/app/editor/generation-result.ts`,
+`src/app/editor/generate-dialog/`.
+
 ## Resources layer
 
 Twelve resource kinds (`resource-wood`, `-stone`, `-iron`, `-gold`, `-coal`, `-diamond`, `-wheat`,
@@ -124,14 +182,14 @@ Run `npm start` and open http://localhost:4800. The editor uses a dark layout wi
   then **Zoom out**, **Zoom in**, **Reset view**, the zoom percentage (for example `100%`),
   **Touchpad navigation** and **Zoom speed**. The bar wraps as needed at desktop widths.
   File and navigation-storage errors appear in a dismissible banner below the menu bar.
-- **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Resources**, **Symbols**, **Paths**, **Regions**,
+- **Layers list** (top of the left column, above the Tools strip, L1): **Labels**, **Crests**, **Resources**, **Symbols**, **Paths**, **Regions**,
   **Land** and **Water**, each on one compact row with an eye button that hides or shows the layer and,
-  at the row end, a padlock button that locks or unlocks it (L2). The Labels, Resources, Symbols, Paths and Regions rows
+  at the row end, a padlock button that locks or unlocks it (L2). The Labels, Crests, Resources, Symbols, Paths and Regions rows
   also hold **Move <Layer> up** / **Move <Layer> down** buttons between the name and the padlock (L3);
   their order is the drawing order.
 - **Tools strip** (left column, under the Layers list; it scrolls when the window is short): the **View** group (Pan), the **Terrain** group (Land, Water, Sea),
   the **Biomes** group (the biome brushes, then **Wilds**), the **Symbols** group (Place symbol, Select symbol,
-  Erase symbol), the **Resources** group (Resource), the **Paths** group (Draw path, Select path, Erase path), **Regions** (Draw region, Select region) and the **Labels** group
+  Erase symbol), the **Resources** group (Resource, Crest), the **Paths** group (Draw path, Select path, Erase path), **Regions** (Draw region, Select region) and the **Labels** group
   (Add label, Select label, Erase label).
 - **Map canvas** in the dark centre, between the Tools strip and the Properties panel.
 - **Properties panel** (right column): **Paint mode**, **Brush size** and **Brush shape** while a terrain or biome brush is active
@@ -823,7 +881,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
 | Generate: Seed | **Seed** number field (an integer 0–4294967295, step 1) and the **New seed** button. Every opening of the dialog shows a fresh random seed, also while a generation is pending; **New seed** picks another. Typed values are rounded and clamped through `normalizeSeed` on change and at the Generate press; blank or non-numeric entries revert. After a generation the field still shows the seed that was used. The seed is not saved in the project file (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`seed`, `newSeed`), `src/app/editor/seed-source.ts` (`SeedSource`, `randomSeed`), `src/app/map/generation-options.ts` (`normalizeSeed`) |
 | Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place biome decorations and a few symbols in open seas*. Snow uses mostly Snowy peak with some Mountain; Hills mostly Hill with some Mountain; Rocks uses Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group, Deciduous group and occasional Dead tree; Swamp has occasional Dead tree. Sand/Desert adds sparse Desert bush and rare Oasis (S4, policy below); other Land biomes stay undecorated. Open Sea may receive up to five Ship, Sailing ship, Big fish or Whirlpool symbols, at least 48 map units from Land cell centres, never on Water lakes. All centres are at least 24 units apart; at most **3000 decorations per generation**, subject to the separate **10000 project-symbol limit** and remaining capacity when Keep existing is on. Off adds no decorations. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts`, `src/app/map/landmass-decoration-policy.ts` |
-| Generate: Extras | **Extras** fieldset after Decorations, for Classic and World: **Cliffs** (None/Few/Some/Many), **Wilds** (None/Light/Heavy), **Tree style** (Classic/Flat) and **Sea creatures** (checkbox). Fresh-editor defaults Some, Light, Classic and on; remembered for the store's lifetime like the other controls and restored from presets and *Use this map's settings* (options without them restore None/None/Classic/off). The dialog sends a key only when it differs from the absent behaviour (`none`/`classic`/`false`). Cliffs: smooth `kind: 'cliff'` paths, width 14, ≥3 points, 60–260 units, coastal runs in the high share of coastal Land (drop to the sea) and inland escarpments at Hills/Rocks edges (drop to the lower side); ≥3 cells from generated rivers and roads, ≥4 cells from settlement sites, inside the map; about 2–4/5–8/9–14 per 1024 × 768, scaled with area (at least 1 when any candidate exists), after rivers and roads in `MAX_PATHS`. Wilds: noise patches with codes 1/2/3 on ≈10% (Light) or ≈25% (Heavy) of Land, never on Snow, Sea or Water; replace earlier Wilds in the same undo step. Flat trees remap Conifer, Conifer group, Deciduous and Deciduous group to the flat banner kinds in place. Sea creatures: 1–3 Sea serpents/Sea snakes, ≥6 cells from non-Sea and the frame and ≥48 units from other symbols, only with Decorations on. **Resources** (None/Few/Some/Many, default Some): see *Resources layer*; a locked Resources layer blocks a generation that adds resources. Each extra has its own seed salt, so no other output changes; absent keys give byte-identical output. A locked Paths layer skips cliffs (message *Cliffs were not generated: the Paths layer is locked.*) and keeps existing paths; Land locks block as before; sea creatures and tree remaps follow Decorations and the Symbols lock | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts`, `src/app/map/generated-cliffs.ts`, `src/app/map/generated-wilds.ts`, `src/app/map/generated-sea-creatures.ts`, `src/app/editor/generation-result.ts` |
+| Generate: Extras | **Extras** fieldset after Decorations, for Classic and World: **Cliffs** (None/Few/Some/Many), **Wilds** (None/Light/Heavy), **Tree style** (Classic/Flat) and **Sea creatures** (checkbox). Fresh-editor defaults Some, Light, Classic and on; remembered for the store's lifetime like the other controls and restored from presets and *Use this map's settings* (options without them restore None/None/Classic/off). The dialog sends a key only when it differs from the absent behaviour (`none`/`classic`/`false`). Cliffs: smooth `kind: 'cliff'` paths, width 14, ≥3 points, 60–260 units, coastal runs in the high share of coastal Land (drop to the sea) and inland escarpments at Hills/Rocks edges (drop to the lower side); ≥3 cells from generated rivers and roads, ≥4 cells from settlement sites, inside the map; about 2–4/5–8/9–14 per 1024 × 768, scaled with area (at least 1 when any candidate exists), after rivers and roads in `MAX_PATHS`. Wilds: noise patches with codes 1/2/3 on ≈10% (Light) or ≈25% (Heavy) of Land, never on Snow, Sea or Water; replace earlier Wilds in the same undo step. Flat trees remap Conifer, Conifer group, Deciduous and Deciduous group to the flat banner kinds in place. Sea creatures: 1–3 Sea serpents/Sea snakes, ≥6 cells from non-Sea and the frame and ≥48 units from other symbols, only with Decorations on. **Resources** (None/Few/Some/Many, default Some): see *Resources layer*; a locked Resources layer blocks a generation that adds resources. **Crests** (checkbox, default on): see *Crests layer*; a locked Crests layer blocks a generation that adds crests. Each extra has its own seed salt, so no other output changes; absent keys give byte-identical output. A locked Paths layer skips cliffs (message *Cliffs were not generated: the Paths layer is locked.*) and keeps existing paths; Land locks block as before; sea creatures and tree remaps follow Decorations and the Symbols lock | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts`, `src/app/map/generated-cliffs.ts`, `src/app/map/generated-wilds.ts`, `src/app/map/generated-sea-creatures.ts`, `src/app/editor/generation-result.ts` |
 | Generate: Keep existing symbols, paths, labels and regions | **Keep existing symbols, paths, labels and regions** (`#generate-keep`) after Decorations, **off by default**. Remembered across Close, New, Open, Undo and Redo, not saved; disabled during generation/confirmation. Generate or Replace terrain captures the choice once, so later changes do not affect that request or confirmation | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.ts` (`onKeepExisting`), `src/app/editor/editor-store.ts` (`GenerateKeepChoice`) |
 | Generate: Generate button | **Generate** runs the Web Worker and replaces terrain/biomes in one undo step. Keep existing off removes all symbols, paths, labels and regions present at apply time, then adds decorations; Undo restores exact values/order and Redo removes them again. Keep existing on retains items and appends decorations. During **Generating…**, generation controls are disabled and focus moves to Close. The dialog stays open after completion with controls re-enabled | `src/app/editor/generate-dialog/generate-dialog.ts` (`generate`), `src/app/editor/editor-store.ts` (`generateMapFromDialog`, `generating`) |
 | Generate: confirmation | **Replace terrain** runs with the captured options/keep choice; **Back** changes nothing and focuses Generate; Escape closes without generating. Keep off asks for painted terrain or any item, including a region alone: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.* Keep on asks for painted terrain: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are kept. Undo restores the previous terrain.* Keep-off skips only immediately after its own keep-off generation; keep-on skips after any dialog generation. Other edits, Undo, Redo, New and Open reset the skip markers. No window confirmation or alert is used | `src/app/editor/generate-dialog/generate-dialog.ts` (`pendingConfirm`, `confirmText`, `confirmReplace`, `back`), `src/app/map/map-content.ts`, `src/app/editor/editor-store.ts` (`dialogGenerationOnTop`, `dialogGenerationClearedOnTop`) |
@@ -1886,7 +1944,8 @@ the bottom, in that order. The row order is the drawing order: the top row is dr
   runtime helper, has Regions appended at the bottom without rearranging its other items.
   The Resources layer adds a fifth movable item, directly above Symbols by default (regions, paths,
   symbols, resources, compass, margin, labels); orders without it get it directly above Symbols, and the
-  compass is placed as if Resources were absent (see *Resources layer*).
+  compass is placed as if Resources were absent (see *Resources layer*). The Crests layer adds a sixth,
+  directly above Resources by default, with the same rules (see *Crests layer*).
 - Consequence: an item layer above the Labels is drawn over the margin paper in the frame band (for example
   a road running into the margin stays visible there with Paths on top), while the default order hides
   paths and symbols under the margin paper.

@@ -31,6 +31,7 @@ import {
   isLabelText,
   type PlacedLabel,
 } from './labels';
+import { CREST_OPACITY_STEP, MAX_CREST_OPACITY, MIN_CREST_OPACITY, isCrestItem, isCrestOpacity } from './crests';
 import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type MapLayer } from './layers';
 import { ITEM_LAYERS, compactLayerOrder, isDefaultLayerOrder, isItemLayer, isLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
 import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, regionPaletteColor, DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
@@ -118,7 +119,7 @@ const FILE_KEYS = [
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 // A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
-const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade']);
+const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade', 'crest', 'opacity']);
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color', 'cliffSide']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
@@ -194,7 +195,7 @@ function serializeSettings(project: MapProject): MapSettings {
   const locked = projectLockedLayers(project);
   if (locked.length > 0) settings.lockedLayers = locked;
   // P1 LAYERS L3: the last settings key, only while the item-layer order differs from the default.
-  // Compact: Resources is written only once it no longer sits directly above Symbols.
+  // Compact: Resources and Crests are written only once moved from where legacy orders put them.
   const order = projectLayerOrder(project);
   if (!isDefaultLayerOrder(order)) settings.layerOrder = compactLayerOrder(order);
   if (project.settings.detailOf) settings.detailOf = { ...project.settings.detailOf };
@@ -210,6 +211,9 @@ function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
   if (s.rotation !== undefined) record['rotation'] = s.rotation;
   if (s.mirror !== undefined) record['mirror'] = s.mirror;
   if (s.shade !== undefined && s.shade !== 0) record['shade'] = s.shade;
+  // Crests layer: an imported crest is marked; an opacity is written only below 1.
+  if (s.crest === true && isCustomSymbol(s)) record['crest'] = true;
+  if (s.opacity !== undefined && s.opacity !== 1) record['opacity'] = s.opacity;
   return record;
 }
 
@@ -329,7 +333,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 /**
  * Optional settings.layerOrder: distinct item layer ids, top first. Legacy orders append Regions and put
- * Resources directly above Symbols. Absent
+ * Resources directly above Symbols and Crests directly above Resources. Absent
  * gives null; an explicit default order is returned too and normalised away by the caller.
  */
 function parseLayerOrder(raw: unknown, version: number): ItemLayer[] | null {
@@ -340,7 +344,7 @@ function parseLayerOrder(raw: unknown, version: number): ItemLayer[] | null {
   const order: ItemLayer[] = [];
   for (let i = 0; i < raw.length; i++) {
     const id: unknown = raw[i];
-    const allowed: readonly ItemLayer[] = version < 3 ? ITEM_LAYERS.filter((id) => id !== 'regions' && id !== 'resources') : ITEM_LAYERS;
+    const allowed: readonly ItemLayer[] = version < 3 ? ITEM_LAYERS.filter((id) => id !== 'regions' && id !== 'resources' && id !== 'crests') : ITEM_LAYERS;
     if (!isItemLayer(id) || !allowed.includes(id)) reject(`settings.layerOrder[${i}] must be one of ${allowed.join(', ')}`);
     if (seen.has(id)) reject(`settings.layerOrder[${i}] must not repeat a layer`);
     seen.add(id);
@@ -362,7 +366,7 @@ function parseLayerList(raw: unknown, key: 'hiddenLayers' | 'lockedLayers', vers
   const seen = new Set<MapLayer>();
   for (let i = 0; i < raw.length; i++) {
     const id: unknown = raw[i];
-    const allowed: readonly MapLayer[] = version < 3 ? MAP_LAYERS.filter((id) => id !== 'regions' && id !== 'resources') : MAP_LAYERS;
+    const allowed: readonly MapLayer[] = version < 3 ? MAP_LAYERS.filter((id) => id !== 'regions' && id !== 'resources' && id !== 'crests') : MAP_LAYERS;
     if (!isMapLayer(id) || !allowed.includes(id)) reject(`settings.${key}[${i}] must be one of ${allowed.join(', ')}`);
     if (seen.has(id)) reject(`settings.${key}[${i}] must not repeat a layer`);
     seen.add(id);
@@ -698,6 +702,17 @@ function parseSymbols(
       const shade = own(item, 'shade');
       if (!isSymbolShade(shade)) reject(`${at}.shade must be a number from -1 to 1`);
       symbol.shade = shade;
+    }
+    if (Object.prototype.hasOwnProperty.call(item, 'crest')) {
+      if (asset === null) reject(`${at}.crest is valid only on an imported image (asset)`);
+      if (own(item, 'crest') !== true) reject(`${at}.crest must be true`);
+      symbol.crest = true;
+    }
+    if (Object.prototype.hasOwnProperty.call(item, 'opacity')) {
+      const opacity = own(item, 'opacity');
+      if (!isCrestItem(symbol)) reject(`${at}.opacity is valid only on a crest`);
+      if (!isCrestOpacity(opacity)) reject(`${at}.opacity must be a number from ${MIN_CREST_OPACITY} to ${MAX_CREST_OPACITY} in steps of ${CREST_OPACITY_STEP}`);
+      if (opacity !== 1) symbol.opacity = opacity;
     }
     symbols.push(symbol);
   }

@@ -2,7 +2,6 @@ import { Injectable } from '@angular/core';
 import { DEFAULT_EXPORT_QUALITY, isExportFormat, normalizeExportQuality, type ExportFormat } from '../map/export-options';
 import { tileGrid, type ExportTile, type TiledExportScale } from '../map/export-tiles';
 import type { MapProject } from '../map/map-project';
-import { isCustomSymbol } from '../map/symbols';
 import { projectTheme } from '../map/themes';
 import type { IconSource } from './icon-images';
 import {
@@ -13,6 +12,7 @@ import {
   exportVisibility,
   loadTextures,
   loadUsedIcons,
+  exportNeedsIcons,
   prepareBiomeDrawing,
   releaseCanvas,
   renderRasterScratch,
@@ -75,8 +75,8 @@ export class TileEncoder {
     const scale = options.scale;
     const jpeg = format === 'jpeg';
     const quality = jpeg ? normalizeExportQuality(options.quality, DEFAULT_EXPORT_QUALITY) : undefined;
-    const { showSymbols, visibility } = exportVisibility(project);
-    const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, icons) : null;
+    const { visibility } = exportVisibility(project);
+    const lookup = exportNeedsIcons(project) ? await loadUsedIcons(project, icons) : null;
     const theme = projectTheme(project);
     const loaded = await loadTextures(project, theme, textures);
     await prepareExportLabelFonts(project);

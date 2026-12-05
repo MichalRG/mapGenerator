@@ -20,9 +20,9 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
 
 type Id = string;
 
-const NAMES: Record<Id, string> = { labels: 'Labels', resources: 'Resources', symbols: 'Symbols', paths: 'Paths', regions: 'Regions', land: 'Land', water: 'Water' };
-const DEFAULT_ROWS: Id[] = ['labels', 'resources', 'symbols', 'paths', 'regions', 'land', 'water'];
-const ITEMS: Id[] = ['labels', 'resources', 'symbols', 'paths', 'regions'];
+const NAMES: Record<Id, string> = { labels: 'Labels', crests: 'Crests', resources: 'Resources', symbols: 'Symbols', paths: 'Paths', regions: 'Regions', land: 'Land', water: 'Water' };
+const DEFAULT_ROWS: Id[] = ['labels', 'crests', 'resources', 'symbols', 'paths', 'regions', 'land', 'water'];
+const ITEMS: Id[] = ['labels', 'crests', 'resources', 'symbols', 'paths', 'regions'];
 const setStoredOrder = setProjectLayerOrder as unknown as (project: unknown, order: readonly string[]) => void;
 
 describe('LayerList move controls (mounted alone)', () => {
@@ -107,20 +107,20 @@ describe('LayerList move controls (mounted alone)', () => {
 
     it('shows the rows in the new order after each move, with Land and Water fixed at the bottom', async () => {
       await press('symbols', 'up');
-      expect(rowIds()).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions', 'land', 'water']);
       await press('paths', 'up');
-      expect(rowIds()).toEqual(['labels', 'symbols', 'paths', 'resources', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['labels', 'crests', 'symbols', 'paths', 'resources', 'regions', 'land', 'water']);
       await press('symbols', 'down');
-      expect(rowIds()).toEqual(['labels', 'paths', 'symbols', 'resources', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['labels', 'crests', 'paths', 'symbols', 'resources', 'regions', 'land', 'water']);
       await press('paths', 'up');
-      expect(rowIds()).toEqual(['paths', 'labels', 'symbols', 'resources', 'regions', 'land', 'water']);
-      expect([...ord.layerOrder()]).toEqual(['paths', 'labels', 'symbols', 'resources', 'regions']);
+      expect(rowIds()).toEqual(['labels', 'paths', 'crests', 'symbols', 'resources', 'regions', 'land', 'water']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'crests', 'symbols', 'resources', 'regions']);
     });
 
     it('follows a move that the store made elsewhere, and a move back to the default', async () => {
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       await settle(fixture);
-      expect(rowIds()).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['labels', 'crests', 'resources', 'paths', 'symbols', 'regions', 'land', 'water']);
       expect(ord.moveLayer('paths', 'down')).toBe(true);
       await settle(fixture);
       expect(rowIds()).toEqual(DEFAULT_ROWS);
@@ -133,7 +133,7 @@ describe('LayerList move controls (mounted alone)', () => {
       if (!result.ok) throw new Error(result.error);
       store.loadProject(result.project);
       await settle(fixture);
-      expect(rowIds()).toEqual(['paths', 'resources', 'symbols', 'labels', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['paths', 'crests', 'resources', 'symbols', 'labels', 'regions', 'land', 'water']);
       // The disabled ends follow the opened order too.
       expect(move('paths', 'up').disabled).toBe(true);
       expect(move('regions', 'down').disabled).toBe(true);
@@ -148,10 +148,10 @@ describe('LayerList move controls (mounted alone)', () => {
   });
 
   describe('the move buttons', () => {
-    it('are named Move <Layer> up and Move <Layer> down for Labels, Resources, Symbols, Paths and Regions, in the accessible name and the title', () => {
+    it('are named Move <Layer> up and Move <Layer> down for Labels, Crests, Resources, Symbols, Paths and Regions, in the accessible name and the title', () => {
       const names = moveButtons().map((b) => labelOf(b));
       expect([...names].sort()).toEqual(
-        ['Move Labels down', 'Move Labels up', 'Move Resources down', 'Move Resources up', 'Move Paths down', 'Move Paths up', 'Move Regions down', 'Move Regions up', 'Move Symbols down', 'Move Symbols up'].sort(),
+        ['Move Labels down', 'Move Labels up', 'Move Crests down', 'Move Crests up', 'Move Resources down', 'Move Resources up', 'Move Paths down', 'Move Paths up', 'Move Regions down', 'Move Regions up', 'Move Symbols down', 'Move Symbols up'].sort(),
       );
       for (const b of moveButtons()) {
         expect(b.getAttribute('title'), labelOf(b)).toBe(labelOf(b));
@@ -166,7 +166,7 @@ describe('LayerList move controls (mounted alone)', () => {
 
     it('are in the item rows only: the Land and Water rows hold no move controls', () => {
       for (const id of ITEMS) expect(moveButtons(rowFor(id)).length, `${id} row has move buttons`).toBe(2);
-      expect(eyes().length).toBe(7);
+      expect(eyes().length).toBe(8);
       for (const id of ['land', 'water']) {
         const row = rowFor(id);
         expect(row.textContent ?? '', `${id} row names its layer`).toContain(NAMES[id]);
@@ -176,7 +176,7 @@ describe('LayerList move controls (mounted alone)', () => {
 
     it('have no text, an aria-hidden glyph, no aria-pressed and no checkbox, radio or switch role', () => {
       const all = moveButtons();
-      expect(all.length).toBe(10);
+      expect(all.length).toBe(12);
       for (const b of all) {
         expect((b.textContent ?? '').trim(), labelOf(b)).toBe('');
         const glyph = b.querySelector('svg');
@@ -199,7 +199,7 @@ describe('LayerList move controls (mounted alone)', () => {
 
   describe('the disabled ends', () => {
     it('disables only the top item row up and the bottom item row down, with the native attribute', () => {
-      expect(moveButtons().length).toBe(10);
+      expect(moveButtons().length).toBe(12);
       for (const b of moveButtons()) {
         const topUp = labelOf(b) === 'Move Labels up';
         const bottomDown = labelOf(b) === 'Move Regions down';
@@ -210,7 +210,7 @@ describe('LayerList move controls (mounted alone)', () => {
 
     it('recomputes the disabled ends after every move', async () => {
       await press('paths', 'up');
-      // Order: Labels, Resources, Paths, Symbols, Regions.
+      // Order: Labels, Crests, Resources, Paths, Symbols, Regions.
       for (const b of moveButtons()) {
         const topUp = labelOf(b) === 'Move Labels up';
         const bottomDown = labelOf(b) === 'Move Regions down';
@@ -218,7 +218,8 @@ describe('LayerList move controls (mounted alone)', () => {
       }
       await press('paths', 'up');
       await press('paths', 'up');
-      // Order: Paths, Labels, Resources, Symbols, Regions.
+      await press('paths', 'up');
+      // Order: Paths, Labels, Crests, Resources, Symbols, Regions.
       for (const b of moveButtons()) {
         const topUp = labelOf(b) === 'Move Paths up';
         const bottomDown = labelOf(b) === 'Move Regions down';
@@ -233,8 +234,8 @@ describe('LayerList move controls (mounted alone)', () => {
       move('symbols', 'up').click();
       await settle(fixture);
       expect(spy).toHaveBeenCalledTimes(1);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
-      expect((store.project.settings as unknown as Record<string, unknown>)['layerOrder']).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions']);
+      expect((store.project.settings as unknown as Record<string, unknown>)['layerOrder']).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions']);
       expect(store.canUndo()).toBe(false);
     });
 
@@ -245,23 +246,23 @@ describe('LayerList move controls (mounted alone)', () => {
       top.click();
       await settle(fixture);
       expect(spy).not.toHaveBeenCalled();
-      expect([...ord.layerOrder()]).toEqual(['labels', 'resources', 'symbols', 'paths', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'resources', 'symbols', 'paths', 'regions']);
       // Anchor: an enabled button of the same row does move the layer.
       move('labels', 'down').click();
       await settle(fixture);
       expect(spy).toHaveBeenCalledTimes(1);
-      expect([...ord.layerOrder()]).toEqual(['resources', 'labels', 'symbols', 'paths', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['crests', 'labels', 'resources', 'symbols', 'paths', 'regions']);
     });
   });
 
   describe('focus', () => {
     it('keeps the focus on the same-named button of the moved layer while it is still enabled', async () => {
       await press('paths', 'up');
-      expect(rowIds()).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['labels', 'crests', 'resources', 'paths', 'symbols', 'regions', 'land', 'water']);
       expect(document.activeElement).not.toBe(document.body);
       expect(document.activeElement).toBe(move('paths', 'up'));
       await press('labels', 'down');
-      expect(rowIds()).toEqual(['resources', 'labels', 'paths', 'symbols', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['crests', 'labels', 'resources', 'paths', 'symbols', 'regions', 'land', 'water']);
       expect(document.activeElement).toBe(move('labels', 'down'));
     });
 
@@ -269,14 +270,15 @@ describe('LayerList move controls (mounted alone)', () => {
       await press('paths', 'up');
       await press('paths', 'up');
       await press('paths', 'up');
-      expect(rowIds()).toEqual(['paths', 'labels', 'resources', 'symbols', 'regions', 'land', 'water']);
+      await press('paths', 'up');
+      expect(rowIds()).toEqual(['paths', 'labels', 'crests', 'resources', 'symbols', 'regions', 'land', 'water']);
       expect(move('paths', 'up').disabled).toBe(true);
       expect(document.activeElement).not.toBe(document.body);
       expect(document.activeElement).toBe(move('paths', 'down'));
       await press('symbols', 'up');
       await press('symbols', 'down');
       await press('symbols', 'down');
-      expect(rowIds()).toEqual(['paths', 'labels', 'resources', 'regions', 'symbols', 'land', 'water']);
+      expect(rowIds()).toEqual(['paths', 'labels', 'crests', 'resources', 'regions', 'symbols', 'land', 'water']);
       expect(move('symbols', 'down').disabled).toBe(true);
       expect(document.activeElement).toBe(move('symbols', 'up'));
     });
@@ -287,7 +289,7 @@ describe('LayerList move controls (mounted alone)', () => {
       const orders: Id[][] = [];
       for (const [layer, direction] of [['symbols', 'up'], ['labels', 'down'], ['paths', 'up'], ['symbols', 'down']] as const) {
         await press(layer, direction);
-        orders.push(rowIds().slice(0, 5));
+        orders.push(rowIds().slice(0, 6));
         for (const id of DEFAULT_ROWS) {
           const row = rowFor(id);
           expect(eyes(row).length, `${id} eyes`).toBe(1);
@@ -311,7 +313,7 @@ describe('LayerList move controls (mounted alone)', () => {
       await press('symbols', 'up');
       await press('paths', 'up');
       await press('paths', 'up');
-      expect(rowIds()).toEqual(['labels', 'paths', 'symbols', 'resources', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['labels', 'crests', 'paths', 'symbols', 'resources', 'regions', 'land', 'water']);
       expect(labelOf(eyes(rowFor('symbols'))[0])).toBe('Show Symbols');
       expect(labelOf(lockToggles(rowFor('symbols'))[0])).toBe('Lock Symbols');
       expect(labelOf(eyes(rowFor('paths'))[0])).toBe('Hide Paths');
@@ -333,7 +335,7 @@ describe('LayerList move controls (mounted alone)', () => {
       expect(vis.isLayerHidden('labels')).toBe(false);
       expect(locks.isLayerLocked('labels')).toBe(true);
       expect(locks.isLayerLocked('paths')).toBe(false);
-      expect(rowIds()).toEqual(['labels', 'paths', 'resources', 'symbols', 'regions', 'land', 'water']);
+      expect(rowIds()).toEqual(['labels', 'crests', 'paths', 'resources', 'symbols', 'regions', 'land', 'water']);
     });
   });
 });

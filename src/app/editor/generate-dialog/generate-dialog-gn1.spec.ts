@@ -213,6 +213,7 @@ describe('GN1 Generate dialog acceptance', () => {
       wilds: 'light',
       seaCreatures: true,
       resources: 'some',
+      crests: true,
     });
     await finish(0);
     await choose('Generator', 'world');
@@ -300,6 +301,7 @@ describe('GN1 Generate dialog acceptance', () => {
           wilds: 'light',
           seaCreatures: true,
           resources: 'some',
+          crests: true,
         },
         ...target,
       });

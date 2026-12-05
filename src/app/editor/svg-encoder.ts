@@ -4,7 +4,6 @@ import type { MapProject } from '../map/map-project';
 import type { PaperGrain } from '../map/paper-look';
 import { drawPaperGrain } from '../map/paper-look-render';
 import type { SymbolIcon } from '../map/symbol-render';
-import { isCustomSymbol } from '../map/symbols';
 import { SVG_TOO_LARGE, SVG_UNTITLED_TITLE } from '../map/svg-export';
 import { SvgRecordingContext, type SvgImageSource, type SvgTextBaselineMeasure, type SvgTextMeasure } from '../map/svg-recording-context';
 import { SvgDocumentWriter, isSafeImageHref } from '../map/svg-writer';
@@ -17,6 +16,7 @@ import {
   exportVisibility,
   loadTextures,
   loadUsedIcons,
+  exportNeedsIcons,
   prepareBiomeDrawing,
   releaseCanvas,
   renderRasterScratch,
@@ -95,7 +95,7 @@ export class SvgEncoder {
     // The picture at the call: icon and texture loads are awaited, and edits change the project meanwhile.
     const project = snapshotProject(live);
     const theme = projectTheme(project);
-    const { showSymbols, visibility } = exportVisibility(project);
+    const { visibility } = exportVisibility(project);
     // Every loaded image is mapped back to the data URL it is embedded with.
     const images = new Map<unknown, SvgImageSource>();
     const recordingIcons: IconSource | undefined = icons
@@ -123,7 +123,7 @@ export class SvgEncoder {
         }
       : undefined;
     // L1: a hidden layer is left out, so hidden symbols need no icons; A2: only paper themes load textures.
-    const lookup = showSymbols && project.symbols.some(isCustomSymbol) ? await loadUsedIcons(project, recordingIcons) : null;
+    const lookup = exportNeedsIcons(project) ? await loadUsedIcons(project, recordingIcons) : null;
     const loaded = await loadTextures(project, theme, recordingTextures);
     const faces = await prepareExportLabelFonts(project);
 

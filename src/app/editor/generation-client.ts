@@ -103,6 +103,7 @@ export function createWorkerGenerationClient(
         ...(Object.hasOwn(response, 'cliffs') ? { cliffs: response['cliffs'] as GenerationResult['cliffs'] } : {}),
         ...(Object.hasOwn(response, 'wilds') ? { wilds: response['wilds'] as GenerationResult['wilds'] } : {}),
         ...(Object.hasOwn(response, 'resources') ? { resources: response['resources'] as GenerationResult['resources'] } : {}),
+        ...(Object.hasOwn(response, 'crests') ? { crests: response['crests'] as GenerationResult['crests'] } : {}),
       });
     } else {
       entry.reject(new Error('Map generation failed: ' + errorText(response['error'])));

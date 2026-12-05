@@ -7,7 +7,7 @@ import type { MapProject } from './map-project';
  * Pure module: no DOM, Angular, Konva, Path2D or Image.
  */
 
-export const MAP_LAYERS = ['labels', 'resources', 'symbols', 'paths', 'regions', 'land', 'water'] as const;
+export const MAP_LAYERS = ['labels', 'crests', 'resources', 'symbols', 'paths', 'regions', 'land', 'water'] as const;
 export type MapLayer = (typeof MAP_LAYERS)[number];
 
 export interface MapLayerEntry {
@@ -17,6 +17,7 @@ export interface MapLayerEntry {
 
 export const MAP_LAYER_CATALOG: readonly MapLayerEntry[] = [
   { id: 'labels', label: 'Labels' },
+  { id: 'crests', label: 'Crests' },
   { id: 'resources', label: 'Resources' },
   { id: 'symbols', label: 'Symbols' },
   { id: 'paths', label: 'Paths' },

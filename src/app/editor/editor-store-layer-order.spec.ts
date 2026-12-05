@@ -29,19 +29,22 @@ type Id = string;
 const tid = (id: string): ToolId => id as unknown as ToolId;
 const pt = (x: number, y: number): Point => ({ x, y });
 
-const DEFAULT: Id[] = ['labels', 'resources', 'symbols', 'paths', 'regions'];
+const DEFAULT: Id[] = ['labels', 'crests', 'resources', 'symbols', 'paths', 'regions'];
 
 /** A legacy order as it is read: Regions appended when missing and Resources directly above Symbols. */
 function full(order: readonly Id[]): Id[] {
   const next = order.includes('regions') ? [...order] : [...order, 'regions'];
   if (!next.includes('resources')) next.splice(next.indexOf('symbols'), 0, 'resources');
+  if (!next.includes('crests')) next.splice(next.indexOf('resources'), 0, 'crests');
   return next;
 }
 
 /** The stored form of an order: Resources is left out while it sits directly above Symbols. */
 function compact(order: readonly Id[]): Id[] {
   const next = full(order);
-  return next[next.indexOf('resources') + 1] === 'symbols' ? next.filter((id) => id !== 'resources') : next;
+  const dropCrests = next[next.indexOf('crests') + 1] === 'resources';
+  const dropResources = next[next.indexOf('resources') + 1] === 'symbols';
+  return next.filter((id) => !(id === 'crests' && dropCrests) && !(id === 'resources' && dropResources));
 }
 
 const LEGACY_PERMUTATIONS: Id[][] = [
@@ -149,10 +152,10 @@ describe('EditorStore layer order', () => {
       expect(ord.moveLayer('symbols', 'up')).toBe(true);
       expect(emissions).toBe(1);
       expect(seen.length).toBe(1);
-      expect(seen[0].signal).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
-      expect(seen[0].stored).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
-      expect(storedOrder(store.project)).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
+      expect(seen[0].signal).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions']);
+      expect(seen[0].stored).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions']);
+      expect(storedOrder(store.project)).toEqual(['labels', 'crests', 'symbols', 'resources', 'paths', 'regions']);
     });
 
     it('moves back to the default: returns true, emits once and deletes settings.layerOrder', () => {
@@ -166,17 +169,22 @@ describe('EditorStore layer order', () => {
     });
 
     it('walks through the six former orders with Regions at the bottom by single moves, each step matching its own expectation, and returns to the default', () => {
-      // Resources sits directly above Symbols in each former order, so some former orders take two moves.
+      // Crests and Resources sit directly above Symbols in each former order, so some former orders take
+      // several moves.
       const steps: Array<[Id, 'up' | 'down', Id[]]> = [
-        ['resources', 'up', ['resources', 'labels', 'symbols', 'paths', 'regions']],
-        ['symbols', 'up', full(['symbols', 'labels', 'paths', 'regions'])],
+        ['labels', 'down', ['crests', 'labels', 'resources', 'symbols', 'paths', 'regions']],
+        ['labels', 'down', ['crests', 'resources', 'labels', 'symbols', 'paths', 'regions']],
+        ['labels', 'down', full(['symbols', 'labels', 'paths', 'regions'])],
         ['labels', 'down', full(['symbols', 'paths', 'labels', 'regions'])],
-        ['paths', 'up', ['resources', 'paths', 'symbols', 'labels', 'regions']],
+        ['paths', 'up', ['crests', 'resources', 'paths', 'symbols', 'labels', 'regions']],
+        ['paths', 'up', ['crests', 'paths', 'resources', 'symbols', 'labels', 'regions']],
         ['paths', 'up', full(['paths', 'symbols', 'labels', 'regions'])],
-        ['labels', 'up', ['paths', 'resources', 'labels', 'symbols', 'regions']],
+        ['labels', 'up', ['paths', 'crests', 'resources', 'labels', 'symbols', 'regions']],
+        ['labels', 'up', ['paths', 'crests', 'labels', 'resources', 'symbols', 'regions']],
         ['labels', 'up', full(['paths', 'labels', 'symbols', 'regions'])],
         ['labels', 'up', full(['labels', 'paths', 'symbols', 'regions'])],
-        ['paths', 'down', ['labels', 'resources', 'paths', 'symbols', 'regions']],
+        ['paths', 'down', ['labels', 'crests', 'paths', 'resources', 'symbols', 'regions']],
+        ['paths', 'down', ['labels', 'crests', 'resources', 'paths', 'symbols', 'regions']],
         ['paths', 'down', full(['labels', 'symbols', 'paths', 'regions'])],
       ];
       const visited = new Set<string>([DEFAULT.join()]);
@@ -190,7 +198,7 @@ describe('EditorStore layer order', () => {
         visited.add(expected.join());
         expect(emissions).toBe(count);
       }
-      expect(visited.size).toBe(10);
+      expect(visited.size).toBe(14);
     });
 
     it('keeps the signal value separate from the stored array', () => {
@@ -254,7 +262,7 @@ describe('EditorStore layer order', () => {
     it('adds no history entry: canUndo and canRedo keep their values', () => {
       expect(store.canUndo()).toBe(false);
       expect(ord.moveLayer('labels', 'down')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['resources', 'labels', 'symbols', 'paths', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['crests', 'labels', 'resources', 'symbols', 'paths', 'regions']);
       expect(store.canUndo()).toBe(false);
       expect(store.canRedo()).toBe(false);
 
@@ -269,15 +277,15 @@ describe('EditorStore layer order', () => {
       placeSymbolAt(100, 100);
       expect(store.project.symbols.length).toBe(1);
       expect(ord.moveLayer('paths', 'up')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'resources', 'paths', 'symbols', 'regions']);
       store.undo();
       expect(store.project.symbols.length).toBe(0);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'resources', 'paths', 'symbols', 'regions']);
       expect(storedOrder(store.project)).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions']);
       expect(store.canUndo()).toBe(false);
       store.redo();
       expect(store.project.symbols.length).toBe(1);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'resources', 'paths', 'symbols', 'regions']);
       expect(emissions).toBe(1);
     });
   });
@@ -291,7 +299,7 @@ describe('EditorStore layer order', () => {
       const tool = store.activeToolId();
       const otherSettings = JSON.stringify({ ...store.project.settings, layerOrder: undefined });
       expect(ord.moveLayer('labels', 'down')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['resources', 'labels', 'symbols', 'paths', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['crests', 'labels', 'resources', 'symbols', 'paths', 'regions']);
       expect(store.activeToolId()).toBe(tool);
       expect(store.statusText()).toBe(status);
       expect(JSON.stringify({ ...store.project.settings, layerOrder: undefined })).toBe(otherSettings);
@@ -399,7 +407,7 @@ describe('EditorStore layer order', () => {
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       expect(ord.moveLayer('symbols', 'up')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'symbols', 'resources', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'paths', 'symbols', 'resources', 'regions']);
       expect([...vis.hiddenLayers()]).toEqual(['labels', 'paths']);
       expect(projectHiddenLayers(store.project)).toEqual(['labels', 'paths']);
       expect([...locks.lockedLayers()]).toEqual(['symbols', 'paths']);
@@ -411,7 +419,7 @@ describe('EditorStore layer order', () => {
     it('gives the default order on New, silently, with projectReplaced emitting once', () => {
       expect(ord.moveLayer('paths', 'up')).toBe(true);
       expect(ord.moveLayer('paths', 'up')).toBe(true);
-      expect([...ord.layerOrder()]).toEqual(['labels', 'paths', 'resources', 'symbols', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'paths', 'resources', 'symbols', 'regions']);
       const before = emissions;
       const replaced: Id[][] = [];
       subscriptions.push(store.projectReplaced.subscribe(() => replaced.push([...ord.layerOrder()])));
@@ -447,11 +455,12 @@ describe('EditorStore layer order', () => {
       setStoredOrder(next, ['paths', 'symbols', 'labels']);
       store.loadProject(next);
       expect(ord.moveLayer('symbols', 'up')).toBe(true);
-      expect(storedOrder(next)).toEqual(['paths', 'symbols', 'resources', 'labels', 'regions']);
+      expect(storedOrder(next)).toEqual(['paths', 'crests', 'symbols', 'resources', 'labels', 'regions']);
       expect(hasStoredOrder(old)).toBe(false);
       expect(ord.moveLayer('symbols', 'up')).toBe(true);
+      expect(ord.moveLayer('symbols', 'up')).toBe(true);
       expect(ord.moveLayer('symbols', 'up')).toBe(false);
-      expect([...ord.layerOrder()]).toEqual(['symbols', 'paths', 'resources', 'labels', 'regions']);
+      expect([...ord.layerOrder()]).toEqual(['symbols', 'paths', 'crests', 'resources', 'labels', 'regions']);
       expect(hasStoredOrder(old)).toBe(false);
     });
   });

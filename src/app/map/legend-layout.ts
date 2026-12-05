@@ -4,6 +4,7 @@ import { settlementMarkerArtworkHeight } from './settlement-markers';
 import { SYMBOL_DESIGN_SIZE } from './symbols';
 import type { MapSize } from './map-size';
 import { RESOURCE_BADGE_RADIUS, isResourceKind } from './resources';
+import { CREST_HALF_HEIGHT, isCrestKind } from './crests';
 
 export interface LegendInk {
   width: number;
@@ -50,6 +51,11 @@ export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure, map?
       // A resource badge fills most of its icon box instead of 26 of the 64 design units.
       const size = Math.max(iconMinimum, artworkHeight);
       return { size, scale: (size * 0.85) / (2 * RESOURCE_BADGE_RADIUS) };
+    }
+    if (isCrestKind(entry.kind)) {
+      // A crest's shield fills most of its icon box height.
+      const size = Math.max(iconMinimum, artworkHeight * 1.2);
+      return { size, scale: (size * 0.9) / (2 * CREST_HALF_HEIGHT) };
     }
     const markerHeight = settlementMarkerArtworkHeight(entry.kind);
     return markerHeight === undefined

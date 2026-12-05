@@ -3,6 +3,7 @@ import { MARKER_KINDS } from './settlement-markers';
 import type { SymbolKind } from './symbols';
 import { SYMBOL_CATEGORIES } from './symbol-categories';
 import { mutedColor } from './themes';
+import { isCrestKind } from './crests';
 
 /** Prepared placed-symbol art; the source catalogue and palette previews stay untouched. */
 export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: 'parchment' | 'parchment-tinted' = 'parchment'): SymbolArt {
@@ -12,6 +13,11 @@ export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: '
   if (!prepared) artCache.set(source, (prepared = new Map()));
   const cached = prepared.get(kind);
   if (cached) return cached;
+  if (isCrestKind(kind)) {
+    const crest = crestParchmentArt(source, theme);
+    prepared.set(kind, crest);
+    return crest;
+  }
   const marker = MARKER_KINDS.some((value) => value === kind);
   const neutral = tinted && neutralKinds.has(kind);
   const foliageFill = kind === 'flying-dragon' || kind === 'sea-serpent' || kind === 'sea-snake' ? '#8e7757' : PAPER;
@@ -140,3 +146,26 @@ const hatches: Partial<Record<SymbolKind, Readonly<Record<number, readonly Hatch
     2: [[38, 32, 42, 36], [41, 38, 45, 42], [40, 44, 44, 48], [46, 48, 50, 52]],
   },
 };
+
+/**
+ * Crests on parchment: every tincture becomes a sepia tone by its lightness over a wide range, so a gold
+ * charge on a red field and the halves of a divided field stay apart; Parchment (tinted) keeps a muted
+ * colour instead. Ink turns sepia like every other outline.
+ */
+function crestParchmentArt(source: SymbolArt, theme: 'parchment' | 'parchment-tinted'): SymbolArt {
+  const tone = (color: string): string => {
+    if (color === INK) return SEPIA;
+    if (theme === 'parchment-tinted') return mutedColor(color);
+    const [r, g, b] = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+    // A slightly bent ramp keeps dark tinctures and details clearly dark on the paper.
+    const t = Math.min(1, ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * 1.08) ** 1.25;
+    const dark = [72, 52, 32], light = [244, 234, 210];
+    return '#' + dark.map((d, i) => Math.round(d + (light[i] - d) * t)
+      .toString(16).padStart(2, '0')).join('');
+  };
+  return source.map((shape) => ({
+    ...shape,
+    fill: shape.fill === null ? null : tone(shape.fill),
+    stroke: shape.stroke === null ? null : tone(shape.stroke),
+  }));
+}

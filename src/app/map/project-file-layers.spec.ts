@@ -31,7 +31,7 @@ const KEY_ORDER = [
 
 const CANONICAL: MapLayer[] = ['labels', 'symbols', 'paths', 'land', 'water'];
 const NOT_ARRAY = 'settings.hiddenLayers must be an array';
-const NOT_ID = 'must be one of labels, resources, symbols, paths, regions, land, water';
+const NOT_ID = 'must be one of labels, crests, resources, symbols, paths, regions, land, water';
 const REPEAT = 'must not repeat a layer';
 
 function baseProject(theme: MapTheme = 'coloured'): MapProject {

@@ -44,6 +44,8 @@ export interface GenerationLockRequest {
   readonly decorate: boolean;
   /** The request adds resources (the Resources layer). */
   readonly resources?: boolean;
+  /** The request adds crests by the largest settlements (the Crests layer). */
+  readonly crests?: boolean;
   /** The request removes every symbol, path and label (a keep-off dialog generation). */
   readonly clearItems: boolean;
 }
@@ -55,6 +57,7 @@ export function generationIntent(options: GenerationOptions, clearItems: boolean
     decorate: options.decorate,
     clearItems,
     ...(options.resources !== undefined && options.resources !== 'none' ? { resources: true } : {}),
+    ...(settlements && options.crests === true ? { crests: true } : {}),
     rivers: world && options.rivers !== 'none',
     settlements,
     roads: settlements && options.roads !== 'none',
@@ -64,7 +67,7 @@ export function generationIntent(options: GenerationOptions, clearItems: boolean
 
 /**
  * The locked layers that block a generation, in MAP_LAYERS order: Land and Water always, Symbols when
- * the request decorates or clears items, Resources when it adds resources or clears items, Paths and
+ * the request decorates or clears items, Resources and Crests when it adds them or clears items, Paths and
  * Labels only when it clears items.
  */
 export function generationBlockingLayers(locked: readonly MapLayer[], request: GenerationLockRequest): MapLayer[] {
@@ -73,6 +76,7 @@ export function generationBlockingLayers(locked: readonly MapLayer[], request: G
     if (id === 'land' || id === 'water') return true;
     if (id === 'symbols') return request.decorate || request.settlements === true || request.clearItems;
     if (id === 'resources') return request.resources === true || request.clearItems;
+    if (id === 'crests') return request.crests === true || request.clearItems;
     if (id === 'paths') return request.rivers === true || request.roads === true || request.clearItems;
     return request.names === true || request.clearItems;
   });

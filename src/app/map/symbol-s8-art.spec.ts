@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
 import type { SymbolShape } from './symbol-art';
-import { FLAT_TREE_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
+import { CREST_KINDS, FLAT_TREE_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { symbolThumbnail, type SymbolThumbnailPath } from './symbol-render';
 import { SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry } from './symbols';
 
@@ -245,7 +245,8 @@ describe('S8 mountain body and ink coverage', () => {
         !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind) &&
         !SKETCHED_ADDITION_KINDS.includes(entry.kind) &&
         !FLAT_TREE_KINDS.includes(entry.kind) &&
-        !RESOURCE_KINDS.includes(entry.kind),
+        !RESOURCE_KINDS.includes(entry.kind) &&
+        !CREST_KINDS.includes(entry.kind),
     ).map((entry) => [
       entry.kind,
       symbolThumbnail(entry).map((path) => [

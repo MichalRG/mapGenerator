@@ -41,6 +41,25 @@ describe('DT1 editable detail construction', () => {
     expect(detail.settings.layerOrder).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
   });
 
+  it('keeps a crest inside the area with its opacity and an imported crest, with the Crests layer settings', () => {
+    const source = createMapProject({ width: 256, height: 256 });
+    source.assets = [{ id: 'icon-1', name: 'Mine', data: 'data:image/png;base64,iVBORw0KGgo=' }];
+    source.symbols.push(
+      { kind: 'crest-lion', x: 100, y: 120, scale: 1, opacity: 0.6, name: 'House Leo' },
+      { kind: 'custom', asset: 'icon-1', x: 110, y: 110, scale: 0.5, crest: true },
+      { kind: 'crest-rose', x: 10, y: 10, scale: 1 },
+    );
+    source.settings.lockedLayers = ['crests'];
+    source.settings.layerOrder = ['crests', 'labels', 'symbols', 'paths', 'regions'];
+    const detail = buildDetailProject(source, projectOptions());
+    expect(detail.symbols).toEqual([
+      { kind: 'crest-lion', x: 72, y: 112, scale: 2, opacity: 0.6, name: 'House Leo' },
+      { kind: 'custom', asset: 'icon-1', x: 92, y: 92, scale: 1, crest: true },
+    ]);
+    expect(detail.settings.lockedLayers).toEqual(['crests']);
+    expect(detail.settings.layerOrder).toEqual(['crests', 'labels', 'symbols', 'paths', 'regions']);
+  });
+
   it('rescales the map scale to the detail area and the grid size by the detail scale', () => {
     const source = createMapProject({ width: 256, height: 256 });
     source.settings.mapScale = { distance: 512, unit: 'km' };

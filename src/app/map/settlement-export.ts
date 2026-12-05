@@ -5,6 +5,7 @@ import { projectMapScale, unitsPerPixel } from './map-scale';
 import { SYMBOL_CATEGORIES } from './symbol-categories';
 import { isCustomSymbol, type PlacedSymbol, type SymbolKind } from './symbols';
 import { isResourceKind } from './resources';
+import { isCrestItem } from './crests';
 
 /**
  * The structured settlement export: raw, rule-agnostic facts about every settlement-like symbol and
@@ -172,7 +173,7 @@ function exportedSettlement(project: MapProject, symbol: PlacedSymbol, index: nu
   const symbolCounts = new Map<string, number>();
   const nearbyLimit = SETTLEMENT_NEARBY_RADIUS * SETTLEMENT_NEARBY_RADIUS;
   project.symbols.forEach((other, otherIndex) => {
-    if (otherIndex === index || isCustomSymbol(other) || isResourceKind(other.kind)) return;
+    if (otherIndex === index || isCustomSymbol(other) || isResourceKind(other.kind) || isCrestItem(other)) return;
     const dx = other.x - point.x, dy = other.y - point.y;
     if (dx * dx + dy * dy <= nearbyLimit) symbolCounts.set(other.kind, (symbolCounts.get(other.kind) ?? 0) + 1);
   });

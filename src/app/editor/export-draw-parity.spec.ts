@@ -20,6 +20,7 @@ import { setProjectTexture, type TextureDrawable } from '../map/textures';
 import { mapThemePalette, projectTheme, setProjectTheme, type MapTheme } from '../map/themes';
 import { canvasLayerPlan } from './map-canvas/canvas-layer-plan';
 import { PngEncoder, snapshotProject, type MapLayersContext } from './png-export';
+import type { IconSource } from './icon-images';
 import { SvgEncoder } from './svg-encoder';
 import type { TextureSource } from './texture-images';
 import { texturePatternFill } from './texture-patterns';
@@ -60,14 +61,20 @@ function coastalProject(theme: MapTheme): MapProject {
   return project;
 }
 
+/** A decoded imported icon stand-in; not a canvas, so recordings keep it apart from the raster. */
+const CREST_ICON = { image: { cl2Icon: 'imported crest' } as unknown as CanvasImageSource, width: 40, height: 48 };
+
 function combinedProject(): MapProject {
   const project = coastalProject('monochrome');
   setProjectTexture(project, 'land', { name: 'Owner land texture', data: PNG_DATA });
+  project.assets = [{ id: 'icon-1', name: 'Imported crest', data: PNG_DATA }];
   project.regions.push({
     kind: 'kingdom', color: 'gold', borderStyle: 'dashed',
     points: [{ x: 16, y: 20 }, { x: 72, y: 20 }, { x: 72, y: 68 }, { x: 16, y: 68 }],
   });
-  project.symbols.push({ kind: 'castle', x: 43, y: 47, scale: 0.5 }, { kind: 'resource-gold', x: 60, y: 38, scale: 0.5 });
+  project.symbols.push({ kind: 'castle', x: 43, y: 47, scale: 0.5 }, { kind: 'resource-gold', x: 60, y: 38, scale: 0.5 },
+    { kind: 'crest-lion', x: 28, y: 36, scale: 0.4, opacity: 0.6 },
+    { kind: 'custom', asset: 'icon-1', x: 66, y: 58, scale: 0.3, crest: true, opacity: 0.5 });
   project.paths.push({ kind: 'road', width: 3, points: [{ x: 12, y: 31 }, { x: 39, y: 26 }, { x: 78, y: 55 }] });
   project.paths.push({ kind: 'cliff', width: 6, cliffSide: 'left', points: [{ x: 14, y: 60 }, { x: 44, y: 52 }, { x: 80, y: 64 }] });
   project.labels.push({
@@ -255,13 +262,13 @@ class Cl2ExportHarness {
     }
   }
 
-  async run(kind: Cl2ExportKind, project: MapProject, textures?: TextureSource): Promise<Cl2Recording> {
+  async run(kind: Cl2ExportKind, project: MapProject, textures?: TextureSource, icons?: IconSource): Promise<Cl2Recording> {
     this.records.clear();
     this.outputs.clear();
     if (kind === 'svg') {
-      await new SvgEncoder().encode(project, undefined, textures);
+      await new SvgEncoder().encode(project, icons, textures);
     } else if (kind === 'tile') {
-      const job = await new TileEncoder().prepareSnapshot(snapshotProject(project), undefined, textures, {
+      const job = await new TileEncoder().prepareSnapshot(snapshotProject(project), icons, textures, {
         format: 'png', scale: 2, tileSize: EXPORT_TILE_SIZES[0],
       });
       try {
@@ -271,8 +278,8 @@ class Cl2ExportHarness {
       }
     } else {
       const encoder = new PngEncoder();
-      if (kind === 'png1') await encoder.encode(project, undefined, textures);
-      else await encoder.encode(project, undefined, textures, { format: 'png', scale: 2 });
+      if (kind === 'png1') await encoder.encode(project, icons, textures);
+      else await encoder.encode(project, icons, textures, { format: 'png', scale: 2 });
     }
     const record = this.outputs.get(kind === 'svg' ? 'svg' : 'canvas');
     if (!record) throw new Error(`CL2 ${kind} produced no output recording`);
@@ -376,7 +383,7 @@ describe('CL2 shared drawing export regressions', () => {
     const contents = canvasLayerPlan(projectLayerOrder(project)).find((layer) => layer.id === 'items')?.contents;
     expect(contents).toBeDefined();
     const visible = (contents ?? []).filter(isItemLayer).filter((layer) => !projectHiddenLayers(project).includes(layer));
-    expect(visible).toEqual(['regions', 'symbols', 'resources', 'paths']);
+    expect(visible).toEqual(['regions', 'symbols', 'resources', 'crests', 'paths']);
     expect(project.settings.lockedLayers).toContain('symbols');
     expect(project.labels[0].text).toBe('Hidden CL2 label');
     const itemDraws: Record<ItemLayer, (ctx: MapLayersContext) => void> = {
@@ -390,6 +397,7 @@ describe('CL2 shared drawing export regressions', () => {
       },
       symbols: (ctx) => drawSymbols(ctx, layerSymbols(project.symbols, 'symbols'), theme),
       resources: (ctx) => drawSymbols(ctx, layerSymbols(project.symbols, 'resources'), theme),
+      crests: (ctx) => drawSymbols(ctx, layerSymbols(project.symbols, 'crests'), theme, () => CREST_ICON),
       paths: (ctx) => drawPaths(ctx, project.paths, theme),
       labels: (ctx) => drawLabels(ctx, project.labels),
     };
@@ -408,7 +416,7 @@ describe('CL2 shared drawing export regressions', () => {
     const textureScope = capture((ctx) => texturePatternFill(ctx, LAND_PATTERN, project.width, project.height)()).log;
     let previous: Cl2DrawOp[] | null = null;
     for (const kind of ['png2', 'tile', 'svg'] as const) {
-      const actual = normalizeGrain(afterRaster(await harness.run(kind, project, source)), project, kind === 'svg');
+      const actual = normalizeGrain(afterRaster(await harness.run(kind, project, source, { load: async () => CREST_ICON })), project, kind === 'svg');
       expect(actual, kind).toEqual(expected.log);
       if (previous) expect(actual, `${kind} agrees with the other formats`).toEqual(previous);
       previous = actual;
@@ -434,6 +442,15 @@ describe('CL2 shared drawing export regressions', () => {
       expect(resourceScope.length).toBeGreaterThan(0);
       const runs = actual.filter((_op, at) => resourceScope.every((op, offset) => JSON.stringify(actual[at + offset]) === op)).length;
       expect(runs, `${kind} draws the resource once`).toBe(1);
+      // So is the crest, at its opacity.
+      const crestScope = (itemLogs.crests ?? []).map((op) => JSON.stringify(op));
+      expect(crestScope.length).toBeGreaterThan(0);
+      expect(crestScope).toContain(JSON.stringify(['set:globalAlpha', 0.6]));
+      // The imported crest is drawn at its opacity in the Crests step.
+      expect(crestScope).toContain(JSON.stringify(['set:globalAlpha', 0.5]));
+      expect(crestScope.some((op) => op.startsWith('["drawImage"'))).toBe(true);
+      const crestRuns = actual.filter((_op, at) => crestScope.every((op, offset) => JSON.stringify(actual[at + offset]) === op)).length;
+      expect(crestRuns, `${kind} draws the crest once`).toBe(1);
     }
     expect(load).toHaveBeenCalledWith(project.textures?.land, 'monochrome');
   });

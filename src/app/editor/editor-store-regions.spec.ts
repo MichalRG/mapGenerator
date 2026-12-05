@@ -240,7 +240,7 @@ describe('M2 region editing and shared history', () => {
     expect(editing.draftRegion()).toBeNull();
     visibility.setLayerVisible('regions', false);
     (store as unknown as LayerOrdering).moveLayer('regions', 'up');
-    expect((store as unknown as LayerOrdering).layerOrder()).toEqual(['labels', 'resources', 'symbols', 'regions', 'paths']);
+    expect((store as unknown as LayerOrdering).layerOrder()).toEqual(['labels', 'crests', 'resources', 'symbols', 'regions', 'paths']);
     expect(visibility.isLayerHidden('regions')).toBe(true);
     expect(locking.isLayerLocked('regions')).toBe(true);
     store.undo();

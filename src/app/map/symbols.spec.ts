@@ -99,6 +99,16 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['resource-salt', 'Salt'],
   ['resource-grapes', 'Grapes'],
   ['resource-horses', 'Horses'],
+  ['crest-lion', 'Lion crest'],
+  ['crest-eagle', 'Eagle crest'],
+  ['crest-dragon', 'Dragon crest'],
+  ['crest-tower', 'Tower crest'],
+  ['crest-crown', 'Crown crest'],
+  ['crest-swords', 'Swords crest'],
+  ['crest-stag', 'Stag crest'],
+  ['crest-rose', 'Rose crest'],
+  ['crest-wolf', 'Wolf crest'],
+  ['crest-anchor', 'Anchor crest'],
 ];
 const KINDS = EXPECTED_CATALOG.map(([kind]) => kind);
 

@@ -1,9 +1,11 @@
 import type { MapLayer } from './layers';
 import { RESOURCE_KIND_IDS } from './symbol-categories';
+import { isCrestItem } from './crests';
 
 /**
  * The Resources layer's kinds (wood, stone, iron …): small round badge symbols stored in
  * project.symbols like every other built-in kind, but drawn, hidden and locked with their own map layer.
+ * Also the per-item layer helpers shared with the Crests layer (crests.ts).
  * Pure TypeScript: no DOM, Angular or Konva; imports no runtime symbol module, so symbols.ts and
  * symbol-art.ts can import it.
  */
@@ -39,9 +41,12 @@ export function isResourceKind(value: unknown): value is ResourceKind {
   return typeof value === 'string' && KIND_SET.has(value);
 }
 
-/** The map layer that draws, hides and locks a placed item of this kind: Resources or Symbols. */
-export function symbolItemLayer(symbol: { readonly kind: string }): Extract<MapLayer, 'symbols' | 'resources'> {
-  return isResourceKind(symbol.kind) ? 'resources' : 'symbols';
+/** The item layers that draw placed symbols: Symbols, Resources and Crests. */
+export type SymbolItemLayer = Extract<MapLayer, 'symbols' | 'resources' | 'crests'>;
+
+/** The map layer that draws, hides and locks a placed item: Crests, Resources or Symbols. */
+export function symbolItemLayer(symbol: { readonly kind: string; readonly crest?: boolean }): SymbolItemLayer {
+  return isCrestItem(symbol) ? 'crests' : isResourceKind(symbol.kind) ? 'resources' : 'symbols';
 }
 
 /**
@@ -54,10 +59,11 @@ export function resourceContainsPoint(kind: string, x: number, y: number, tolera
 }
 
 /**
- * The items one layer draws: the resources for Resources, every other symbol for Symbols. For Symbols
- * the list itself is returned while it holds no resource, so maps without resources draw as before.
+ * The items one layer draws: the resources for Resources, the crests for Crests, every other symbol for
+ * Symbols. For Symbols the list itself is returned while it holds no resource or crest, so maps without
+ * them draw as before.
  */
-export function layerSymbols<T extends { readonly kind: string }>(symbols: readonly T[], layer: 'symbols' | 'resources'): readonly T[] {
-  if (layer === 'resources') return symbols.filter((s) => isResourceKind(s.kind));
-  return symbols.some((s) => isResourceKind(s.kind)) ? symbols.filter((s) => !isResourceKind(s.kind)) : symbols;
+export function layerSymbols<T extends { readonly kind: string; readonly crest?: boolean }>(symbols: readonly T[], layer: SymbolItemLayer): readonly T[] {
+  if (layer !== 'symbols') return symbols.filter((s) => symbolItemLayer(s) === layer);
+  return symbols.some((s) => symbolItemLayer(s) !== 'symbols') ? symbols.filter((s) => symbolItemLayer(s) === 'symbols') : symbols;
 }

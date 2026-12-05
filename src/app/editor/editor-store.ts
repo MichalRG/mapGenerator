@@ -62,6 +62,7 @@ import {
   DEFAULT_DIALOG_TREE_STYLE,
   DEFAULT_DIALOG_SEA_CREATURES,
   DEFAULT_DIALOG_RESOURCES,
+  DEFAULT_DIALOG_CRESTS,
   normalizeLandAmount,
   validateGenerationOptions,
   type LandmassStyle,
@@ -254,7 +255,8 @@ import {
   type PlacedSymbol,
   type SymbolKind,
 } from '../map/symbols';
-import { DEFAULT_RESOURCE_KIND, isResourceKind, symbolItemLayer, type ResourceKind } from '../map/resources';
+import { DEFAULT_RESOURCE_KIND, isResourceKind, symbolItemLayer, type ResourceKind, type SymbolItemLayer } from '../map/resources';
+import { CREST_LABELS, DEFAULT_CREST_KIND, isCrestItem, isCrestKind, normalizeCrestOpacity, type CrestKind } from '../map/crests';
 import type { GenerationClient } from './generation-client';
 import { labelFontMetrics } from './label-fonts';
 import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './place-navigation';
@@ -478,6 +480,8 @@ export interface GenerateDialogState {
   readonly generationSeaCreatures: Signal<boolean>;
   /** The Extras Resources control (Resources layer badges on matching terrain). */
   readonly generationResources: Signal<ResourceAmount>;
+  /** The Extras Crests control (crests by the largest settlements of a World map). */
+  readonly generationCrests: Signal<boolean>;
   /** Accepts only a catalog style id. */
   setGenerationStyle(input: unknown): void;
   setGenerationMountainStyle(input: unknown): void;
@@ -505,6 +509,8 @@ export interface GenerateDialogState {
   /** Accepts only a boolean. */
   setGenerationSeaCreatures(input: unknown): void;
   setGenerationResources(input: unknown): void;
+  /** Accepts only a boolean. */
+  setGenerationCrests(input: unknown): void;
   /**
    * Sets every remembered control from validated options (a preset or a map's provenance); Classic
    * options leave the World-only controls as they are. The seed and the map size are not
@@ -648,10 +654,11 @@ export interface IconChoice {
   selectIcon(id: unknown): void;
   /**
    * Appends the icons to the project, which must still be the current one, as {id, name, data} with
-   * fresh 'icon-<n>' ids, and makes the first one active. All or nothing: returns [] and changes nothing
-   * when the project was replaced or the icons would pass the count or total-size limit.
+   * fresh 'icon-<n>' ids, and makes the first one active (in the Crests picker for target 'crest'). All
+   * or nothing: returns [] and changes nothing when the project was replaced or the icons would pass the
+   * count or total-size limit.
    */
-  addIcons(project: MapProject, icons: readonly IconData[]): readonly MapAsset[];
+  addIcons(project: MapProject, icons: readonly IconData[], target?: 'symbol' | 'crest'): readonly MapAsset[];
 }
 
 /** Whether the active palette choice can be removed: no icon is active, it is in use, or it is removable. */
@@ -1590,7 +1597,7 @@ export class EditorStore
     if (visible !== this.isLayerHidden(layer)) return false;
     // Not an undo step: only a drag that hiding ends like a release can add its own move step.
     if (!visible) {
-      if (layer === 'symbols' || layer === 'resources') {
+      if (layer === 'symbols' || layer === 'resources' || layer === 'crests') {
         this.endSymbolDrag();
         this.setSelection(-1);
       } else if (layer === 'paths') {
@@ -1628,7 +1635,7 @@ export class EditorStore
     if (locked === this.isLayerLocked(layer)) return false;
     // Not an undo step: only what locking ends (a drag, a path draft, a stroke) can add its own step.
     if (locked) {
-      if (layer === 'symbols' || layer === 'resources') {
+      if (layer === 'symbols' || layer === 'resources' || layer === 'crests') {
         this.endScatterStroke();
         this.endSymbolDrag();
         this.setSelection(-1);
@@ -1722,6 +1729,15 @@ export class EditorStore
   readonly activeResourceKind = this.activeResourceKindState.asReadonly();
   private readonly resourceScaleState = signal(DEFAULT_SYMBOL_SCALE);
   readonly resourceScale = this.resourceScaleState.asReadonly();
+  // The Crest tool's own choice (a built-in crest, or an imported image when set), size and opacity.
+  private readonly activeCrestKindState = signal<CrestKind>(DEFAULT_CREST_KIND);
+  readonly activeCrestKind = this.activeCrestKindState.asReadonly();
+  private readonly activeCrestIconIdState = signal<string | null>(null);
+  readonly activeCrestIconId = this.activeCrestIconIdState.asReadonly();
+  private readonly crestScaleState = signal(DEFAULT_SYMBOL_SCALE);
+  readonly crestScale = this.crestScaleState.asReadonly();
+  private readonly crestOpacityState = signal(1);
+  readonly crestOpacity = this.crestOpacityState.asReadonly();
   // Imported icons (A1): a copy of project.assets, the active Custom choice and its removal state.
   private readonly iconsState = signal<readonly MapAsset[]>([]);
   readonly icons = this.iconsState.asReadonly();
@@ -1771,6 +1787,13 @@ export class EditorStore
     if (this.activeToolId() !== 'select-symbol') return null;
     const symbol = this.project.symbols[this.selectedSymbolIndex()];
     return symbol && this.isSymbolEditable(symbol) ? symbol.shade ?? 0 : null;
+  });
+  /** The opacity of the selected crest while Select symbol can edit it, else null. */
+  readonly selectedCrestOpacity = computed(() => {
+    this.documentRevision();
+    if (this.activeToolId() !== 'select-symbol') return null;
+    const symbol = this.project.symbols[this.selectedSymbolIndex()];
+    return symbol && isCrestItem(symbol) && this.isSymbolEditable(symbol) ? symbol.opacity ?? 1 : null;
   });
   private symbolDrag: SymbolDrag | null = null;
 
@@ -1971,6 +1994,8 @@ export class EditorStore
   readonly generationSeaCreatures = this.generationSeaCreaturesState.asReadonly();
   private readonly generationResourcesState = signal<ResourceAmount>(DEFAULT_DIALOG_RESOURCES);
   readonly generationResources = this.generationResourcesState.asReadonly();
+  private readonly generationCrestsState = signal(DEFAULT_DIALOG_CRESTS);
+  readonly generationCrests = this.generationCrestsState.asReadonly();
   private readonly generationProvenanceState = signal<GenerationProvenance | null>(
     this.project.settings.generation ? copyGenerationProvenance(this.project.settings.generation) : null);
   readonly generationProvenance = this.generationProvenanceState.asReadonly();
@@ -2058,6 +2083,11 @@ export class EditorStore
       const icon = iconId === null ? undefined : this.icons().find((a) => a.id === iconId);
       const label = icon ? icon.name : (symbolEntry(this.activeSymbolKind())?.label ?? this.activeSymbolKind());
       return `${tool.label}: ${label} · Scale ${String(this.symbolScale())}`;
+    }
+    if (tool.id === 'crest') {
+      const icon = findProjectAsset(this.project, this.activeCrestIconId());
+      const label = icon ? icon.name : CREST_LABELS[this.activeCrestKind()];
+      return `${tool.label}: ${label} · Scale ${String(this.crestScale())} · Opacity ${Math.round(this.crestOpacity() * 100)}%`;
     }
     if (tool.group === 'resource') {
       const label = symbolEntry(this.activeResourceKind())?.label ?? this.activeResourceKind();
@@ -2989,6 +3019,28 @@ export class EditorStore
     this.resourceScaleState.set(normalizeSymbolScale(input, this.resourceScale()));
   }
 
+  /** Crest tool: chooses a built-in crest (and drops an imported choice). */
+  selectCrestKind(kind: unknown): void {
+    if (!isCrestKind(kind)) return;
+    this.activeCrestKindState.set(kind);
+    this.activeCrestIconIdState.set(null);
+  }
+
+  /** Crest tool: chooses an imported image of the project as the crest to place. */
+  selectCrestIcon(id: unknown): void {
+    const asset = findProjectAsset(this.project, id);
+    if (asset) this.activeCrestIconIdState.set(asset.id);
+  }
+
+  setCrestScale(input: unknown): void {
+    this.crestScaleState.set(normalizeSymbolScale(input, this.crestScale()));
+  }
+
+  /** The opacity of the next crest placed: 0.1 to 1 in steps of 0.05. */
+  setCrestOpacity(input: unknown): void {
+    this.crestOpacityState.set(normalizeCrestOpacity(input, this.crestOpacity()));
+  }
+
   selectIcon(id: unknown): void {
     const asset = findProjectAsset(this.project, id);
     if (!asset) return;
@@ -2996,7 +3048,11 @@ export class EditorStore
     this.syncIconRemoval();
   }
 
-  addIcons(project: MapProject, icons: readonly IconData[]): readonly MapAsset[] {
+  /**
+   * Adds imported icons to the project; the first becomes the active choice of the Symbols palette, or
+   * of the Crests picker for an Import crest… (`target` 'crest').
+   */
+  addIcons(project: MapProject, icons: readonly IconData[], target: 'symbol' | 'crest' = 'symbol'): readonly MapAsset[] {
     if (project !== this.project || !Array.isArray(icons) || icons.length === 0) return [];
     // All or nothing: check every limit before touching the project.
     const pending: { data: string }[] = [...projectAssets(project)];
@@ -3014,7 +3070,8 @@ export class EditorStore
     project.assets = list;
     this.documentChanged();
     this.iconsState.set([...list]);
-    this.activeIconIdState.set(added[0].id);
+    if (target === 'crest') this.activeCrestIconIdState.set(added[0].id);
+    else this.activeIconIdState.set(added[0].id);
     this.syncIconRemoval();
     return added;
   }
@@ -3033,6 +3090,7 @@ export class EditorStore
     this.documentChanged();
     this.iconsState.set([...projectAssets(this.project)]);
     if (this.activeIconId() === asset.id) this.activeIconIdState.set(null);
+    if (this.activeCrestIconId() === asset.id) this.activeCrestIconIdState.set(null);
     this.syncIconRemoval();
     return true;
   }
@@ -3105,6 +3163,24 @@ export class EditorStore
     if (after === undefined) delete this.project.symbols[index].shade;
     else this.project.symbols[index].shade = after;
     this.pushHistory({ type: 'symbol-shade', index, before: symbol.shade, after });
+    this.syncHistory();
+    this.symbolsSubject.next();
+    return true;
+  }
+
+  /** Sets the selected crest's opacity (0.1 to 1, snapped) as one undo step. Returns whether it changed. */
+  setSelectedCrestOpacity(input: unknown): boolean {
+    const current = this.selectedCrestOpacity();
+    if (current === null) return false;
+    const value = normalizeCrestOpacity(input, current);
+    const index = this.selectedSymbolIndex(), symbol = this.project.symbols[index];
+    if (!symbol || value === current) return false;
+    this.endSymbolDrag();
+    const after = value === 1 ? undefined : value;
+    this.project.symbols[index] = { ...symbol };
+    if (after === undefined) delete this.project.symbols[index].opacity;
+    else this.project.symbols[index].opacity = after;
+    this.pushHistory({ type: 'symbol-opacity', index, before: symbol.opacity, after });
     this.syncHistory();
     this.symbolsSubject.next();
     return true;
@@ -3238,7 +3314,27 @@ export class EditorStore
     this.symbolsSubject.next();
   }
 
-  private isSymbolLayerEditable(layer: 'symbols' | 'resources'): boolean {
+  /**
+   * Crest: appends one crest (the chosen built-in, or the chosen imported image marked as a crest) at the
+   * Crest tool's size and opacity at a point inside the map, as one undo step. Nothing is placed while
+   * the Crests layer is hidden or locked.
+   */
+  placeCrest(p: Point): void {
+    if (this.activeToolId() !== 'crest' || !p || !this.isSymbolLayerEditable('crests')) return;
+    const symbols = this.project.symbols;
+    if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
+    const icon = findProjectAsset(this.project, this.activeCrestIconId());
+    const symbol: PlacedSymbol = icon
+      ? { kind: CUSTOM_SYMBOL_KIND, asset: icon.id, x: p.x, y: p.y, scale: this.crestScale(), crest: true }
+      : { kind: this.activeCrestKind(), x: p.x, y: p.y, scale: this.crestScale() };
+    if (this.crestOpacity() !== 1) symbol.opacity = this.crestOpacity();
+    symbols.push(symbol);
+    this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
+    this.syncHistory();
+    this.symbolsSubject.next();
+  }
+
+  private isSymbolLayerEditable(layer: SymbolItemLayer): boolean {
     return !this.isLayerHidden(layer) && !this.isLayerLocked(layer);
   }
 
@@ -3247,17 +3343,17 @@ export class EditorStore
   }
 
   /**
-   * The index of the depth-front symbol or resource under the point, or -1. Only items of a shown layer
-   * count, and with `editable` only those of an unlocked one; where both layers have a hit, the layer
-   * drawn in front wins. Without resources this is hitTestSymbol over every symbol.
+   * The index of the depth-front symbol, resource or crest under the point, or -1. Only items of a shown
+   * layer count, and with `editable` only those of an unlocked one; where several layers have a hit, the
+   * layer drawn in front wins. Without resources and crests this is hitTestSymbol over every symbol.
    */
   symbolIndexAt(p: Point, editable = true): number {
     const symbols = this.project.symbols;
-    const usable = (layer: 'symbols' | 'resources'): boolean =>
+    const usable = (layer: SymbolItemLayer): boolean =>
       !this.isLayerHidden(layer) && (!editable || !this.isLayerLocked(layer));
-    if (!symbols.some((s) => isResourceKind(s.kind))) return usable('symbols') ? hitTestSymbol(symbols, p) : -1;
+    if (!symbols.some((s) => symbolItemLayer(s) !== 'symbols')) return usable('symbols') ? hitTestSymbol(symbols, p) : -1;
     for (const layer of this.layerOrderState()) {
-      if ((layer !== 'symbols' && layer !== 'resources') || !usable(layer)) continue;
+      if ((layer !== 'symbols' && layer !== 'resources' && layer !== 'crests') || !usable(layer)) continue;
       const indices: number[] = [];
       symbols.forEach((s, i) => {
         if (symbolItemLayer(s) === layer) indices.push(i);
@@ -3272,7 +3368,7 @@ export class EditorStore
   selectSymbolAt(p: Point): void {
     if (this.activeToolId() !== 'select-symbol' || !isFinitePoint(p)) return;
     // Items of a hidden (L1) or locked (L2) layer are not hit-tested.
-    if (!this.isSymbolLayerEditable('symbols') && !this.isSymbolLayerEditable('resources')) return;
+    if (!this.isSymbolLayerEditable('symbols') && !this.isSymbolLayerEditable('resources') && !this.isSymbolLayerEditable('crests')) return;
     this.endSymbolDrag();
     const index = this.symbolIndexAt(p);
     this.setSelection(index);
@@ -3317,7 +3413,7 @@ export class EditorStore
   /** Erase symbol: removes the topmost symbol under the point as one undo entry. */
   eraseSymbolAt(p: Point): void {
     if (this.activeToolId() !== 'erase-symbol' || !isFinitePoint(p)) return;
-    if (!this.isSymbolLayerEditable('symbols') && !this.isSymbolLayerEditable('resources')) return;
+    if (!this.isSymbolLayerEditable('symbols') && !this.isSymbolLayerEditable('resources') && !this.isSymbolLayerEditable('crests')) return;
     const index = this.symbolIndexAt(p);
     if (index < 0) return;
     this.removeSymbol(index);
@@ -3688,6 +3784,10 @@ export class EditorStore
     if (isResourceAmount(input)) this.generationResourcesState.set(input);
   }
 
+  setGenerationCrests(input: unknown): void {
+    if (typeof input === 'boolean') this.generationCrestsState.set(input);
+  }
+
   applyGenerationOptions(input: unknown): boolean {
     const validated = validateGenerationOptions(input);
     if (!validated.ok) return false;
@@ -3702,6 +3802,7 @@ export class EditorStore
     this.generationTreeStyleState.set(options.treeStyle ?? 'classic');
     this.generationSeaCreaturesState.set(options.seaCreatures ?? false);
     this.generationResourcesState.set(options.resources ?? 'none');
+    this.generationCrestsState.set(options.crests ?? false);
     if (options.generator !== 'world') {
       // World-only choices stay remembered, so switching back to World restores them.
       this.generationGeneratorState.set('classic');
@@ -4035,6 +4136,7 @@ export class EditorStore
     // The icons follow the new project; the active choice returns to the last built-in kind (A1).
     this.iconsState.set([...projectAssets(project)]);
     this.activeIconIdState.set(null);
+    this.activeCrestIconIdState.set(null);
     // The textures follow the new project silently (A2).
     this.texturesState.set(projectTextures(project));
     // The theme follows the new project silently; projectReplaced tells the canvas.

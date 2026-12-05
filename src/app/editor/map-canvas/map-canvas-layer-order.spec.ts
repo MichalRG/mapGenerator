@@ -80,7 +80,7 @@ describe('MapCanvas with a layer order change (jsdom, 2D context forced to null)
     for (const [layer, direction] of [['symbols', 'up'], ['paths', 'up'], ['paths', 'up'], ['paths', 'down'], ['paths', 'down'], ['symbols', 'down']]) {
       expect(ord.moveLayer(layer, direction), `${layer} ${direction}`).toBe(true);
     }
-    expect([...ord.layerOrder()]).toEqual(['labels', 'resources', 'symbols', 'paths', 'regions']);
+    expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'resources', 'symbols', 'paths', 'regions']);
     for (const { name, spy } of spies) expect(spy.mock.calls.length, name).toBe(0);
   });
 
@@ -94,12 +94,12 @@ describe('MapCanvas with a layer order change (jsdom, 2D context forced to null)
     const ordered = createMapProject({ width: 256, height: 256 });
     setStoredOrder(ordered, ['paths', 'labels', 'symbols']);
     expect(() => store.loadProject(ordered)).not.toThrow();
-    expect([...ord.layerOrder()]).toEqual(['paths', 'labels', 'resources', 'symbols', 'regions']);
+    expect([...ord.layerOrder()]).toEqual(['paths', 'labels', 'crests', 'resources', 'symbols', 'regions']);
     expect(redraw?.spy.mock.calls.length).toBe(1);
     expect(ord.moveLayer('symbols', 'up')).toBe(true);
     expect(redraw?.spy.mock.calls.length).toBe(1);
     expect(() => store.newProject()).not.toThrow();
-    expect([...ord.layerOrder()]).toEqual(['labels', 'resources', 'symbols', 'paths', 'regions']);
+    expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'resources', 'symbols', 'paths', 'regions']);
     expect(redraw?.spy.mock.calls.length).toBe(2);
     await nextMacrotask();
     await settle(fixture);
@@ -112,7 +112,7 @@ describe('MapCanvas with a layer order change (jsdom, 2D context forced to null)
     fixture.destroy();
     expect(() => ord.moveLayer('labels', 'up')).not.toThrow();
     expect(() => ord.moveLayer('paths', 'up')).not.toThrow();
-    expect([...ord.layerOrder()]).toEqual(['labels', 'resources', 'paths', 'symbols', 'regions']);
+    expect([...ord.layerOrder()]).toEqual(['labels', 'crests', 'resources', 'paths', 'symbols', 'regions']);
     for (const { name, spy } of spies) expect(spy.mock.calls.length, name).toBe(0);
     await nextMacrotask();
   });

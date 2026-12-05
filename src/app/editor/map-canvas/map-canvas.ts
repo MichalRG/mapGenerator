@@ -54,6 +54,7 @@ import { projectAssets } from '../../map/assets';
 import { drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
 import { RESOURCE_BADGE_RADIUS, isResourceKind, layerSymbols } from '../../map/resources';
+import { CREST_HALF_HEIGHT, CREST_HALF_WIDTH, isCrestKind } from '../../map/crests';
 import { IconImages } from '../icon-images';
 import { TEXTURE_AREAS, projectTexture, type TextureArea } from '../../map/textures';
 import { DesktopBridge } from '../desktop-bridge';
@@ -241,6 +242,7 @@ export class MapCanvas {
     paths: null,
     symbols: null,
     resources: null,
+    crests: null,
     labels: null,
     regions: null,
     compass: null,
@@ -521,6 +523,7 @@ export class MapCanvas {
     this.itemGroups.paths?.visible(!hidden.includes('paths'));
     this.itemGroups.symbols?.visible(!hidden.includes('symbols'));
     this.itemGroups.resources?.visible(!hidden.includes('resources'));
+    this.itemGroups.crests?.visible(!hidden.includes('crests'));
     this.itemGroups.labels?.visible(!hidden.includes('labels'));
     this.itemGroups.regions?.visible(!hidden.includes('regions'));
     for (const area of TERRAIN_AREAS) {
@@ -1261,14 +1264,35 @@ export class MapCanvas {
     if (resources.length > 0) drawSymbols(ctx, resources, this.store.theme());
   }
 
+  /**
+   * Draws the crests (Crests layer) in depth order; an imported crest whose image is not decoded yet is
+   * skipped until it is ready, like a custom symbol.
+   */
+  private drawCrestLayer(ctx: CanvasRenderingContext2D): void {
+    const project = this.store.project;
+    const crests = layerSymbols(project.symbols, 'crests');
+    if (crests.length === 0) return;
+    const theme = this.store.theme();
+    if (!crests.some(isCustomSymbol)) {
+      drawSymbols(ctx, crests, theme);
+      return;
+    }
+    const lookup = this.images.lookup(project);
+    drawSymbols(ctx, crests.filter((s) => !isCustomSymbol(s) || lookup(s.asset as string)), theme, lookup);
+  }
+
   /** The on-screen-only outline around the selected symbol. */
   private drawSymbolOutline(ctx: CanvasRenderingContext2D): void {
     const symbols = this.store.project.symbols;
     const selected = symbols[this.store.selectedSymbolIndex()];
     if (!selected) return;
     const s = this.store.view().scale || 1;
-    // A resource badge gets a box around its round token, not the whole design box.
+    // A resource badge gets a box around its round token and a crest one around its shield, not the
+    // whole design box.
     const half = (isResourceKind(selected.kind) ? RESOURCE_BADGE_RADIUS + 2 : SYMBOL_DESIGN_SIZE / 2) * selected.scale;
+    const crest = isCrestKind(selected.kind);
+    const halfWidth = crest ? (CREST_HALF_WIDTH + 2) * selected.scale : half;
+    const halfHeight = crest ? (CREST_HALF_HEIGHT + 2) * selected.scale : half;
     ctx.save();
     ctx.setLineDash([6 / s, 4 / s]);
     ctx.lineWidth = 1.5 / s;
@@ -1276,9 +1300,9 @@ export class MapCanvas {
     if (selected.rotation) {
       ctx.translate(selected.x, selected.y);
       ctx.rotate(symbolRotationRadians(selected));
-      ctx.strokeRect(-half, -half, half * 2, half * 2);
+      ctx.strokeRect(-halfWidth, -halfHeight, halfWidth * 2, halfHeight * 2);
     } else {
-      ctx.strokeRect(selected.x - half, selected.y - half, half * 2, half * 2);
+      ctx.strokeRect(selected.x - halfWidth, selected.y - halfHeight, halfWidth * 2, halfHeight * 2);
     }
     ctx.restore();
   }
@@ -1402,6 +1426,7 @@ export class MapCanvas {
       paths: (c) => this.drawPathLayer(c),
       symbols: (c) => this.drawSymbolLayer(c),
       resources: (c) => this.drawResourceLayer(c),
+      crests: (c) => this.drawCrestLayer(c),
       labels: (c) => this.drawLabelLayer(c),
       regions: (c) => this.drawRegionLayer(c),
       compass: (c) => this.drawCompassLayer(c),
@@ -1620,6 +1645,9 @@ export class MapCanvas {
         return;
       case 'resource':
         this.store.placeResource(mapPoint);
+        return;
+      case 'crest':
+        this.store.placeCrest(mapPoint);
         return;
       case 'draw-path':
         if (this.store.freehandEnabled()) {

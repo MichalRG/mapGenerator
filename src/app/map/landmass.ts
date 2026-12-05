@@ -19,6 +19,7 @@ import { generateCliffs } from './generated-cliffs';
 import { generateWilds } from './generated-wilds';
 import { placeSeaCreatures } from './generated-sea-creatures';
 import { placeResources } from './generated-resources';
+import { placeCrests } from './generated-crests';
 import type { Point } from './coordinates';
 import type { GeneratedCliff } from './paths';
 
@@ -59,6 +60,8 @@ export interface GeneratedLandmass {
   wilds?: Uint8Array;
   /** Generated resource badges (options.resources) for the Resources layer; absent when none. */
   resources?: PlacedSymbol[];
+  /** Generated crests (options.crests) by the largest settlements, for the Crests layer; absent when none. */
+  crests?: PlacedSymbol[];
 }
 
 interface StyleShape {
@@ -298,10 +301,10 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
       checked.options.cliffs ?? 'none', { paths, sites }, MAX_PATHS - paths.length);
     return { ...(cliffs.length ? { cliffs } : {}), ...(wilds ? { wilds } : {}) };
   };
-  // Resources come after everything else, spaced from the final symbols (settlements included).
+  // Resources come after everything else, spaced from the final symbols (settlements and crests included).
   const withResources = (result: GeneratedLandmass): GeneratedLandmass => {
     const resources = placeResources(seed, { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells },
-      result.symbols, checked.options.resources ?? 'none');
+      result.crests ? [...result.symbols, ...result.crests] : result.symbols, checked.options.resources ?? 'none');
     return resources.length ? { ...result, resources } : result;
   };
   const layout = settlementGrid && world
@@ -313,6 +316,8 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
   const settlements = materializeWorldSettlements(seed, sites, world.settlementStyle ?? 'illustrated');
   const roads = buildWorldRoads(settlementGrid, sites, world.roads ?? 'main', MAX_PATHS - rivers.paths.length, seed);
   const paths: GeneratedPath[] = [...rivers.paths, ...roads.paths];
+  const labels = world.nameSettlements !== false ? layout.labels : [];
+  const crests = checked.options.crests ? placeCrests(seed, { width, height }, sites, settlements, labels) : [];
   return withResources({ columns, rows, terrain, biome,
     symbols: [...settlements, ...clearSettlementDecorations(symbols, sites)],
     settlementCount: settlements.length,
@@ -322,6 +327,7 @@ export function generateLandmass(options: GenerationOptions, size: { width: numb
     ...(roads.roadLinks ? { roadLinks: roads.roadLinks } : {}),
     ...(roads.roadSpanCounts ? { roadSpanCounts: roads.roadSpanCounts } : {}),
     ...(roads.roadCapacityOmitted ? { roadCapacityOmitted: true } : {}),
+    ...(crests.length ? { crests } : {}),
   });
 }
 

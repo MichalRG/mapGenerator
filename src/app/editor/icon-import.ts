@@ -40,15 +40,18 @@ export class IconImporter {
   // Imports run one after another, in the order they started.
   private queue: Promise<unknown> = Promise.resolve();
 
-  /** Never rejects. An import that finishes after New, Open or a replaced project adds nothing. */
-  importFiles(files: readonly IconFile[]): Promise<IconImportReport> {
+  /**
+   * Never rejects. An import that finishes after New, Open or a replaced project adds nothing. With
+   * target 'crest' (Import crest…) the first icon becomes the Crests picker's choice instead.
+   */
+  importFiles(files: readonly IconFile[], target: 'symbol' | 'crest' = 'symbol'): Promise<IconImportReport> {
     const project = this.store.project;
-    const run = this.queue.then(() => this.run(files, project));
+    const run = this.queue.then(() => this.run(files, project, target));
     this.queue = run.catch(() => undefined);
     return run.catch(() => EMPTY_REPORT);
   }
 
-  private async run(files: readonly IconFile[], project: MapProject): Promise<IconImportReport> {
+  private async run(files: readonly IconFile[], project: MapProject, target: 'symbol' | 'crest'): Promise<IconImportReport> {
     if (files.length === 0 || project !== this.store.project) return EMPTY_REPORT;
     const accepted: IconData[] = [];
     const rejections: string[] = [];
@@ -65,7 +68,7 @@ export class IconImporter {
         accepted.push(reason);
       }
     }
-    const added = accepted.length > 0 ? this.store.addIcons(project, accepted) : [];
+    const added = accepted.length > 0 ? this.store.addIcons(project, accepted, target) : [];
     if (accepted.length > 0 && added.length === 0) this.evict(accepted);
     let message: string | null = null;
     if (rejections.length > 0) {

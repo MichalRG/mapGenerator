@@ -25,12 +25,13 @@ type Id = string;
 const getOrder = projectLayerOrder as unknown as (project: unknown) => Id[];
 const setOrder = setProjectLayerOrder as unknown as (project: unknown, order: unknown) => void;
 
-const DEFAULT: Id[] = ['labels', 'resources', 'symbols', 'paths', 'regions'];
+const DEFAULT: Id[] = ['labels', 'crests', 'resources', 'symbols', 'paths', 'regions'];
 
 /** A file order as it is read: Regions appended when missing and Resources directly above Symbols. */
 function full(order: readonly Id[]): Id[] {
   const next = order.includes('regions') ? [...order] : [...order, 'regions'];
   if (!next.includes('resources')) next.splice(next.indexOf('symbols'), 0, 'resources');
+  if (!next.includes('crests')) next.splice(next.indexOf('resources'), 0, 'crests');
   return next;
 }
 
@@ -61,7 +62,7 @@ const NON_DEFAULT: Id[][] = [
 ];
 
 const NOT_ARRAY = 'settings.layerOrder must be an array';
-const NOT_ID = 'must be one of labels, resources, symbols, paths, regions';
+const NOT_ID = 'must be one of labels, crests, resources, symbols, paths, regions';
 const REPEAT = 'must not repeat a layer';
 const LENGTH = 'settings.layerOrder must list labels, symbols, paths and regions once each';
 
@@ -337,11 +338,11 @@ describe('round trip of the layer order', () => {
     }
   });
 
-  it('round-trips every order of the five item layers, Resources included', () => {
+  it('round-trips every order of the six item layers, Resources and Crests included', () => {
     const permutations = (items: readonly Id[]): Id[][] => items.length <= 1 ? [[...items]]
       : items.flatMap((item, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]));
     const all = permutations(DEFAULT);
-    expect(all.length).toBe(120);
+    expect(all.length).toBe(720);
     for (const order of all) {
       const text = serializeProject(projectOrdered(order));
       const reopened = parsed(text);

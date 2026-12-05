@@ -1,6 +1,7 @@
 import { isLabelFont, isLabelText, type LabelFont } from './labels';
 import { SYMBOL_CATEGORIES } from './symbol-categories';
 import { isResourceKind } from './resources';
+import { isCrestKind } from './crests';
 import type { SymbolKind } from './symbols';
 
 export interface MapLegend {
@@ -107,7 +108,7 @@ export function legendValidationError(value: unknown, map: { width: number; heig
     const at = `legend.entries[${index}]`;
     if (!record(row)) return `${at} must be an object`;
     for (const key of Object.keys(row)) if (key !== 'kind' && key !== 'label') return `${at} has an unknown key ${key}`;
-    if (!SYMBOL_CATEGORIES.some((category) => category.kinds.some((kind) => kind === row['kind'])) && !isResourceKind(row['kind'])) return `${at}.kind must be a built-in symbol kind`;
+    if (!SYMBOL_CATEGORIES.some((category) => category.kinds.some((kind) => kind === row['kind'])) && !isResourceKind(row['kind']) && !isCrestKind(row['kind'])) return `${at}.kind must be a built-in symbol kind`;
     if (!isLabelText(row['label'])) return `${at}.label must be nonblank single-line text of at most 100 UTF-16 code units`;
   }
   for (const axis of ['x', 'y'] as const) {

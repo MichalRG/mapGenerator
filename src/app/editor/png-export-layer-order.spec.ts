@@ -337,13 +337,15 @@ describe('PngEncoder with an item layer order', () => {
             kind: 'kingdom', color: 'violet', borderStyle: 'dashed',
             points: [{ x: 20, y: 20 }, { x: 140, y: 20 }, { x: 80, y: 100 }],
           } satisfies PlacedRegion] });
-          if (layer === 'resources') {
-            // The same project without the resource is the reference for a hidden Resources layer.
+          if (layer === 'resources' || layer === 'crests') {
+            // The same project without the resource (or crest) is the reference for a hidden layer.
             const without = await drawnFor(project);
-            project.symbols.push({ kind: 'resource-gold', x: 120, y: 60, scale: 1 });
-            expect(await drawnFor(project), `${c.name} visible resources`).not.toEqual(without);
-            setProjectLayerHidden(project, 'resources', true);
-            expect(await drawnFor(project), `${c.name} hidden resources`).toEqual(without);
+            project.symbols.push(layer === 'resources'
+              ? { kind: 'resource-gold', x: 120, y: 60, scale: 1 }
+              : { kind: 'crest-tower', x: 120, y: 60, scale: 1, opacity: 0.5 });
+            expect(await drawnFor(project), `${c.name} visible ${layer}`).not.toEqual(without);
+            setProjectLayerHidden(project, layer, true);
+            expect(await drawnFor(project), `${c.name} hidden ${layer}`).toEqual(without);
             continue;
           }
           const visibleParts = expectedParts(project, 'coloured');

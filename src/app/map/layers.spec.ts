@@ -29,7 +29,7 @@ interface CatalogShape {
   label: string;
 }
 
-const CANONICAL = ['labels', 'resources', 'symbols', 'paths', 'regions', 'land', 'water'] as unknown as MapLayer[];
+const CANONICAL = ['labels', 'crests', 'resources', 'symbols', 'paths', 'regions', 'land', 'water'] as unknown as MapLayer[];
 
 function rgbOf(hex: string): [number, number, number] {
   return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
@@ -46,7 +46,7 @@ describe('the layer list', () => {
 
   it('gives each layer its display label, in the same order', () => {
     expect(MAP_LAYER_CATALOG.map((e: CatalogShape) => e.id)).toEqual(CANONICAL);
-    expect(MAP_LAYER_CATALOG.map((e: CatalogShape) => e.label)).toEqual(['Labels', 'Resources', 'Symbols', 'Paths', 'Regions', 'Land', 'Water']);
+    expect(MAP_LAYER_CATALOG.map((e: CatalogShape) => e.label)).toEqual(['Labels', 'Crests', 'Resources', 'Symbols', 'Paths', 'Regions', 'Land', 'Water']);
   });
 
   it('looks up an entry for every layer id', () => {

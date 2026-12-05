@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { FLAT_TREE_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
+import { CREST_KINDS, FLAT_TREE_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { MARKER_KINDS } from './settlement-markers';
 import { drawSymbol } from './symbol-render';
 import {
@@ -146,8 +146,8 @@ function lightSurfaces(paths: Element[]): Element[] {
 
 describe('TH1 placed Parchment ink', () => {
   it('TH1 every built-in uses sepia paper and ink including accents gradients and dark details', () => {
-    // Resources are in no category; they are drawn in Parchment ink too.
-    const roster = [...SYMBOL_CATEGORIES.flatMap((category) => [...category.kinds]), ...RESOURCE_KINDS];
+    // Resources and crests are in no category; they are drawn in Parchment ink too.
+    const roster = [...SYMBOL_CATEGORIES.flatMap((category) => [...category.kinds]), ...RESOURCE_KINDS, ...CREST_KINDS];
     expect(new Set(roster)).toEqual(
       new Set(SYMBOL_CATALOG.map((entry) => entry.kind)),
     );
@@ -404,7 +404,7 @@ describe('TH1 placed Parchment ink', () => {
   it('TH1 Coloured and Monochrome keep fixed pre-TH1 transformed shaded gradient paint traces', () => {
     const traces: string[] = [];
     for (const theme of ['coloured', 'monochrome'] as const)
-      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind)))
+      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind) && !CREST_KINDS.includes(item.kind)))
         for (const shade of [-0.37, 0, 0.61])
           traces.push(
             render(

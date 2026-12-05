@@ -38,6 +38,7 @@ const sharedLabels = [
   'Tree style',
   'Sea creatures',
   'Resources',
+  'Crests',
   'Keep existing symbols, paths, labels and regions',
   'Presets',
 ];
@@ -88,11 +89,12 @@ describe('S9 Generate regression', () => {
         store.loadProject(createMapProject(size));
         store.setGenerationGenerator(generator);
         // The Extras (on by default since the generator extras) would add cliffs, Wilds, sea
-        // creatures and resources; switched off, Generate must stay the unchanged requested generation.
+        // creatures, resources and crests; switched off, Generate must stay the unchanged requested generation.
         store.setGenerationCliffs('none');
         store.setGenerationWilds('none');
         store.setGenerationSeaCreatures(false);
         store.setGenerationResources('none');
+        store.setGenerationCrests(false);
         store.openGenerateDialog();
         fixture = TestBed.createComponent(GenerateDialog);
         const root: HTMLElement = fixture.nativeElement;
