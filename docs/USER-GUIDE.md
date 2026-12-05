@@ -399,9 +399,9 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Market town, Manor, Harbour town),
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),
   **Fortifications** (castle, bastion, tower),
-  **Landmarks** (Ancient ruins, Temple, Cave entrance, Bridge, Oasis),
+  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Bridge, Oasis),
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud),
-  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake).
+  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake).
   **Custom**, when imported icons are present, stays last after these nine built-in categories.
   **Symbol scale** goes from 0.25 to 4.
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
@@ -428,19 +428,22 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Random variant samples all twelve Mountains choices from any Mountains selection, independent of
   Generate's Mountain style. Canvas, PNG, joined tiles and SVG share artwork, fades and transforms.
 - **Creatures** are original ink-outlined vector pictures: an antlered stag, howling wolf, brown bear,
-  light polar bear outlined for snow, single-hump caravan camel and flat-tailed beaver beside a log.
+  light polar bear outlined for snow, single-hump caravan camel, a chestnut horse with a flowing dark mane and tail, a herd of three
+  wild horses (grey, chestnut and bay) and flat-tailed beaver beside a log.
   Flying dragon spreads its wings above a faint shadow; Griffin has an eagle head, feathered wing
   and lion body; Eagle soars with spread wings; Sea serpent raises coils above waves; Sea snake is a slim
   teal serpent with a finned head swimming in low arches above short water lines.
   The terrestrial creatures and Griffin are side views, readable at scale 1 (64 map units).
   They support Single, Scatter, all four independent randomisation controls, Shade, Random shade,
   undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
-  layer. Random variant picks from all eleven Creatures, including your chosen kind, even while
+  layer. Random variant picks from all thirteen Creatures, including your chosen kind, even while
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
   Generate places no land Creatures; only **Sea creatures** in its Extras adds Sea serpents and Sea snakes.
   To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
   Selecting a creature never changes that checkbox. With it on, every creature skips Sea and Water;
-  with it off, Random variant still picks any of the eleven kinds, without habitat filtering.
+  with it off, Random variant still picks any of the thirteen kinds, without habitat filtering.
+- **Mine** is a Landmarks picture of a dark mine entrance dug into a small rocky hillside, framed by
+  two timber posts and a lintel, with an ore cart on short rails and a pick leaning by the entrance.
 - **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,
   cream walls, stone greys and ink outlines: **Walled town** has houses inside a curved wall and
   gate tower; **Castle town** has a hilltop keep and towers above houses; **Cathedral city** has a

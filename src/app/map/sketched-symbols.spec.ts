@@ -72,9 +72,9 @@ function insideSilhouette(point: Point, faces: readonly SymbolShape[]): boolean 
     polylines(face.path).some((polygon) => insidePolygon(point, polygon) || distanceToPolygon(point, polygon) <= 0.5));
 }
 
-describe('Sketched mountains and Sea snake artwork', () => {
+describe('Sketched mountains, Sea snake, horses and Mine artwork', () => {
   it('stays inside the design box with a fill, an ink stroke and a non-empty thumbnail', () => {
-    expect([...SKETCHED_ADDITION_KINDS]).toEqual([...SKETCHED_MOUNTAINS, 'sea-snake']);
+    expect([...SKETCHED_ADDITION_KINDS]).toEqual([...SKETCHED_MOUNTAINS, 'sea-snake', 'horse', 'horse-herd', 'mine']);
     for (const kind of SKETCHED_ADDITION_KINDS) {
       const entry = art(kind);
       expect(entry.art.some((shape) => shape.fill !== null), `${kind} fill`).toBe(true);
@@ -117,5 +117,41 @@ describe('Sketched mountains and Sea snake artwork', () => {
       parchmentSymbolArt(kind, art(kind).art).map((shape) => shape.fill).filter((fill) => fill !== null);
     expect(fills('sea-serpent')).toContain('#8e7757');
     expect(fills('sea-snake')).toContain('#8e7757');
+  });
+
+  it('draws one horse, and a herd of three differently coated horses with the front one largest', () => {
+    // A horse body is the only long outlined silhouette in each figure.
+    const bodies = (kind: SymbolKind) => art(kind).art.filter((shape) => shape.fill !== null && shape.stroke === INK && shape.path.length > 25);
+    const bounds = (shape: SymbolShape) => {
+      const ys = coordinates(shape.path).map(([, y]) => y);
+      return { top: Math.min(...ys), bottom: Math.max(...ys) };
+    };
+    expect(bodies('horse').length).toBe(1);
+    const herd = bodies('horse-herd');
+    expect(herd.length).toBe(3);
+    expect(new Set(herd.map((shape) => shape.fill)).size).toBe(3);
+    const [back1, back2, front] = herd.map(bounds);
+    for (const back of [back1, back2]) {
+      expect(front.bottom - front.top).toBeGreaterThan(back.bottom - back.top);
+      expect(front.bottom).toBeGreaterThan(back.bottom);
+    }
+    const parchmentBodies = new Set(parchmentSymbolArt('horse-herd', art('horse-herd').art)
+      .filter((shape) => shape.fill !== null && shape.path.length > 25).map((shape) => shape.fill));
+    expect(parchmentBodies.size, 'herd coats stay apart on Parchment').toBe(3);
+  });
+
+  it('draws the Mine opening inside its hillside between two timber posts under a lintel', () => {
+    const shapes = art('mine').art;
+    const [hill] = shapes;
+    const opening = shapes.find((shape) => shape.fill === INK);
+    expect(opening).toBeDefined();
+    for (const point of coordinates(opening!.path)) expect(insideSilhouette(point, [hill]), `opening ${point}`).toBe(true);
+    const openingXs = coordinates(opening!.path).map(([x]) => x);
+    const openingTop = Math.min(...coordinates(opening!.path).map(([, y]) => y));
+    const timber = shapes.filter((shape) => shape !== hill && shape.fill !== null && shape.fill !== INK &&
+      coordinates(shape.path).some(([, y]) => y <= openingTop));
+    const timberXs = timber.flatMap((shape) => coordinates(shape.path).map(([x]) => x));
+    expect(Math.min(...timberXs)).toBeLessThan(Math.min(...openingXs));
+    expect(Math.max(...timberXs)).toBeGreaterThan(Math.max(...openingXs));
   });
 });

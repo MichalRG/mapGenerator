@@ -10,7 +10,7 @@ export interface SymbolCategory {
 export const FLAT_TREE_KINDS: readonly SymbolKind[] = ['flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'];
 
 /** Kinds added after the S8/TH1 output hash pins were captured; sketched-symbols.spec.ts tests their art. */
-export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake'];
+export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake', 'horse', 'horse-herd', 'mine'];
 
 /**
  * The Resources layer's kinds (resources.ts). They are in no category: the Resource tool has its own
@@ -77,14 +77,14 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'landmarks',
     label: 'Landmarks',
-    kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'],
+    kinds: ['ruins', 'temple', 'cave', 'mine', 'bridge', 'oasis'],
   },
   { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
   { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud'] },
   {
     id: 'creatures',
     label: 'Creatures',
-    kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'],
+    kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'],
   },
 ] as const satisfies readonly SymbolCategory[];
 

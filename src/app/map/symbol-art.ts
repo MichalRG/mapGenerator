@@ -794,6 +794,89 @@ const seaSnake: SymbolArt = [
   shape([M(2, 52), Q(7, 49, 12, 52), M(17, 53), Q(22, 50, 27, 53), M(35, 53), Q(40, 50, 45, 53), M(52, 53), Q(57, 50, 62, 53), M(8, 57), Q(13, 55, 18, 57), M(40, 57), Q(45, 55, 50, 57)], null, WATER, 1.3),
 ];
 
+const CHESTNUT = '#a0603a';
+const CHESTNUT_SHADE = '#74452a';
+const CHESTNUT_MANE = '#3d2a1c';
+const LIGHT_CHESTNUT = '#bb7d52';
+const BAY = '#8a5a3b';
+const BAY_SHADE = '#5e3c26';
+const BAY_MANE = '#2f2219';
+const GREY_COAT = '#bcb6aa';
+const GREY_SHADE = '#8e877a';
+const GREY_MANE = '#5a544c';
+
+interface HorseCoat {
+  readonly coat: string;
+  readonly shade: string;
+  readonly mane: string;
+}
+
+/** A standing horse facing right (left when mirrored), drawn at design scale and placed at (x, y) scaled by s. */
+function horseFigure(x: number, y: number, s: number, { coat, shade, mane }: HorseCoat, mirrored = false): SymbolShape[] {
+  // Two decimals keep the scaled herd exact in palette thumbnails.
+  const at = (path: PathCommand[]) => placedPath(mirrored ? mirroredPath(path) : path, x, y, s)
+    .map((command) => command.map((value) => typeof value === 'number' ? Math.round(value * 100) / 100 : value) as unknown as PathCommand);
+  const w = (width: number) => Math.max(0.6, Math.round(width * s * 10) / 10);
+  return [
+    shape(at([M(37, 40), L(41, 40), L(41, 47), L(39.5, 53), L(40, 56), L(36.5, 56), L(36.5, 53), L(37, 47), Z, M(25, 40), L(29, 41), L(29, 48), L(31, 56), L(27.5, 56), L(26, 49), Z]), shade, INK, w(1.3)),
+    shape(at([M(16, 29), Q(8, 27, 5, 35), Q(2, 44, 5, 53), L(7, 49), L(8.5, 54), L(10, 48), Q(10, 40, 17, 33), Z]), mane, INK, w(1.3)),
+    shape(at([
+      M(16, 28), Q(28, 24, 40, 28), Q(42, 17, 49, 10), L(48.5, 6), L(51.5, 9), Q(57, 13, 61, 21), Q(62, 25, 58, 25),
+      L(54, 23.5), Q(50, 25, 49, 29), Q(50, 34, 48, 39), L(47.5, 46), L(48, 53), L(50, 56), L(50, 57), L(45, 57), L(45, 53),
+      L(44, 46), L(43, 41), Q(33, 44, 25, 41), Q(25, 44, 23, 46), L(22, 53), L(24, 56), L(24, 57), L(19, 57), L(19, 53), L(18.5, 48),
+      L(15, 43), Q(11, 35, 16, 28), Z,
+    ]), coat, INK, w(1.7)),
+    shape(at([M(47, 8), L(46.5, 4.5), L(49.5, 8), Z]), coat, INK, w(1.1)),
+    shape(at([M(49, 10), Q(42, 12, 38, 22), L(39, 26), L(40.5, 23), L(41, 28), L(43, 23), Q(45, 16, 50, 11), Z]), mane, INK, w(1.1)),
+    shape(at([M(55, 13), L(59.5, 20), L(58.5, 21), L(54.5, 14), Z]), SAIL, null),
+    shape(at([M(54, 15.5), L(55, 15.5), M(59.5, 22.5), L(60.5, 22), M(50, 10), L(53, 14), M(43, 30), Q(46, 35, 44, 39), M(19, 32), Q(24, 35, 23, 40), M(45, 55), L(50, 55), M(19, 55), L(24, 55)]), null, INK, w(1.1)),
+  ];
+}
+
+function mirroredPath(path: readonly PathCommand[]): PathCommand[] {
+  return path.map((command): PathCommand => {
+    switch (command[0]) {
+      case 'M': return ['M', 64 - command[1], command[2]];
+      case 'L': return ['L', 64 - command[1], command[2]];
+      case 'Q': return ['Q', 64 - command[1], command[2], 64 - command[3], command[4]];
+      default: return command;
+    }
+  });
+}
+
+const horse: SymbolArt = [
+  ...horseFigure(0, 0, 1, { coat: CHESTNUT, shade: CHESTNUT_SHADE, mane: CHESTNUT_MANE }),
+  shape([M(16, 57), L(26, 57), M(43, 57), L(52, 57)], null, INK, 1.1),
+];
+
+const horseHerd: SymbolArt = [
+  ...horseFigure(-1, 13, 0.55, { coat: GREY_COAT, shade: GREY_SHADE, mane: GREY_MANE }, true),
+  ...horseFigure(28, 11, 0.55, { coat: LIGHT_CHESTNUT, shade: CHESTNUT, mane: CHESTNUT_MANE }),
+  ...horseFigure(5, 18.2, 0.68, { coat: BAY, shade: BAY_SHADE, mane: BAY_MANE }),
+  shape([M(15, 57), L(22, 57), M(34, 57), L(41, 57)], null, INK, 0.9),
+];
+
+const wheel = (cx: number, cy: number, r: number): PathCommand[] => [
+  M(cx - r, cy), Q(cx - r, cy - r, cx, cy - r), Q(cx + r, cy - r, cx + r, cy), Q(cx + r, cy + r, cx, cy + r), Q(cx - r, cy + r, cx - r, cy), Z,
+];
+
+const mine: SymbolArt = [
+  shape([M(2, 58), Q(4, 42, 13, 34), Q(20, 20, 33, 21), Q(47, 20, 53, 33), Q(61, 42, 62, 58), Z], STONE_LIGHT, INK, 2),
+  shape([M(53, 33), Q(61, 42, 62, 58), L(50, 58), Q(54, 45, 53, 33), Z], ROCK_SHADOW, null),
+  shape([M(14, 58), L(14, 36), L(30, 36), L(30, 58), Z], INK, INK, 1.4),
+  shape([M(19, 56), L(21, 44), M(25, 56), L(23, 44)], null, STONE, 0.9),
+  shape([M(10, 58), L(10, 35), L(14, 35), L(14, 58), Z, M(30, 58), L(30, 35), L(34, 35), L(34, 58), Z], TRUNK, INK, 1.3),
+  shape([M(7, 30), L(37, 29), L(37, 35), L(7, 35.5), Z], TRUNK, INK, 1.4),
+  shape([M(11, 32.5), L(19, 32.3), M(24, 32), L(33, 31.8), M(12, 40), L(12, 44), M(32, 47), L(32, 52)], null, INK, 0.9),
+  shape([M(36.5, 57), L(40.5, 41), M(36.5, 43.5), Q(40.5, 39.5, 45, 43)], null, INK, 1.6),
+  shape([M(44, 47), L(60, 47), L(58, 54), L(46, 54), Z], HULL, INK, 1.4),
+  shape([M(45, 47), Q(46, 42, 50, 43), Q(52, 40, 55, 43), Q(59, 43, 59, 47), Z], DARK, INK, 1.2),
+  shape([...wheel(48.5, 55, 1.8), ...wheel(55.5, 55, 1.8)], DARK, INK, 1),
+  shape([M(47, 50.5), L(57, 50.5), M(49, 44.5), L(50, 44.5), M(54, 43.5), L(55, 43.5), M(20, 28), L(23, 25), M(44, 28), L(47, 31)], null, INK, 1),
+  shape([M(30, 57.5), L(62, 57.5), M(36, 56), L(36, 58), M(42, 56), L(42, 58), M(62, 56), L(62, 58)], null, INK, 1.1),
+  shape([M(2, 58), L(30, 58)], null, INK, 1.4),
+];
+
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   mountain,
@@ -859,6 +942,9 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   'sketched-range': sketchedRange,
   'sketched-ridge': sketchedRidge,
   'sea-snake': seaSnake,
+  horse,
+  'horse-herd': horseHerd,
+  mine,
   ...createResourceArt(INK),
   ...createCrestArt(INK),
 };

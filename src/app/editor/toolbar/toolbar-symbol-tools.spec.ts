@@ -63,10 +63,10 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town'] },
     { label: 'Markers', kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'] },
     { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower'] },
-    { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'bridge', 'oasis'] },
+    { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'mine', 'bridge', 'oasis'] },
     { label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
     { label: 'Weather', kinds: ['fog', 'cloud'] },
-    { label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'] },
+    { label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'] },
   ];
   async function openCategory(label: string): Promise<void> {
     const group = palette();

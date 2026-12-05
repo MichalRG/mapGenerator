@@ -84,6 +84,9 @@ const SYMBOL_KINDS = [
   'sketched-range',
   'sketched-ridge',
   'sea-snake',
+  'horse',
+  'horse-herd',
+  'mine',
   ...RESOURCE_KINDS,
   ...CREST_KINDS,
 ] as const;
@@ -196,6 +199,9 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'sketched-range': 'Sketched range',
   'sketched-ridge': 'Sketched ridge',
   'sea-snake': 'Sea snake',
+  horse: 'Horse',
+  'horse-herd': 'Wild horses',
+  mine: 'Mine',
   ...RESOURCE_LABELS,
   ...CREST_CATALOG_LABELS,
 };

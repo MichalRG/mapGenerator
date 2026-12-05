@@ -89,8 +89,8 @@ decorations. No hand painting.
 - **Terrain and biome painting**: Land, Water and Sea brushes and bucket fill; Grass/Plains,
   Sand/Desert, Rocks, Forest, Snow, Swamp and Hills; smooth ink-outlined coastlines and biome borders.
 - **Symbols**: original hand-drawn style mountains, trees, castles, bastions, towers, cities, villages, camps,
-  ruins, ports, temples, caves, ships and bridges, plus markers, weather, creatures and your own imported
-  PNG/SVG icons.
+  ruins, ports, temples, caves, mines, ships and bridges, plus markers, weather, creatures (including
+  horses) and your own imported PNG/SVG icons.
 - **Resources**: wood, stone, iron, gold, coal, diamond, wheat, rice, fish, salt, grapes and horses
   badges for strategy and RPG maps, placed with the Resource tool on their own Resources layer.
 - **Crests**: ten heraldic coats of arms (lion, eagle, dragon, tower, crown, swords, stag, rose, wolf,

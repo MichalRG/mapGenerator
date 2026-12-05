@@ -18,6 +18,8 @@ const creatures = [
   'brown-bear',
   'polar-bear',
   'camel',
+  'horse',
+  'horse-herd',
   'beaver',
   'flying-dragon',
   'griffin',

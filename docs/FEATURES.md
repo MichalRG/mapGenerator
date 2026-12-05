@@ -1452,9 +1452,9 @@ conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-
 **Settlements** (city, village, camp, port, hamlet, town, walled-town, castle-town,
 cathedral-city, market-town, manor, harbour-town),
 **Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
-**Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, bridge, oasis),
+**Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, mine, bridge, oasis),
 **Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud),
-**Creatures** (deer, wolf, brown-bear, polar-bear, camel, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake).
+**Creatures** (deer, wolf, brown-bear, polar-bear, camel, horse, horse-herd, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake).
 Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
@@ -1537,6 +1537,9 @@ not category palette order):
 | `sketched-range` | Sketched range |
 | `sketched-ridge` | Sketched ridge |
 | `sea-snake` | Sea snake |
+| `horse` | Horse |
+| `horse-herd` | Wild horses |
+| `mine` | Mine |
 
 The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
 deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
@@ -1715,6 +1718,17 @@ unknown; no file version changes. Maps generated with Sketched also record `moun
 in their generation provenance, which older editors reject as an invalid Mountain style even when
 no sketched symbol remains on the map.
 
+**Horses and Mine** append two **Creatures** after Camel and one **Landmarks** design after Cave.
+**Horse** is a chestnut horse standing proud in side view with a dark flowing mane and tail, a white
+blaze and ink outline, about the size of the Deer; **Wild horses** is a small herd of three
+overlapping horses at different depths, the grey and light chestnut at the back smaller than the bay
+in front. **Mine** is a dark mine entrance dug into a small rocky hillside, framed by two timber posts
+under a lintel, with an ore cart on short rails and a pick leaning beside the entrance. Like the
+sketched additions they are listed in `SKETCHED_ADDITION_KINDS` (outside the S8/TH1 output pins) and
+tested in `sketched-symbols.spec.ts`; Parchment and Monochrome recolour them like other creatures and
+landmarks. Generate never places them. Older readers reject the new kind IDs as unknown; no file
+version changes.
+
 S9 adds **Creatures** immediately after Weather, with ten original ink-outlined vector designs
 readable at the native 64-unit size: **Deer** is an antlered stag; **Wolf** howls; **Brown bear**
 has a heavy brown body; **Polar bear** has a light fill and visible ink outline on snow;
@@ -1722,16 +1736,16 @@ has a heavy brown body; **Polar bear** has a light fill and visible ink outline 
 **Flying dragon** spreads its wings above a faint shadow; **Griffin** combines an eagle head,
 feathered wing and lion body; **Eagle** soars with spread wings; **Sea serpent** raises coils
 above waves. Terrestrial creatures and Griffin use side views. There are no bundled assets.
-The later **Sea snake** addition (see Sketched mountains and Sea snake) brings Creatures to eleven.
+The later **Sea snake** addition (see Sketched mountains and Sea snake) brings Creatures to eleven, and the later **Horse** and **Wild horses** (see Horses and Mine) to thirteen.
 
 They use ordinary Single and Scatter placement, independent R2 controls, fixed and Random shade,
 undoable shade edits, transformed design-box hits and stored-y/x depth; flying creatures have no
 separate layer. Canvas, PNG, adjacent PNG tiles and vector SVG share artwork, shade, transforms
-and the dragon shadow. Random variant samples all eleven Creatures, including the selected kind,
+and the dragon shadow. Random variant samples all thirteen Creatures, including the selected kind,
 even while browsing another category. **Only on land** skips both Sea and Water for every creature.
 Explicitly uncheck it to scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea.
 Selecting artwork never changes this checkbox; with it off, Random variant still samples all
-eleven kinds, not a habitat-filtered pool. Generate places no land Creatures; only the Extras' **Sea creatures** option adds Sea serpents and Sea snakes.
+thirteen kinds, not a habitat-filtered pool. Generate places no land Creatures; only the Extras' **Sea creatures** option adds Sea serpents and Sea snakes.
 
 **S9 compatibility is one-way**: valid older v1-v4 files still open without migration, but pre-S9
 readers reject any file containing `deer`, `wolf`, `brown-bear`, `polar-bear`, `camel`, `beaver`,

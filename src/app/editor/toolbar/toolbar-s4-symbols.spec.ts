@@ -7,7 +7,7 @@ import { Toolbar } from './toolbar';
 
 const additions = [
   ['Trees', ['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group']],
-  ['Landmarks', ['Ancient ruins', 'Temple', 'Cave entrance', 'Bridge', 'Oasis']],
+  ['Landmarks', ['Ancient ruins', 'Temple', 'Cave entrance', 'Mine', 'Bridge', 'Oasis']],
   ['Weather', ['Fog', 'Cloud']],
 ] as const;
 
