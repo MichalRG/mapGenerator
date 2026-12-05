@@ -56,10 +56,12 @@ import {
   isCliffs,
   isWildsAmount,
   isTreeStyle,
+  isResourceAmount,
   DEFAULT_DIALOG_CLIFFS,
   DEFAULT_DIALOG_WILDS,
   DEFAULT_DIALOG_TREE_STYLE,
   DEFAULT_DIALOG_SEA_CREATURES,
+  DEFAULT_DIALOG_RESOURCES,
   normalizeLandAmount,
   validateGenerationOptions,
   type LandmassStyle,
@@ -67,6 +69,7 @@ import {
   type Cliffs,
   type WildsAmount,
   type TreeStyle,
+  type ResourceAmount,
   type GenerationGenerator,
   type Mountains,
   type MountainPasses,
@@ -251,6 +254,7 @@ import {
   type PlacedSymbol,
   type SymbolKind,
 } from '../map/symbols';
+import { DEFAULT_RESOURCE_KIND, isResourceKind, symbolItemLayer, type ResourceKind } from '../map/resources';
 import type { GenerationClient } from './generation-client';
 import { labelFontMetrics } from './label-fonts';
 import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './place-navigation';
@@ -472,6 +476,8 @@ export interface GenerateDialogState {
   readonly generationWilds: Signal<WildsAmount>;
   readonly generationTreeStyle: Signal<TreeStyle>;
   readonly generationSeaCreatures: Signal<boolean>;
+  /** The Extras Resources control (Resources layer badges on matching terrain). */
+  readonly generationResources: Signal<ResourceAmount>;
   /** Accepts only a catalog style id. */
   setGenerationStyle(input: unknown): void;
   setGenerationMountainStyle(input: unknown): void;
@@ -498,6 +504,7 @@ export interface GenerateDialogState {
   setGenerationTreeStyle(input: unknown): void;
   /** Accepts only a boolean. */
   setGenerationSeaCreatures(input: unknown): void;
+  setGenerationResources(input: unknown): void;
   /**
    * Sets every remembered control from validated options (a preset or a map's provenance); Classic
    * options leave the World-only controls as they are. The seed and the map size are not
@@ -1090,7 +1097,7 @@ export class EditorStore
   readonly selectedItemNotesReadOnly = computed(() => {
     const selected = this.selectedNoteTarget();
     return selected !== null && this.isLayerLocked(
-      selected.target === 'symbol' ? 'symbols' : selected.target === 'label' ? 'labels' : 'regions',
+      selected.target === 'symbol' ? symbolItemLayer(selected.item as PlacedSymbol) : selected.target === 'label' ? 'labels' : 'regions',
     );
   });
 
@@ -1105,7 +1112,7 @@ export class EditorStore
     this.viewState.set(viewForPlace(this.view(), {
       width: this.viewportWidth, height: this.viewportHeight,
     }, target));
-    const layer = target.kind === 'symbol' ? 'symbols' : target.kind === 'label' ? 'labels' : 'regions';
+    const layer = target.kind === 'symbol' ? symbolItemLayer(target.item) : target.kind === 'label' ? 'labels' : 'regions';
     if (this.isLayerHidden(layer)) return 'hidden';
     this.selectTool(target.kind === 'symbol' ? 'select-symbol' : target.kind === 'label' ? 'select-label' : 'select-region');
     if (target.kind === 'symbol') this.setSelection(index);
@@ -1153,10 +1160,10 @@ export class EditorStore
       const item = this.project.regions[index];
       if (item) return { target: 'region', index, item };
     }
-    if (this.activeToolId() === 'select-symbol' && !this.isLayerHidden('symbols')) {
+    if (this.activeToolId() === 'select-symbol') {
       const index = this.selectedSymbolIndex();
       const item = this.project.symbols[index];
-      if (item) return { target: 'symbol', index, item };
+      if (item && !this.isLayerHidden(symbolItemLayer(item))) return { target: 'symbol', index, item };
     }
     if (this.activeToolId() === 'select-label' && !this.isLayerHidden('labels')) {
       const index = this.selectedLabelIndex();
@@ -1583,7 +1590,7 @@ export class EditorStore
     if (visible !== this.isLayerHidden(layer)) return false;
     // Not an undo step: only a drag that hiding ends like a release can add its own move step.
     if (!visible) {
-      if (layer === 'symbols') {
+      if (layer === 'symbols' || layer === 'resources') {
         this.endSymbolDrag();
         this.setSelection(-1);
       } else if (layer === 'paths') {
@@ -1621,7 +1628,7 @@ export class EditorStore
     if (locked === this.isLayerLocked(layer)) return false;
     // Not an undo step: only what locking ends (a drag, a path draft, a stroke) can add its own step.
     if (locked) {
-      if (layer === 'symbols') {
+      if (layer === 'symbols' || layer === 'resources') {
         this.endScatterStroke();
         this.endSymbolDrag();
         this.setSelection(-1);
@@ -1710,6 +1717,11 @@ export class EditorStore
 
   private readonly activeSymbolKindState = signal<SymbolKind>(DEFAULT_SYMBOL_KIND);
   readonly activeSymbolKind = this.activeSymbolKindState.asReadonly();
+  // The Resource tool's own choice and size, apart from the Symbols palette.
+  private readonly activeResourceKindState = signal<ResourceKind>(DEFAULT_RESOURCE_KIND);
+  readonly activeResourceKind = this.activeResourceKindState.asReadonly();
+  private readonly resourceScaleState = signal(DEFAULT_SYMBOL_SCALE);
+  readonly resourceScale = this.resourceScaleState.asReadonly();
   // Imported icons (A1): a copy of project.assets, the active Custom choice and its removal state.
   private readonly iconsState = signal<readonly MapAsset[]>([]);
   readonly icons = this.iconsState.asReadonly();
@@ -1756,10 +1768,9 @@ export class EditorStore
   readonly selectedSymbolIndex = this.selectedSymbolIndexState.asReadonly();
   readonly selectedSymbolShade = computed(() => {
     this.documentRevision();
-    if (this.activeToolId() !== 'select-symbol' ||
-        this.isLayerHidden('symbols') || this.isLayerLocked('symbols')) return null;
+    if (this.activeToolId() !== 'select-symbol') return null;
     const symbol = this.project.symbols[this.selectedSymbolIndex()];
-    return symbol ? symbol.shade ?? 0 : null;
+    return symbol && this.isSymbolEditable(symbol) ? symbol.shade ?? 0 : null;
   });
   private symbolDrag: SymbolDrag | null = null;
 
@@ -1958,6 +1969,8 @@ export class EditorStore
   readonly generationTreeStyle = this.generationTreeStyleState.asReadonly();
   private readonly generationSeaCreaturesState = signal(DEFAULT_DIALOG_SEA_CREATURES);
   readonly generationSeaCreatures = this.generationSeaCreaturesState.asReadonly();
+  private readonly generationResourcesState = signal<ResourceAmount>(DEFAULT_DIALOG_RESOURCES);
+  readonly generationResources = this.generationResourcesState.asReadonly();
   private readonly generationProvenanceState = signal<GenerationProvenance | null>(
     this.project.settings.generation ? copyGenerationProvenance(this.project.settings.generation) : null);
   readonly generationProvenance = this.generationProvenanceState.asReadonly();
@@ -2045,6 +2058,10 @@ export class EditorStore
       const icon = iconId === null ? undefined : this.icons().find((a) => a.id === iconId);
       const label = icon ? icon.name : (symbolEntry(this.activeSymbolKind())?.label ?? this.activeSymbolKind());
       return `${tool.label}: ${label} · Scale ${String(this.symbolScale())}`;
+    }
+    if (tool.group === 'resource') {
+      const label = symbolEntry(this.activeResourceKind())?.label ?? this.activeResourceKind();
+      return `${tool.label}: ${label} · Scale ${String(this.resourceScale())}`;
     }
     if (tool.group === 'path') {
       if (tool.id !== 'draw-path') return tool.label;
@@ -2964,6 +2981,14 @@ export class EditorStore
     this.syncIconRemoval();
   }
 
+  selectResourceKind(kind: unknown): void {
+    if (isResourceKind(kind)) this.activeResourceKindState.set(kind);
+  }
+
+  setResourceScale(input: unknown): void {
+    this.resourceScaleState.set(normalizeSymbolScale(input, this.resourceScale()));
+  }
+
   selectIcon(id: unknown): void {
     const asset = findProjectAsset(this.project, id);
     if (!asset) return;
@@ -3198,13 +3223,58 @@ export class EditorStore
     this.symbolsSubject.next();
   }
 
-  /** Select symbol: selects the topmost symbol under the point (or none) and starts a drag on a hit. */
+  /**
+   * Resource: appends one resource of the chosen kind and size at a point inside the map, as one undo
+   * step. Nothing is placed while the Resources layer is hidden or locked.
+   */
+  placeResource(p: Point): void {
+    if (this.activeToolId() !== 'resource' || !p || !this.isSymbolLayerEditable('resources')) return;
+    const symbols = this.project.symbols;
+    if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
+    const symbol: PlacedSymbol = { kind: this.activeResourceKind(), x: p.x, y: p.y, scale: this.resourceScale() };
+    symbols.push(symbol);
+    this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
+    this.syncHistory();
+    this.symbolsSubject.next();
+  }
+
+  private isSymbolLayerEditable(layer: 'symbols' | 'resources'): boolean {
+    return !this.isLayerHidden(layer) && !this.isLayerLocked(layer);
+  }
+
+  private isSymbolEditable(symbol: PlacedSymbol): boolean {
+    return this.isSymbolLayerEditable(symbolItemLayer(symbol));
+  }
+
+  /**
+   * The index of the depth-front symbol or resource under the point, or -1. Only items of a shown layer
+   * count, and with `editable` only those of an unlocked one; where both layers have a hit, the layer
+   * drawn in front wins. Without resources this is hitTestSymbol over every symbol.
+   */
+  symbolIndexAt(p: Point, editable = true): number {
+    const symbols = this.project.symbols;
+    const usable = (layer: 'symbols' | 'resources'): boolean =>
+      !this.isLayerHidden(layer) && (!editable || !this.isLayerLocked(layer));
+    if (!symbols.some((s) => isResourceKind(s.kind))) return usable('symbols') ? hitTestSymbol(symbols, p) : -1;
+    for (const layer of this.layerOrderState()) {
+      if ((layer !== 'symbols' && layer !== 'resources') || !usable(layer)) continue;
+      const indices: number[] = [];
+      symbols.forEach((s, i) => {
+        if (symbolItemLayer(s) === layer) indices.push(i);
+      });
+      const hit = hitTestSymbol(indices.map((i) => symbols[i]), p);
+      if (hit >= 0) return indices[hit];
+    }
+    return -1;
+  }
+
+  /** Select symbol: selects the topmost symbol or resource under the point (or none) and starts a drag on a hit. */
   selectSymbolAt(p: Point): void {
     if (this.activeToolId() !== 'select-symbol' || !isFinitePoint(p)) return;
     // Items of a hidden (L1) or locked (L2) layer are not hit-tested.
-    if (this.isLayerHidden('symbols') || this.isLayerLocked('symbols')) return;
+    if (!this.isSymbolLayerEditable('symbols') && !this.isSymbolLayerEditable('resources')) return;
     this.endSymbolDrag();
-    const index = hitTestSymbol(this.project.symbols, p);
+    const index = this.symbolIndexAt(p);
     this.setSelection(index);
     if (index >= 0) {
       const s = this.project.symbols[index];
@@ -3215,9 +3285,9 @@ export class EditorStore
   /** Moves the dragged symbol to its press-time centre plus the pointer delta, clamped to the map. */
   dragSymbol(p: Point): void {
     const drag = this.symbolDrag;
-    if (!drag || !isFinitePoint(p) || this.isLayerLocked('symbols')) return;
+    if (!drag || !isFinitePoint(p)) return;
     const symbol = this.project.symbols[drag.index];
-    if (!symbol) return;
+    if (!symbol || this.isLayerLocked(symbolItemLayer(symbol))) return;
     const next = clampToMap(this.project, {
       x: drag.origin.x + (p.x - drag.start.x),
       y: drag.origin.y + (p.y - drag.start.y),
@@ -3246,9 +3316,9 @@ export class EditorStore
 
   /** Erase symbol: removes the topmost symbol under the point as one undo entry. */
   eraseSymbolAt(p: Point): void {
-    if (this.activeToolId() !== 'erase-symbol' || !isFinitePoint(p) || this.isLayerHidden('symbols')) return;
-    if (this.isLayerLocked('symbols')) return;
-    const index = hitTestSymbol(this.project.symbols, p);
+    if (this.activeToolId() !== 'erase-symbol' || !isFinitePoint(p)) return;
+    if (!this.isSymbolLayerEditable('symbols') && !this.isSymbolLayerEditable('resources')) return;
+    const index = this.symbolIndexAt(p);
     if (index < 0) return;
     this.removeSymbol(index);
   }
@@ -3258,8 +3328,8 @@ export class EditorStore
     if (
       this.activeToolId() !== 'select-symbol' ||
       this.selectedSymbolIndex() < 0 ||
-      this.isLayerHidden('symbols') ||
-      this.isLayerLocked('symbols')
+      !this.project.symbols[this.selectedSymbolIndex()] ||
+      !this.isSymbolEditable(this.project.symbols[this.selectedSymbolIndex()])
     ) {
       return false;
     }
@@ -3614,6 +3684,10 @@ export class EditorStore
     if (typeof input === 'boolean') this.generationSeaCreaturesState.set(input);
   }
 
+  setGenerationResources(input: unknown): void {
+    if (isResourceAmount(input)) this.generationResourcesState.set(input);
+  }
+
   applyGenerationOptions(input: unknown): boolean {
     const validated = validateGenerationOptions(input);
     if (!validated.ok) return false;
@@ -3627,6 +3701,7 @@ export class EditorStore
     this.generationWildsState.set(options.wilds ?? 'none');
     this.generationTreeStyleState.set(options.treeStyle ?? 'classic');
     this.generationSeaCreaturesState.set(options.seaCreatures ?? false);
+    this.generationResourcesState.set(options.resources ?? 'none');
     if (options.generator !== 'world') {
       // World-only choices stay remembered, so switching back to World restores them.
       this.generationGeneratorState.set('classic');

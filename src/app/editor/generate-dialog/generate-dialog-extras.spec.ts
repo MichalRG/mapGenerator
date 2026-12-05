@@ -181,6 +181,33 @@ describe('GenerateDialog Extras', () => {
     expect(extras()).toEqual({ cliffs: 'many', wilds: 'heavy', treeStyle: 'flat', seaCreatures: true });
   });
 
+  it('shows Resources at Some, sends it, omits None, remembers it and restores it from presets', async () => {
+    localStorage.setItem(GENERATION_PRESETS_KEY, JSON.stringify([
+      { name: 'Old', generatorVersion: MAP_GENERATOR_VERSION, options: { seed: 5, style: 'islands', landAmount: 0.4, decorate: true } },
+    ]));
+    await mount();
+    const resources = (): string => control<HTMLSelectElement>('Resources').value;
+    expect(resources()).toBe('some');
+    expect([...control<HTMLSelectElement>('Resources').options].map((o) => o.textContent?.trim())).toEqual(['None', 'Few', 'Some', 'Many']);
+    await click('Generate');
+    expect(requests[0].options).toEqual(expect.objectContaining({ resources: 'some' }));
+    const placed = store.project.symbols.filter((s) => s.kind.startsWith('resource-'));
+    expect(placed.length).toBeGreaterThanOrEqual(8);
+    expect(placed.length).toBeLessThanOrEqual(14);
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ resources: 'some' }));
+
+    await set('Resources', 'none');
+    await click('Generate');
+    expect(Object.hasOwn(requests[requests.length - 1].options as object, 'resources')).toBe(false);
+    await set('Resources', 'many');
+    await mount();
+    expect(resources()).toBe('many');
+
+    await set('Presets', 'Old');
+    await click('Apply');
+    expect(resources()).toBe('none');
+  });
+
   it('replaces the Wilds with the generated ones in one undo step', async () => {
     await mount();
     await click('Generate');

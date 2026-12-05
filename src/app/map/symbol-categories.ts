@@ -12,6 +12,27 @@ export const FLAT_TREE_KINDS: readonly SymbolKind[] = ['flat-conifer', 'flat-con
 /** Kinds added after the S8/TH1 output hash pins were captured; sketched-symbols.spec.ts tests their art. */
 export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake'];
 
+/**
+ * The Resources layer's kinds (resources.ts). They are in no category: the Resource tool has its own
+ * picker, and the Symbols palette, scatter and settlement export never list them. Kinds added after the
+ * S8/TH1 output hash pins were captured; resources.spec.ts tests their art.
+ */
+export const RESOURCE_KIND_IDS = [
+  'resource-wood',
+  'resource-stone',
+  'resource-iron',
+  'resource-gold',
+  'resource-coal',
+  'resource-diamond',
+  'resource-wheat',
+  'resource-rice',
+  'resource-fish',
+  'resource-salt',
+  'resource-grapes',
+  'resource-horses',
+] as const;
+export const RESOURCE_KINDS: readonly SymbolKind[] = RESOURCE_KIND_IDS;
+
 export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',

@@ -24,7 +24,7 @@ interface CatalogShape {
   label: string;
 }
 
-const LABELS: string[] = ['Labels', 'Symbols', 'Paths', 'Regions', 'Land', 'Water'];
+const LABELS: string[] = ['Labels', 'Resources', 'Symbols', 'Paths', 'Regions', 'Land', 'Water'];
 const MENU_LABELS = ['New', 'Open', 'Save', 'Export PNG', 'Generate…', 'Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view'];
 const TOOL_GROUPS = ['View', 'Terrain', 'Biomes', 'Symbols', 'Paths', 'Regions', 'Labels'];
 
@@ -107,12 +107,12 @@ describe('LayerList (mounted alone)', () => {
       expect(headings.map((h) => h.textContent?.trim())).toContain('Layers');
     });
 
-    it('has exactly six rows, each with one native button, in the order Labels, Symbols, Paths, Regions, Land, Water', () => {
+    it('has exactly seven rows, each with one native button, in the order Labels, Resources, Symbols, Paths, Regions, Land, Water', () => {
       // One eye toggle per row (the lock toggles of L2 are covered by layer-list-locks.spec.ts).
       const buttons = toggles();
-      expect(buttons.length).toBe(6);
+      expect(buttons.length).toBe(7);
       const rows = buttons.map((b) => rowOf(b));
-      expect(new Set(rows).size).toBe(6);
+      expect(new Set(rows).size).toBe(7);
       const names = rows.map((row) => {
         const text = row.textContent ?? '';
         const present = LABELS.filter((label) => text.includes(label));
@@ -217,7 +217,7 @@ describe('LayerList (mounted alone)', () => {
   describe('no interference with the tool and menu guards', () => {
     it('gives the toggles no aria-pressed, no radio or checkbox role and no checkbox', () => {
       const buttons = toggles();
-      expect(buttons.length).toBe(6);
+      expect(buttons.length).toBe(7);
       for (const b of buttons) {
         expect(b.hasAttribute('aria-pressed'), b.getAttribute('aria-label') ?? '').toBe(false);
         expect(['radio', 'checkbox', 'switch']).not.toContain(b.getAttribute('role'));
@@ -229,12 +229,12 @@ describe('LayerList (mounted alone)', () => {
     it('never gives a toggle the text of a tool or a menu button', () => {
       const labels = new Set<string>([...ALL_TOOLS.map((t) => t.label), ...MENU_LABELS, ...LABELS]);
       const buttons = toggles();
-      expect(buttons.length).toBe(6);
+      expect(buttons.length).toBe(7);
       for (const b of buttons) expect(labels.has(b.textContent?.trim() ?? ''), `button text "${b.textContent}"`).toBe(false);
     });
 
     it('uses no group landmark named after a tool group', () => {
-      expect(toggles().length).toBe(6);
+      expect(toggles().length).toBe(7);
       for (const group of Array.from(list().querySelectorAll('[role="group"]'))) {
         expect(TOOL_GROUPS).not.toContain(group.getAttribute('aria-label'));
       }

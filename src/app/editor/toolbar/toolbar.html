@@ -116,6 +116,9 @@
   @if (wildsToolActive()) {
     <app-wilds-properties />
   }
+  @if (resourceToolActive()) {
+    <app-resource-properties />
+  }
   @if (brushToolActive()) {
     @if (!wildsToolActive()) {
       <div class="field">

@@ -1,7 +1,7 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { LABEL_FONT_CATALOG, isLabelText } from '../../map/labels';
 import { LEGEND_STYLES, LEGEND_COLUMNS, LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_TITLE_SIZE, LEGEND_DEFAULT_ENTRY_SIZE, LEGEND_MIN_TEXT_SIZE, LEGEND_MAX_TEXT_SIZE, MAX_LEGEND_ENTRIES, type LegendEdit, type LegendEntry } from '../../map/map-legend';
-import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
+import { RESOURCE_KINDS, SYMBOL_CATEGORIES } from '../../map/symbol-categories';
 import { symbolEntry, type SymbolKind } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
 
@@ -21,7 +21,8 @@ export class LegendProperties {
   readonly minTextSize = LEGEND_MIN_TEXT_SIZE;
   readonly maxTextSize = LEGEND_MAX_TEXT_SIZE;
   readonly limit = MAX_LEGEND_ENTRIES;
-  readonly categories = SYMBOL_CATEGORIES.map((category) => ({
+  // The Resources layer's kinds follow the symbol categories as their own group.
+  readonly categories = [...SYMBOL_CATEGORIES, { label: 'Resources', kinds: RESOURCE_KINDS }].map((category) => ({
     label: category.label,
     symbols: category.kinds.map((kind) => ({ kind, label: symbolEntry(kind)!.label })),
   }));

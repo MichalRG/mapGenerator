@@ -42,6 +42,7 @@ import {
 } from '../map/world-road-network';
 import { normalizeGeneratedRoads } from '../map/world-road-overlap';
 import { MAX_WILDS_CODE, anyWilds } from '../map/wilds';
+import { isResourceKind } from '../map/resources';
 
 /**
  * Strict check of a generation result before the store applies it. The result comes from a worker,
@@ -62,6 +63,8 @@ export interface CheckedGenerationResult {
   cliffs?: GeneratedCliff[];
   /** The generated Wilds raster (codes 0..3, non-zero only on Land). */
   wilds?: Uint8Array;
+  /** Generated resources (Resources layer), admitted after the symbols within the symbol capacity. */
+  resources?: PlacedSymbol[];
 }
 
 export function generationResultMatchesRequest(
@@ -72,6 +75,7 @@ export function generationResultMatchesRequest(
   const settlements = world && options.settlements !== 'none';
   if (result.cliffs?.length && (options.cliffs ?? 'none') === 'none') return false;
   if (result.wilds && (options.wilds ?? 'none') === 'none') return false;
+  if (result.resources?.length && (options.resources ?? 'none') === 'none') return false;
   if (!settlements && result.settlementCount !== undefined) return false;
   if (result.roadCapacityOmitted && (!settlements || options.roads === 'none'))
     return false;
@@ -151,6 +155,8 @@ export function admitGenerationItems(
     checked.paths.reduce((sum, p) => sum + p.points.length - 1, 0);
   const cliffs = (checked.cliffs ?? []).slice(0, Math.max(0, pathRoom - paths.length));
   const cliffsOmitted = cliffs.length < (checked.cliffs?.length ?? 0);
+  const resources = (checked.resources ?? []).slice(0, Math.max(0, MAX_SYMBOLS - retained.symbols.length - symbols.length));
+  const resourcesOmitted = resources.length < (checked.resources?.length ?? 0);
   const message = [
     clipped
       ? checked.settlementCount
@@ -166,10 +172,11 @@ export function admitGenerationItems(
       ? `Some settlement labels were omitted because of settlement or label capacity (${MAX_LABELS} labels).`
       : '',
     cliffsOmitted ? `Some generated cliffs were omitted because of the ${MAX_PATHS} path limit.` : '',
+    resourcesOmitted ? `Some generated resources were omitted because of the ${MAX_SYMBOLS} symbol limit.` : '',
   ]
     .filter(Boolean)
     .join(' ');
-  return { symbols, paths: cliffs.length ? [...paths, ...cliffs] : paths, labels, message };
+  return { symbols: resources.length ? [...symbols, ...resources] : symbols, paths: cliffs.length ? [...paths, ...cliffs] : paths, labels, message };
 }
 
 /** Applies the oasis quota before capacity, retaining the generator's legacy-first order. */
@@ -256,7 +263,8 @@ export function checkGenerationResult(
     const symbols: PlacedSymbol[] = [];
     for (const raw of rawSymbols as unknown[]) {
       const symbol = checkSymbol(raw, project);
-      if (!symbol) return null;
+      // Resources come only in their own list.
+      if (!symbol || isResourceKind(symbol.kind)) return null;
       symbols.push(symbol);
     }
     let settlementCount: number | undefined;
@@ -489,6 +497,17 @@ export function checkGenerationResult(
       wilds = checkWilds(result['wilds'], terrain) ?? undefined;
       if (!wilds) return null;
     }
+    let resources: PlacedSymbol[] | undefined;
+    if (Object.hasOwn(result, 'resources')) {
+      const rawResources = result['resources'];
+      if (!Array.isArray(rawResources) || rawResources.length > MAX_SYMBOLS) return null;
+      resources = [];
+      for (const raw of rawResources as unknown[]) {
+        const resource = checkSymbol(raw, project);
+        if (!resource || !isResourceKind(resource.kind)) return null;
+        resources.push(resource);
+      }
+    }
     if (!roadLinks && roadCount) {
       roadLinks = legacyLinks;
     }
@@ -526,6 +545,7 @@ export function checkGenerationResult(
         : {}),
       ...(cliffs?.length ? { cliffs } : {}),
       ...(wilds ? { wilds } : {}),
+      ...(resources?.length ? { resources } : {}),
     };
   } catch {
     return null;

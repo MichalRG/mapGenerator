@@ -31,12 +31,15 @@ export type Cliffs = 'none' | 'few' | 'some' | 'many';
 export type WildsAmount = 'none' | 'light' | 'heavy';
 /** 'flat' swaps generated trees for the flat banner trees ('classic' is the absent behaviour). */
 export type TreeStyle = 'classic' | 'flat';
+/** Generated resources on matching terrain, on the Resources layer ('none' is the absent behaviour). */
+export type ResourceAmount = 'none' | 'few' | 'some' | 'many';
 
 /** The Generate dialog's Extras defaults for a fresh editor (the options' absent behaviour is none/classic/false). */
 export const DEFAULT_DIALOG_CLIFFS: Cliffs = 'some';
 export const DEFAULT_DIALOG_WILDS: WildsAmount = 'light';
 export const DEFAULT_DIALOG_TREE_STYLE: TreeStyle = 'classic';
 export const DEFAULT_DIALOG_SEA_CREATURES = true;
+export const DEFAULT_DIALOG_RESOURCES: ResourceAmount = 'some';
 
 export function isCliffs(value: unknown): value is Cliffs {
   return value === 'none' || value === 'few' || value === 'some' || value === 'many';
@@ -44,6 +47,10 @@ export function isCliffs(value: unknown): value is Cliffs {
 
 export function isWildsAmount(value: unknown): value is WildsAmount {
   return value === 'none' || value === 'light' || value === 'heavy';
+}
+
+export function isResourceAmount(value: unknown): value is ResourceAmount {
+  return value === 'none' || value === 'few' || value === 'some' || value === 'many';
 }
 
 export function isTreeStyle(value: unknown): value is TreeStyle {
@@ -146,6 +153,7 @@ interface SharedGenerationOptions {
   wilds?: WildsAmount;
   treeStyle?: TreeStyle;
   seaCreatures?: boolean;
+  resources?: ResourceAmount;
 }
 
 export interface ClassicGenerationOptions extends SharedGenerationOptions {
@@ -226,6 +234,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'wilds',
   'treeStyle',
   'seaCreatures',
+  'resources',
   'generator',
   'mountains',
   'mountainPasses',
@@ -316,6 +325,11 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     const value = obj['seaCreatures'];
     if (typeof value !== 'boolean') return { ok: false, reason: 'seaCreatures must be true or false' };
     if (value) options.seaCreatures = true;
+  }
+  if (hasOwn(obj, 'resources')) {
+    const value = obj['resources'];
+    if (!isResourceAmount(value)) return { ok: false, reason: 'resources must be none, few, some or many' };
+    if (value !== 'none') options.resources = value;
   }
   const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };

@@ -193,6 +193,9 @@ describe('PngEncoder with locked layers', () => {
           } satisfies PlacedRegion] });
         }
       }
+      if (String(id) === 'resources') {
+        for (const project of [hiddenOnly, both, visibleProject]) project.symbols.push({ kind: 'resource-gold', x: 60, y: 60, scale: 1 });
+      }
       setProjectLayerHidden(hiddenOnly, id, true);
       setProjectLayerHidden(both, id, true);
       lockAll(both, [id]);

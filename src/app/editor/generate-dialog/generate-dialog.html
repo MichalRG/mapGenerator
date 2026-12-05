@@ -240,6 +240,16 @@
         [checked]="store.generationSeaCreatures()" [disabled]="locked()" (change)="onSeaCreatures($event)" />
     </div>
     <p id="generate-sea-creatures-hint" class="hint">Sea serpents and sea snakes in open sea (with Decorations on)</p>
+    <div class="field">
+      <label for="generate-resources">Resources</label>
+      <select id="generate-resources" aria-describedby="generate-resources-hint" [disabled]="locked()" (change)="onResources($event)">
+        <option value="none" [selected]="store.generationResources() === 'none'">None</option>
+        <option value="few" [selected]="store.generationResources() === 'few'">Few</option>
+        <option value="some" [selected]="store.generationResources() === 'some'">Some</option>
+        <option value="many" [selected]="store.generationResources() === 'many'">Many</option>
+      </select>
+    </div>
+    <p id="generate-resources-hint" class="hint">Wood, stone, ores, crops, fish and more on matching terrain (Resources layer)</p>
   </fieldset>
 
   <div class="field">

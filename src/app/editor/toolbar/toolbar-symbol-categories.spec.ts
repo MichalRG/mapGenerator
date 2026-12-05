@@ -193,7 +193,8 @@ describe('S1 category-first symbol palette public contracts', () => {
         panel().querySelector('[aria-label="Symbol palette"]'),
         other.id,
       ).toBeNull();
-      expect(panel().querySelector('[role="radio"]'), other.id).toBeNull();
+      // The Resource tool has its own picker (resource-properties).
+      if (other.id !== 'resource') expect(panel().querySelector('[role="radio"]'), other.id).toBeNull();
     }
     await tool('place-symbol');
     expect(categoryNames()).toEqual([...labels, 'Custom']);

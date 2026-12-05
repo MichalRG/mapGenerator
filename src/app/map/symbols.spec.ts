@@ -87,6 +87,18 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['sketched-range', 'Sketched range'],
   ['sketched-ridge', 'Sketched ridge'],
   ['sea-snake', 'Sea snake'],
+  ['resource-wood', 'Wood'],
+  ['resource-stone', 'Stone'],
+  ['resource-iron', 'Iron'],
+  ['resource-gold', 'Gold'],
+  ['resource-coal', 'Coal'],
+  ['resource-diamond', 'Diamond'],
+  ['resource-wheat', 'Wheat'],
+  ['resource-rice', 'Rice'],
+  ['resource-fish', 'Fish'],
+  ['resource-salt', 'Salt'],
+  ['resource-grapes', 'Grapes'],
+  ['resource-horses', 'Horses'],
 ];
 const KINDS = EXPECTED_CATALOG.map(([kind]) => kind);
 

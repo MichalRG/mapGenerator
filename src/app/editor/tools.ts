@@ -26,12 +26,13 @@ export type ToolId =
   | 'add-label'
   | 'select-label'
   | 'erase-label'
-  | 'measure';
+  | 'measure'
+  | 'resource';
 
 export interface ToolDef {
   id: ToolId;
   label: string;
-  group: 'view' | 'terrain' | 'biome' | 'symbol' | 'path' | 'region' | 'label';
+  group: 'view' | 'terrain' | 'biome' | 'symbol' | 'resource' | 'path' | 'region' | 'label';
   brush: Brush | null;
 }
 
@@ -94,6 +95,11 @@ export const SYMBOL_TOOLS: readonly ToolDef[] = [
   { id: 'erase-symbol', label: 'Erase symbol', group: 'symbol', brush: null },
 ];
 
+/** The Resource tool (Resources layer): places the resource chosen in its own picker. */
+export const RESOURCE_TOOLS: readonly ToolDef[] = [
+  { id: 'resource', label: 'Resource', group: 'resource', brush: null },
+];
+
 /** Path tools (rivers, roads, sea routes), kept apart from TOOLS and SYMBOL_TOOLS. */
 export const PATH_TOOLS: readonly ToolDef[] = [
   { id: 'draw-path', label: 'Draw path', group: 'path', brush: null },
@@ -114,10 +120,10 @@ export const REGION_TOOLS: readonly ToolDef[] = [
 ];
 
 /**
- * Every selectable tool: TOOLS, WILDS_TOOLS, SYMBOL_TOOLS, PATH_TOOLS, REGION_TOOLS and LABEL_TOOLS. The store and the toolbar both use this list,
+ * Every selectable tool: TOOLS, WILDS_TOOLS, SYMBOL_TOOLS, PATH_TOOLS, REGION_TOOLS, LABEL_TOOLS and RESOURCE_TOOLS. The store and the toolbar both use this list,
  * so they cannot drift apart. Look ids up with find, never through an object index.
  */
-export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS];
+export const ALL_TOOLS: readonly ToolDef[] = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS, ...RESOURCE_TOOLS];
 
 /**
  * The map layer a tool works on (P1 LAYERS L1), for the status-line note: symbol, path and label tools
@@ -128,6 +134,8 @@ export function toolLayer(tool: ToolDef): MapLayer | null {
   switch (tool.group) {
     case 'symbol':
       return 'symbols';
+    case 'resource':
+      return 'resources';
     case 'path':
       return 'paths';
     case 'region':

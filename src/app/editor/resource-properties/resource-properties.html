@@ -1,0 +1,52 @@
+<fieldset class="resources">
+  <legend>Resources</legend>
+  <div role="radiogroup" aria-label="Resources" class="picker" (keydown)="onArrow($event)">
+    @for (item of resources; track item.kind) {
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-label]="item.label"
+        [attr.aria-checked]="store.activeResourceKind() === item.kind"
+        [attr.title]="item.label"
+        [attr.data-resource]="item.kind"
+        [tabIndex]="store.activeResourceKind() === item.kind ? 0 : -1"
+        (click)="store.selectResourceKind(item.kind)"
+      >
+        <svg viewBox="18 18 28 28" aria-hidden="true">
+          @for (path of item.paths; track $index) {
+            <path
+              [attr.d]="path.d"
+              [attr.fill]="path.fill"
+              [attr.stroke]="path.stroke"
+              [attr.stroke-width]="path.width"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            />
+          }
+        </svg>
+        <span class="name" aria-hidden="true">{{ item.label }}</span>
+      </button>
+    }
+  </div>
+  <div class="size">
+    <label for="resource-scale">Size</label>
+    <input
+      id="resource-scale"
+      type="range"
+      [min]="minScale"
+      [max]="maxScale"
+      [step]="scaleStep"
+      [value]="store.resourceScale()"
+      (input)="onScale($event)"
+    />
+    <input
+      type="number"
+      aria-label="Resource size value"
+      [min]="minScale"
+      [max]="maxScale"
+      [step]="scaleStep"
+      [value]="store.resourceScale()"
+      (change)="onScale($event)"
+    />
+  </div>
+</fieldset>

@@ -125,6 +125,14 @@ describe('buildSettlementExport', () => {
     expect(Object.keys(town.nearbySymbols)).toEqual(['conifer', 'mountain']);
   });
 
+  it('leaves resources out of the nearby symbol counts', () => {
+    const project = landMap();
+    project.symbols.push(symbol('town', 200, 200), symbol('resource-gold', 220, 200), symbol('conifer', 210, 200));
+    const town = only(project);
+    expect(town.nearbySymbols).toEqual({ conifer: 1 });
+    expect(Object.keys(town.nearbySymbols).some((kind) => kind.startsWith('resource-'))).toBe(false);
+  });
+
   it('exports only settlements, fortifications and markers, in project order', () => {
     const project = landMap();
     project.symbols.push(

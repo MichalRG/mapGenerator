@@ -1,4 +1,5 @@
 import { Component, ElementRef, afterNextRender, computed, effect, inject, output, signal, viewChild } from '@angular/core';
+import { symbolItemLayer } from '../../map/resources';
 import { EditorStore } from '../editor-store';
 import type { Point } from '../../map/coordinates';
 import { GazetteerIndex, filterPlaces, type PlaceKindFilter, type PlaceRow } from './gazetteer';
@@ -74,7 +75,7 @@ export class PlacesPanel {
   }
 
   hidden(row: PlaceRow): boolean {
-    return this.store.isLayerHidden(row.target.kind === 'symbol' ? 'symbols' : row.target.kind === 'label' ? 'labels' : 'regions');
+    return this.store.isLayerHidden(row.target.kind === 'symbol' ? symbolItemLayer(row.target.item) : row.target.kind === 'label' ? 'labels' : 'regions');
   }
 
   onKeydown(event: KeyboardEvent): void {

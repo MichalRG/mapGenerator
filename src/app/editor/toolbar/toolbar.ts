@@ -56,6 +56,7 @@ import { ALL_TOOLS, brushCatalogEntry, type ToolDef } from '../tools';
 import { ScatterProperties } from './scatter-properties';
 import { PathProperties } from './path-properties';
 import { LegendProperties } from '../legend-properties/legend-properties';
+import { ResourceProperties } from '../resource-properties/resource-properties';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -83,7 +84,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -123,6 +124,7 @@ export class Toolbar implements TextureMessageSink {
     group('Terrain', 'terrain'),
     group('Biomes', 'biome'),
     group('Symbols', 'symbol'),
+    group('Resources', 'resource'),
     group('Paths', 'path'),
     group('Regions', 'region'),
     group('Labels', 'label'),
@@ -168,6 +170,7 @@ export class Toolbar implements TextureMessageSink {
     return brush?.kind === 'biome' && isPaintableBiome(brush.biome) ? brush.biome : null;
   });
   readonly wildsToolActive = computed(() => this.store.activeToolId() === 'wilds');
+  readonly resourceToolActive = computed(() => this.store.activeToolId() === 'resource');
   readonly coastToolActive = computed(() => {
     const id = this.store.activeToolId();
     return id === 'land' || id === 'water' || id === 'sea';

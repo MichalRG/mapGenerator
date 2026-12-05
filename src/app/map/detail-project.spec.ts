@@ -30,6 +30,17 @@ describe('DT1 editable detail construction', () => {
     expect(source.settings.generation?.options.seed).toBe(42);
   });
 
+  it('keeps a resource inside the area, scaled like the other symbols, with the Resources layer settings', () => {
+    const source = createMapProject({ width: 256, height: 256 });
+    source.symbols.push({ kind: 'resource-gold', x: 100, y: 120, scale: 1, name: 'Gold vein' }, { kind: 'resource-fish', x: 10, y: 10, scale: 1 });
+    source.settings.hiddenLayers = ['resources'];
+    source.settings.layerOrder = ['labels', 'symbols', 'resources', 'paths', 'regions'];
+    const detail = buildDetailProject(source, projectOptions());
+    expect(detail.symbols).toEqual([{ kind: 'resource-gold', x: 72, y: 112, scale: 2, name: 'Gold vein' }]);
+    expect(detail.settings.hiddenLayers).toEqual(['resources']);
+    expect(detail.settings.layerOrder).toEqual(['labels', 'symbols', 'resources', 'paths', 'regions']);
+  });
+
   it('rescales the map scale to the detail area and the grid size by the detail scale', () => {
     const source = createMapProject({ width: 256, height: 256 });
     source.settings.mapScale = { distance: 512, unit: 'km' };

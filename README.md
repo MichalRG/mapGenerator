@@ -77,8 +77,8 @@ decorations. No hand painting.
   generators. World adds mountain ranges, passes, coastline controls, climate presets and custom biome
   shares, river networks, settlements, connecting roads and settlement names.
 - **Your choice of detail**: optional decorations, illustrated or marker-style settlements, and controls
-  for river and settlement density. **Extras** add generated cliffs, Wilds patches, flat banner trees
-  and sea creatures. Generated items remain editable.
+  for river and settlement density. **Extras** add generated cliffs, Wilds patches, flat banner trees,
+  sea creatures and resources on matching terrain. Generated items remain editable.
 - **Reproducible worlds**: every generated map records its seed, options and generator version. Reuse
   them with **Use this map's settings**, or save your favourite setups as named **presets**.
 
@@ -89,13 +89,15 @@ decorations. No hand painting.
 - **Symbols**: original hand-drawn style mountains, trees, castles, bastions, towers, cities, villages, camps,
   ruins, ports, temples, caves, ships and bridges, plus markers, weather, creatures and your own imported
   PNG/SVG icons.
+- **Resources**: wood, stone, iron, gold, coal, diamond, wheat, rice, fish, salt, grapes and horses
+  badges for strategy and RPG maps, placed with the Resource tool on their own Resources layer.
 - **Rivers, roads and sea routes** as editable paths, with width and colour controls; roads and sea
   routes also offer Solid, Dashed, Dotted, Slashes and Double line styles.
 - **Labels** with fonts, sizes, colours, halo, letter spacing and curved text.
 - **Regions and kingdoms**: drawn areas with kind, colour and border style.
 - **Map metadata**: map title and description, names and descriptions on every symbol, label and region, and
   a searchable **Places** panel with go-to and hover names.
-- **Layers**: show/hide and lock; reorder Labels, Symbols, Paths and Regions.
+- **Layers**: show/hide and lock; reorder Labels, Resources, Symbols, Paths and Regions.
 - **Undo/redo** for document edits.
 - **Scale, ruler and grids**: give the map a real-world scale, measure routes with the **Measure** tool,
   and add a scale bar and a square or hex grid that also appear in exports.

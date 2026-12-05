@@ -313,6 +313,12 @@ export class GenerateDialog {
     box.checked = this.store.generationSeaCreatures();
   }
 
+  onResources(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationResources(select.value);
+    select.value = this.store.generationResources();
+  }
+
   onDecorate(event: Event): void {
     const box = event.target as HTMLInputElement;
     this.store.setGenerationDecorate(box.checked);
@@ -494,6 +500,8 @@ export class GenerateDialog {
     const treeStyle = this.store.generationTreeStyle();
     if (treeStyle !== 'classic') options.treeStyle = treeStyle;
     if (this.store.generationSeaCreatures()) options.seaCreatures = true;
+    const resources = this.store.generationResources();
+    if (resources !== 'none') options.resources = resources;
     return options;
   }
 

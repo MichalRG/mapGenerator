@@ -84,12 +84,12 @@ describe('M2 region file and runtime order contracts', () => {
       expect(project.settings.name).toBe('Old Realm');
       expect(project.symbols[0].kind).toBe('castle');
       expect(project.symbols[0].name).toBe(version === 2 ? 'Old Keep' : undefined);
-      expect(projectLayerOrder(project)).toEqual(['paths', 'symbols', 'labels', 'regions']);
+      expect(projectLayerOrder(project)).toEqual(['paths', 'resources', 'symbols', 'labels', 'regions']);
       const saved = JSON.parse(serializeProject(project)) as RegionFileFixture;
       expect(saved.version).toBe(3);
       expect(saved['regions']).toEqual([]);
       delete file.settings['layerOrder'];
-      expect(projectLayerOrder(accepted(file))).toEqual(['labels', 'symbols', 'paths', 'regions']);
+      expect(projectLayerOrder(accepted(file))).toEqual(['labels', 'resources', 'symbols', 'paths', 'regions']);
       file['regions'] = [];
       expect(parseProjectFile(JSON.stringify(file)).ok).toBe(false);
       delete file['regions'];
@@ -98,9 +98,18 @@ describe('M2 region file and runtime order contracts', () => {
     }
   });
 
+  it('rejects a version 2 file that names the Resources layer, like Regions', () => {
+    const file = legacy(2);
+    file.settings['hiddenLayers'] = ['resources'];
+    const result = parseProjectFile(JSON.stringify(file));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('settings.hiddenLayers[0] must be one of labels, symbols, paths, land, water');
+  });
+
   it('M2 accepts legacy runtime orders as explicit bottom-Regions orders without using Open', () => {
     const legacyOrder = ['paths', 'symbols', 'labels'];
-    const explicit = [...legacyOrder, 'regions'];
+    // Read with Regions at the bottom and Resources directly above Symbols.
+    const explicit = ['paths', 'resources', 'symbols', 'labels', 'regions'];
     const oldProject = createMapProject({ width: 4, height: 4 });
     const newProject = createMapProject({ width: 4, height: 4 });
     setProjectLayerOrder(oldProject, legacyOrder);
@@ -109,18 +118,18 @@ describe('M2 region file and runtime order contracts', () => {
     expect(projectLayerOrder(oldProject)).toEqual(explicit);
     expect(projectLayerOrder(oldProject)).toEqual(projectLayerOrder(newProject));
     expect(layerListOrder(legacyOrder)).toEqual([...explicit, 'land', 'water']);
-    expect(itemDrawSteps(legacyOrder)).toEqual(['regions', 'margin', 'labels', 'symbols', 'compass', 'paths']);
+    expect(itemDrawSteps(legacyOrder)).toEqual(['regions', 'margin', 'labels', 'symbols', 'resources', 'compass', 'paths']);
     expect(itemDrawSteps(legacyOrder)).toEqual(itemDrawSteps(explicit));
     const move = moveLayerInOrder as unknown as (order: unknown, layer: unknown, direction: unknown) => string[] | null;
-    expect(move(legacyOrder, 'regions', 'up')).toEqual(['paths', 'symbols', 'regions', 'labels']);
+    expect(move(legacyOrder, 'regions', 'up')).toEqual(['paths', 'resources', 'symbols', 'regions', 'labels']);
     expect(move(legacyOrder, 'regions', 'up')).toEqual(move(explicit, 'regions', 'up'));
     expect(isDefaultLayerOrder(['labels', 'symbols', 'paths'])).toBe(true);
     Object.assign(oldProject.settings, { layerOrder: legacyOrder });
     expect(projectLayerOrder(oldProject)).toEqual(explicit);
     expect(legacyOrder).toEqual(['paths', 'symbols', 'labels']);
     const positioned = ['paths', 'regions', 'symbols', 'labels'];
-    expect(layerListOrder(positioned)).toEqual([...positioned, 'land', 'water']);
-    expect(itemDrawSteps(positioned)).toEqual(['margin', 'labels', 'symbols', 'regions', 'compass', 'paths']);
+    expect(layerListOrder(positioned)).toEqual(['paths', 'regions', 'resources', 'symbols', 'labels', 'land', 'water']);
+    expect(itemDrawSteps(positioned)).toEqual(['margin', 'labels', 'symbols', 'resources', 'regions', 'compass', 'paths']);
   });
 
   it('M2 rejects malformed region files with located errors and retains aggregate size limits', () => {

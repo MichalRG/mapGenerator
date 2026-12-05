@@ -1,3 +1,4 @@
+import { layerSymbols } from '../map/resources';
 import { BiomeCode, TerrainCode } from '../map/catalog';
 import { buildCoastline } from '../map/coastline';
 import { COASTLINE_WIDTH, coastlineFillStyle, drawCoastline } from '../map/coastline-render';
@@ -66,7 +67,7 @@ function combinedProject(): MapProject {
     kind: 'kingdom', color: 'gold', borderStyle: 'dashed',
     points: [{ x: 16, y: 20 }, { x: 72, y: 20 }, { x: 72, y: 68 }, { x: 16, y: 68 }],
   });
-  project.symbols.push({ kind: 'castle', x: 43, y: 47, scale: 0.5 });
+  project.symbols.push({ kind: 'castle', x: 43, y: 47, scale: 0.5 }, { kind: 'resource-gold', x: 60, y: 38, scale: 0.5 });
   project.paths.push({ kind: 'road', width: 3, points: [{ x: 12, y: 31 }, { x: 39, y: 26 }, { x: 78, y: 55 }] });
   project.paths.push({ kind: 'cliff', width: 6, cliffSide: 'left', points: [{ x: 14, y: 60 }, { x: 44, y: 52 }, { x: 80, y: 64 }] });
   project.labels.push({
@@ -375,7 +376,7 @@ describe('CL2 shared drawing export regressions', () => {
     const contents = canvasLayerPlan(projectLayerOrder(project)).find((layer) => layer.id === 'items')?.contents;
     expect(contents).toBeDefined();
     const visible = (contents ?? []).filter(isItemLayer).filter((layer) => !projectHiddenLayers(project).includes(layer));
-    expect(visible).toEqual(['regions', 'symbols', 'paths']);
+    expect(visible).toEqual(['regions', 'symbols', 'resources', 'paths']);
     expect(project.settings.lockedLayers).toContain('symbols');
     expect(project.labels[0].text).toBe('Hidden CL2 label');
     const itemDraws: Record<ItemLayer, (ctx: MapLayersContext) => void> = {
@@ -387,7 +388,8 @@ describe('CL2 shared drawing export regressions', () => {
         for (const region of project.regions) drawRegion(ctx, region, buildPlacedRegionOutline(region), theme);
         ctx.restore();
       },
-      symbols: (ctx) => drawSymbols(ctx, project.symbols, theme),
+      symbols: (ctx) => drawSymbols(ctx, layerSymbols(project.symbols, 'symbols'), theme),
+      resources: (ctx) => drawSymbols(ctx, layerSymbols(project.symbols, 'resources'), theme),
       paths: (ctx) => drawPaths(ctx, project.paths, theme),
       labels: (ctx) => drawLabels(ctx, project.labels),
     };
@@ -427,6 +429,11 @@ describe('CL2 shared drawing export regressions', () => {
         cursor = index + scope.length - 1;
       }
       expect(actual.some((op) => op[0] === 'fillText' && op[1] === project.labels[0].text)).toBe(false);
+      // The resource is drawn exactly once, in its own step, never with the symbols.
+      const resourceScope = (itemLogs.resources ?? []).map((op) => JSON.stringify(op));
+      expect(resourceScope.length).toBeGreaterThan(0);
+      const runs = actual.filter((_op, at) => resourceScope.every((op, offset) => JSON.stringify(actual[at + offset]) === op)).length;
+      expect(runs, `${kind} draws the resource once`).toBe(1);
     }
     expect(load).toHaveBeenCalledWith(project.textures?.land, 'monochrome');
   });

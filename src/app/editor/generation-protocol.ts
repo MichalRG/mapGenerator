@@ -38,6 +38,8 @@ export interface GenerationResult {
   cliffs?: GeneratedCliff[];
   /** The generated Wilds raster (codes 0..3, non-zero only on Land), columns * rows long. */
   wilds?: Uint8Array;
+  /** Generated resources for the Resources layer. */
+  resources?: PlacedSymbol[];
 }
 
 export type GenerationResponse =
@@ -113,6 +115,7 @@ export function handleGenerationRequest(
       ...(Object.hasOwn(landmass, 'roadCapacityOmitted') ? { roadCapacityOmitted: landmass.roadCapacityOmitted } : {}),
       ...(Object.hasOwn(landmass, 'cliffs') ? { cliffs: landmass.cliffs } : {}),
       ...(Object.hasOwn(landmass, 'wilds') ? { wilds: landmass.wilds } : {}),
+      ...(Object.hasOwn(landmass, 'resources') ? { resources: landmass.resources } : {}),
     };
   } catch (error) {
     return { id, ok: false, error: 'invalid request: ' + errorText(error) };

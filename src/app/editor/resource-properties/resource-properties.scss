@@ -1,0 +1,56 @@
+:host {
+  display: contents;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+legend {
+  font-size: 0.8rem;
+  margin-bottom: 0.35rem;
+}
+.picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.2rem 0.1rem;
+  background: #e8dcc0;
+  color: #2b2118;
+}
+.picker button:hover {
+  background: #f6ecd4;
+}
+.picker [aria-checked='true'] {
+  outline: 2px solid #4f86b8;
+}
+.picker button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  position: relative;
+  z-index: 1;
+}
+.picker svg {
+  display: block;
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.name {
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+.size {
+  margin-top: 0.5rem;
+}
+.size label,
+.size [type='range'] {
+  display: block;
+  width: 100%;
+}

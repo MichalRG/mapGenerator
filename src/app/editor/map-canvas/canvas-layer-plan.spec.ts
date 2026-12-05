@@ -35,7 +35,7 @@ const VALID_ORDERS: readonly (readonly string[])[] = [
   ['regions', 'paths', 'symbols', 'labels'],
 ];
 const INVALID_ORDERS: readonly unknown[] = [undefined, ['labels', 'labels', 'paths'], ['labels', 'symbols', 'rivers']];
-const DEFAULT_ITEMS = ['regions', 'paths', 'symbols', 'compass', 'margin', 'labels', 'grid', 'scale-bar', 'legend', 'frame'];
+const DEFAULT_ITEMS = ['regions', 'paths', 'symbols', 'resources', 'compass', 'margin', 'labels', 'grid', 'scale-bar', 'legend', 'frame'];
 
 const plan = (order: unknown): CanvasLayerPlanEntry[] => canvasLayerPlan(order);
 const layerIds = (order: unknown): string[] => plan(order).map((entry) => entry.id);

@@ -25,7 +25,15 @@ type Id = string;
 const getOrder = projectLayerOrder as unknown as (project: unknown) => Id[];
 const setOrder = setProjectLayerOrder as unknown as (project: unknown, order: unknown) => void;
 
-const DEFAULT: Id[] = ['labels', 'symbols', 'paths', 'regions'];
+const DEFAULT: Id[] = ['labels', 'resources', 'symbols', 'paths', 'regions'];
+
+/** A file order as it is read: Regions appended when missing and Resources directly above Symbols. */
+function full(order: readonly Id[]): Id[] {
+  const next = order.includes('regions') ? [...order] : [...order, 'regions'];
+  if (!next.includes('resources')) next.splice(next.indexOf('symbols'), 0, 'resources');
+  return next;
+}
+
 const NON_DEFAULT: Id[][] = [
   ['labels', 'paths', 'symbols', 'regions'],
   ['symbols', 'labels', 'paths', 'regions'],
@@ -53,7 +61,7 @@ const NON_DEFAULT: Id[][] = [
 ];
 
 const NOT_ARRAY = 'settings.layerOrder must be an array';
-const NOT_ID = 'must be one of labels, symbols, paths, regions';
+const NOT_ID = 'must be one of labels, resources, symbols, paths, regions';
 const REPEAT = 'must not repeat a layer';
 const LENGTH = 'settings.layerOrder must list labels, symbols, paths and regions once each';
 
@@ -169,14 +177,14 @@ describe('serializeProject with a non-default layer order', () => {
 describe('parseProjectFile with a layer order', () => {
   it('opens a file without the key with the default order and settings exactly as before', () => {
     // Anchor: the same reader loads a stored order from a file that has one.
-    expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['paths', 'labels', 'symbols', 'regions'] })))).toEqual(['paths', 'labels', 'symbols', 'regions']);
+    expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['paths', 'labels', 'symbols', 'regions'] })))).toEqual(full(['paths', 'labels', 'symbols', 'regions']));
     const project = parsed(withSettings({ name: 'Old file' }));
     expect(getOrder(project)).toEqual(DEFAULT);
     expect(project.settings).toEqual({ name: 'Old file' });
   });
 
   it('opens a file saved by L2 with hidden and locked layers and the default order', () => {
-    expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['paths', 'labels', 'symbols', 'regions'] })))).toEqual(['paths', 'labels', 'symbols', 'regions']);
+    expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['paths', 'labels', 'symbols', 'regions'] })))).toEqual(full(['paths', 'labels', 'symbols', 'regions']));
     const legacy = fileObject(baseProject());
     delete legacy['regions'];
     legacy['version'] = 1;
@@ -191,7 +199,7 @@ describe('parseProjectFile with a layer order', () => {
   it('loads each of the 23 non-default permutations as given', () => {
     for (const order of NON_DEFAULT) {
       const project = parsed(withSettings({ name: 'x', layerOrder: order }));
-      expect(getOrder(project), order.join()).toEqual(order);
+      expect(getOrder(project), order.join()).toEqual(full(order));
       expect((project.settings as unknown as Record<string, unknown>)['layerOrder'], order.join()).toEqual(order);
     }
   });
@@ -217,7 +225,7 @@ describe('parseProjectFile with a layer order', () => {
         name: 'x',
       }),
     );
-    expect(getOrder(project)).toEqual(['symbols', 'paths', 'labels', 'regions']);
+    expect(getOrder(project)).toEqual(full(['symbols', 'paths', 'labels', 'regions']));
     expect(projectLockedLayers(project)).toEqual(['land']);
     expect(projectHiddenLayers(project)).toEqual(['water']);
     expect(project.settings.name).toBe('x');
@@ -288,7 +296,7 @@ describe('parseProjectFile with a layer order', () => {
   });
 
   it('still rejects any other settings key, even next to a valid order', () => {
-    expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['paths', 'labels', 'symbols', 'regions'] })))).toEqual(['paths', 'labels', 'symbols', 'regions']);
+    expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['paths', 'labels', 'symbols', 'regions'] })))).toEqual(full(['paths', 'labels', 'symbols', 'regions']));
     expect(rejected(withSettings({ name: 'x', layerOrder: ['paths', 'labels', 'symbols', 'regions'], mood: 'grim' }))).toContain('unknown key');
     expect(rejected(withSettings({ name: 'x', layerorder: ['paths', 'labels', 'symbols'] }))).toContain('unknown key');
     expect(rejected(withSettings({ name: 'x', order: ['paths', 'labels', 'symbols'] }))).toContain('unknown key');
@@ -298,7 +306,7 @@ describe('parseProjectFile with a layer order', () => {
     const proto = Object.prototype as unknown as { layerOrder?: unknown };
     proto.layerOrder = ['paths', 'symbols', 'labels'];
     try {
-      expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['symbols', 'labels', 'paths', 'regions'] })))).toEqual(['symbols', 'labels', 'paths', 'regions']);
+      expect(getOrder(parsed(withSettings({ name: 'x', layerOrder: ['symbols', 'labels', 'paths', 'regions'] })))).toEqual(full(['symbols', 'labels', 'paths', 'regions']));
       const project = parsed(withSettings({ name: 'x' }));
       expect(Object.keys(project.settings)).toEqual(['name']);
       expect(getOrder(project)).toEqual(DEFAULT);
@@ -321,11 +329,24 @@ describe('round trip of the layer order', () => {
         expect(text, `${theme} ${order.join()}`).toContain('layerOrder');
         const reopened = parsed(text);
         const label = `${theme} ${order.join()}`;
-        expect(getOrder(reopened), label).toEqual(order);
+        expect(getOrder(reopened), label).toEqual(full(order));
         expect(projectHiddenLayers(reopened), label).toEqual(['symbols', 'water'] as MapLayer[]);
         expect(projectLockedLayers(reopened), label).toEqual(['labels', 'paths'] as MapLayer[]);
         expect(serializeProject(reopened), label).toBe(text);
       }
+    }
+  });
+
+  it('round-trips every order of the five item layers, Resources included', () => {
+    const permutations = (items: readonly Id[]): Id[][] => items.length <= 1 ? [[...items]]
+      : items.flatMap((item, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]));
+    const all = permutations(DEFAULT);
+    expect(all.length).toBe(120);
+    for (const order of all) {
+      const text = serializeProject(projectOrdered(order));
+      const reopened = parsed(text);
+      expect(getOrder(reopened), order.join()).toEqual(order);
+      expect(serializeProject(reopened), order.join()).toBe(text);
     }
   });
 });

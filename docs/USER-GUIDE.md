@@ -10,9 +10,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 
 - **Menu bar** (top): New, Open, Save, Export PNG, Export…, Generate…, Theme, Border frame, Compass rose,
   Legend, Scale bar, Grid, Map details…, Places…, Detail map…, Export settlements, Undo, Redo, Zoom out, Zoom in, Reset view and the zoom percentage.
-- **Layers list** (top left): Labels, Symbols, Paths, Regions, Land and Water, each with show/hide and lock;
-  the four item layers can also be moved up and down.
-- **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Paths, Regions and Labels tools.
+- **Layers list** (top left): Labels, Resources, Symbols, Paths, Regions, Land and Water, each with show/hide
+  and lock; the five item layers can also be moved up and down.
+- **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Resources, Paths, Regions and
+  Labels tools.
 - **Map canvas** (centre) with pan and zoom.
 - **Properties panel** (right): the settings of the active tool or the selected item, including place notes.
 - **Status bar** (bottom): the active tool and its settings, and the pointer's map coordinates.
@@ -235,6 +236,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
     their flat banner versions at the same positions; other trees stay unchanged.
   - **Sea creatures** places 1–3 Sea serpents and Sea snakes in open sea (well away from Land and the
     other symbols), more on larger seas, when Decorations is on.
+  - **Resources** (None/Few/Some/Many, a fresh editor starts with **Some**) places resource badges on
+    the [Resources layer](#resources) where the ground suits them: Wood in Forest; Stone and Iron on
+    Hills and Rocks; Coal on Hills; Gold (rarer) on Rocks and Hills; Diamond (rarest) on Rocks and at
+    the edge of Snow; Wheat and Horses on Grass; Rice in Swamp or on Grass beside rivers and lakes; Fish
+    in the water just off a coast; Salt in Sand/Desert and along coasts; Grapes on warm (southern) Grass
+    and Hills. A 1024 × 768 map with the default land gets about 4–7 (Few), 8–14 (Some) or 15–24
+    (Many), scaled with the amount of Land. Resources keep at least 80 map units apart and clear of
+    settlements and the other generated symbols. A locked **Resources** layer blocks a generation that
+    adds resources, like a locked Symbols layer blocks decorations.
   Each extra uses its own random stream, so turning one on or off never changes the terrain, biomes,
   rivers, settlements, roads, names or other decorations for the same seed. Maps, presets and
   generation records made before the Extras load as before, with every extra off.
@@ -553,6 +563,31 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Removal restores the remembered built-in choice, leaving remaining Custom previews unselected; removing
   the last icon returns to categories. New/Open clear the custom choice and show only the new project's icons.
 
+### Resources
+
+- **Resources** mark natural resources for strategy and RPG maps: **Wood**, **Stone**, **Iron**,
+  **Gold**, **Coal**, **Diamond**, **Wheat**, **Rice**, **Fish**, **Salt**, **Grapes** and **Horses**.
+  Each is a small round badge (about 26 map units at size 1): a light token with an ink ring and a
+  pictogram inside (a log pile, stone blocks, an anvil, gold bars, coal lumps, a cut diamond, a wheat
+  sheaf, a rice bowl, a fish, salt crystals, a grape bunch and a horse head). Coloured uses resource
+  colours; Parchment, Parchment (tinted) and Monochrome draw them in their ink and paper like the
+  other symbols.
+- Choose the **Resource** tool in the **Resources** group of the Tools strip. The Properties panel shows
+  the **Resources** picker (twelve swatches with their names; arrow keys move the choice) and **Size**
+  (0.25–4). Click the map to place the chosen resource; each placement is one undo step. Nothing is
+  placed while the Resources layer is hidden or locked; the status line says so.
+- Resources live on their own **Resources** layer, directly above Symbols in a new map. Hide, lock or
+  move it in the Layers list without touching the symbols, and the other way round. **Select symbol**
+  and **Erase symbol** work on resources too (move, delete, place notes, Undo), unless the Resources
+  layer is hidden or locked; where a resource covers a symbol, the layer drawn in front is picked.
+- Resources are not in the Symbols palette, Scatter or the settlement export. The map legend can list
+  them under the **Resources** group of **New entry symbol**. Every export (PNG, JPEG, tiles, SVG) and
+  detail maps draw them exactly like the canvas. **Generate** can place them for you (Extras →
+  **Resources**).
+- Files: resources are saved as ordinary symbols, so maps without resources save exactly as before.
+  An older layer order without Resources opens with Resources directly above Symbols. Older versions of
+  the editor reject files with resources or with the Resources layer hidden, locked or moved.
+
 ### Rivers, roads, sea routes and cliffs
 
 - **Draw path**: choose River, Road, Sea route or Cliff and a width (1–32), click points, then finish with a
@@ -817,7 +852,7 @@ Invalid style fields on Open leave your current map and Undo history intact.
   independent of Soft coast. Maps without picked colours save and draw exactly as before. Open
   rejects colours that are not six-digit `#rrggbb` values.
 - **Layers**: hide or show any layer (eye button), lock a layer against edits (padlock), and reorder Labels,
-  Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
+  Resources, Symbols, Paths and Regions to change what is drawn on top. Hidden layers are left out of exports.
 
 **Biome textures** sits in the Properties panel while a biome brush is active, in the **Biome
 settings** group above a separator and the **Biome look** of that biome. It is one map-wide switch
@@ -1048,7 +1083,7 @@ with no entries. Its Properties section offers **Aged parchment**, **Torn parchm
 The legend remains visible when Labels is hidden. Icons follow the current theme, including
 Parchment ink and Parchment (tinted) artwork.
 
-Choose a built-in symbol from the grouped **New entry symbol** list, enter an **Entry label**,
+Choose a built-in symbol (or a resource, in the **Resources** group) from the grouped **New entry symbol** list, enter an **Entry label**,
 and press **Add entry**. Duplicate symbols are allowed. Change a row's symbol or label and press
 **Save entry**; **Earlier**, **Later**, and **Remove entry** affect that row only. The controls
 show the saved row order and selections after Undo/Redo and Open; unsaved row drafts are discarded.

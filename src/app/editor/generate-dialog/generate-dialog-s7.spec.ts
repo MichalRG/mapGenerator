@@ -109,7 +109,8 @@ describe('S7 remembered Generate Mountain style', () => {
     expect(calls).toHaveLength(index + 1);
     expect(calls[index].request.options).toHaveProperty('mountainStyle', 'sketched');
     const result = await finish(index);
-    expect(store.project.symbols).toEqual(result.symbols);
+    // Generated resources (the Extras default) follow the symbols.
+    expect(store.project.symbols).toEqual([...result.symbols, ...(result.resources ?? [])]);
     expect(store.project.settings.generation?.options).toHaveProperty('mountainStyle', 'sketched');
     await mount();
     expect(mountain().value).toBe('sketched');
@@ -180,6 +181,7 @@ describe('S7 remembered Generate Mountain style', () => {
         cliffs: 'some',
         wilds: 'light',
         seaCreatures: true,
+        resources: 'some',
       });
       expect(mountain().disabled).toBe(true);
       const result = await finish(index);
@@ -189,8 +191,9 @@ describe('S7 remembered Generate Mountain style', () => {
           ? [
               { kind: 'mountain', x: 80, y: 80, scale: 1, shade: -0.3 },
               ...result.symbols,
+              ...(result.resources ?? []),
             ]
-          : result.symbols,
+          : [...result.symbols, ...(result.resources ?? [])],
       );
       const generated = serializeProject(project);
       store.undo();
@@ -229,7 +232,8 @@ describe('S7 remembered Generate Mountain style', () => {
     const result = await finish(index);
     expect(store.project).not.toBe(old);
     expect([store.project.width, store.project.height]).toEqual([640, 384]);
-    expect(store.project.symbols).toEqual(result.symbols);
+    // Generated resources (the Extras default) follow the symbols.
+    expect(store.project.symbols).toEqual([...result.symbols, ...(result.resources ?? [])]);
     expect(store.canUndo()).toBe(false);
     expect(store.canRedo()).toBe(false);
     store.newProject({ width: 512, height: 512 });

@@ -49,10 +49,11 @@ import { drawRegion } from '../../map/region-render';
 import { rasterDisplay } from '../../map/raster-display';
 import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
-import { hitTestSymbol, symbolRotationRadians, SYMBOL_DESIGN_SIZE } from '../../map/symbols';
+import { symbolRotationRadians, SYMBOL_DESIGN_SIZE } from '../../map/symbols';
 import { projectAssets } from '../../map/assets';
 import { drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
+import { RESOURCE_BADGE_RADIUS, isResourceKind, layerSymbols } from '../../map/resources';
 import { IconImages } from '../icon-images';
 import { TEXTURE_AREAS, projectTexture, type TextureArea } from '../../map/textures';
 import { DesktopBridge } from '../desktop-bridge';
@@ -239,6 +240,7 @@ export class MapCanvas {
   private readonly itemGroups: Record<ItemGroupId, KonvaGroup | null> = {
     paths: null,
     symbols: null,
+    resources: null,
     labels: null,
     regions: null,
     compass: null,
@@ -518,6 +520,7 @@ export class MapCanvas {
     // margin and frame groups are never hidden by an item-layer toggle.
     this.itemGroups.paths?.visible(!hidden.includes('paths'));
     this.itemGroups.symbols?.visible(!hidden.includes('symbols'));
+    this.itemGroups.resources?.visible(!hidden.includes('resources'));
     this.itemGroups.labels?.visible(!hidden.includes('labels'));
     this.itemGroups.regions?.visible(!hidden.includes('regions'));
     for (const area of TERRAIN_AREAS) {
@@ -1241,7 +1244,7 @@ export class MapCanvas {
    */
   private drawSymbolLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
-    const symbols = project.symbols;
+    const symbols = layerSymbols(project.symbols, 'symbols');
     const theme = this.store.theme();
     if (!symbols.some(isCustomSymbol)) {
       drawSymbols(ctx, symbols, theme);
@@ -1252,13 +1255,20 @@ export class MapCanvas {
     drawSymbols(ctx, ready, theme, lookup);
   }
 
+  /** Draws the resources (Resources layer) in depth order; they are never custom icons. */
+  private drawResourceLayer(ctx: CanvasRenderingContext2D): void {
+    const resources = layerSymbols(this.store.project.symbols, 'resources');
+    if (resources.length > 0) drawSymbols(ctx, resources, this.store.theme());
+  }
+
   /** The on-screen-only outline around the selected symbol. */
   private drawSymbolOutline(ctx: CanvasRenderingContext2D): void {
     const symbols = this.store.project.symbols;
     const selected = symbols[this.store.selectedSymbolIndex()];
     if (!selected) return;
     const s = this.store.view().scale || 1;
-    const half = (SYMBOL_DESIGN_SIZE / 2) * selected.scale;
+    // A resource badge gets a box around its round token, not the whole design box.
+    const half = (isResourceKind(selected.kind) ? RESOURCE_BADGE_RADIUS + 2 : SYMBOL_DESIGN_SIZE / 2) * selected.scale;
     ctx.save();
     ctx.setLineDash([6 / s, 4 / s]);
     ctx.lineWidth = 1.5 / s;
@@ -1391,6 +1401,7 @@ export class MapCanvas {
       legend: (c) => this.drawLegendLayer(c),
       paths: (c) => this.drawPathLayer(c),
       symbols: (c) => this.drawSymbolLayer(c),
+      resources: (c) => this.drawResourceLayer(c),
       labels: (c) => this.drawLabelLayer(c),
       regions: (c) => this.drawRegionLayer(c),
       compass: (c) => this.drawCompassLayer(c),
@@ -1607,6 +1618,9 @@ export class MapCanvas {
       case 'erase-symbol':
         this.store.eraseSymbolAt(mapPoint);
         return;
+      case 'resource':
+        this.store.placeResource(mapPoint);
+        return;
       case 'draw-path':
         if (this.store.freehandEnabled()) {
           this.freehandDrawing = this.store.beginFreehandPath(mapPoint, p);
@@ -1773,7 +1787,7 @@ export class MapCanvas {
     let name: string | undefined;
     switch (this.store.activeToolId()) {
       case 'select-symbol':
-        if (!this.store.isLayerHidden('symbols')) name = project.symbols[hitTestSymbol(project.symbols, point)]?.name;
+        name = project.symbols[this.store.symbolIndexAt(point, false)]?.name;
         break;
       case 'select-label':
         if (!this.store.isLayerHidden('labels')) name = project.labels[hitTestLabel(project.labels, point, this.store.view().scale, labelFontMetrics)]?.name;

@@ -1,13 +1,13 @@
 import type { MapProject } from './map-project';
 
 /**
- * Map layers (P1 LAYERS L1): the five layers of the Layers list, from top to bottom, their display
+ * Map layers (P1 LAYERS L1): the layers of the Layers list, from top to bottom, their display
  * labels, the colour of a hidden terrain area and own-property helpers for settings.hiddenLayers and
  * settings.lockedLayers (L2).
  * Pure module: no DOM, Angular, Konva, Path2D or Image.
  */
 
-export const MAP_LAYERS = ['labels', 'symbols', 'paths', 'regions', 'land', 'water'] as const;
+export const MAP_LAYERS = ['labels', 'resources', 'symbols', 'paths', 'regions', 'land', 'water'] as const;
 export type MapLayer = (typeof MAP_LAYERS)[number];
 
 export interface MapLayerEntry {
@@ -17,6 +17,7 @@ export interface MapLayerEntry {
 
 export const MAP_LAYER_CATALOG: readonly MapLayerEntry[] = [
   { id: 'labels', label: 'Labels' },
+  { id: 'resources', label: 'Resources' },
   { id: 'symbols', label: 'Symbols' },
   { id: 'paths', label: 'Paths' },
   { id: 'regions', label: 'Regions' },

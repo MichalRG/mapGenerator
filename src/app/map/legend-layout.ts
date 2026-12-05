@@ -3,6 +3,7 @@ import { LEGEND_DEFAULT_COLUMNS, LEGEND_DEFAULT_ENTRY_SIZE, LEGEND_DEFAULT_TITLE
 import { settlementMarkerArtworkHeight } from './settlement-markers';
 import { SYMBOL_DESIGN_SIZE } from './symbols';
 import type { MapSize } from './map-size';
+import { RESOURCE_BADGE_RADIUS, isResourceKind } from './resources';
 
 export interface LegendInk {
   width: number;
@@ -45,6 +46,11 @@ export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure, map?
   // Ordinary catalogue art paints at least 29 design units tall in every theme.
   const iconSize = Math.max(iconMinimum, artworkHeight * SYMBOL_DESIGN_SIZE / 29);
   const icons = legend.entries.map((entry) => {
+    if (isResourceKind(entry.kind)) {
+      // A resource badge fills most of its icon box instead of 26 of the 64 design units.
+      const size = Math.max(iconMinimum, artworkHeight);
+      return { size, scale: (size * 0.85) / (2 * RESOURCE_BADGE_RADIUS) };
+    }
     const markerHeight = settlementMarkerArtworkHeight(entry.kind);
     return markerHeight === undefined
       ? { size: iconSize, scale: iconSize / SYMBOL_DESIGN_SIZE }

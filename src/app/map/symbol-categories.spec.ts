@@ -70,8 +70,9 @@ describe('S1 pure symbol category catalogue', () => {
       categories!.length,
     );
     expect(new Set(members).size).toBe(members.length);
+    // The Resources layer's kinds are in no category (the Resource tool has its own picker).
     expect(members.slice().sort()).toEqual(
-      SYMBOL_CATALOG.map((entry) => entry.kind).sort(),
+      SYMBOL_CATALOG.map((entry) => entry.kind).filter((kind) => !kind.startsWith('resource-')).sort(),
     );
   });
 });

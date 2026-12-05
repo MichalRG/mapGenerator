@@ -438,6 +438,7 @@ describe('EditorStore layer locks', () => {
       if (toolId.endsWith('symbol')) return ['symbols'];
       if (toolId.endsWith('path')) return ['paths'];
       if (toolId === 'draw-region' || toolId === 'select-region') return ['regions' as unknown as MapLayer];
+      if (toolId === 'resource') return ['resources'];
       return ['labels'];
     };
 

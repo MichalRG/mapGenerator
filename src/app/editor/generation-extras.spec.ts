@@ -1,6 +1,7 @@
 import { TerrainCode } from '../map/catalog';
 import { createMapProject } from '../map/map-project';
 import { MAX_PATHS, type PlacedPath } from '../map/paths';
+import { MAX_SYMBOLS, type PlacedSymbol } from '../map/symbols';
 import { EditorStore, type LayerLocking } from './editor-store';
 import {
   createWorkerGenerationClient,
@@ -111,6 +112,40 @@ describe('generator extras: protocol and result check', () => {
     expect(one.message).toContain('Some generated cliffs were omitted');
     const full = admitGenerationItems(checked, { symbols: [], paths: Array(MAX_PATHS - others).fill(path), labels: [] });
     expect(full.paths.some((p) => p.kind === 'cliff')).toBe(false);
+  });
+});
+
+describe('generated resources: result check', () => {
+  const project = createMapProject(SIZE);
+  const options = { ...OPTIONS, resources: 'some' };
+  const base = generated(options);
+  const resources = base['resources'] as PlacedSymbol[];
+  const symbols = base['symbols'] as PlacedSymbol[];
+
+  it('rejects a resource kind inside the generated symbols', () => {
+    expect(checkGenerationResult(base, project)?.resources).toEqual(resources);
+    expect(checkGenerationResult({ ...base, symbols: [...symbols, resources[0]] }, project)).toBeNull();
+  });
+
+  it('rejects a non-resource kind inside the resources', () => {
+    expect(checkGenerationResult({ ...base, resources: [...resources, { kind: 'castle', x: 10, y: 10, scale: 1 }] }, project)).toBeNull();
+  });
+
+  it('rejects resources the request did not ask for', () => {
+    const checked = checkGenerationResult(base, project)!;
+    expect(generationResultMatchesRequest(checked, options as never)).toBe(true);
+    expect(generationResultMatchesRequest(checked, { ...options, resources: undefined } as never)).toBe(false);
+    expect(generationResultMatchesRequest(checked, { ...options, resources: 'none' } as never)).toBe(false);
+  });
+
+  it('admits resources only into the symbol capacity left, and says so', () => {
+    const checked = checkGenerationResult(base, project)!;
+    const room = 2;
+    const retained = Array.from({ length: MAX_SYMBOLS - checked.symbols.length - room }, () => ({ kind: 'castle', x: 1, y: 1, scale: 1 }) as PlacedSymbol);
+    const admitted = admitGenerationItems(checked, { symbols: retained, paths: [], labels: [] });
+    expect(admitted.symbols).toEqual([...checked.symbols, ...resources.slice(0, room)]);
+    expect(admitted.message).toContain(`Some generated resources were omitted because of the ${MAX_SYMBOLS} symbol limit.`);
+    expect(admitGenerationItems(checked, { symbols: [], paths: [], labels: [] }).message).not.toContain('resources were omitted');
   });
 });
 

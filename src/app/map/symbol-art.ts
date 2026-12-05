@@ -1,5 +1,6 @@
 import type { SymbolKind } from './symbols';
 import { createSettlementMarkerArt } from './settlement-markers';
+import { createResourceArt } from './resource-art';
 
 /**
  * Built-in symbol artwork as pure vector data. Pure TypeScript: no DOM, Angular or Konva.
@@ -857,4 +858,5 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   'sketched-range': sketchedRange,
   'sketched-ridge': sketchedRidge,
   'sea-snake': seaSnake,
+  ...createResourceArt(INK),
 };

@@ -32,7 +32,7 @@ import {
   type PlacedLabel,
 } from './labels';
 import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type MapLayer } from './layers';
-import { ITEM_LAYERS, isDefaultLayerOrder, isItemLayer, isLayerOrder, normalizeLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
+import { ITEM_LAYERS, compactLayerOrder, isDefaultLayerOrder, isItemLayer, isLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
 import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, regionPaletteColor, DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
 import { regionThemeBorderColor } from './region-render';
 import { projectBorderFrame, projectCompassRose } from './map-decorations';
@@ -194,8 +194,9 @@ function serializeSettings(project: MapProject): MapSettings {
   const locked = projectLockedLayers(project);
   if (locked.length > 0) settings.lockedLayers = locked;
   // P1 LAYERS L3: the last settings key, only while the item-layer order differs from the default.
+  // Compact: Resources is written only once it no longer sits directly above Symbols.
   const order = projectLayerOrder(project);
-  if (!isDefaultLayerOrder(order)) settings.layerOrder = order;
+  if (!isDefaultLayerOrder(order)) settings.layerOrder = compactLayerOrder(order);
   if (project.settings.detailOf) settings.detailOf = { ...project.settings.detailOf };
   if (project.settings.detailSeed !== undefined) settings.detailSeed = project.settings.detailSeed;
   if (project.settings.generation) settings.generation = copyGenerationProvenance(project.settings.generation);
@@ -327,7 +328,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Optional settings.layerOrder: distinct item layer ids, top first. Legacy orders append Regions. Absent
+ * Optional settings.layerOrder: distinct item layer ids, top first. Legacy orders append Regions and put
+ * Resources directly above Symbols. Absent
  * gives null; an explicit default order is returned too and normalised away by the caller.
  */
 function parseLayerOrder(raw: unknown, version: number): ItemLayer[] | null {
@@ -338,7 +340,7 @@ function parseLayerOrder(raw: unknown, version: number): ItemLayer[] | null {
   const order: ItemLayer[] = [];
   for (let i = 0; i < raw.length; i++) {
     const id: unknown = raw[i];
-    const allowed: readonly ItemLayer[] = version < 3 ? ITEM_LAYERS.filter((id) => id !== 'regions') : ITEM_LAYERS;
+    const allowed: readonly ItemLayer[] = version < 3 ? ITEM_LAYERS.filter((id) => id !== 'regions' && id !== 'resources') : ITEM_LAYERS;
     if (!isItemLayer(id) || !allowed.includes(id)) reject(`settings.layerOrder[${i}] must be one of ${allowed.join(', ')}`);
     if (seen.has(id)) reject(`settings.layerOrder[${i}] must not repeat a layer`);
     seen.add(id);
@@ -346,7 +348,7 @@ function parseLayerOrder(raw: unknown, version: number): ItemLayer[] | null {
     order.push(id);
   }
   if (!isLayerOrder(order)) reject('settings.layerOrder must list labels, symbols, paths and regions once each');
-  return normalizeLayerOrder(order);
+  return compactLayerOrder(order);
 }
 
 /**
@@ -360,7 +362,7 @@ function parseLayerList(raw: unknown, key: 'hiddenLayers' | 'lockedLayers', vers
   const seen = new Set<MapLayer>();
   for (let i = 0; i < raw.length; i++) {
     const id: unknown = raw[i];
-    const allowed: readonly MapLayer[] = version < 3 ? MAP_LAYERS.filter((id) => id !== 'regions') : MAP_LAYERS;
+    const allowed: readonly MapLayer[] = version < 3 ? MAP_LAYERS.filter((id) => id !== 'regions' && id !== 'resources') : MAP_LAYERS;
     if (!isMapLayer(id) || !allowed.includes(id)) reject(`settings.${key}[${i}] must be one of ${allowed.join(', ')}`);
     if (seen.has(id)) reject(`settings.${key}[${i}] must not repeat a layer`);
     seen.add(id);

@@ -189,7 +189,7 @@ describe('generationBlockingLayers', () => {
   });
 
   it('returns the layers in the canonical order whatever the order of the locked list', () => {
-    expect(generationBlockingLayers(['water', 'paths', 'labels', 'land', 'symbols', 'regions'] as unknown as MapLayer[], { decorate: true, clearItems: true })).toEqual(ALL);
+    expect(generationBlockingLayers(['water', 'paths', 'labels', 'land', 'symbols', 'resources', 'regions'] as unknown as MapLayer[], { decorate: true, clearItems: true })).toEqual(ALL);
   });
 
   it('lists only layers that are locked', () => {
@@ -228,7 +228,7 @@ describe('generationLockedMessage', () => {
   });
 
   it('joins all six layers', () => {
-    expect(generationLockedMessage([...MAP_LAYERS])).toBe('Map not generated: the Labels, Symbols, Paths, Regions, Land and Water layers are locked.');
+    expect(generationLockedMessage([...MAP_LAYERS])).toBe('Map not generated: the Labels, Resources, Symbols, Paths, Regions, Land and Water layers are locked.');
   });
 
   it('joins four layers', () => {

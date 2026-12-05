@@ -35,6 +35,7 @@ import { drawRegion, type RegionContext } from '../map/region-render';
 import { copyPlacedRegion } from '../map/regions';
 import { renderMapImage } from '../map/raster-renderer';
 import { drawSymbols, type SymbolContext, type SymbolIcon, type SymbolIconLookup } from '../map/symbol-render';
+import { layerSymbols } from '../map/resources';
 import { isCustomSymbol } from '../map/symbols';
 import type { TextureFill, TextureFills, WaterTextureFills } from '../map/texture-render';
 import { TEXTURE_AREAS, projectTexture, type TextureArea, type TextureDrawable } from '../map/textures';
@@ -427,16 +428,29 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
           }
         }
         break;
-      case 'symbols':
-        if (showSymbols && project.symbols.length > 0) {
+      case 'symbols': {
+        const symbols = layerSymbols(project.symbols, 'symbols');
+        if (showSymbols && symbols.length > 0) {
           try {
-            if (lookup) drawSymbols(ctx, project.symbols, theme, lookup);
-            else drawSymbols(ctx, project.symbols, theme);
+            if (lookup) drawSymbols(ctx, symbols, theme, lookup);
+            else drawSymbols(ctx, symbols, theme);
           } catch {
             throw new Error('the symbols could not be drawn');
           }
         }
         break;
+      }
+      case 'resources': {
+        const resources = hidden.includes('resources') ? [] : layerSymbols(project.symbols, 'resources');
+        if (resources.length > 0) {
+          try {
+            drawSymbols(ctx, resources, theme);
+          } catch {
+            throw new Error('the resources could not be drawn');
+          }
+        }
+        break;
+      }
       case 'compass':
         if (compass) {
           try {

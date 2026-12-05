@@ -595,7 +595,7 @@ describe('GenerateDialog', () => {
       await press(generateButton());
       expect(client.generate).toHaveBeenCalledTimes(1);
       expect(client.calls[0].request).toEqual({
-        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true },
+        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some' },
         width: 64,
         height: 48,
       });
@@ -620,6 +620,7 @@ describe('GenerateDialog', () => {
         cliffs: 'some',
         wilds: 'light',
         seaCreatures: true,
+        resources: 'some',
       });
     });
 
@@ -727,6 +728,7 @@ describe('GenerateDialog', () => {
         cliffs: 'some',
         wilds: 'light',
         seaCreatures: true,
+        resources: 'some',
       });
       expect(maybeButton('Replace terrain')).toBeNull();
       expect(dialogText()).not.toContain('Replace the terrain');
