@@ -293,6 +293,8 @@ describe('TH1 placed Parchment ink', () => {
           'shaded-peak',
           // The sketched mountains draw their own shadow hatching in every theme.
           ...SKETCHED_ADDITION_KINDS,
+          // The 3D mountains shade by tone and translucent ink in every theme, like the other 3D symbols.
+          ...ISO_KINDS,
         ].includes(kind)
       ) {
         const old = shortStrokes(render(placed(kind), 'coloured').paths);

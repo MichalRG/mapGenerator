@@ -355,11 +355,11 @@ describe('R1 editor placement transactions', () => {
     ] as const) {
       store.selectSymbolKind(kind);
       pref.setSymbolRandomisation('variant', vary);
-      for (let i = 0; i < 16; i++) store.placeSymbol(point);
+      for (let i = 0; i < 32; i++) store.placeSymbol(point);
       const results = store.project.symbols.splice(0) as OrientedSymbol[];
       if (vary) {
         expect([...new Set(results.map((symbol) => symbol.kind))].sort()).toEqual(
-          ['ship', 'sailing-ship', 'big-fish', 'whirlpool'].sort(),
+          ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'].sort(),
         );
       } else {
         expect(results.every((symbol) => symbol.kind === kind)).toBe(true);

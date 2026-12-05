@@ -16,7 +16,7 @@ import {
 } from '../map/symbols';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from './editor-store';
 
-const sea = ['ship', 'sailing-ship', 'big-fish', 'whirlpool'];
+const sea = ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'];
 const off: SymbolRandomisation = {
   size: false,
   rotation: false,

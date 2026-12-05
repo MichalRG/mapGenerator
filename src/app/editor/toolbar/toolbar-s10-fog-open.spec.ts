@@ -77,7 +77,7 @@ describe('S10 Fog palette selection and file boundary', () => {
       [...category!.querySelectorAll('[role="radio"]')].map((element) =>
         element.getAttribute('aria-label'),
       ),
-    ).toEqual(['Fog', 'Cloud']);
+    ).toEqual(['Fog', 'Cloud', '3D cloud']);
     const preview = button('Fog').querySelector('svg');
     expect(preview).not.toBeNull();
     const paths = [...preview!.querySelectorAll('path')];

@@ -921,7 +921,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Generate… | **Generate…** button in the menu bar, after **Export PNG** and **Export…** (X1) and before **Undo**. Always enabled, also while a generation runs. Opens the **Generate map** dialog; pressing it again while the dialog is open does nothing more (S5b) | `src/app/editor/toolbar/toolbar.html`, `src/app/editor/toolbar/toolbar.ts` (`onGenerateClosed`), `src/app/editor/editor-store.ts` (`openGenerateDialog`, `generateDialogOpen`) |
 | Generate map dialog | A modal `role="dialog"` (`aria-modal="true"`, labelled by its **Generate map** heading) with a full-viewport backdrop (`data-testid="generate-backdrop"`, fixed positioning, above the map canvas). It is rendered by the Toolbar after the Properties panel, only while it is open, outside the menu bar, the Tools strip, the Properties panel and the map canvas. Clicking the backdrop does not close it. It has no `<form>` and no `<dialog>` element (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts`, `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.scss`, `src/app/editor/toolbar/toolbar.html` |
 | Generate: Style | **Style** select in the dialog: Continents (default), Islands, Archipelago, Pangaea, in `LANDMASS_STYLE_CATALOG` order. Kept while the editor is open (also across Close, New and Open); not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationStyle`, `setGenerationStyle`), `src/app/map/generation-options.ts` |
-| Generate: Mountain style (S7) | Labelled native select with **Classic** (default), **Blended** and **Sketched**. Selecting alone does not edit the map. Remembered across reopening, New and Open for the editor lifetime; not serialized. Disabled during confirmation and generation; captured at Generate, including after confirmation. Blended changes only generated kinds: Mountain to Blended peak, Mountain trio/range to Blended range, Hill to Foothills. Sketched maps Mountain to Sketched peak, Mountain trio/range to Sketched range, Hill to Sketched ridge. Snowy peak stays unchanged; Shaded peak is manual-only. No change to rasters, positions, scales, order, spacing or limits. Decorations off adds none; Keep existing preserves retained kinds | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts` |
+| Generate: Mountain style (S7) | Labelled native select with **Classic** (default), **Blended**, **Sketched** and **3D**. Selecting alone does not edit the map. Remembered across reopening, New and Open for the editor lifetime; not serialized. Disabled during confirmation and generation; captured at Generate, including after confirmation. Blended changes only generated kinds: Mountain to Blended peak, Mountain trio/range to Blended range, Hill to Foothills. Sketched maps Mountain to Sketched peak, Mountain trio/range to Sketched range, Hill to Sketched ridge. Snowy peak stays unchanged in those styles; Shaded peak is manual-only. 3D maps Mountain to 3D peak, Snowy peak to 3D snowy peak, Mountain trio/range to 3D mountain range, Hill to 3D hill and Foothills to 3D foothills; settlement clearings and generated resources treat the 3D kinds like the mountains and hills they replace, so nothing else changes. No change to rasters, positions, scales, order, spacing or limits. Decorations off adds none; Keep existing preserves retained kinds | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts` |
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
 | Generate: Seed | **Seed** number field (an integer 0–4294967295, step 1) and the **New seed** button. Every opening of the dialog shows a fresh random seed, also while a generation is pending; **New seed** picks another. Typed values are rounded and clamped through `normalizeSeed` on change and at the Generate press; blank or non-numeric entries revert. After a generation the field still shows the seed that was used. The seed is not saved in the project file (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`seed`, `newSeed`), `src/app/editor/seed-source.ts` (`SeedSource`, `randomSeed`), `src/app/map/generation-options.ts` (`normalizeSeed`) |
 | Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place biome decorations and a few symbols in open seas*. Snow uses mostly Snowy peak with some Mountain; Hills mostly Hill with some Mountain; Rocks uses Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group, Deciduous group and occasional Dead tree; Swamp has occasional Dead tree. Sand/Desert adds sparse Desert bush and rare Oasis (S4, policy below); other Land biomes stay undecorated. Open Sea may receive up to five Ship, Sailing ship, Big fish or Whirlpool symbols, at least 48 map units from Land cell centres, never on Water lakes. All centres are at least 24 units apart; at most **3000 decorations per generation**, subject to the separate **10000 project-symbol limit** and remaining capacity when Keep existing is on. Off adds no decorations. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts`, `src/app/map/landmass-decoration-policy.ts` |
@@ -1451,7 +1451,8 @@ editors reject records containing either transform key**, even with an identity 
 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill, blended-peak, blended-range,
-foothills, shaded-peak, sketched-peak, sketched-range, sketched-ridge), **Trees** (conifer, deciduous,
+foothills, shaded-peak, sketched-peak, sketched-range, sketched-ridge, iso-peak, iso-snowy-peak, iso-range,
+iso-hill, iso-foothills), **Trees** (conifer, deciduous,
 conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush, flat-conifer,
 flat-conifer-group, flat-deciduous, flat-deciduous-group, iso-deciduous, iso-deciduous-group,
 iso-conifer, iso-conifer-group),
@@ -1459,8 +1460,9 @@ iso-conifer, iso-conifer-group),
 cathedral-city, market-town, manor, harbour-town, iso-hamlet, iso-village, iso-town, iso-city,
 iso-castle, iso-port),
 **Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
-**Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, mine, bridge, oasis),
-**Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud),
+**Fortifications** (castle, bastion, tower, iso-tower, iso-bastion), **Landmarks** (ruins, temple, cave,
+mine, bridge, oasis, iso-ruins, iso-temple, iso-cave, iso-mine, iso-bridge, iso-oasis),
+**Sea** (ship, sailing-ship, big-fish, whirlpool, iso-ship, iso-sailing-ship), **Weather** (fog, cloud, iso-cloud),
 **Creatures** (deer, wolf, brown-bear, polar-bear, camel, horse, horse-herd, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake).
 Adding a registered kind to a category requires no palette UI change.
 
@@ -1557,6 +1559,22 @@ not category palette order):
 | `iso-deciduous-group` | 3D deciduous trees |
 | `iso-conifer` | 3D conifer |
 | `iso-conifer-group` | 3D conifers |
+| `iso-peak` | 3D peak |
+| `iso-snowy-peak` | 3D snowy peak |
+| `iso-range` | 3D mountain range |
+| `iso-hill` | 3D hill |
+| `iso-foothills` | 3D foothills |
+| `iso-tower` | 3D tower |
+| `iso-bastion` | 3D bastion |
+| `iso-ruins` | 3D ruins |
+| `iso-temple` | 3D temple |
+| `iso-cave` | 3D cave |
+| `iso-mine` | 3D mine |
+| `iso-bridge` | 3D bridge |
+| `iso-oasis` | 3D oasis |
+| `iso-ship` | 3D ship |
+| `iso-sailing-ship` | 3D sailing ship |
+| `iso-cloud` | 3D cloud |
 
 The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
 deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
@@ -1585,6 +1603,27 @@ settlements in the neutral settlement ink and paper steps; Monochrome uses lumin
 symbol. The 3D kinds are left out of the S8/TH1 output hash pins like the other later additions; their
 art is tested in `src/app/map/iso-symbols.spec.ts`. Like any new kind, files containing them are
 rejected by older editors.
+
+Sixteen more **3D** symbols use the same light, shadow and outline (`ISO_MOUNTAIN_KINDS`,
+`ISO_FORTIFICATION_KINDS`, `ISO_LANDMARK_KINDS`, `ISO_SEA_KINDS` and `ISO_WEATHER_KINDS`, each at the
+end of its category; art in `iso-terrain-art.ts`, `iso-landmark-art.ts` and `iso-sea-art.ts`, solids in
+`iso-solid.ts`). 3D peak: a faceted rock pyramid whose four visible facets step from the brightest (far
+left) to the darkest (far right), with gullies, strata lines, a shoulder on the right ridge and an inked
+main ridge; 3D snowy peak adds a snow cap that follows the facets with a zigzag edge; 3D mountain range
+puts two lighter back peaks (one snow-capped) behind two front peaks; 3D hill is a rounded grassy mound
+with a highlight, a shaded side and tufts, and 3D foothills three low mounds. The shaded facets carry
+translucent ink as well as darker tones, so they stay darker on Parchment. 3D tower: a round stone tower
+on a plinth with a door, slits, a corbelled parapet, a cone roof and a flag; 3D bastion: a battered,
+arrow-headed star-fort bastion with crenellations, a cordon, embrasures and a sentry turret, between two
+curtain walls. 3D ruins: stepped broken walls with an arched window, column stubs, a toppled drum and
+rubble; 3D temple: a columned temple on a stepped base with a pediment and a tiled roof; 3D cave and 3D
+mine: low rock mounds with a dark mouth (rock teeth and boulders) or a timber-framed adit with rails and
+an ore cart; 3D bridge: a humped stone arch bridge with a visible deck, parapets, a string course and
+voussoirs over water; 3D oasis: a pool sunk in a sand rim with reeds and three palms. 3D ship and 3D
+sailing ship: hulls with a lit side, a shaded bilge and bow and a deck, and bellied sails shaded where
+they curve away; their first shape is a darker reflection on the water to the lower right. 3D cloud:
+puffs with highlight caps, a flat soft-grey underside and a faint shadow on the ground well below.
+Random variant picks from the whole category, so these kinds join their categories' pools.
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.

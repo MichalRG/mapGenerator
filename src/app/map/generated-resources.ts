@@ -282,9 +282,9 @@ function distanceTo(grid: ResourceGrid, source: (i: number) => boolean, cap: num
 
 /** Generated mountain-type symbols: near two of them is mountain area. */
 export const MOUNTAIN_SYMBOL_KINDS: ReadonlySet<string> = new Set(['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak',
-  'blended-peak', 'blended-range', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge']);
+  'blended-peak', 'blended-range', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'iso-peak', 'iso-snowy-peak', 'iso-range']);
 /** Generated hill symbols: near one of them is hill area. */
-export const HILL_SYMBOL_KINDS: ReadonlySet<string> = new Set(['hill', 'foothills']);
+export const HILL_SYMBOL_KINDS: ReadonlySet<string> = new Set(['hill', 'foothills', 'iso-hill', 'iso-foothills']);
 /** Cells from a candidate cell to the edge of its footprint: the badge (about 26 units) covers 7 x 7 cells. */
 export const FOOTPRINT_REACH = 3;
 /** Cells from a candidate cell where a river makes wheat more likely. */
@@ -354,7 +354,7 @@ function suitableCells(grid: ResourceGrid, existing: readonly PlacedSymbol[]): R
   const mountainsNear60 = pointCounts(grid, mountains, 60 + SLACK);
   const mountainsIn64 = pointCounts(grid, mountains, 64 - SLACK);
   const mountainsIn90 = pointCounts(grid, mountains, 90 - SLACK);
-  const snowyPeaksIn64 = pointCounts(grid, mountains.filter((s) => s.kind === 'snowy-peak'), 64 - SLACK);
+  const snowyPeaksIn64 = pointCounts(grid, mountains.filter((s) => s.kind === 'snowy-peak' || s.kind === 'iso-snowy-peak'), 64 - SLACK);
   const hillsIn48 = pointCounts(grid, existing.filter((s) => HILL_SYMBOL_KINDS.has(s.kind)), 48 - SLACK);
   const biomeSums = (...codes: number[]): Int32Array => integral(grid, (i) => land(i) && codes.includes(biome[i]));
   const sums = {

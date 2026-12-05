@@ -1,5 +1,4 @@
 import type { PathCommand, SymbolArt, SymbolShape } from './symbol-art';
-import type { SymbolKind } from './symbols';
 
 /**
  * The 3D symbols: isometric (2:1) settlements and sculpted trees, all lit from the upper left. Every
@@ -7,7 +6,7 @@ import type { SymbolKind } from './symbols';
  * ground shadow cast to the lower right. Pure TypeScript vector data in the 64 x 64 design box.
  */
 
-type Pt = readonly [number, number];
+export type Pt = readonly [number, number];
 
 /** A lit face, a shaded face and a darker core (and the top, for flat-topped volumes). */
 export interface IsoTone {
@@ -28,36 +27,36 @@ export const ISO_LEAF: IsoTone = { top: '#a9d25e', lit: '#5f9a3a', shade: '#3c73
 /** Lobes on the crown's far (right) side sit a step deeper in the shade. */
 const ISO_LEAF_FAR: IsoTone = { top: '#93c055', lit: '#548e35', shade: '#356a2c', core: '#264f22' };
 export const ISO_NEEDLE: IsoTone = { top: '#86c27a', lit: '#4f9050', shade: '#2f6239', core: '#22482b' };
-const TRUNK_LIT = '#8a6440';
-const TRUNK_SHADE = '#5a3e25';
+export const TRUNK_LIT = '#8a6440';
+export const TRUNK_SHADE = '#5a3e25';
 const ISO_QUAY: IsoTone = { top: '#cdc2aa', lit: '#b7aa90', shade: '#857a66', core: '#5e5547' };
 const ISO_LIGHTHOUSE: IsoTone = { top: '#ffffff', lit: '#f4efe4', shade: '#bdb5a6', core: '#8d8578' };
 const LANTERN_SHADE = '#c9a24e';
-const WINDOW = '#3a2f27';
-const GLASS = '#f3d27a';
+export const WINDOW = '#3a2f27';
+export const GLASS = '#f3d27a';
 const PAVING = '#d8c9a6';
-const WATER = '#7d9bb0';
-const WATER_LIGHT = '#b9d0dc';
-const SAIL = '#f3ead6';
-const SAIL_SHADE = '#cdbf9f';
+export const WATER = '#7d9bb0';
+export const WATER_LIGHT = '#b9d0dc';
+export const SAIL = '#f3ead6';
+export const SAIL_SHADE = '#cdbf9f';
 /** The ground shadow's alpha; one path per symbol, so overlapping shadows never darken each other. */
 export const ISO_SHADOW_OPACITY = 0.24;
 /** Translucent ink for ambient occlusion under eaves and between volumes. */
 const OCCLUSION_OPACITY = 0.2;
 
-const HEIGHT_SCALE = 1.4;
-const round = (n: number): number => Math.round(n * 100) / 100;
-const M = (p: Pt): PathCommand => ['M', round(p[0]), round(p[1])];
-const L = (p: Pt): PathCommand => ['L', round(p[0]), round(p[1])];
-const Q = (c: Pt, p: Pt): PathCommand => ['Q', round(c[0]), round(c[1]), round(p[0]), round(p[1])];
-const Z: PathCommand = ['Z'];
-const down = (p: Pt, t: number): Pt => [p[0], p[1] + t];
+export const HEIGHT_SCALE = 1.4;
+export const round = (n: number): number => Math.round(n * 100) / 100;
+export const M = (p: Pt): PathCommand => ['M', round(p[0]), round(p[1])];
+export const L = (p: Pt): PathCommand => ['L', round(p[0]), round(p[1])];
+export const Q = (c: Pt, p: Pt): PathCommand => ['Q', round(c[0]), round(c[1]), round(p[0]), round(p[1])];
+export const Z: PathCommand = ['Z'];
+export const down = (p: Pt, t: number): Pt => [p[0], p[1] + t];
 
-function polygon(points: readonly Pt[]): PathCommand[] {
+export function polygon(points: readonly Pt[]): PathCommand[] {
   return [M(points[0]), ...points.slice(1).map(L), Z];
 }
 
-function polyline(points: readonly Pt[]): PathCommand[] {
+export function polyline(points: readonly Pt[]): PathCommand[] {
   return [M(points[0]), ...points.slice(1).map(L)];
 }
 
@@ -71,13 +70,13 @@ function signedArea(points: readonly Pt[]): number {
 }
 
 /** Points of an ellipse arc from angle a0 to a1 (radians, y down), rotated by rot about its centre. */
-function ellipsePoint(cx: number, cy: number, rx: number, ry: number, a: number, rot = 0): Pt {
+export function ellipsePoint(cx: number, cy: number, rx: number, ry: number, a: number, rot = 0): Pt {
   const x = rx * Math.cos(a), y = ry * Math.sin(a);
   return [cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)];
 }
 
 /** Quadratic segments along an ellipse arc (each at most 45 degrees), starting after the arc's first point. */
-function arc(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, rot = 0): PathCommand[] {
+export function arc(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, rot = 0): PathCommand[] {
   const steps = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 4)));
   const step = (a1 - a0) / steps;
   const k = 1 / Math.cos(step / 2);
@@ -89,12 +88,12 @@ function arc(cx: number, cy: number, rx: number, ry: number, a0: number, a1: num
   return commands;
 }
 
-function ellipse(cx: number, cy: number, rx: number, ry: number, rot = 0): PathCommand[] {
+export function ellipse(cx: number, cy: number, rx: number, ry: number, rot = 0): PathCommand[] {
   return [M(ellipsePoint(cx, cy, rx, ry, 0, rot)), ...arc(cx, cy, rx, ry, 0, Math.PI * 2, rot), Z];
 }
 
 /** Collects one symbol's shapes and ground shadows; the shadows become its first shape. */
-class Scene {
+export class Scene {
   private readonly shadows: PathCommand[] = [];
   readonly shapes: SymbolShape[] = [];
 
@@ -164,12 +163,12 @@ class Scene {
 }
 
 /** Ground shadow of a block standing on (u0..u1, v0..v1), cast to the lower right by its height. */
-function blockShadow(s: Scene, u0: number, v0: number, u1: number, v1: number, height: number, base = 0): void {
+export function blockShadow(s: Scene, u0: number, v0: number, u1: number, v1: number, height: number, base = 0): void {
   const e = height * HEIGHT_SCALE * 0.5;
   s.castShadow([s.p(u0, v0, base), s.p(u1 + e, v0 - e * 0.15, base), s.p(u1 + e, v1 - e * 0.15, base), s.p(u1, v1, base), s.p(u0, v1, base)], base > 0);
 }
 
-interface Block {
+export interface Block {
   readonly u: number;
   readonly v: number;
   readonly w: number;
@@ -179,7 +178,7 @@ interface Block {
 }
 
 /** A flat-topped prism: top, lit +v face and shaded +u face. */
-function prism(s: Scene, b: Block, tone: IsoTone, shadow = true, width = 0.9): void {
+export function prism(s: Scene, b: Block, tone: IsoTone, shadow = true, width = 0.9): void {
   const { u, v, w, d, h } = b, base = b.base ?? 0, u1 = u + w, v1 = v + d, top = base + h;
   if (shadow) blockShadow(s, u, v, u1, v1, h, base);
   s.inked([s.p(u, v1, base), s.p(u1, v1, base), s.p(u1, v1, top), s.p(u, v1, top)], tone.lit, width);
@@ -188,7 +187,7 @@ function prism(s: Scene, b: Block, tone: IsoTone, shadow = true, width = 0.9): v
 }
 
 /** Crenellations along the top of a wall prism: merlons as small prisms. */
-function merlons(s: Scene, b: Block, along: 'u' | 'v', tone: IsoTone): void {
+export function merlons(s: Scene, b: Block, along: 'u' | 'v', tone: IsoTone): void {
   const top = (b.base ?? 0) + b.h;
   const length = along === 'u' ? b.w : b.d;
   const count = Math.max(2, Math.round(length / 2.6));
@@ -312,7 +311,7 @@ function chimney(s: Scene, cu: number, cv: number, hr: number, slope: number, ri
 }
 
 /** A round tower: lit and shaded body with a darker core, optional slit windows and a conical roof. */
-function roundTower(s: Scene, u: number, v: number, r: number, h: number, wallTone: IsoTone, roof: IsoTone | null, cone: number, base = 0): void {
+export function roundTower(s: Scene, u: number, v: number, r: number, h: number, wallTone: IsoTone, roof: IsoTone | null, cone: number, base = 0): void {
   const [cx, cy] = s.p(u, v, base);
   const rx = r * Math.SQRT2, ry = rx / 2, topY = s.p(u, v, base + h)[1];
   const e = (h * HEIGHT_SCALE + cone * 0.6) * 0.5;
@@ -340,7 +339,7 @@ function roundTower(s: Scene, u: number, v: number, r: number, h: number, wallTo
 }
 
 /** A cone over the ellipse centred at (cx, cy): lit left, shaded right, a darker core and a highlight. */
-function coneRoof(s: Scene, cx: number, cy: number, rx: number, height: number, tone: IsoTone): void {
+export function coneRoof(s: Scene, cx: number, cy: number, rx: number, height: number, tone: IsoTone): void {
   const ry = rx / 2, apex: Pt = [cx, cy - height];
   const at = (f: number): Pt => [cx + rx * f, cy + ry * Math.sqrt(Math.max(0, 1 - f * f))];
   const rim = (f0: number, f1: number): Pt[] => Array.from({ length: 9 }, (_, i) => at(f0 + ((f1 - f0) * i) / 8));
@@ -421,7 +420,7 @@ function lobe(s: Scene, { x, y, r }: Lobe, leaf: IsoTone, outline: number): void
 
 const GLINT = '#eef6c4';
 
-function trunk(s: Scene, x: number, top: number, ground: number, width: number): void {
+export function trunk(s: Scene, x: number, top: number, ground: number, width: number): void {
   s.inked([[x - width / 2, top], [x + width / 2, top], [x + width * 0.62, ground], [x - width * 0.62, ground]], TRUNK_LIT, 0.8);
   s.flat([[x + width * 0.08, top + 0.4], [x + width / 2 - 0.3, top + 0.4], [x + width * 0.62 - 0.4, ground - 0.4], [x + width * 0.08, ground - 0.4]], TRUNK_SHADE);
 }
@@ -497,7 +496,7 @@ function cone(s: Scene, cx: number, yb: number, w: number, apex: Pt, overlaps: b
 
 // ------------------------------------------------------------------------------------------ symbols
 
-function scene(ink: string, ox = 32, oy = 30): Scene {
+export function scene(ink: string, ox = 32, oy = 30): Scene {
   return new Scene(ink, ox, oy);
 }
 
@@ -683,7 +682,8 @@ function isoConiferGroup(ink: string): SymbolArt {
   return s.art();
 }
 
-export type IsoKind = Extract<SymbolKind, `iso-${string}`>;
+/** The 3D settlements and trees; the other 3D kinds have their art in their own files. */
+export type IsoKind = 'iso-hamlet' | 'iso-village' | 'iso-town' | 'iso-city' | 'iso-castle' | 'iso-port' | 'iso-deciduous' | 'iso-deciduous-group' | 'iso-conifer' | 'iso-conifer-group';
 
 /** Artwork for every 3D kind, outlined in the given ink. */
 export function createIsoArt(ink: string): Readonly<Record<IsoKind, SymbolArt>> {

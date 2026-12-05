@@ -10,6 +10,8 @@ const sea = [
   ['sailing-ship', 'Sailing ship'],
   ['big-fish', 'Big fish'],
   ['whirlpool', 'Whirlpool'],
+  ['iso-ship', '3D ship'],
+  ['iso-sailing-ship', '3D sailing ship'],
 ];
 
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -104,7 +106,7 @@ describe('S3 Sea palette and project files', () => {
       expect(store.activeSymbolKind()).toBe(kind);
       expect(radio.getAttribute('aria-checked')).toBe('true');
       expect(store.project.symbols).toHaveLength(index);
-      const point = { x: 80 + index * 90, y: 120 + index * 30 };
+      const point = { x: 80 + index * 70, y: 120 + index * 30 };
       store.placeSymbol(point);
       expect(store.project.symbols).toHaveLength(index + 1);
       expect(store.project.symbols.at(-1)).toEqual({
@@ -116,7 +118,7 @@ describe('S3 Sea palette and project files', () => {
     expect(new Set(drawings).size).toBe(sea.length);
     const before = serializeProject(store.project);
     button('Ship').focus();
-    for (const label of ['Sailing ship', 'Big fish', 'Whirlpool', 'Ship']) {
+    for (const label of ['Sailing ship', 'Big fish', 'Whirlpool', '3D ship', '3D sailing ship', 'Ship']) {
       document.activeElement!.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'ArrowRight',
@@ -153,10 +155,10 @@ describe('S3 Sea palette and project files', () => {
       expect(store.activeSymbolKind()).toBe('ship');
       expect(serializeProject(store.project)).toBe(before);
       const kinds = new Set<string>();
-      for (let index = 0; index < 32; index++) {
+      for (let index = 0; index < 48; index++) {
         const point = {
           x: 32 + (index % 8) * 60,
-          y: 32 + Math.floor(index / 8) * 120,
+          y: 32 + Math.floor(index / 8) * 80,
         };
         const start = store.project.symbols.length;
         if (mode === 'single') store.placeSymbol(point);

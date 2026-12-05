@@ -16,6 +16,11 @@ const ISO_TREES: Record<string, string> = {
   deciduous: 'iso-deciduous', 'deciduous-group': 'iso-deciduous-group',
 };
 
+const ISO_MOUNTAINS: Record<string, string> = {
+  mountain: 'iso-peak', 'snowy-peak': 'iso-snowy-peak', 'mountain-trio': 'iso-range', 'mountain-range': 'iso-range',
+  hill: 'iso-hill', foothills: 'iso-foothills',
+};
+
 describe('3D generation', () => {
   it('validates the 3D styles and rejects unknown ones', () => {
     expect(validateGenerationOptions({ ...CLASSIC, treeStyle: '3d' })).toEqual({ ok: true, options: { ...CLASSIC, treeStyle: '3d' } });
@@ -69,6 +74,33 @@ describe('3D generation', () => {
 
   it('gives the same output when the styles are absent or at their default values', () => {
     expect(generateLandmass({ ...WORLD, settlementStyle: 'illustrated', treeStyle: 'classic' }, SIZE)).toEqual(generateLandmass(WORLD, SIZE));
+    expect(generateLandmass({ ...WORLD, mountainStyle: 'classic' }, SIZE)).toEqual(generateLandmass(WORLD, SIZE));
+  });
+
+  it('validates the 3D mountain style and rejects unknown ones', () => {
+    expect(validateGenerationOptions({ ...CLASSIC, mountainStyle: '3d' })).toEqual({ ok: true, options: { ...CLASSIC, mountainStyle: '3d' } });
+    expect(validateGenerationOptions({ ...CLASSIC, mountainStyle: 'x' })).toEqual({ ok: false, reason: 'mountainStyle must be classic, blended, sketched or 3d' });
+  });
+
+  it('remaps generated mountains and hills to the 3D kinds and keeps every position, settlement and resource', () => {
+    const remapped = new Set<string>();
+    for (const base of [{ ...WORLD, resources: 'many' } as GenerationOptions, CLASSIC]) {
+      const classic = generateLandmass(base, SIZE);
+      const iso = generateLandmass({ ...base, mountainStyle: '3d' }, SIZE);
+      expect(iso.symbols.length).toBe(classic.symbols.length);
+      classic.symbols.forEach((symbol, k) => {
+        const other = iso.symbols[k];
+        expect({ x: other.x, y: other.y, scale: other.scale }).toEqual({ x: symbol.x, y: symbol.y, scale: symbol.scale });
+        expect(other.kind).toBe(ISO_MOUNTAINS[symbol.kind] ?? symbol.kind);
+        if (ISO_MOUNTAINS[symbol.kind]) remapped.add(other.kind);
+      });
+      expect(iso.terrain).toEqual(classic.terrain);
+      expect(iso.paths).toEqual(classic.paths);
+      expect(iso.labels).toEqual(classic.labels);
+      expect(iso.settlementCount).toEqual(classic.settlementCount);
+      expect(iso.resources).toEqual(classic.resources);
+    }
+    expect([...remapped].sort()).toEqual(['iso-hill', 'iso-peak', 'iso-range', 'iso-snowy-peak']);
   });
 
   it('exports 3D settlements as settlements with their size class, and leaves other settlements without one', () => {

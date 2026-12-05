@@ -1,5 +1,15 @@
 import { INK, type SymbolShape } from './symbol-art';
-import { ISO_KINDS, ISO_SETTLEMENT_KINDS, ISO_TREE_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
+import {
+  ISO_FORTIFICATION_KINDS,
+  ISO_KINDS,
+  ISO_LANDMARK_KINDS,
+  ISO_MOUNTAIN_KINDS,
+  ISO_SEA_KINDS,
+  ISO_SETTLEMENT_KINDS,
+  ISO_TREE_KINDS,
+  ISO_WEATHER_KINDS,
+  SYMBOL_CATEGORIES,
+} from './symbol-categories';
 import {
   ISO_LEAF,
   ISO_NEEDLE,
@@ -7,9 +17,13 @@ import {
   ISO_SHADOW_OPACITY,
   ISO_SLATE,
   ISO_STONE,
+  ISO_TIMBER,
   ISO_WALL,
   type IsoTone,
 } from './iso-symbol-art';
+import { ISO_GRASS, ISO_ROCK, ISO_ROCK_FAR, ISO_SNOW } from './iso-terrain-art';
+import { ISO_MARBLE, ISO_SAND } from './iso-landmark-art';
+import { ISO_CLOUD } from './iso-sea-art';
 import { parchmentSymbolArt } from './parchment-symbol-art';
 import { drawSymbol, type SymbolContext } from './symbol-render';
 import { SYMBOL_DESIGN_SIZE, symbolEntry, type SymbolKind } from './symbols';
@@ -52,7 +66,9 @@ describe('3D symbols', () => {
     const kinds = (id: string) => [...SYMBOL_CATEGORIES.find((category) => category.id === id)!.kinds];
     expect(kinds('settlements').slice(-6)).toEqual([...ISO_SETTLEMENT_KINDS]);
     expect(kinds('trees').slice(-4)).toEqual([...ISO_TREE_KINDS]);
-    expect([...ISO_KINDS]).toEqual([...ISO_SETTLEMENT_KINDS, ...ISO_TREE_KINDS]);
+    expect([...ISO_KINDS]).toEqual([
+      ...ISO_SETTLEMENT_KINDS, ...ISO_TREE_KINDS, ...ISO_MOUNTAIN_KINDS, ...ISO_FORTIFICATION_KINDS, ...ISO_LANDMARK_KINDS, ...ISO_SEA_KINDS, ...ISO_WEATHER_KINDS,
+    ]);
   });
 
   it('stays in the design box, keeps ink outlines and starts with one translucent ground shadow to the lower right', () => {
@@ -161,6 +177,101 @@ describe('3D symbols', () => {
       drawSymbol(ctx, { kind, x: 32, y: 32, scale: 1 });
       expect(fills[0]).toEqual({ style: INK, alpha: 0.5 * ISO_SHADOW_OPACITY });
       expect(ctx.globalAlpha).toBe(0.5);
+    }
+  });
+});
+
+/** The volume tone whose lit and shaded faces each new 3D kind is built from. */
+const BODY_TONE: Readonly<Record<string, IsoTone>> = {
+  'iso-peak': ISO_ROCK,
+  'iso-snowy-peak': ISO_ROCK,
+  'iso-range': ISO_ROCK,
+  'iso-hill': ISO_GRASS,
+  'iso-foothills': ISO_GRASS,
+  'iso-tower': ISO_STONE,
+  'iso-bastion': ISO_STONE,
+  'iso-ruins': ISO_STONE,
+  'iso-temple': ISO_MARBLE,
+  'iso-cave': ISO_ROCK,
+  'iso-mine': ISO_ROCK,
+  'iso-bridge': ISO_STONE,
+  'iso-oasis': ISO_SAND,
+  'iso-ship': ISO_TIMBER,
+  'iso-sailing-ship': ISO_TIMBER,
+  'iso-cloud': ISO_CLOUD,
+};
+
+describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
+  const added = [...ISO_MOUNTAIN_KINDS, ...ISO_FORTIFICATION_KINDS, ...ISO_LANDMARK_KINDS, ...ISO_SEA_KINDS, ...ISO_WEATHER_KINDS];
+
+  it('adds each 3D kind at the end of its category', () => {
+    const kinds = (id: string) => [...SYMBOL_CATEGORIES.find((category) => category.id === id)!.kinds];
+    expect(kinds('mountains').slice(-5)).toEqual(['iso-peak', 'iso-snowy-peak', 'iso-range', 'iso-hill', 'iso-foothills']);
+    expect(kinds('fortifications').slice(-2)).toEqual(['iso-tower', 'iso-bastion']);
+    expect(kinds('landmarks').slice(-6)).toEqual(['iso-ruins', 'iso-temple', 'iso-cave', 'iso-mine', 'iso-bridge', 'iso-oasis']);
+    expect(kinds('sea').slice(-2)).toEqual(['iso-ship', 'iso-sailing-ship']);
+    expect(kinds('weather').slice(-1)).toEqual(['iso-cloud']);
+    expect(added.map((kind) => symbolEntry(kind)!.label)).toEqual([
+      '3D peak', '3D snowy peak', '3D mountain range', '3D hill', '3D foothills', '3D tower', '3D bastion', '3D ruins', '3D temple',
+      '3D cave', '3D mine', '3D bridge', '3D oasis', '3D ship', '3D sailing ship', '3D cloud',
+    ]);
+  });
+
+  it('orders the new tones from top and lit face through the shaded face to the core', () => {
+    for (const tone of [ISO_ROCK, ISO_ROCK_FAR, ISO_SNOW, ISO_GRASS, ISO_MARBLE, ISO_SAND, ISO_CLOUD]) {
+      expect(lightness(tone.top)).toBeGreaterThan(lightness(tone.lit));
+      expect(lightness(tone.lit)).toBeGreaterThan(lightness(tone.shade));
+      expect(lightness(tone.shade)).toBeGreaterThan(lightness(tone.core));
+    }
+    expect(lightness(ISO_ROCK_FAR.lit)).toBeGreaterThan(lightness(ISO_ROCK.lit));
+    expect(lightness(ISO_ROCK_FAR.shade)).toBeGreaterThan(lightness(ISO_ROCK.shade));
+  });
+
+  it('paints a lit and a shaded face on every new kind and keeps the lit face lighter in every theme', () => {
+    expect(Object.keys(BODY_TONE)).toEqual(added);
+    for (const kind of added) {
+      const tone = BODY_TONE[kind];
+      const fills = art(kind).map((shape) => shape.fill);
+      const lit = fills.indexOf(tone.lit), shade = fills.indexOf(tone.shade);
+      expect(lit, `${kind} lit face`).toBeGreaterThan(0);
+      expect(shade, `${kind} shaded face`).toBeGreaterThan(0);
+      for (const theme of ['coloured', 'monochrome', 'parchment', 'parchment-tinted'] as const) {
+        const themed = themedFills(kind, theme);
+        expect(lightness(themed[lit]!), `${kind} ${theme}`).toBeGreaterThan(lightness(themed[shade]!));
+      }
+    }
+  });
+
+  it('caps only the snowy peaks with snow, shaded on the right like the rock, and draws a range\'s back peaks lighter and first', () => {
+    for (const kind of added) {
+      const fills = art(kind).map((shape) => shape.fill);
+      expect(fills.includes(ISO_SNOW.lit), `${kind} snow`).toBe(kind === 'iso-snowy-peak' || kind === 'iso-range');
+    }
+    const snowy = art('iso-snowy-peak').map((shape) => shape.fill);
+    expect(snowy.indexOf(ISO_SNOW.shade)).toBeGreaterThan(snowy.indexOf(ISO_ROCK.shade));
+    const range = art('iso-range').map((shape) => shape.fill);
+    expect(range.filter((fill) => fill === ISO_ROCK_FAR.lit).length).toBe(2);
+    expect(range.filter((fill) => fill === ISO_ROCK.lit).length).toBe(2);
+    expect(range.lastIndexOf(ISO_ROCK_FAR.lit)).toBeLessThan(range.indexOf(ISO_ROCK.lit));
+  });
+
+  it('draws the 3D mountains in plain sepia Parchment even when Parchment (tinted) prepares them first', () => {
+    for (const kind of ISO_MOUNTAIN_KINDS) {
+      const source = art(kind).map((shape) => ({ ...shape }));
+      const tinted = parchmentSymbolArt(kind, source, 'parchment-tinted');
+      const plain = parchmentSymbolArt(kind, source, 'parchment');
+      expect(tinted, kind).toBe(plain);
+      for (const fill of plain.map((shape) => shape.fill).filter((value): value is string => value !== null)) {
+        const [r, g, b] = [1, 3, 5].map((start) => parseInt(fill.slice(start, start + 2), 16));
+        expect(r >= g && g > b, `${kind}: ${fill} is sepia`).toBe(true);
+      }
+    }
+  });
+
+  it('deepens the shaded side of rock and hills with translucent ink, which every theme keeps darker', () => {
+    for (const kind of ['iso-peak', 'iso-snowy-peak', 'iso-range', 'iso-hill', 'iso-foothills', 'iso-cave', 'iso-mine'] as const) {
+      const overlays = art(kind).slice(1).filter((shape) => shape.fill === INK && shape.stroke === null && (shape.opacity ?? 1) < ISO_SHADOW_OPACITY);
+      expect(overlays.length, kind).toBeGreaterThan(0);
     }
   });
 });

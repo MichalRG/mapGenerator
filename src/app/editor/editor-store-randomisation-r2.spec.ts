@@ -174,7 +174,7 @@ describe('R2 editor placement acceptance', () => {
       configure(ship, { ...off, variant: true });
       expect(place(ship)).toEqual([
         {
-          kind: mode === 'single' ? 'whirlpool' : 'big-fish',
+          kind: mode === 'single' ? 'iso-sailing-ship' : 'whirlpool',
           ...(mode === 'single'
             ? point
             : { x: 126.41407510589262, y: 130.38813363727905 }),

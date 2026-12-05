@@ -166,6 +166,7 @@ const MOISTURE_LEVELS = 1024;
 const MOUNTAIN_STYLE_KINDS: Readonly<Partial<Record<MountainStyle, Partial<Record<SymbolKind, SymbolKind>>>>> = {
   blended: { mountain: 'blended-peak', 'mountain-trio': 'blended-range', 'mountain-range': 'blended-range', hill: 'foothills' },
   sketched: { mountain: 'sketched-peak', 'mountain-trio': 'sketched-range', 'mountain-range': 'sketched-range', hill: 'sketched-ridge' },
+  '3d': { mountain: 'iso-peak', 'snowy-peak': 'iso-snowy-peak', 'mountain-trio': 'iso-range', 'mountain-range': 'iso-range', hill: 'iso-hill', foothills: 'iso-foothills' },
 };
 /** Tree kinds the 'flat' tree style swaps in after placement. */
 const FLAT_TREE_KINDS: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {

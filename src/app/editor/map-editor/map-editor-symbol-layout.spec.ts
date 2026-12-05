@@ -137,7 +137,7 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
       expect(palettes().length).toBe(1);
       expect(all('[role="radio"]')).toEqual([]);
       await openFortifications();
-      expect(all('[role="radio"]').map((radio) => radio.getAttribute('aria-label'))).toEqual(['Castle', 'Bastion', 'Tower']);
+      expect(all('[role="radio"]').map((radio) => radio.getAttribute('aria-label'))).toEqual(['Castle', 'Bastion', 'Tower', '3D tower', '3D bastion']);
       expect(pressed().length).toBeGreaterThanOrEqual(TOOLS.length + SYMBOL_TOOLS.length);
       for (const radio of all('[role="radio"]')) {
         expect(radio.hasAttribute('aria-pressed')).toBe(false);

@@ -19,7 +19,8 @@ export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: '
     return crest;
   }
   if (kind.startsWith('iso-')) {
-    const iso = isoParchmentArt(source, theme, neutralKinds.has(kind));
+    // Mountains stay plain Parchment in Parchment (tinted), like every other mountain and its cache.
+    const iso = isoParchmentArt(source, tinted ? theme : 'parchment', neutralKinds.has(kind));
     prepared.set(kind, iso);
     return iso;
   }

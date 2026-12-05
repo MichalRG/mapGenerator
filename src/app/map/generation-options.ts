@@ -19,10 +19,10 @@ export type {
 export const LANDMASS_STYLES = ['continents', 'islands', 'archipelago', 'pangaea'] as const;
 export type LandmassStyle = (typeof LANDMASS_STYLES)[number];
 
-export type MountainStyle = 'classic' | 'blended' | 'sketched';
+export type MountainStyle = 'classic' | 'blended' | 'sketched' | '3d';
 
 export function isMountainStyle(value: unknown): value is MountainStyle {
-  return value === 'classic' || value === 'blended' || value === 'sketched';
+  return value === 'classic' || value === 'blended' || value === 'sketched' || value === '3d';
 }
 
 /** Generated Cliff paths along high coasts and the edges of hills ('none' is the absent behaviour). */
@@ -339,7 +339,7 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   const options: GenerationOptions = { seed, style, landAmount, decorate };
   if (hasOwn(obj, 'mountainStyle')) {
     const value = obj['mountainStyle'];
-    if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic, blended or sketched' };
+    if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic, blended, sketched or 3d' };
     if (value !== 'classic') options.mountainStyle = value;
   }
   // The extras keep a key only when it differs from the absent behaviour, like mountainStyle.

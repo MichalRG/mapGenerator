@@ -9,11 +9,24 @@ export interface SymbolCategory {
 /** The flat trees in the style of the README banner (docs/banner.svg). */
 export const FLAT_TREE_KINDS: readonly SymbolKind[] = ['flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'];
 
-/** The 3D (isometric, lit from the upper left) settlements and trees; iso-symbols.spec.ts tests their art. */
+/** The 3D (isometric, lit from the upper left) kinds by category; iso-symbols.spec.ts tests their art. */
 export const ISO_SETTLEMENT_KINDS: readonly SymbolKind[] = ['iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'];
 export const ISO_TREE_KINDS: readonly SymbolKind[] = ['iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'];
+export const ISO_MOUNTAIN_KINDS: readonly SymbolKind[] = ['iso-peak', 'iso-snowy-peak', 'iso-range', 'iso-hill', 'iso-foothills'];
+export const ISO_FORTIFICATION_KINDS: readonly SymbolKind[] = ['iso-tower', 'iso-bastion'];
+export const ISO_LANDMARK_KINDS: readonly SymbolKind[] = ['iso-ruins', 'iso-temple', 'iso-cave', 'iso-mine', 'iso-bridge', 'iso-oasis'];
+export const ISO_SEA_KINDS: readonly SymbolKind[] = ['iso-ship', 'iso-sailing-ship'];
+export const ISO_WEATHER_KINDS: readonly SymbolKind[] = ['iso-cloud'];
 /** Every 3D kind; like the sketched additions they came after the S8/TH1 output hash pins. */
-export const ISO_KINDS: readonly SymbolKind[] = [...ISO_SETTLEMENT_KINDS, ...ISO_TREE_KINDS];
+export const ISO_KINDS: readonly SymbolKind[] = [
+  ...ISO_SETTLEMENT_KINDS,
+  ...ISO_TREE_KINDS,
+  ...ISO_MOUNTAIN_KINDS,
+  ...ISO_FORTIFICATION_KINDS,
+  ...ISO_LANDMARK_KINDS,
+  ...ISO_SEA_KINDS,
+  ...ISO_WEATHER_KINDS,
+];
 
 /** Kinds added after the S8/TH1 output hash pins were captured; sketched-symbols.spec.ts tests their art. */
 export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake', 'horse', 'horse-herd', 'mine'];
@@ -62,7 +75,7 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',
     label: 'Mountains',
-    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge'],
+    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'iso-peak', 'iso-snowy-peak', 'iso-range', 'iso-hill', 'iso-foothills'],
   },
   { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
   {
@@ -78,15 +91,15 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'fortifications',
     label: 'Fortifications',
-    kinds: ['castle', 'bastion', 'tower'],
+    kinds: ['castle', 'bastion', 'tower', 'iso-tower', 'iso-bastion'],
   },
   {
     id: 'landmarks',
     label: 'Landmarks',
-    kinds: ['ruins', 'temple', 'cave', 'mine', 'bridge', 'oasis'],
+    kinds: ['ruins', 'temple', 'cave', 'mine', 'bridge', 'oasis', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-mine', 'iso-bridge', 'iso-oasis'],
   },
-  { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool'] },
-  { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud'] },
+  { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'] },
+  { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'iso-cloud'] },
   {
     id: 'creatures',
     label: 'Creatures',

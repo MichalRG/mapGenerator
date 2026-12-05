@@ -127,6 +127,7 @@ describe('S7 remembered Generate Mountain style', () => {
       ['classic', 'Classic'],
       ['blended', 'Blended'],
       ['sketched', 'Sketched'],
+      ['3d', '3D'],
     ]);
     expect(mountain().value).toBe('classic');
     const before = serializeProject(store.project),

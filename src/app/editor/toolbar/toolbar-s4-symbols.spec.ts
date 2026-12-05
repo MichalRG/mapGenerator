@@ -8,8 +8,8 @@ import { Toolbar } from './toolbar';
 
 const additions = [
   ['Trees', ['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers']],
-  ['Landmarks', ['Ancient ruins', 'Temple', 'Cave entrance', 'Mine', 'Bridge', 'Oasis']],
-  ['Weather', ['Fog', 'Cloud']],
+  ['Landmarks', ['Ancient ruins', 'Temple', 'Cave entrance', 'Mine', 'Bridge', 'Oasis', '3D ruins', '3D temple', '3D cave', '3D mine', '3D bridge', '3D oasis']],
+  ['Weather', ['Fog', 'Cloud', '3D cloud']],
 ] as const;
 
 describe('S4 visible palette and rejected Open', () => {

@@ -92,7 +92,9 @@ decorations. No hand painting.
   ruins, ports, temples, caves, mines, ships and bridges, plus markers, weather, creatures (including
   horses) and your own imported PNG/SVG icons. **3D** settlements and trees add little isometric
   models of hamlets, villages, towns, cities, castles and ports, and sculpted round-crowned trees and
-  conifers, all lit from the upper left with soft ground shadows.
+  conifers; 3D mountains, hills, a tower and a bastion, ruins, a temple, a cave, a mine, a bridge, an
+  oasis, two ships and a cloud complete the set, all lit from the upper left with soft ground shadows.
+  Generate's **3D** Mountain style uses the 3D mountains and hills.
 - **Resources**: wood, stone, iron, gold, coal, diamond, wheat, rice, fish, salt, grapes and horses
   badges for strategy and RPG maps, placed with the Resource tool on their own Resources layer.
 - **Crests**: ten heraldic coats of arms (lion, eagle, dragon, tower, crown, swords, stag, rose, wolf,

@@ -209,11 +209,13 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Kept user rivers do not affect the climate. Preset changes preserve area choices and Custom
   values; all climate preferences survive reopening, New, Open and switching Classic/World,
   without dirtying the map, adding undo steps or saving climate fields.
-- **Mountain style** in Generate offers **Classic** (default, unchanged output), **Blended** and
-  **Sketched**. Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and
+- **Mountain style** in Generate offers **Classic** (default, unchanged output), **Blended**,
+  **Sketched** and **3D**. Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and
   Mountain range, and Foothills for Hill, including in Snow, Hills and Rocks. Sketched substitutes
   Sketched peak for Mountain, Sketched range for Mountain trio and Mountain range, and Sketched ridge
-  for Hill. Every style leaves Snowy peak unchanged; Shaded peak is manual-only. Positions, scales,
+  for Hill. 3D substitutes 3D peak for Mountain, 3D snowy peak for Snowy peak, 3D mountain range
+  for Mountain trio and Mountain range, and 3D hill for Hill. Blended and Sketched leave Snowy peak
+  unchanged; Shaded peak is manual-only. Positions, scales,
   spacing, counts, terrain and biomes stay identical for the same seed and other options. With
   Decorations off no mountain style adds decorations.
   The choice alone does not edit the map. It is remembered across dialog reopening, New and Open
@@ -393,7 +395,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
 - **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
   the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
   Snowy peak, Hill, Blended peak, Blended range, Foothills, Shaded peak, Sketched peak, Sketched range,
-  Sketched ridge),
+  Sketched ridge, 3D peak, 3D snowy peak, 3D mountain range, 3D hill, 3D foothills),
   **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree, Jungle tree, Palm
   tree, Bush, Desert bush, Flat conifer, Flat conifer group, Flat deciduous tree, Flat deciduous group;
   the four Flat trees use the simple style of the README banner, followed by 3D deciduous tree, 3D
@@ -403,9 +405,12 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **3D** symbols are small isometric models lit from the upper left, with lit and shaded walls and
   roofs and a soft ground shadow, and the 3D trees have sculpted, rounded crowns and two-tone cones),
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),
-  **Fortifications** (castle, bastion, tower),
-  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Bridge, Oasis),
-  **Sea** (Ship, Sailing ship, Big fish, Whirlpool), **Weather** (Fog, Cloud),
+  **Fortifications** (castle, bastion, tower, 3D tower, 3D bastion),
+  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Bridge, Oasis, 3D ruins, 3D temple, 3D
+  cave, 3D mine, 3D bridge, 3D oasis),
+  **Sea** (Ship, Sailing ship, Big fish, Whirlpool, 3D ship, 3D sailing ship), **Weather** (Fog, Cloud,
+  3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
+  a darker reflection on the water and the cloud a faint shadow on the ground),
   **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake).
   **Custom**, when imported icons are present, stays last after these nine built-in categories.
   **Symbol scale** goes from 0.25 to 4.

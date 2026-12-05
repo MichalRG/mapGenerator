@@ -172,7 +172,7 @@ describe('R2 independent controlled sampling', () => {
       const ship = { ...base, kind: 'ship' as const };
       expect(sample(ship, { ...off, variant: true }, next)).toEqual({
         ...ship,
-        kind: draw === 0 ? 'ship' : 'whirlpool',
+        kind: draw === 0 ? 'ship' : 'iso-sailing-ship',
       });
       expect(next).toHaveBeenCalledTimes(1);
       const variant = sample(base, { ...off, variant: true }, () => draw);
