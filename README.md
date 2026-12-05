@@ -9,12 +9,12 @@
 Create fantasy worlds, campaign settings and game maps in a local-first editor.
 Generate the foundations, shape every detail, and export a map worth exploring.
 
-**Seeded worlds | Hand-drawn style | Editable projects | Browser + macOS**
+**Seeded worlds | Hand-drawn or 3D symbols | Editable projects | Browser + macOS**
 
 [Quick start](#quick-start) | [Gallery](#gallery) | [Features](#features) | [Desktop app](#desktop-app-macos) |
 [Development](#development) | [License](#license)
 
-![Four generated maps: The Sundered Realms in Coloured, Isles of the Amber Sea in Parchment, Marches of Varn in tinted parchment with a hex grid, and Pangaea Obscura in Monochrome](docs/images/mosaic.jpg)
+![Six generated maps: The Sundered Realms in Coloured with cliffs and crests, Kingdom of Aurelmark with 3D symbols, Isles of the Amber Sea in Parchment, Realms of Iron and Grain with resources, crests and markers, Marches of Varn in tinted parchment with a hex grid, and Pangaea Obscura in Monochrome](docs/images/mosaic.jpg)
 
 </div>
 
@@ -49,22 +49,24 @@ net: keep your maps in saved project files. Image exports are not editable proje
 ## Gallery
 
 Every map below was generated in the editor from a seed, then given a theme, a title banner and
-decorations. No hand painting.
+decorations. Only the markers on Realms of Iron and Grain were placed by hand.
 
 ![The editor: tool palette on the left, the map with a legend and compass in the centre, legend properties on the right](docs/images/editor-screenshot.jpg)
 
 | | |
 | --- | --- |
-| ![The Sundered Realms: a coloured continent map with rivers, forests, mountains, a legend and a compass rose](docs/images/map-coloured-continents.jpg) | ![Isles of the Amber Sea: a parchment-style island map with forests, mountains and harbour towns](docs/images/map-parchment-islands.jpg) |
-| **The Sundered Realms**: Coloured theme, biome textures, legend | **Isles of the Amber Sea**: Parchment theme |
-| ![Marches of Varn: a tinted parchment map with a hex grid, scale bar, roads and marker settlements](docs/images/map-tinted-hex-campaign.jpg) | ![Pangaea Obscura: a monochrome supercontinent with rivers and mountain ranges](docs/images/map-monochrome-pangaea.jpg) |
-| **Marches of Varn**: Tinted parchment, hex grid, scale bar | **Pangaea Obscura**: Monochrome theme |
+| ![The Sundered Realms: a coloured continent map with rivers, forests, mountains, coastal cliffs, crests, a legend and a compass rose](docs/images/map-coloured-continents.jpg) | ![Kingdom of Aurelmark: a coloured map where every mountain, hill, tree and settlement is a 3D symbol](docs/images/map-3d-kingdom.jpg) |
+| **The Sundered Realms**: Coloured theme, biome and sea textures, cliffs, Wilds, crests, legend | **Kingdom of Aurelmark**: Symbols 3D, soft coast, crests by the cities |
+| ![Isles of the Amber Sea: a parchment-style island map with flat banner trees, mountains, cliffs and harbour towns](docs/images/map-parchment-islands.jpg) | ![Realms of Iron and Grain: a strategy map with resource badges on matching terrain, city crests and pictogram markers](docs/images/map-strategy-resources.jpg) |
+| **Isles of the Amber Sea**: Parchment theme, flat trees, sea creatures | **Realms of Iron and Grain**: resources, crests and pictogram markers |
+| ![Marches of Varn: a tinted parchment map with a hex grid, scale bar, roads and marker settlements](docs/images/map-tinted-hex-campaign.jpg) | ![Pangaea Obscura: a monochrome supercontinent with rivers, sketched mountain ranges, cliffs and heavy Wilds](docs/images/map-monochrome-pangaea.jpg) |
+| **Marches of Varn**: Tinted parchment, hex grid, scale bar | **Pangaea Obscura**: Monochrome theme, sketched mountains |
 
 ## Features
 
 | Make it yours | What you can do |
 | --- | --- |
-| **Build the world** | Generate seeded landmasses, climate, mountain ranges, rivers, settlements and roads. |
+| **Build the world** | Generate seeded landmasses, climate, mountain ranges, rivers, settlements, roads, cliffs, resources and crests, in 2D or 3D. |
 | **Shape the landscape** | Paint or fill terrain and biomes, with smooth coastlines and editable paths. |
 | **Tell its stories** | Place illustrated symbols, label landmarks, define kingdoms and keep searchable place notes. |
 | **Set the atmosphere** | Switch between colour, parchment, tinted parchment and monochrome; add textures and a legend. |
@@ -88,6 +90,8 @@ decorations. No hand painting.
 
 - **Terrain and biome painting**: Land, Water and Sea brushes and bucket fill; Grass/Plains,
   Sand/Desert, Rocks, Forest, Snow, Swamp and Hills; smooth ink-outlined coastlines and biome borders.
+  The **Wilds** brush paints dusty patches and grass tufts over any biome to make the ground look lived-in,
+  and each biome has a **Shade** slider to make its colour lighter or darker.
 - **Symbols**: original hand-drawn style mountains, trees, castles, bastions, towers, cities, villages, camps,
   ruins, ports, temples, caves, mines, ships and bridges, plus markers (dots and pictograms such as crossed
   swords, a skull, tools, a treasure chest and quest signs), weather, creatures (including
@@ -102,7 +106,10 @@ decorations. No hand painting.
 - **Crests**: ten heraldic coats of arms (lion, eagle, dragon, tower, crown, swords, stag, rose, wolf,
   anchor) or your own imported crest images, with per-crest opacity, on their own Crests layer.
 - **Rivers, roads and sea routes** as editable paths, with width and colour controls; roads and sea
-  routes also offer Solid, Dashed, Dotted, Slashes and Double line styles.
+  routes also offer Solid, Dashed, Dotted, Slashes and Double line styles. Continue a river from its end
+  and it keeps its width.
+- **Cliffs**: draw escarpments inland or along a coastline as a Cliff path, with a shaded rock face on the
+  side you choose.
 - **Labels** with fonts, sizes, colours, halo, letter spacing and curved text.
 - **Regions and kingdoms**: drawn areas with kind, colour and border style.
 - **Map metadata**: map title and description, names and descriptions on every symbol, label and region, and
@@ -116,8 +123,9 @@ decorations. No hand painting.
 
 - **Themes**: Coloured, Parchment (paper texture, inner shading, sea ripples), Parchment (tinted) and
   Monochrome; custom land and sea textures, biome textures and built-in sea and lake textures (set in the
-  Properties panel of the biome, Sea and Water brushes), Soft coast with adjustable strength and width
-  (set in the Properties panel of the Land, Water and Sea brushes), border frame and compass rose.
+  Properties panel of the biome, Sea and Water brushes), sea and lake colour pickers, Soft coast with
+  adjustable strength and width plus coastline, land glow and water glow colours (set in the Properties
+  panel of the Land, Water and Sea brushes), border frame and compass rose.
 - **Map legend**: an editable panel with built-in symbol entries, title, fonts, columns and parchment or
   framed styles; included in project files and image, tiled and SVG exports.
 
