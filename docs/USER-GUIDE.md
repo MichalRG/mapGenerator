@@ -237,12 +237,15 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   - **Sea creatures** places 1–3 Sea serpents and Sea snakes in open sea (well away from Land and the
     other symbols), more on larger seas, when Decorations is on.
   - **Resources** (None/Few/Some/Many, a fresh editor starts with **Some**) places resource badges on
-    the [Resources layer](#resources) where the ground suits them: Wood in Forest; Stone and Iron on
-    Hills and Rocks; Coal on Hills; Gold (rarer) on Rocks and Hills; Diamond (rarest) on Rocks and at
-    the edge of Snow; Wheat and Horses on Grass; Rice in Swamp or on Grass beside rivers and lakes; Fish
-    in the water just off a coast; Salt in Sand/Desert and along coasts; Grapes on warm (southern) Grass
-    and Hills. A 1024 × 768 map with the default land gets about 4–7 (Few), 8–14 (Some) or 15–24
-    (Many), scaled with the amount of Land. Resources keep at least 80 map units apart and clear of
+    the [Resources layer](#resources) where the land under the whole badge and the mountains and hills
+    around suit them: Gold (rarer) and Diamond (rarest, deep in the mountains or by snowy peaks) among
+    mountains; Iron and Stone among mountains or hills; Coal among hills or at the foot of mountains;
+    Wood in thick forest; Wheat on open plains away from mountains (often by rivers); Horses on open
+    plains without forest or mountains nearby; Rice in swamps or on wet lowland by water, not in a cold
+    north; Grapes on warm (southern) grass and hills away from swamps, forest, snow and mountains; Salt in
+    deserts and on sandy coasts; Fish in the water just off a coast. Land resources never hang over the
+    sea, and a kind the map has no place for is left out. A 1024 × 768 map with the default land gets
+    about 4–7 (Few), 8–14 (Some) or 15–24 (Many), scaled with the amount of Land. Resources keep at least 80 map units apart and clear of
     settlements and the other generated symbols. A locked **Resources** layer blocks a generation that
     adds resources, like a locked Symbols layer blocks decorations.
   - **Resource placement** (next to Resources, disabled while Resources is None) chooses where the

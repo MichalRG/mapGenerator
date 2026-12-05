@@ -69,14 +69,15 @@ describe('crest and resource modes: options', () => {
 
 describe('crest and resource modes: generator output', () => {
   it('is byte-identical to the baseline (1dd81ef) for legacy crests true, cities and whole-map resources', async () => {
-    // Digests recorded with the generator at 1dd81ef, before the modes existed.
+    // Digests recorded with the generator at 1dd81ef, before the modes existed; re-recorded for
+    // spec-mapgen-sensible-resources, which intentionally changes only the resources in them.
     const legacy = { ...WORLD, crests: true, resources: 'some' } as const;
-    expect(await digest(generateLandmass(legacy, MAP))).toBe('60eb6c96e47fd70dedcbeb489ccb0b6ff35a756af6bdaf4d6a4eb62ecd0de6ae');
-    expect(await digest(generateLandmass({ ...legacy, crests: 'cities' }, MAP))).toBe('60eb6c96e47fd70dedcbeb489ccb0b6ff35a756af6bdaf4d6a4eb62ecd0de6ae');
+    expect(await digest(generateLandmass(legacy, MAP))).toBe('9faa24433c7b4eae96227394acabf149f376e829c2ed62379c2a7f0c2d04b9bb');
+    expect(await digest(generateLandmass({ ...legacy, crests: 'cities' }, MAP))).toBe('9faa24433c7b4eae96227394acabf149f376e829c2ed62379c2a7f0c2d04b9bb');
     expect(await digest(generateLandmass({ ...legacy, crests: 'cities', resourcePlacement: 'map' }, MAP)))
-      .toBe('60eb6c96e47fd70dedcbeb489ccb0b6ff35a756af6bdaf4d6a4eb62ecd0de6ae');
+      .toBe('9faa24433c7b4eae96227394acabf149f376e829c2ed62379c2a7f0c2d04b9bb');
     const classic = { seed: 9, style: 'continents', landAmount: 0.4, decorate: true, resources: 'few', crests: true } as const;
-    expect(await digest(generateLandmass(classic, MAP))).toBe('bbcb4d1def39840a2f8966fa9a9d6fd89d33ab808de4836a92155bf84e508eda');
+    expect(await digest(generateLandmass(classic, MAP))).toBe('eb6d83c7dabd2e29f28ffcd57695d8f6290638efc428b8a91a8ba0e5528fbb5f');
   });
 
   it('places one crest per region anchor, all different, and changes nothing else', () => {
@@ -239,9 +240,10 @@ describe('crest and resource modes: resources near settlements', () => {
   });
 
   it('places Few near settlements as one each around the first 4-7 of 12 towns', () => {
-    // The reference map's Land share (40%): two Land rows in every five, so the Few count is 4-7.
+    // About the reference map's Land share (40%): 8 Land rows in every 20, so the Few count is 4-7. The bands
+    // are wide enough for a badge on land (resources keep their footprint off the water) and fish offshore.
     const grid = plainGrid(256, 192);
-    for (let i = 0; i < grid.terrain.length; i++) if (Math.floor(i / 256) % 5 >= 2) grid.terrain[i] = TerrainCode.Sea;
+    for (let i = 0; i < grid.terrain.length; i++) if (Math.floor(i / 256) % 20 >= 8) grid.terrain[i] = TerrainCode.Sea;
     const towns = Array.from({ length: 12 }, (_, i) => ({ x: 150 + (i % 4) * 240, y: 150 + Math.floor(i / 4) * 230, large: i < 2 }));
     for (const seed of [1, 2, 3, 4, 5]) {
       const placed = placeSettlementResources(seed, grid, [], 'few', towns);

@@ -312,7 +312,8 @@ export function generateLandmass(
     placeRegionCrests(seed, { width, height }, { columns, rows, terrain }, regionAnchors, settlements, labels);
   // Resources come after everything else, spaced from the final symbols (settlements and crests included).
   const withResources = (result: GeneratedLandmass, towns: readonly ResourceSettlement[] = []): GeneratedLandmass => {
-    const grid = { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells };
+    const grid = { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells,
+      coldNorth: world ? world.coldNorth ?? world.climatePreset === 'cold' : false };
     const existing = result.crests ? [...result.symbols, ...result.crests] : result.symbols;
     const amount = checked.options.resources ?? 'none';
     const resources = checked.options.resourcePlacement === 'settlements'

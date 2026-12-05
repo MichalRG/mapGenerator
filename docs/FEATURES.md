@@ -120,11 +120,23 @@ badge circle.
   resource kinds; a resource's legend icon fills most of its row box.
 - **Generate** (Extras → **Resources**, `resources?: 'none' | 'few' | 'some' | 'many'`, dialog default
   Some): `placeResources` in `generated-resources.ts`, own seed salt 95, after every other output. Cells
-  at least 5 cells from the frame: wood on Forest; stone and iron on Hills/Rocks; coal on Hills; gold on
-  Rocks/Hills (weight 3); diamond on Rocks, Snow next to Rocks/Hills or Rocks/Hills next to Snow
-  (weight 1.5); wheat and horses on Grass/None; rice on Swamp or Grass/None within 2 cells of Water, Sea
-  or a river; fish on Sea/Water 3–5 cells off Land; salt on Sand or 2–3 cells from the Sea; grapes on
-  Grass/Hills in the southern 65% of the map and 8+ cells from Snow. Counts 4–7/8–14/15–24 for a
+  at least 5 cells from the frame are judged by the badge's footprint (the 7 × 7 cells around the cell,
+  box sums over summed-area tables) and by the generated symbols already placed (counts per cell of
+  mountain-type symbols — mountain, mountain-range, mountain-trio, snowy-peak, blended-peak/-range,
+  shaded-peak, sketched-peak/-range/-ridge — and of hill/foothills within a radius, judged with 2 units of
+  slack so each rule holds at the badge). *Mountain area*: 2+ mountain symbols within 56 units or ≥ 50%
+  Rocks/Snow; *hill area*: a hill symbol within 48 or ≥ 50% Hills. Land kinds need a Land cell and
+  < 30% water in the footprint. Gold: mountain area, no water, Swamp + Forest < 50% (weight 2). Diamond:
+  mountain area and 3+ mountain symbols within 64, a snowy peak within 64 or Snow within 15 steps
+  (weight 1). Iron: mountain or hill area. Stone: those or ≥ 50% Rocks/Hills. Coal: hill area, or no
+  mountain symbol within 56 but one within 90; Snow < 50%. Wood: ≥ 70% Forest. Wheat: ≥ 70% Grass/None,
+  Forest + Swamp ≤ 15%, not mountain area; cells with a river within 6 cells are listed 4 times. Horses:
+  ≥ 75% Grass/None, Forest ≤ 10%, no mountain symbol within 60. Grapes: ≥ 70% Grass/None/Hills, no Swamp,
+  Forest ≤ 15%, southern half, 12+ steps from Snow, not mountain area. Rice (water < 50%): ≥ 40% Swamp
+  with < 30% water, or a Grass/None cell with ≥ 50% Grass/None and ≥ 15% water or river cells; 4+ steps
+  from Snow and, with a cold north (`coldNorth` or the cold preset), not in the top third. Salt: ≥ 50% Sand
+  with < 30% water, or ≥ 10% Sand with 15–50% water. Fish on Sea/Water 3–5 cells off Land. A kind with no
+  suitable cell is not placed. Counts 4–7/8–14/15–24 for a
   1024 × 768 map with 40% land, scaled by the Land cell count (at least 1, at most 400); each placed kind
   halves its weight so maps get a mix. Spacing: 80 units between resources, 24 from other generated
   symbols, and half a settlement's or fortification's box plus 8 from those. The worker returns them as
