@@ -29,6 +29,18 @@ const CATEGORY_OF_KIND: ReadonlyMap<string, SettlementCategory> = new Map(
   }),
 );
 
+/** The size class of a 3D settlement, the same classes World generation maps its settlements to. */
+export type SettlementSizeClass = 'hamlet' | 'village' | 'town' | 'city' | 'castle' | 'port';
+
+const ISO_SIZE_CLASS: ReadonlyMap<string, SettlementSizeClass> = new Map([
+  ['iso-hamlet', 'hamlet'],
+  ['iso-village', 'village'],
+  ['iso-town', 'town'],
+  ['iso-city', 'city'],
+  ['iso-castle', 'castle'],
+  ['iso-port', 'port'],
+]);
+
 export interface SettlementExportScale {
   distance: number;
   unit: string;
@@ -47,6 +59,8 @@ export interface ExportedSettlement {
   id: string;
   kind: SymbolKind;
   category: SettlementCategory;
+  /** Only on 3D settlements, whose kind does not name its size the way the illustrated kinds do. */
+  sizeClass?: SettlementSizeClass;
   name: string | null;
   nameSource: 'notes' | 'label' | null;
   description?: string;
@@ -185,6 +199,7 @@ function exportedSettlement(project: MapProject, symbol: PlacedSymbol, index: nu
     id: `s${index}`,
     kind: symbol.kind as SymbolKind,
     category,
+    ...(ISO_SIZE_CLASS.has(symbol.kind) ? { sizeClass: ISO_SIZE_CLASS.get(symbol.kind) } : {}),
     ...settlementName(project, symbol),
     ...(present(symbol.description) ? { description: symbol.description } : {}),
     x: round(symbol.x, 1),

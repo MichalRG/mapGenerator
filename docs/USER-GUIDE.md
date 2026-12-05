@@ -149,7 +149,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   ground is never used just to fill a region.
 - **Settlement style** defaults to **Illustrated**: Cathedral city/Castle town, Market town/Walled
   town/Town, Village/Hamlet/Manor, and coastal Harbour town/Port. **Markers** uses Star circle for
-  the capital, Ringed dot for large, Big dot for medium and Dot for small. Tier scales are
+  the capital, Ringed dot for large, Big dot for medium and Dot for small. **3D** uses the 3D
+  settlements by size: 3D city for cities and castle towns, 3D town for towns, market and walled
+  towns and manors, 3D village, 3D hamlet, and 3D port on the coast. Tier scales are
   **1.6/1.3/1/0.75**. Switching style keeps sites, sizes, roads and names unchanged.
   New tree, mountain and hill decorations are cleared within **24 units** of each settlement.
   Existing kept symbols and all new decorations outside the clearings remain unchanged.
@@ -232,8 +234,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   - **Wilds** (None/Light/Heavy) paints the Wilds overlay in organic patches on Land, never on Snow:
     about 10% (Light) or 25% (Heavy) of the Land, mostly *Tufts and dust* with some *Dust only* and
     *Tufts only*. Generated Wilds replace the map's earlier Wilds in the same undo step.
-  - **Tree style** **Flat** swaps generated Conifer, Conifer group, Deciduous and Deciduous group for
-    their flat banner versions at the same positions; other trees stay unchanged.
+  - **Tree style** **Flat** or **3D** swaps generated Conifer, Conifer group, Deciduous and Deciduous
+    group for their flat banner or 3D versions at the same positions; other trees stay unchanged.
   - **Sea creatures** places 1–3 Sea serpents and Sea snakes in open sea (well away from Land and the
     other symbols), more on larger seas, when Decorations is on.
   - **Resources** (None/Few/Some/Many, a fresh editor starts with **Some**) places resource badges on
@@ -394,9 +396,12 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Sketched ridge),
   **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree, Jungle tree, Palm
   tree, Bush, Desert bush, Flat conifer, Flat conifer group, Flat deciduous tree, Flat deciduous group;
-  the four Flat trees use the simple style of the README banner),
+  the four Flat trees use the simple style of the README banner, followed by 3D deciduous tree, 3D
+  deciduous trees, 3D conifer and 3D conifers),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town, Walled town, Castle town, Cathedral city,
-  Market town, Manor, Harbour town),
+  Market town, Manor, Harbour town, 3D hamlet, 3D village, 3D town, 3D city, 3D castle, 3D port; the
+  **3D** symbols are small isometric models lit from the upper left, with lit and shaded walls and
+  roofs and a soft ground shadow, and the 3D trees have sculpted, rounded crowns and two-tone cones),
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),
   **Fortifications** (castle, bastion, tower),
   **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Bridge, Oasis),
@@ -1068,7 +1073,7 @@ tool's normal drag behavior. Use Touchpad navigation for detectable two-finger w
 - **Export settlements** downloads `<map name>-settlements.json`: a data file for games and tools that
   lists every settlement, fortification and marker symbol (imported icons are left out) with plain facts
   about its surroundings. It never decides what can be built; your game applies its own rules. Each entry
-  has its kind, a name (from its place notes, else the nearest label within 96 map units × the symbol's scale),
+  has its kind (3D settlements also a `sizeClass`: hamlet, village, town, city, castle or port), a name (from its place notes, else the nearest label within 96 map units × the symbol's scale),
   position, the terrain and biome under it, whether Sea (`coastal`) or Water (`nearWater`) is within 24 map units,
   the other symbols within 128 map units counted by kind, the share of land within 128 map units per biome, and how many
   roads pass within 24 map units. Ids (`s<index>`) follow the symbol order and are only stable within one export. A map without settlements still exports, with an empty list. Example:

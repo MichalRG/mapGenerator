@@ -5,6 +5,7 @@ import type { SymbolShape } from '../map/symbol-art';
 import { drawSymbol, drawSymbols } from '../map/symbol-render';
 import { isSymbolKind, SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry, type PlacedSymbol } from '../map/symbols';
 import { MAP_THEMES, themeSymbolColor, type MapTheme } from '../map/themes';
+import { ISO_KINDS } from '../map/symbol-categories';
 import { formatSvgNumber } from '../map/svg-writer';
 import { EditorStore } from './editor-store';
 import { MapCanvas } from './map-canvas/map-canvas';
@@ -482,7 +483,7 @@ describe('S4 opacity depth and output contracts', () => {
           expect(actual.every((paint) => paint.alpha > 0 && paint.alpha < incoming)).toBe(true);
           expect(actual.every((paint) => paint.mode === 'fill' && paint.gradient?.type === 'radial'),
             'Fog uses outline-free, all-edge feathered paint').toBe(true);
-        } else if (['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'flying-dragon'].includes(entry.kind)) {
+        } else if (['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'flying-dragon', ...ISO_KINDS].includes(entry.kind)) {
           expect((theme === 'parchment' ? sourcePaints(actual, expected([placed(entry.kind)], theme, 1, { x: 0, y: 0 }, incoming)) : actual).map((paint) => paint.alpha)).toEqual(entry.art.flatMap((shape) =>
             [shape.fill, shape.stroke].filter((color) => color !== null).map(() => incoming * (shape.opacity ?? 1)),
           ));

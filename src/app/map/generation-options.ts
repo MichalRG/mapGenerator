@@ -29,8 +29,8 @@ export function isMountainStyle(value: unknown): value is MountainStyle {
 export type Cliffs = 'none' | 'few' | 'some' | 'many';
 /** Generated Wilds patches on Land ('none' is the absent behaviour). */
 export type WildsAmount = 'none' | 'light' | 'heavy';
-/** 'flat' swaps generated trees for the flat banner trees ('classic' is the absent behaviour). */
-export type TreeStyle = 'classic' | 'flat';
+/** 'flat' and '3d' swap generated trees for the flat banner or 3D trees ('classic' is the absent behaviour). */
+export type TreeStyle = 'classic' | 'flat' | '3d';
 /** Generated resources on matching terrain, on the Resources layer ('none' is the absent behaviour). */
 export type ResourceAmount = 'none' | 'few' | 'some' | 'many';
 /** Where generated resources go: scattered over the whole map ('map', the absent behaviour) or around settlements. */
@@ -81,7 +81,7 @@ export function crestsModeOf(options: { readonly crests?: unknown }): CrestsMode
 }
 
 export function isTreeStyle(value: unknown): value is TreeStyle {
-  return value === 'classic' || value === 'flat';
+  return value === 'classic' || value === 'flat' || value === '3d';
 }
 
 export interface LandmassStyleEntry {
@@ -127,7 +127,7 @@ export type MountainPasses = 'none' | 'some' | 'many';
 export type Coastline = 'smooth' | 'normal' | 'rugged';
 export type Rivers = 'none' | 'few' | 'some' | 'many';
 export type SettlementDensity = 'none' | 'few' | 'some' | 'many';
-export type SettlementStyle = 'illustrated' | 'markers';
+export type SettlementStyle = 'illustrated' | 'markers' | '3d';
 export type Roads = 'none' | 'main' | 'all';
 export const DEFAULT_WORLD_SETTLEMENTS: SettlementDensity = 'some';
 export const DEFAULT_WORLD_SETTLEMENT_STYLE: SettlementStyle = 'illustrated';
@@ -139,7 +139,7 @@ export function isSettlementDensity(value: unknown): value is SettlementDensity 
 }
 
 export function isSettlementStyle(value: unknown): value is SettlementStyle {
-  return value === 'illustrated' || value === 'markers';
+  return value === 'illustrated' || value === 'markers' || value === '3d';
 }
 
 export function isRoads(value: unknown): value is Roads {
@@ -355,7 +355,7 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   }
   if (hasOwn(obj, 'treeStyle')) {
     const value = obj['treeStyle'];
-    if (!isTreeStyle(value)) return { ok: false, reason: 'treeStyle must be classic or flat' };
+    if (!isTreeStyle(value)) return { ok: false, reason: 'treeStyle must be classic, flat or 3d' };
     if (value !== 'classic') options.treeStyle = value;
   }
   if (hasOwn(obj, 'seaCreatures')) {
@@ -420,7 +420,7 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   const roads = hasOwn(obj, 'roads') ? obj['roads'] : DEFAULT_WORLD_ROADS;
   const nameSettlements = hasOwn(obj, 'nameSettlements') ? obj['nameSettlements'] : DEFAULT_WORLD_NAME_SETTLEMENTS;
   if (!isSettlementDensity(settlements)) return { ok: false, reason: 'settlements must be none, few, some or many' };
-  if (!isSettlementStyle(settlementStyle)) return { ok: false, reason: 'settlementStyle must be illustrated or markers' };
+  if (!isSettlementStyle(settlementStyle)) return { ok: false, reason: 'settlementStyle must be illustrated, markers or 3d' };
   if (!isRoads(roads)) return { ok: false, reason: 'roads must be none, main or all' };
   if (typeof nameSettlements !== 'boolean') return { ok: false, reason: 'nameSettlements must be true or false' };
   return {

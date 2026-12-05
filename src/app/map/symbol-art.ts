@@ -2,6 +2,7 @@ import type { SymbolKind } from './symbols';
 import { createSettlementMarkerArt } from './settlement-markers';
 import { createResourceArt } from './resource-art';
 import { createCrestArt } from './crest-art';
+import { createIsoArt } from './iso-symbol-art';
 
 /**
  * Built-in symbol artwork as pure vector data. Pure TypeScript: no DOM, Angular or Konva.
@@ -945,6 +946,7 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   horse,
   'horse-herd': horseHerd,
   mine,
+  ...createIsoArt(INK),
   ...createResourceArt(INK),
   ...createCrestArt(INK),
 };

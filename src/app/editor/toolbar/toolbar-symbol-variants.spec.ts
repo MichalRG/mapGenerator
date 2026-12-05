@@ -122,8 +122,8 @@ describe('S2 expanded symbol palette public behavior', () => {
       ...category.legacy,
       ...category.variants.map(([, label]) => label),
       ...additions.map(([, label]) => label),
-      ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group'] : []),
-      ...(category.label === 'Settlements' ? ['Walled town', 'Castle town', 'Cathedral city', 'Market town', 'Manor', 'Harbour town'] : []),
+      ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers'] : []),
+      ...(category.label === 'Settlements' ? ['Walled town', 'Castle town', 'Cathedral city', 'Market town', 'Manor', 'Harbour town', '3D hamlet', '3D village', '3D town', '3D city', '3D castle', '3D port'] : []),
     ]);
     for (const [id, label] of [...category.variants, ...additions]) {
       const radio = button(label);
@@ -180,15 +180,16 @@ describe('S2 expanded symbol palette public behavior', () => {
       ...categories[1].variants.map(([, label]) => label),
       'Jungle tree', 'Palm tree', 'Bush', 'Desert bush',
       'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group',
+      '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers',
     ];
     expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual(
       expected,
     );
     radios()[0].focus();
     for (const [key, label] of [
-      ['ArrowLeft', 'Flat deciduous group'],
+      ['ArrowLeft', '3D conifers'],
       ['ArrowRight', 'Conifer tree'],
-      ['ArrowUp', 'Flat deciduous group'],
+      ['ArrowUp', '3D conifers'],
       ['ArrowDown', 'Conifer tree'],
     ]) {
       document.activeElement!.dispatchEvent(

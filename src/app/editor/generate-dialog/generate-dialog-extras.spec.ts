@@ -147,6 +147,21 @@ describe('GenerateDialog Extras', () => {
     expect(last).toEqual(expect.objectContaining({ cliffs: 'many', wilds: 'heavy', treeStyle: 'flat', seaCreatures: true }));
   });
 
+  it('offers 3D trees and 3D settlements, sends them and records them in the provenance', async () => {
+    await mount();
+    expect([...control<HTMLSelectElement>('Tree style').options].map((o) => [o.value, o.textContent?.trim()]))
+      .toEqual([['classic', 'Classic'], ['flat', 'Flat'], ['3d', '3D']]);
+    await set('Tree style', '3d');
+    await set('Settlement style', '3d');
+    await click('Generate');
+    expect(requests.at(-1)!.options).toEqual(expect.objectContaining({ treeStyle: '3d', settlementStyle: '3d' }));
+    const kinds = store.project.symbols.map((s) => s.kind);
+    expect(kinds.some((kind) => kind === 'iso-conifer' || kind === 'iso-deciduous')).toBe(true);
+    expect(kinds.some((kind) => /^iso-(hamlet|village|town|city|castle|port)$/.test(kind))).toBe(true);
+    expect(kinds.some((kind) => kind === 'conifer' || kind === 'deciduous' || kind === 'town' || kind === 'village')).toBe(false);
+    expect(store.project.settings.generation?.options).toEqual(expect.objectContaining({ treeStyle: '3d', settlementStyle: '3d' }));
+  });
+
   it('remembers the last used values when the dialog is reopened', async () => {
     await mount();
     await set('Cliffs', 'few');

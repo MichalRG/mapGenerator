@@ -7,7 +7,7 @@ import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from './editor-store';
 
 const kinds = ['jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'oasis', 'fog', 'cloud'];
 const pools = [
-  ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'],
+  ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'],
   ['ruins', 'temple', 'cave', 'mine', 'bridge', 'oasis'],
   ['fog', 'cloud'],
 ];

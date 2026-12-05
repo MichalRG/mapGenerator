@@ -129,6 +129,7 @@ describe('GN4 Generate controls', () => {
         [
           ['illustrated', 'Illustrated'],
           ['markers', 'Markers'],
+          ['3d', '3D'],
         ],
         'illustrated',
       ],

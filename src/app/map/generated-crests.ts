@@ -31,7 +31,7 @@ export const LANDMASS_CREST_MIN_SHARE = 0.02;
 export const MAX_LANDMASS_CRESTS = 10;
 const TIER_RANK: Readonly<Record<WorldSettlementSite['tier'], number>> = { capital: 0, large: 1, medium: 2, small: 3 };
 /** Cities and castle towns come first among settlements of one tier. */
-const CITY_KINDS: ReadonlySet<string> = new Set(['cathedral-city', 'castle-town', 'city', 'walled-town']);
+const CITY_KINDS: ReadonlySet<string> = new Set(['cathedral-city', 'castle-town', 'city', 'walled-town', 'iso-city']);
 
 interface Box {
   readonly left: number;

@@ -1,12 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { createMapProject } from '../../map/map-project';
 import { serializeProject } from '../../map/project-file';
+import { ISO_KINDS } from '../../map/symbol-categories';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, symbolEntry } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
 import { Toolbar } from './toolbar';
 
 const additions = [
-  ['Trees', ['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group']],
+  ['Trees', ['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers']],
   ['Landmarks', ['Ancient ruins', 'Temple', 'Cave entrance', 'Mine', 'Bridge', 'Oasis']],
   ['Weather', ['Fog', 'Cloud']],
 ] as const;
@@ -103,6 +104,8 @@ describe('S4 visible palette and rejected Open', () => {
         }));
         expect(alpha.length).toBeGreaterThan(0);
         if (label === 'Fog') expect(alpha.every((value) => value > 0 && value < 1)).toBe(true);
+        else if (ISO_KINDS.includes(entry.kind))
+          expect(alpha).toEqual(entry.art.flatMap((shape) => [shape.fill, shape.stroke].filter((color) => color !== null).map(() => shape.opacity ?? 1)));
         else expect(alpha.every((value) => value === 1)).toBe(true);
         for (const [index, path] of paths.entries()) {
           if (label === 'Fog') {

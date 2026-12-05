@@ -18,6 +18,11 @@ export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: '
     prepared.set(kind, crest);
     return crest;
   }
+  if (kind.startsWith('iso-')) {
+    const iso = isoParchmentArt(source, theme, neutralKinds.has(kind));
+    prepared.set(kind, iso);
+    return iso;
+  }
   const marker = MARKER_KINDS.some((value) => value === kind);
   const neutral = tinted && neutralKinds.has(kind);
   const foliageFill = kind === 'flying-dragon' || kind === 'sea-serpent' || kind === 'sea-snake' ? '#8e7757' : PAPER;
@@ -167,5 +172,37 @@ function crestParchmentArt(source: SymbolArt, theme: 'parchment' | 'parchment-ti
     ...shape,
     fill: shape.fill === null ? null : tone(shape.fill),
     stroke: shape.stroke === null ? null : tone(shape.stroke),
+  }));
+}
+
+/**
+ * 3D symbols on parchment: every colour becomes a sepia tone by its lightness over a wide range, so lit
+ * faces stay near the paper and shaded faces and cores read as clear steps darker; Parchment (tinted)
+ * keeps a little of the hue. Ink and the translucent shadows turn sepia. 3D settlements on Parchment
+ * (tinted) follow the neutral settlement ink: paper steps for the faces and neutral ink for deep details.
+ */
+function isoParchmentArt(source: SymbolArt, theme: 'parchment' | 'parchment-tinted', neutralSettlement: boolean): SymbolArt {
+  const tone = (color: string): string => {
+    const channels = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+    const lightness = Math.min(1, (0.299 * channels[0] + 0.587 * channels[1] + 0.114 * channels[2]) / 255);
+    // Lifting the mid-tones keeps foliage and walls near the paper while each shade stays a step darker.
+    const t = 1 - (1 - lightness) ** 1.6;
+    if (theme === 'parchment-tinted' && neutralSettlement) {
+      if (color === INK || lightness < 0.3) return NEUTRAL_INK;
+      const paper = Math.round(172 + (76 * (lightness - 0.3)) / 0.7);
+      return '#' + [paper, paper - 6, paper - 20].map((value) => value.toString(16).padStart(2, '0')).join('');
+    }
+    if (color === INK) return SEPIA;
+    const dark = [86, 64, 42], light = [246, 236, 212];
+    // Deep details (windows, the darkest cores) stay dark on the paper, like every Parchment symbol.
+    const sepia = dark.map((d, i) => d + (light[i] - d) * (Math.max(...channels) < 96 ? lightness * 0.6 : t));
+    const mixed = theme === 'parchment-tinted' ? sepia.map((value, i) => value * 0.62 + channels[i] * 0.38) : sepia;
+    return '#' + mixed.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('');
+  };
+  const neutralInk = theme === 'parchment-tinted' && neutralSettlement;
+  return source.map((shape) => ({
+    ...shape,
+    fill: shape.fill === null ? null : tone(shape.fill),
+    stroke: shape.stroke === null ? null : neutralInk ? NEUTRAL_INK : tone(shape.stroke),
   }));
 }

@@ -126,7 +126,7 @@ describe('generator extras', () => {
     it.each([
       ['cliffs', 'lots', 'cliffs must be none, few, some or many'],
       ['wilds', 'some', 'wilds must be none, light or heavy'],
-      ['treeStyle', 'round', 'treeStyle must be classic or flat'],
+      ['treeStyle', 'round', 'treeStyle must be classic, flat or 3d'],
       ['seaCreatures', 'yes', 'seaCreatures must be true or false'],
     ])('rejects %s: %s with a reason', (key, value, reason) => {
       expect(validateGenerationOptions({ ...CLASSIC, [key]: value })).toEqual({ ok: false, reason });

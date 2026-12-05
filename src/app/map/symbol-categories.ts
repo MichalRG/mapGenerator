@@ -9,6 +9,12 @@ export interface SymbolCategory {
 /** The flat trees in the style of the README banner (docs/banner.svg). */
 export const FLAT_TREE_KINDS: readonly SymbolKind[] = ['flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'];
 
+/** The 3D (isometric, lit from the upper left) settlements and trees; iso-symbols.spec.ts tests their art. */
+export const ISO_SETTLEMENT_KINDS: readonly SymbolKind[] = ['iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'];
+export const ISO_TREE_KINDS: readonly SymbolKind[] = ['iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'];
+/** Every 3D kind; like the sketched additions they came after the S8/TH1 output hash pins. */
+export const ISO_KINDS: readonly SymbolKind[] = [...ISO_SETTLEMENT_KINDS, ...ISO_TREE_KINDS];
+
 /** Kinds added after the S8/TH1 output hash pins were captured; sketched-symbols.spec.ts tests their art. */
 export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake', 'horse', 'horse-herd', 'mine'];
 
@@ -58,11 +64,11 @@ export const SYMBOL_CATEGORIES = [
     label: 'Mountains',
     kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge'],
   },
-  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'] },
+  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
   {
     id: 'settlements',
     label: 'Settlements',
-    kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town'],
+    kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town', 'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'],
   },
   {
     id: 'markers',

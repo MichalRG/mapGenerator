@@ -174,6 +174,13 @@ const FLAT_TREE_KINDS: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
   deciduous: 'flat-deciduous',
   'deciduous-group': 'flat-deciduous-group',
 };
+/** Tree kinds the '3d' tree style swaps in after placement. */
+const ISO_TREE_KINDS: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
+  conifer: 'iso-conifer',
+  'conifer-group': 'iso-conifer-group',
+  deciduous: 'iso-deciduous',
+  'deciduous-group': 'iso-deciduous-group',
+};
 
 /** Width of the band along the map frame where elevation fades out, as a share of the longer side. */
 const EDGE_FADE = 0.08;
@@ -289,7 +296,7 @@ export function generateLandmass(
     }
   }
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height, rivers.riverCells) : [];
-  for (const remap of [mountainStyle ? MOUNTAIN_STYLE_KINDS[mountainStyle] : undefined, treeStyle === 'flat' ? FLAT_TREE_KINDS : undefined]) {
+  for (const remap of [mountainStyle ? MOUNTAIN_STYLE_KINDS[mountainStyle] : undefined, treeStyle === 'flat' ? FLAT_TREE_KINDS : treeStyle === '3d' ? ISO_TREE_KINDS : undefined]) {
     if (!remap) continue;
     for (const symbol of symbols) {
       const kind = symbol.kind === 'custom' ? undefined : remap[symbol.kind];

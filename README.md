@@ -76,8 +76,8 @@ decorations. No hand painting.
 - **Map generation**: seeded continents, islands, archipelago or pangaea with World and Classic
   generators. World adds mountain ranges, passes, coastline controls, climate presets and custom biome
   shares, river networks, settlements, connecting roads and settlement names.
-- **Your choice of detail**: optional decorations, illustrated or marker-style settlements, and controls
-  for river and settlement density. **Extras** add generated cliffs, Wilds patches, flat banner trees,
+- **Your choice of detail**: optional decorations, illustrated, marker-style or 3D settlements, and controls
+  for river and settlement density. **Extras** add generated cliffs, Wilds patches, flat banner or 3D trees,
   sea creatures, resources on matching terrain (over the whole map or around settlements) and crests
   by the largest settlements or for each region (or landmass). Generated items
   remain editable.
@@ -90,7 +90,9 @@ decorations. No hand painting.
   Sand/Desert, Rocks, Forest, Snow, Swamp and Hills; smooth ink-outlined coastlines and biome borders.
 - **Symbols**: original hand-drawn style mountains, trees, castles, bastions, towers, cities, villages, camps,
   ruins, ports, temples, caves, mines, ships and bridges, plus markers, weather, creatures (including
-  horses) and your own imported PNG/SVG icons.
+  horses) and your own imported PNG/SVG icons. **3D** settlements and trees add little isometric
+  models of hamlets, villages, towns, cities, castles and ports, and sculpted round-crowned trees and
+  conifers, all lit from the upper left with soft ground shadows.
 - **Resources**: wood, stone, iron, gold, coal, diamond, wheat, rice, fish, salt, grapes and horses
   badges for strategy and RPG maps, placed with the Resource tool on their own Resources layer.
 - **Crests**: ten heraldic coats of arms (lion, eagle, dragon, tower, crown, swords, stag, rose, wolf,

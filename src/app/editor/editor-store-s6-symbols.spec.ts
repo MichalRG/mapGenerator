@@ -30,6 +30,12 @@ const settlements = [
   'hamlet',
   'town',
   ...kinds,
+  'iso-hamlet',
+  'iso-village',
+  'iso-town',
+  'iso-city',
+  'iso-castle',
+  'iso-port',
 ];
 const off = { size: false, rotation: false, mirror: false, variant: false };
 type Mode = 'single' | 'scatter';

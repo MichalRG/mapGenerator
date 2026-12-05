@@ -44,7 +44,8 @@ interface CanvasRecord {
 
 function contextFor(canvas: HTMLCanvasElement): CanvasRecord {
   const ops: DrawOp[] = [];
-  const state: Record<string, unknown> = { canvas };
+  // A real 2D context starts fully opaque.
+  const state: Record<string, unknown> = { canvas, globalAlpha: 1 };
   const context = new Proxy(state, {
     get: (target, key) => {
       if (key in target) return target[String(key)];

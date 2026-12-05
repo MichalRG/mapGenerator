@@ -366,12 +366,34 @@ export function materializeWorldSettlements(
         : pictures[site.tier];
     const variant = Math.floor(random.next() * kinds.length);
     return {
-      kind: style === 'markers' ? markers[site.tier] : kinds[variant],
+      kind: style === 'markers' ? markers[site.tier] : style === '3d' ? isoSettlementKind(kinds[variant]) : kinds[variant],
       x: site.x,
       y: site.y,
       scale: scales[site.tier],
     };
   });
+}
+
+/** The 3D settlement kind standing for an illustrated settlement or fortification kind, by its size class. */
+export const ISO_SETTLEMENT_OF: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
+  hamlet: 'iso-hamlet',
+  camp: 'iso-hamlet',
+  village: 'iso-village',
+  town: 'iso-town',
+  'market-town': 'iso-town',
+  'walled-town': 'iso-town',
+  manor: 'iso-town',
+  city: 'iso-city',
+  'cathedral-city': 'iso-city',
+  'castle-town': 'iso-city',
+  castle: 'iso-castle',
+  bastion: 'iso-castle',
+  port: 'iso-port',
+  'harbour-town': 'iso-port',
+};
+
+function isoSettlementKind(kind: SymbolKind): SymbolKind {
+  return ISO_SETTLEMENT_OF[kind] ?? kind;
 }
 
 export function clearSettlementDecorations(
@@ -403,6 +425,10 @@ const CLEARABLE = new Set<string>([
   'flat-conifer-group',
   'flat-deciduous',
   'flat-deciduous-group',
+  'iso-conifer',
+  'iso-conifer-group',
+  'iso-deciduous',
+  'iso-deciduous-group',
   'dead-tree',
   'jungle-tree',
   'palm-tree',

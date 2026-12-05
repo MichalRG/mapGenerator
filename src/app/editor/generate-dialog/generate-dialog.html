@@ -36,6 +36,7 @@
       <select id="generate-settlement-style" [disabled]="locked()" (change)="onSettlementStyle($event)">
         <option value="illustrated" [selected]="store.generationSettlementStyle() === 'illustrated'">Illustrated</option>
         <option value="markers" [selected]="store.generationSettlementStyle() === 'markers'">Markers</option>
+        <option value="3d" [selected]="store.generationSettlementStyle() === '3d'">3D</option>
       </select>
     </div>
     <div class="field">
@@ -232,6 +233,7 @@
       <select id="generate-tree-style" [disabled]="locked()" (change)="onTreeStyle($event)">
         <option value="classic" [selected]="store.generationTreeStyle() === 'classic'">Classic</option>
         <option value="flat" [selected]="store.generationTreeStyle() === 'flat'">Flat</option>
+        <option value="3d" [selected]="store.generationTreeStyle() === '3d'">3D</option>
       </select>
     </div>
     <div class="field">

@@ -23,6 +23,12 @@ const labels = [
   'Hamlet',
   'Town',
   ...additions.map(([, label]) => label),
+  '3D hamlet',
+  '3D village',
+  '3D town',
+  '3D city',
+  '3D castle',
+  '3D port',
 ];
 
 describe('S6 visible settlement palette and rejected Open', () => {

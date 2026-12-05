@@ -354,7 +354,7 @@ Capacity clipping does not recompute the already generated biomes or decoration 
 ### Generated settlements, roads and names (GN4/GN4b)
 
 World adds four labelled native controls: **Settlements** None/Few/Some/Many (default Some),
-**Settlement style** Illustrated/Markers (default Illustrated), **Roads** None/Main/All
+**Settlement style** Illustrated/Markers/3D (default Illustrated), **Roads** None/Main/All
 (default Main), and **Name settlements** (checked by default). Classic hides them and generates
 none of these additions. Defaults are omitted from requests. Choices are remembered across
 reopening, New, Open and Classic round trips without editing the project or adding history;
@@ -381,6 +381,9 @@ Exactly one admitted settlement is the visibly largest capital, inserted first. 
 uses Cathedral city/Castle town for capital and large settlements, Market town/Walled town/Town
 for medium, and Village/Hamlet/Manor for small; coastal noncapital sites use Harbour town/Port.
 Markers uses Star circle for capital, Ringed dot for large, Big dot for medium and Dot for small.
+3D draws the Illustrated choice as its 3D size class (`ISO_SETTLEMENT_OF` in `world-settlements.ts`):
+Hamlet/Camp → 3D hamlet, Village → 3D village, Town/Market town/Walled town/Manor → 3D town,
+City/Cathedral city/Castle town → 3D city, Castle/Bastion → 3D castle, Port/Harbour town → 3D port.
 Tier scales are **1.6/1.3/1/0.75**. Changing style never changes sites, tiers, roads or names.
 Only newly generated tree, mountain and hill decorations within **24 units** of settlements
 are cleared. Surviving decorations retain their kinds, coordinates, scales and order.
@@ -922,7 +925,7 @@ Implementation: `map-project.ts`, `project-file.ts`, `coastline.ts`, `coastline-
 | Generate: Land amount | **Land amount** slider plus the **Land amount value** number box, kept in sync: the share of the map that becomes non-Sea, 0.1–0.7, step 0.05, default 0.4. The slider commits while dragging, the number box on change (and at the Generate press); values are snapped to the step and clamped through `normalizeLandAmount`, blank or non-numeric entries revert. Kept while the editor is open; not saved in files (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`onLandAmount`), `src/app/editor/editor-store.ts` (`generationLandAmount`, `setGenerationLandAmount`), `src/app/map/generation-options.ts` (`normalizeLandAmount`) |
 | Generate: Seed | **Seed** number field (an integer 0–4294967295, step 1) and the **New seed** button. Every opening of the dialog shows a fresh random seed, also while a generation is pending; **New seed** picks another. Typed values are rounded and clamped through `normalizeSeed` on change and at the Generate press; blank or non-numeric entries revert. After a generation the field still shows the seed that was used. The seed is not saved in the project file (S5b) | `src/app/editor/generate-dialog/generate-dialog.ts` (`seed`, `newSeed`), `src/app/editor/seed-source.ts` (`SeedSource`, `randomSeed`), `src/app/map/generation-options.ts` (`normalizeSeed`) |
 | Generate: Decorations | **Decorations** checkbox, on by default, with the hint *Auto-place biome decorations and a few symbols in open seas*. Snow uses mostly Snowy peak with some Mountain; Hills mostly Hill with some Mountain; Rocks uses Mountain, Mountain trio and occasional Mountain range. Forest mixes Conifer, Deciduous, Conifer group, Deciduous group and occasional Dead tree; Swamp has occasional Dead tree. Sand/Desert adds sparse Desert bush and rare Oasis (S4, policy below); other Land biomes stay undecorated. Open Sea may receive up to five Ship, Sailing ship, Big fish or Whirlpool symbols, at least 48 map units from Land cell centres, never on Water lakes. All centres are at least 24 units apart; at most **3000 decorations per generation**, subject to the separate **10000 project-symbol limit** and remaining capacity when Keep existing is on. Off adds no decorations. Kept while the editor is open | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/editor-store.ts` (`generationDecorate`, `setGenerationDecorate`), `src/app/map/landmass.ts`, `src/app/map/landmass-decoration-policy.ts` |
-| Generate: Extras | **Extras** fieldset after Decorations, for Classic and World: **Cliffs** (None/Few/Some/Many), **Wilds** (None/Light/Heavy), **Tree style** (Classic/Flat) and **Sea creatures** (checkbox). Fresh-editor defaults Some, Light, Classic and on; remembered for the store's lifetime like the other controls and restored from presets and *Use this map's settings* (options without them restore None/None/Classic/off). The dialog sends a key only when it differs from the absent behaviour (`none`/`classic`/`false`). Cliffs: smooth `kind: 'cliff'` paths, width 14, ≥3 points, 60–260 units, coastal runs in the high share of coastal Land (drop to the sea) and inland escarpments at Hills/Rocks edges (drop to the lower side); ≥3 cells from generated rivers and roads, ≥4 cells from settlement sites, inside the map; about 2–4/5–8/9–14 per 1024 × 768, scaled with area (at least 1 when any candidate exists), after rivers and roads in `MAX_PATHS`. Wilds: noise patches with codes 1/2/3 on ≈10% (Light) or ≈25% (Heavy) of Land, never on Snow, Sea or Water; replace earlier Wilds in the same undo step. Flat trees remap Conifer, Conifer group, Deciduous and Deciduous group to the flat banner kinds in place. Sea creatures: 1–3 Sea serpents/Sea snakes, ≥6 cells from non-Sea and the frame and ≥48 units from other symbols, only with Decorations on. **Resources** (None/Few/Some/Many, default Some) with **Resource placement** (Whole map/Near settlements, default Whole map, disabled while Resources is None): see *Resources layer*; a locked Resources layer blocks a generation that adds resources. **Crests** (Off/Cities/Regions, default Cities): see *Crests layer*; a locked Crests layer blocks a generation that adds crests. Each extra has its own seed salt, so no other output changes; absent keys give byte-identical output. A locked Paths layer skips cliffs (message *Cliffs were not generated: the Paths layer is locked.*) and keeps existing paths; Land locks block as before; sea creatures and tree remaps follow Decorations and the Symbols lock | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts`, `src/app/map/generated-cliffs.ts`, `src/app/map/generated-wilds.ts`, `src/app/map/generated-sea-creatures.ts`, `src/app/editor/generation-result.ts` |
+| Generate: Extras | **Extras** fieldset after Decorations, for Classic and World: **Cliffs** (None/Few/Some/Many), **Wilds** (None/Light/Heavy), **Tree style** (Classic/Flat/3D) and **Sea creatures** (checkbox). Fresh-editor defaults Some, Light, Classic and on; remembered for the store's lifetime like the other controls and restored from presets and *Use this map's settings* (options without them restore None/None/Classic/off). The dialog sends a key only when it differs from the absent behaviour (`none`/`classic`/`false`). Cliffs: smooth `kind: 'cliff'` paths, width 14, ≥3 points, 60–260 units, coastal runs in the high share of coastal Land (drop to the sea) and inland escarpments at Hills/Rocks edges (drop to the lower side); ≥3 cells from generated rivers and roads, ≥4 cells from settlement sites, inside the map; about 2–4/5–8/9–14 per 1024 × 768, scaled with area (at least 1 when any candidate exists), after rivers and roads in `MAX_PATHS`. Wilds: noise patches with codes 1/2/3 on ≈10% (Light) or ≈25% (Heavy) of Land, never on Snow, Sea or Water; replace earlier Wilds in the same undo step. Flat and 3D trees remap Conifer, Conifer group, Deciduous and Deciduous group to the flat banner kinds or the 3D kinds in place. Sea creatures: 1–3 Sea serpents/Sea snakes, ≥6 cells from non-Sea and the frame and ≥48 units from other symbols, only with Decorations on. **Resources** (None/Few/Some/Many, default Some) with **Resource placement** (Whole map/Near settlements, default Whole map, disabled while Resources is None): see *Resources layer*; a locked Resources layer blocks a generation that adds resources. **Crests** (Off/Cities/Regions, default Cities): see *Crests layer*; a locked Crests layer blocks a generation that adds crests. Each extra has its own seed salt, so no other output changes; absent keys give byte-identical output. A locked Paths layer skips cliffs (message *Cliffs were not generated: the Paths layer is locked.*) and keeps existing paths; Land locks block as before; sea creatures and tree remaps follow Decorations and the Symbols lock | `src/app/editor/generate-dialog/`, `src/app/editor/editor-store.ts`, `src/app/map/generation-options.ts`, `src/app/map/landmass.ts`, `src/app/map/generated-cliffs.ts`, `src/app/map/generated-wilds.ts`, `src/app/map/generated-sea-creatures.ts`, `src/app/editor/generation-result.ts` |
 | Generate: Keep existing symbols, paths, labels and regions | **Keep existing symbols, paths, labels and regions** (`#generate-keep`) after Decorations, **off by default**. Remembered across Close, New, Open, Undo and Redo, not saved; disabled during generation/confirmation. Generate or Replace terrain captures the choice once, so later changes do not affect that request or confirmation | `src/app/editor/generate-dialog/generate-dialog.html`, `src/app/editor/generate-dialog/generate-dialog.ts` (`onKeepExisting`), `src/app/editor/editor-store.ts` (`GenerateKeepChoice`) |
 | Generate: Generate button | **Generate** runs the Web Worker and replaces terrain/biomes in one undo step. Keep existing off removes all symbols, paths, labels and regions present at apply time, then adds decorations; Undo restores exact values/order and Redo removes them again. Keep existing on retains items and appends decorations. During **Generating…**, generation controls are disabled and focus moves to Close. The dialog stays open after completion with controls re-enabled | `src/app/editor/generate-dialog/generate-dialog.ts` (`generate`), `src/app/editor/editor-store.ts` (`generateMapFromDialog`, `generating`) |
 | Generate: confirmation | **Replace terrain** runs with the captured options/keep choice; **Back** changes nothing and focuses Generate; Escape closes without generating. Keep off asks for painted terrain or any item, including a region alone: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.* Keep on asks for painted terrain: *Replace the terrain and biomes of this map? Symbols, paths, labels and regions are kept. Undo restores the previous terrain.* Keep-off skips only immediately after its own keep-off generation; keep-on skips after any dialog generation. Other edits, Undo, Redo, New and Open reset the skip markers. No window confirmation or alert is used | `src/app/editor/generate-dialog/generate-dialog.ts` (`pendingConfirm`, `confirmText`, `confirmReplace`, `back`), `src/app/map/map-content.ts`, `src/app/editor/editor-store.ts` (`dialogGenerationOnTop`, `dialogGenerationClearedOnTop`) |
@@ -979,6 +982,7 @@ The same project always gives byte-identical files. With no settlements the file
 | `settlements[]` | Built-in symbols of the `settlements`, `fortifications` and `markers` categories (custom icons excluded), in project symbol order |
 | `id` | `"s<symbol index>"` (the index in `project.symbols`) |
 | `kind`, `category` | Symbol kind and its category id |
+| `sizeClass` | Only on 3D settlements: `hamlet`, `village`, `town`, `city`, `castle` or `port` (the size classes of World's 3D settlement style) |
 | `name`, `nameSource` | Place-notes name (`"notes"`), else the text of the nearest label whose anchor is within 96 × symbol scale (`"label"`), else `null` / `null` |
 | `description` | Place-notes description; omitted when empty |
 | `x`, `y` | Symbol centre in map units, rounded to 0.1 |
@@ -1448,9 +1452,12 @@ editors reject records containing either transform key**, even with an identity 
 The category catalogue (`SYMBOL_CATEGORIES` in `src/app/map/symbol-categories.ts`) is pure data:
 **Mountains** (mountain, mountain-range, mountain-trio, snowy-peak, hill, blended-peak, blended-range,
 foothills, shaded-peak, sketched-peak, sketched-range, sketched-ridge), **Trees** (conifer, deciduous,
-conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush),
+conifer-group, deciduous-group, dead-tree, jungle-tree, palm-tree, bush, desert-bush, flat-conifer,
+flat-conifer-group, flat-deciduous, flat-deciduous-group, iso-deciduous, iso-deciduous-group,
+iso-conifer, iso-conifer-group),
 **Settlements** (city, village, camp, port, hamlet, town, walled-town, castle-town,
-cathedral-city, market-town, manor, harbour-town),
+cathedral-city, market-town, manor, harbour-town, iso-hamlet, iso-village, iso-town, iso-city,
+iso-castle, iso-port),
 **Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
 **Fortifications** (castle, bastion, tower), **Landmarks** (ruins, temple, cave, mine, bridge, oasis),
 **Sea** (ship, sailing-ship, big-fish, whirlpool), **Weather** (fog, cloud),
@@ -1540,11 +1547,44 @@ not category palette order):
 | `horse` | Horse |
 | `horse-herd` | Wild horses |
 | `mine` | Mine |
+| `iso-hamlet` | 3D hamlet |
+| `iso-village` | 3D village |
+| `iso-town` | 3D town |
+| `iso-city` | 3D city |
+| `iso-castle` | 3D castle |
+| `iso-port` | 3D port |
+| `iso-deciduous` | 3D deciduous tree |
+| `iso-deciduous-group` | 3D deciduous trees |
+| `iso-conifer` | 3D conifer |
+| `iso-conifer-group` | 3D conifers |
 
 The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
 deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
 They are listed as `FLAT_TREE_KINDS` in `src/app/map/symbol-categories.ts` and, like every Trees kind,
 can be chosen by Random variant.
+
+The ten **3D** symbols (`ISO_KINDS`: `ISO_SETTLEMENT_KINDS` at the end of Settlements, `ISO_TREE_KINDS`
+at the end of Trees; art in `src/app/map/iso-symbol-art.ts`) share one light from the upper left.
+Settlements are isometric (2:1) models: every building shows a lit front wall, a shaded side wall, a
+two-tone roof (gable or hip, terracotta or slate) with its edge in the dark core tone, translucent ink
+under the eaves and dark window and door insets; towers are lit/shaded cylinders with conical roofs or
+square towers with pyramid roofs and spires; castle and city walls carry 3D crenellations. 3D hamlet:
+two cottages and a tree; 3D village: five cottages round a square with a well; 3D town: nine houses
+and a church with a spire; 3D city: tall houses, a cathedral with two towers and a walled front with
+round towers; 3D castle: curtain walls, four round corner towers and a central keep with a turret; 3D
+port: houses and a lighthouse on a stone quay, a pier on posts over the water and a moored boat. The
+trees have sculpted crowns: overlapping lobes each with a highlight cap and glint, a lit body and a
+dark underside crescent (broadleaf), or stacked cones split into a lit and a shaded half with a
+scalloped hem (conifers); groups put three trees together with the back ones smaller. Every 3D symbol
+starts with one ground shadow path (theme ink at opacity 0.24) cast to the lower right; shadows that
+fall on a raised surface (the quay, the keep) are drawn as translucent ink after it. The drawing of
+each settlement is scaled to fit its design box with the line widths kept. Parchment turns each colour
+into a sepia tone by lightness (mid-tones lifted, deep details kept dark), so lit faces, shaded faces
+and cores stay distinct steps; Parchment (tinted) keeps some hue on the trees and draws the 3D
+settlements in the neutral settlement ink and paper steps; Monochrome uses luminance greys as for every
+symbol. The 3D kinds are left out of the S8/TH1 output hash pins like the other later additions; their
+art is tested in `src/app/map/iso-symbols.spec.ts`. Like any new kind, files containing them are
+rejected by older editors.
 
 The artwork is original vector path data authored for this app in `src/app/map/symbol-art.ts`
 (ink outlines in `#2b2118` with flat fills); no image, font, SVG or texture asset files are used.
