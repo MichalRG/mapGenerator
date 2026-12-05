@@ -3,12 +3,16 @@ import { TerrainCode } from '../../map/catalog';
 import { createMapProject } from '../../map/map-project';
 import { serializeProject } from '../../map/project-file';
 import { INK } from '../../map/symbol-art';
+import { PICTOGRAM_MARKER_KINDS } from '../../map/symbol-categories';
 import { MAP_THEMES, themeSymbolColor } from '../../map/themes';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from '../editor-store';
 import { Toolbar } from './toolbar';
 
 const kinds = ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'];
 const labels = ['Dot', 'Big dot', 'Ringed dot', 'Double ring', 'Star circle', 'Square dot'];
+// The pictogram markers follow the dots in the same radiogroup and variant pool.
+const allLabels = [...labels, 'Battle', 'Skull', 'Pickaxe', 'Axe', 'Scythe', 'Hammer', 'Bow', 'Shield', 'Flag', 'Treasure',
+  'X marks the spot', 'Campfire', 'Quest', 'Unknown'];
 
 describe('S5 mounted marker palette', () => {
   let fixture: ComponentFixture<Toolbar>;
@@ -77,7 +81,7 @@ describe('S5 mounted marker palette', () => {
     expect(store.activeSymbolKind()).toBe(active);
     const group = palette().querySelector('[role="radiogroup"][aria-label="Markers"]');
     expect(group).not.toBeNull();
-    expect(Array.from(group!.querySelectorAll('[role="radio"]')).map((element) => element.getAttribute('aria-label'))).toEqual(labels);
+    expect(Array.from(group!.querySelectorAll('[role="radio"]')).map((element) => element.getAttribute('aria-label'))).toEqual(allLabels);
     const designs = new Set<string>();
     for (const [index, label] of labels.entries()) {
       await click(label);
@@ -93,10 +97,10 @@ describe('S5 mounted marker palette', () => {
     await click('Dot');
     button('Dot').focus();
     for (const [key, traversal] of [
-      ['ArrowRight', [...labels.slice(1), labels[0]]],
-      ['ArrowLeft', [...labels.slice(1).reverse(), labels[0]]],
-      ['ArrowUp', [labels.at(-1)!]],
-      ['ArrowDown', [labels[0]]],
+      ['ArrowRight', [...allLabels.slice(1), allLabels[0]]],
+      ['ArrowLeft', [...allLabels.slice(1).reverse(), allLabels[0]]],
+      ['ArrowUp', [allLabels.at(-1)!]],
+      ['ArrowDown', [allLabels[0]]],
     ] as const) {
       for (const label of traversal) {
         document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -142,7 +146,7 @@ describe('S5 mounted marker palette', () => {
         store.endScatterStroke();
       }
       expect(store.project.symbols.length).toBeGreaterThan(count);
-      for (const symbol of store.project.symbols.slice(count)) expect(kinds).toContain(symbol.kind);
+      for (const symbol of store.project.symbols.slice(count)) expect([...kinds, ...PICTOGRAM_MARKER_KINDS]).toContain(symbol.kind);
       await click('Back to categories');
     }
     const project = store.project;

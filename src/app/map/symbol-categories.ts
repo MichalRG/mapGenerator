@@ -83,6 +83,29 @@ export const ISO_KIND_OF: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
 export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake', 'horse', 'horse-herd', 'mine'];
 
 /**
+ * The pictogram markers after the dots in Markers (marker-art.ts). Kinds added after the S8/TH1 output
+ * hash pins were captured; marker-art.spec.ts tests their art. They are not settlements, so the settlement
+ * export skips them.
+ */
+export const PICTOGRAM_MARKER_KIND_IDS = [
+  'marker-battle',
+  'marker-skull',
+  'marker-pickaxe',
+  'marker-axe',
+  'marker-scythe',
+  'marker-hammer',
+  'marker-bow',
+  'marker-shield',
+  'marker-flag',
+  'marker-treasure',
+  'marker-x',
+  'marker-campfire',
+  'marker-quest',
+  'marker-unknown',
+] as const;
+export const PICTOGRAM_MARKER_KINDS: readonly SymbolKind[] = PICTOGRAM_MARKER_KIND_IDS;
+
+/**
  * The Resources layer's kinds (resources.ts). They are in no category: the Resource tool has its own
  * picker, and the Symbols palette, scatter and settlement export never list them. Kinds added after the
  * S8/TH1 output hash pins were captured; resources.spec.ts tests their art.
@@ -137,7 +160,7 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'markers',
     label: 'Markers',
-    kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'],
+    kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot', ...PICTOGRAM_MARKER_KIND_IDS],
   },
   {
     id: 'fortifications',

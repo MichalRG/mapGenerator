@@ -2,7 +2,7 @@ import { BIOME_TYPES, TERRAIN_TYPES, TerrainCode } from './catalog';
 import { copyGenerationProvenance, type GenerationProvenance } from './generation-provenance';
 import type { MapProject } from './map-project';
 import { projectMapScale, unitsPerPixel } from './map-scale';
-import { SYMBOL_CATEGORIES } from './symbol-categories';
+import { PICTOGRAM_MARKER_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { isCustomSymbol, type PlacedSymbol, type SymbolKind } from './symbols';
 import { isResourceKind } from './resources';
 import { isCrestItem } from './crests';
@@ -25,7 +25,9 @@ export type SettlementCategory = (typeof EXPORTED_CATEGORIES)[number];
 const CATEGORY_OF_KIND: ReadonlyMap<string, SettlementCategory> = new Map(
   SYMBOL_CATEGORIES.flatMap((category) => {
     const id = EXPORTED_CATEGORIES.find((c) => c === category.id);
-    return id ? category.kinds.map((kind): [string, SettlementCategory] => [kind, id]) : [];
+    // Pictogram markers (battle, skull, tools …) mark events and resources, not settlements.
+    const kinds = category.kinds.filter((kind) => !PICTOGRAM_MARKER_KINDS.includes(kind));
+    return id ? kinds.map((kind): [string, SettlementCategory] => [kind, id]) : [];
   }),
 );
 

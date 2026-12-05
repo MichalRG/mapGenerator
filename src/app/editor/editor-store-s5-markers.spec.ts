@@ -6,8 +6,11 @@ import { randomisePlacedSymbol } from '../map/symbol-placement';
 import { hitTestSymbol, isSymbolKind, MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, type PlacedSymbol } from '../map/symbols';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from './editor-store';
 import { GazetteerIndex } from './places-panel/gazetteer';
+import { PICTOGRAM_MARKER_KINDS } from '../map/symbol-categories';
 
 const kinds = ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'];
+// Random variant samples the whole Markers category, pictograms included.
+const pool = [...kinds, ...PICTOGRAM_MARKER_KINDS];
 const effects = ['size', 'rotation', 'mirror', 'variant'] as const;
 const off = { size: false, rotation: false, mirror: false, variant: false };
 const anchor = { x: 128, y: 128 };
@@ -135,8 +138,8 @@ describe('S5 ordinary editor symbol contracts', () => {
   it('S5 independent R2 effects retain marker anchors and marker-only variants in Single and Scatter', () => {
     for (const kind of kinds) {
       const base = marker(kind, 1.35);
-      for (const [index, variant] of kinds.entries()) {
-        const draw = (index + 0.5) / kinds.length;
+      for (const [index, variant] of pool.entries()) {
+        const draw = (index + 0.5) / pool.length;
         expect(randomisePlacedSymbol(base, { ...off, variant: true }, () => draw)).toEqual({ ...base, kind: variant });
       }
       for (const scale of [MIN_SYMBOL_SCALE, 1.35, MAX_SYMBOL_SCALE]) {
@@ -148,7 +151,7 @@ describe('S5 ordinary editor symbol contracts', () => {
             if (options.rotation && draw !== 0.5) expected.rotation = -8 + draw * 16;
             if (options.mirror && draw < 0.5) expected.mirror = true;
             if (options.variant) {
-              const chosen = kinds[Math.floor(draw * kinds.length)];
+              const chosen = pool[Math.floor(draw * pool.length)];
               if (!isSymbolKind(chosen)) throw new Error(`Missing marker ${chosen}`);
               expected.kind = chosen;
             }
@@ -177,7 +180,7 @@ describe('S5 ordinary editor symbol contracts', () => {
           } else expect(actual.rotation).toBeUndefined();
           if (!options.mirror) expect(actual.mirror).toBeUndefined();
           else expect([undefined, true]).toContain(actual.mirror);
-          if (options.variant) expect(kinds).toContain(actual.kind);
+          if (options.variant) expect(pool).toContain(actual.kind);
           else expect(actual.kind).toBe(kind);
           store.undo();
           expect(store.project.symbols).toEqual([]);

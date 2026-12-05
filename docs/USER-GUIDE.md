@@ -414,7 +414,8 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Market town, Manor, Harbour town, 3D hamlet, 3D village, 3D town, 3D city, 3D castle, 3D port; the
   **3D** symbols are small isometric models lit from the upper left, with lit and shaded walls and
   roofs and a soft ground shadow, and the 3D trees have sculpted, rounded crowns and two-tone cones),
-  **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot),
+  **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot, Battle, Skull, Pickaxe,
+  Axe, Scythe, Hammer, Bow, Shield, Flag, Treasure, X marks the spot, Campfire, Quest, Unknown),
   **Fortifications** (castle, bastion, tower, 3D tower, 3D bastion),
   **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Bridge, Oasis, 3D ruins, 3D temple, 3D
   cave, 3D mine, 3D bridge, 3D oasis),
@@ -447,6 +448,12 @@ final confirmation. These candidate measurements are not guarantees for other ha
   All mountains support Single, Scatter, independent randomisation, Shade, depth, names and notes.
   Random variant samples all twelve Mountains choices from any Mountains selection, independent of
   Generate's Mountain style. Canvas, PNG, joined tiles and SVG share artwork, fades and transforms.
+- **Pictogram markers** are bold little map pictograms for story and strategy maps, about the size of
+  the Star circle: crossed swords for a battle, a skull and crossbones, a pickaxe, an axe, a scythe, a
+  smith's hammer, a bow with an arrow, a shield, a flag on a pole, a treasure chest heaped with gold, a
+  red X marking the spot, a campfire, and an exclamation mark (Quest) or question mark (Unknown) in a
+  circle. Coloured gives them steel, wood, gold and red accents; Parchment and Monochrome recolour them
+  like other symbols. They are not settlements, so **Export settlements** leaves them out.
 - **Creatures** are original ink-outlined vector pictures: an antlered stag, howling wolf, brown bear,
   light polar bear outlined for snow, single-hump caravan camel, a chestnut horse with a flowing dark mane and tail, a herd of three
   wild horses (grey, chestnut and bay) and flat-tailed beaver beside a log.

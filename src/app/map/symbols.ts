@@ -6,6 +6,8 @@ import { SYMBOL_ART, type SymbolArt } from './symbol-art';
 import { MARKER_KINDS, markerContainsPoint } from './settlement-markers';
 import { RESOURCE_KINDS, RESOURCE_LABELS, resourceContainsPoint } from './resources';
 import { CREST_CATALOG_LABELS, CREST_KINDS, crestContainsPoint } from './crests';
+import { PICTOGRAM_MARKER_LABELS, pictogramMarkerContainsPoint } from './marker-art';
+import { PICTOGRAM_MARKER_KIND_IDS } from './symbol-categories';
 
 /**
  * Placed map symbols and the built-in symbol catalog. Pure TypeScript: no DOM, Angular or Konva.
@@ -113,6 +115,7 @@ const SYMBOL_KINDS = [
   'iso-ship',
   'iso-sailing-ship',
   'iso-cloud',
+  ...PICTOGRAM_MARKER_KIND_IDS,
   ...RESOURCE_KINDS,
   ...CREST_KINDS,
 ] as const;
@@ -254,6 +257,7 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'iso-ship': '3D ship',
   'iso-sailing-ship': '3D sailing ship',
   'iso-cloud': '3D cloud',
+  ...PICTOGRAM_MARKER_LABELS,
   ...RESOURCE_LABELS,
   ...CREST_CATALOG_LABELS,
 };
@@ -316,7 +320,7 @@ export function compareSymbolDepth(a: PlacedSymbol, b: PlacedSymbol): number {
 }
 
 /**
- * Depth-front hit's original index, or -1. Markers use painted footprints, resources their round badge,
+ * Depth-front hit's original index, or -1. Markers use painted footprints (pictograms their square), resources their round badge,
  * built-in crests their shield; other kinds use design boxes.
  */
 export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): number {
@@ -333,7 +337,8 @@ export function hitTestSymbol(symbols: readonly PlacedSymbol[], point: Point): n
     const tolerance = Number.EPSILON * 8 * Math.max(1, Math.abs(point.x), Math.abs(point.y), Math.abs(s.x), Math.abs(s.y), half);
     const markerHit = markerContainsPoint(
       s.kind, (s.mirror ? -x : x) / s.scale, y / s.scale, tolerance / s.scale,
-    ) ?? resourceContainsPoint(s.kind, x / s.scale, y / s.scale, tolerance / s.scale)
+    ) ?? pictogramMarkerContainsPoint(s.kind, (s.mirror ? -x : x) / s.scale, y / s.scale, tolerance / s.scale)
+      ?? resourceContainsPoint(s.kind, x / s.scale, y / s.scale, tolerance / s.scale)
       ?? crestContainsPoint(s.kind, (s.mirror ? -x : x) / s.scale, y / s.scale, tolerance / s.scale);
     if (markerHit ?? (Math.abs(x) <= half + tolerance && Math.abs(y) <= half + tolerance)) {
       if (best < 0 || compareSymbolDepth(s, symbols[best]) > 0) best = i;

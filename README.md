@@ -89,7 +89,8 @@ decorations. No hand painting.
 - **Terrain and biome painting**: Land, Water and Sea brushes and bucket fill; Grass/Plains,
   Sand/Desert, Rocks, Forest, Snow, Swamp and Hills; smooth ink-outlined coastlines and biome borders.
 - **Symbols**: original hand-drawn style mountains, trees, castles, bastions, towers, cities, villages, camps,
-  ruins, ports, temples, caves, mines, ships and bridges, plus markers, weather, creatures (including
+  ruins, ports, temples, caves, mines, ships and bridges, plus markers (dots and pictograms such as crossed
+  swords, a skull, tools, a treasure chest and quest signs), weather, creatures (including
   horses) and your own imported PNG/SVG icons. **3D** settlements and trees add little isometric
   models of hamlets, villages, towns, cities, castles and ports, and sculpted round-crowned trees and
   conifers; 3D mountains, hills, a tower and a bastion, ruins, a temple, a cave, a mine, a bridge, an

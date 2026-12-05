@@ -5,6 +5,7 @@ import { SYMBOL_DESIGN_SIZE } from './symbols';
 import type { MapSize } from './map-size';
 import { RESOURCE_BADGE_RADIUS, isResourceKind } from './resources';
 import { CREST_HALF_HEIGHT, isCrestKind } from './crests';
+import { PICTOGRAM_MARKER_HALF, isPictogramMarkerKind } from './marker-art';
 
 export interface LegendInk {
   width: number;
@@ -56,6 +57,11 @@ export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure, map?
       // A crest's shield fills most of its icon box height.
       const size = Math.max(iconMinimum, artworkHeight * 1.2);
       return { size, scale: (size * 0.9) / (2 * CREST_HALF_HEIGHT) };
+    }
+    if (isPictogramMarkerKind(entry.kind)) {
+      // A pictogram marker's compact square footprint fills its icon box instead of 28 of the 64 design units.
+      const size = Math.max(iconMinimum, artworkHeight * 1.2);
+      return { size, scale: size / (2 * PICTOGRAM_MARKER_HALF) };
     }
     const markerHeight = settlementMarkerArtworkHeight(entry.kind);
     return markerHeight === undefined

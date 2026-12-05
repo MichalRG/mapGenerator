@@ -979,7 +979,7 @@ The same project always gives byte-identical files. With no settlements the file
 | `format`, `version` | `"fantasy-map-generator.settlements"`, `1` |
 | `map` | `{ name, width, height, scale?, generation? }`; `scale` = `settings.mapScale` plus `unitsPerPixel` (distance / width) only when a scale exists; `generation` = a copy of `settings.generation` only when present |
 | `nearbyRadius`, `coastRadius` | `128` and `24` map units |
-| `settlements[]` | Built-in symbols of the `settlements`, `fortifications` and `markers` categories (custom icons excluded), in project symbol order |
+| `settlements[]` | Built-in symbols of the `settlements`, `fortifications` and `markers` categories (custom icons and the pictogram markers excluded), in project symbol order |
 | `id` | `"s<symbol index>"` (the index in `project.symbols`) |
 | `kind`, `category` | Symbol kind and its category id |
 | `sizeClass` | Only on 3D settlements: `hamlet`, `village`, `town`, `city`, `castle` or `port` (the size classes of World's 3D settlement style) |
@@ -1459,7 +1459,9 @@ iso-conifer, iso-conifer-group),
 **Settlements** (city, village, camp, port, hamlet, town, walled-town, castle-town,
 cathedral-city, market-town, manor, harbour-town, iso-hamlet, iso-village, iso-town, iso-city,
 iso-castle, iso-port),
-**Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot),
+**Markers** (dot, big-dot, ringed-dot, double-ring, star-circle, square-dot, marker-battle, marker-skull,
+marker-pickaxe, marker-axe, marker-scythe, marker-hammer, marker-bow, marker-shield, marker-flag,
+marker-treasure, marker-x, marker-campfire, marker-quest, marker-unknown),
 **Fortifications** (castle, bastion, tower, iso-tower, iso-bastion), **Landmarks** (ruins, temple, cave,
 mine, bridge, oasis, iso-ruins, iso-temple, iso-cave, iso-mine, iso-bridge, iso-oasis),
 **Sea** (ship, sailing-ship, big-fish, whirlpool, iso-ship, iso-sailing-ship), **Weather** (fog, cloud, iso-cloud),
@@ -1575,6 +1577,20 @@ not category palette order):
 | `iso-ship` | 3D ship |
 | `iso-sailing-ship` | 3D sailing ship |
 | `iso-cloud` | 3D cloud |
+| `marker-battle` | Battle |
+| `marker-skull` | Skull |
+| `marker-pickaxe` | Pickaxe |
+| `marker-axe` | Axe |
+| `marker-scythe` | Scythe |
+| `marker-hammer` | Hammer |
+| `marker-bow` | Bow |
+| `marker-shield` | Shield |
+| `marker-flag` | Flag |
+| `marker-treasure` | Treasure |
+| `marker-x` | X marks the spot |
+| `marker-campfire` | Campfire |
+| `marker-quest` | Quest |
+| `marker-unknown` | Unknown |
 
 The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
 deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
@@ -1807,6 +1823,22 @@ sketched additions they are listed in `SKETCHED_ADDITION_KINDS` (outside the S8/
 tested in `sketched-symbols.spec.ts`; Parchment and Monochrome recolour them like other creatures and
 landmarks. Generate never places them. Older readers reject the new kind IDs as unknown; no file
 version changes.
+
+**Pictogram markers** append fourteen story and strategy pictograms to **Markers** after Square dot,
+in a compact bold map-marker style with the shared ink outline and about the footprint of the Star
+circle (inside a 28-unit square at the centre of the design box, so the Markers palette preview shows
+them whole): **Battle** (two crossed swords), **Skull** (skull and crossbones), **Pickaxe**, **Axe**
+(woodcutter's axe), **Scythe**, **Hammer** (smith's hammer), **Bow** (bow with a nocked arrow),
+**Shield** (heater shield, red and gold), **Flag** (red banner on a pole), **Treasure** (open chest
+heaped with gold), **X marks the spot** (bold red brushed X), **Campfire** (crossed logs and flame),
+**Quest** (exclamation mark in a gold circle) and **Unknown** (question mark in a pale blue circle).
+Coloured uses small accents: steel blades, brown wooden handles, gold and red. Parchment and Monochrome
+recolour them like other symbols (sepia paper tones, and neutral paper with neutral ink in Parchment
+(tinted) like the other Markers; Monochrome greys). They are hit on that 28-unit square, not the whole
+design box. They are listed in `PICTOGRAM_MARKER_KINDS` (outside the S8/TH1 output pins) and tested in
+`marker-art.spec.ts`. They are not settlements: the settlement export skips them, while the dot markers
+are still exported. Generate never places them. Older readers reject the new kind IDs as unknown; no
+file version changes.
 
 S9 adds **Creatures** immediately after Weather, with ten original ink-outlined vector designs
 readable at the native 64-unit size: **Deer** is an antlered stag; **Wolf** howls; **Brown bear**
