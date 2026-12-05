@@ -65,6 +65,7 @@ import {
   DEFAULT_DIALOG_WILDS,
   DEFAULT_DIALOG_TREE_STYLE,
   DEFAULT_DIALOG_SEA_CREATURES,
+  DEFAULT_DIALOG_SYMBOLS_3D,
   DEFAULT_DIALOG_RESOURCES,
   DEFAULT_DIALOG_CRESTS,
   normalizeLandAmount,
@@ -485,6 +486,7 @@ export interface GenerateDialogState {
   readonly generationWilds: Signal<WildsAmount>;
   readonly generationTreeStyle: Signal<TreeStyle>;
   readonly generationSeaCreatures: Signal<boolean>;
+  readonly generationSymbols3d: Signal<boolean>;
   /** The Extras Resources control (Resources layer badges on matching terrain). */
   readonly generationResources: Signal<ResourceAmount>;
   /** The Extras Resource placement control (whole map or near settlements). */
@@ -517,6 +519,7 @@ export interface GenerateDialogState {
   setGenerationTreeStyle(input: unknown): void;
   /** Accepts only a boolean. */
   setGenerationSeaCreatures(input: unknown): void;
+  setGenerationSymbols3d(input: unknown): void;
   setGenerationResources(input: unknown): void;
   setGenerationResourcePlacement(input: unknown): void;
   /** Accepts 'off', 'cities' or 'regions' (and legacy booleans: true is 'cities', false 'off'). */
@@ -2002,6 +2005,8 @@ export class EditorStore
   readonly generationTreeStyle = this.generationTreeStyleState.asReadonly();
   private readonly generationSeaCreaturesState = signal(DEFAULT_DIALOG_SEA_CREATURES);
   readonly generationSeaCreatures = this.generationSeaCreaturesState.asReadonly();
+  private readonly generationSymbols3dState = signal(DEFAULT_DIALOG_SYMBOLS_3D);
+  readonly generationSymbols3d = this.generationSymbols3dState.asReadonly();
   private readonly generationResourcesState = signal<ResourceAmount>(DEFAULT_DIALOG_RESOURCES);
   readonly generationResources = this.generationResourcesState.asReadonly();
   private readonly generationResourcePlacementState = signal<ResourcePlacement>(DEFAULT_DIALOG_RESOURCE_PLACEMENT);
@@ -3792,6 +3797,10 @@ export class EditorStore
     if (typeof input === 'boolean') this.generationSeaCreaturesState.set(input);
   }
 
+  setGenerationSymbols3d(input: unknown): void {
+    if (typeof input === 'boolean') this.generationSymbols3dState.set(input);
+  }
+
   setGenerationResources(input: unknown): void {
     if (isResourceAmount(input)) this.generationResourcesState.set(input);
   }
@@ -3818,6 +3827,7 @@ export class EditorStore
     this.generationWildsState.set(options.wilds ?? 'none');
     this.generationTreeStyleState.set(options.treeStyle ?? 'classic');
     this.generationSeaCreaturesState.set(options.seaCreatures ?? false);
+    this.generationSymbols3dState.set(options.symbols3d ?? false);
     this.generationResourcesState.set(options.resources ?? 'none');
     this.generationResourcePlacementState.set(options.resourcePlacement ?? 'map');
     this.generationCrestsState.set(crestsModeOf(options) ?? 'off');

@@ -19,3 +19,20 @@ describe('3D World generation result', () => {
     expect(checked!.symbols.some((symbol) => symbol.kind.startsWith('iso-') && symbol.kind.match(/conifer|deciduous/))).toBe(true);
   });
 });
+
+describe('Symbols 3D generation result', () => {
+  it('accepts every 3D kind the Symbols 3D switch produces, settlements included', () => {
+    const size = { width: 1024, height: 768 };
+    for (const options of [
+      { seed: 1234, style: 'continents', landAmount: 0.4, decorate: true, generator: 'world', seaCreatures: true, resources: 'some', crests: 'cities', symbols3d: true },
+      { seed: 7, style: 'archipelago', landAmount: 0.4, decorate: true, symbols3d: true },
+    ] as const) {
+      const response = handleGenerationRequest({ id: 1, ...size, options });
+      if (!response.ok) throw new Error(response.error);
+      const { id: _id, ok: _ok, ...result } = response;
+      const checked = checkGenerationResult(result, createMapProject(size));
+      expect(checked).not.toBeNull();
+      expect(checked!.symbols.some((symbol) => symbol.kind.startsWith('iso-'))).toBe(true);
+    }
+  });
+});

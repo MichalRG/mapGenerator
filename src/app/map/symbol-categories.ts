@@ -28,6 +28,57 @@ export const ISO_KINDS: readonly SymbolKind[] = [
   ...ISO_WEATHER_KINDS,
 ];
 
+/**
+ * The 3D kind standing for each 2D kind that has one: the single map the Generate Symbols 3D switch
+ * (generation option symbols3d) remaps generated symbols with. Kinds missing here stay 2D.
+ */
+export const ISO_KIND_OF: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
+  mountain: 'iso-peak',
+  'blended-peak': 'iso-peak',
+  'shaded-peak': 'iso-peak',
+  'sketched-peak': 'iso-peak',
+  'snowy-peak': 'iso-snowy-peak',
+  'mountain-range': 'iso-range',
+  'mountain-trio': 'iso-range',
+  'blended-range': 'iso-range',
+  'sketched-range': 'iso-range',
+  hill: 'iso-hill',
+  'sketched-ridge': 'iso-hill',
+  foothills: 'iso-foothills',
+  conifer: 'iso-conifer',
+  'flat-conifer': 'iso-conifer',
+  'conifer-group': 'iso-conifer-group',
+  'flat-conifer-group': 'iso-conifer-group',
+  deciduous: 'iso-deciduous',
+  'flat-deciduous': 'iso-deciduous',
+  'deciduous-group': 'iso-deciduous-group',
+  'flat-deciduous-group': 'iso-deciduous-group',
+  hamlet: 'iso-hamlet',
+  camp: 'iso-hamlet',
+  village: 'iso-village',
+  town: 'iso-town',
+  'market-town': 'iso-town',
+  'walled-town': 'iso-town',
+  manor: 'iso-town',
+  city: 'iso-city',
+  'cathedral-city': 'iso-city',
+  'castle-town': 'iso-city',
+  port: 'iso-port',
+  'harbour-town': 'iso-port',
+  castle: 'iso-castle',
+  bastion: 'iso-bastion',
+  tower: 'iso-tower',
+  ruins: 'iso-ruins',
+  temple: 'iso-temple',
+  cave: 'iso-cave',
+  mine: 'iso-mine',
+  bridge: 'iso-bridge',
+  oasis: 'iso-oasis',
+  ship: 'iso-ship',
+  'sailing-ship': 'iso-sailing-ship',
+  cloud: 'iso-cloud',
+};
+
 /** Kinds added after the S8/TH1 output hash pins were captured; sketched-symbols.spec.ts tests their art. */
 export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake', 'horse', 'horse-herd', 'mine'];
 

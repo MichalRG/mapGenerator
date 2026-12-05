@@ -4,6 +4,7 @@ import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
 import { createPrng, hash2, type Prng } from './prng';
+import { ISO_KIND_OF } from './symbol-categories';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, isInsideMap, type PlacedSymbol, type SymbolKind } from './symbols';
 import { buildWorldRelief, WORLD_MOUNTAIN_MIN } from './world-relief';
 import { assignWorldClimateBiomes } from './world-biomes';
@@ -233,6 +234,21 @@ function checkDimension(name: 'width' | 'height', value: unknown): number {
  * `regionAnchors` are the visual centres of the regions the generation keeps, for 'regions' crests.
  */
 export function generateLandmass(
+  options: GenerationOptions,
+  size: { width: number; height: number },
+  nameBounds?: readonly SettlementNameBounds[],
+  regionAnchors?: readonly RegionAnchor[],
+): GeneratedLandmass {
+  const result = generate2dLandmass(options, size, nameBounds, regionAnchors);
+  // Remapped last, so the 3D switch changes only symbol kinds; markers, creatures and the rest have no 3D kind.
+  if (options.symbols3d !== true) return result;
+  return { ...result, symbols: result.symbols.map((symbol) => {
+    const kind = symbol.kind === 'custom' ? undefined : ISO_KIND_OF[symbol.kind];
+    return kind ? { ...symbol, kind } : symbol;
+  }) };
+}
+
+function generate2dLandmass(
   options: GenerationOptions,
   size: { width: number; height: number },
   nameBounds?: readonly SettlementNameBounds[],

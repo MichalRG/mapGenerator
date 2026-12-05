@@ -199,7 +199,8 @@ export function selectGenerationSymbols(
   const accepted: PlacedSymbol[] = [];
   let clipped = false;
   for (const symbol of symbols) {
-    if (symbol.kind === 'oasis') {
+    // A generated 3D oasis (generation option symbols3d) is the same oasis under the same quota.
+    if (symbol.kind === 'oasis' || symbol.kind === 'iso-oasis') {
       if (oases >= 2) continue;
       oases++;
     }

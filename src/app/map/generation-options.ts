@@ -45,6 +45,7 @@ export const DEFAULT_DIALOG_CLIFFS: Cliffs = 'some';
 export const DEFAULT_DIALOG_WILDS: WildsAmount = 'light';
 export const DEFAULT_DIALOG_TREE_STYLE: TreeStyle = 'classic';
 export const DEFAULT_DIALOG_SEA_CREATURES = true;
+export const DEFAULT_DIALOG_SYMBOLS_3D = false;
 export const DEFAULT_DIALOG_RESOURCES: ResourceAmount = 'some';
 export const DEFAULT_DIALOG_RESOURCE_PLACEMENT: ResourcePlacement = 'map';
 export const DEFAULT_DIALOG_CRESTS: CrestsChoice = 'cities';
@@ -189,6 +190,11 @@ interface SharedGenerationOptions {
    * validate to 'cities'/absent.
    */
   crests?: CrestsMode | boolean;
+  /**
+   * Generated symbols with a 3D counterpart become that 3D (iso-) kind after generation; absent or
+   * false keeps the 2D kinds. Positions and every other output stay as without it.
+   */
+  symbols3d?: boolean;
 }
 
 export interface ClassicGenerationOptions extends SharedGenerationOptions {
@@ -272,6 +278,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'resources',
   'resourcePlacement',
   'crests',
+  'symbols3d',
   'generator',
   'mountains',
   'mountainPasses',
@@ -382,6 +389,11 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
     // Legacy true (saved before the crests modes) is the cities mode.
     if (value === true) options.crests = 'cities';
     else if (value !== false) options.crests = value;
+  }
+  if (hasOwn(obj, 'symbols3d')) {
+    const value = obj['symbols3d'];
+    if (typeof value !== 'boolean') return { ok: false, reason: 'symbols3d must be true or false' };
+    if (value) options.symbols3d = true;
   }
   const generator = hasOwn(obj, 'generator') ? obj['generator'] : 'classic';
   if (!isGenerationGenerator(generator)) return { ok: false, reason: 'generator must be classic or world' };

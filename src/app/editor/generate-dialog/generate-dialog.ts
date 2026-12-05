@@ -320,6 +320,12 @@ export class GenerateDialog {
     select.value = this.store.generationTreeStyle();
   }
 
+  onSymbols3d(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.store.setGenerationSymbols3d(select.value === '3d');
+    select.value = this.store.generationSymbols3d() ? '3d' : '2d';
+  }
+
   onSeaCreatures(event: Event): void {
     const box = event.target as HTMLInputElement;
     this.store.setGenerationSeaCreatures(box.checked);
@@ -525,6 +531,7 @@ export class GenerateDialog {
     const treeStyle = this.store.generationTreeStyle();
     if (treeStyle !== 'classic') options.treeStyle = treeStyle;
     if (this.store.generationSeaCreatures()) options.seaCreatures = true;
+    if (this.store.generationSymbols3d()) options.symbols3d = true;
     const resources = this.store.generationResources();
     if (resources !== 'none') options.resources = resources;
     if (resources !== 'none' && this.store.generationResourcePlacement() === 'settlements') options.resourcePlacement = 'settlements';

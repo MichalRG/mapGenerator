@@ -33,6 +33,7 @@ const sharedLabels = [
   'Land amount',
   'Seed',
   'Decorations',
+  'Symbols',
   'Cliffs',
   'Wilds',
   'Tree style',

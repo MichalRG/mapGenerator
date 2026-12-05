@@ -33,12 +33,16 @@
     </div>
     <div class="field">
       <label for="generate-settlement-style">Settlement style</label>
-      <select id="generate-settlement-style" [disabled]="locked()" (change)="onSettlementStyle($event)">
+      <select id="generate-settlement-style" [disabled]="locked() || store.generationSymbols3d()"
+        [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-settlement-style-hint' : null" (change)="onSettlementStyle($event)">
         <option value="illustrated" [selected]="store.generationSettlementStyle() === 'illustrated'">Illustrated</option>
         <option value="markers" [selected]="store.generationSettlementStyle() === 'markers'">Markers</option>
         <option value="3d" [selected]="store.generationSettlementStyle() === '3d'">3D</option>
       </select>
     </div>
+    @if (store.generationSymbols3d()) {
+      <p id="generate-settlement-style-hint" class="hint">Set by Symbols: 3D</p>
+    }
     <div class="field">
       <label for="generate-roads">Roads</label>
       <select id="generate-roads" [disabled]="locked()" (change)="onRoads($event)">
@@ -136,13 +140,17 @@
 
   <div class="field">
     <label for="generate-mountain-style">Mountain style</label>
-    <select id="generate-mountain-style" [disabled]="locked()" (change)="onMountainStyle($event)">
+    <select id="generate-mountain-style" [disabled]="locked() || store.generationSymbols3d()"
+      [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-mountain-style-hint' : null" (change)="onMountainStyle($event)">
       <option value="classic" [selected]="store.generationMountainStyle() === 'classic'">Classic</option>
       <option value="blended" [selected]="store.generationMountainStyle() === 'blended'">Blended</option>
       <option value="sketched" [selected]="store.generationMountainStyle() === 'sketched'">Sketched</option>
       <option value="3d" [selected]="store.generationMountainStyle() === '3d'">3D</option>
     </select>
   </div>
+  @if (store.generationSymbols3d()) {
+    <p id="generate-mountain-style-hint" class="hint">Set by Symbols: 3D</p>
+  }
 
   <app-map-size-picker [initialSize]="initialSize()" [disabled]="locked()" />
   @if (changedSize()) {
@@ -213,6 +221,14 @@
   <fieldset class="extras" aria-labelledby="generate-extras-title">
     <legend id="generate-extras-title">Extras</legend>
     <div class="field">
+      <label for="generate-symbols-3d">Symbols</label>
+      <select id="generate-symbols-3d" aria-describedby="generate-symbols-3d-hint" [disabled]="locked()" (change)="onSymbols3d($event)">
+        <option value="2d" [selected]="!store.generationSymbols3d()">2D</option>
+        <option value="3d" [selected]="store.generationSymbols3d()">3D</option>
+      </select>
+    </div>
+    <p id="generate-symbols-3d-hint" class="hint">3D turns generated mountains, trees, settlements, landmarks, ships and clouds into 3D symbols</p>
+    <div class="field">
       <label for="generate-cliffs">Cliffs</label>
       <select id="generate-cliffs" [disabled]="locked()" (change)="onCliffs($event)">
         <option value="none" [selected]="store.generationCliffs() === 'none'">None</option>
@@ -231,12 +247,16 @@
     </div>
     <div class="field">
       <label for="generate-tree-style">Tree style</label>
-      <select id="generate-tree-style" [disabled]="locked()" (change)="onTreeStyle($event)">
+      <select id="generate-tree-style" [disabled]="locked() || store.generationSymbols3d()"
+        [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-tree-style-hint' : null" (change)="onTreeStyle($event)">
         <option value="classic" [selected]="store.generationTreeStyle() === 'classic'">Classic</option>
         <option value="flat" [selected]="store.generationTreeStyle() === 'flat'">Flat</option>
         <option value="3d" [selected]="store.generationTreeStyle() === '3d'">3D</option>
       </select>
     </div>
+    @if (store.generationSymbols3d()) {
+      <p id="generate-tree-style-hint" class="hint">Set by Symbols: 3D</p>
+    }
     <div class="field">
       <label for="generate-sea-creatures">Sea creatures</label>
       <input id="generate-sea-creatures" type="checkbox" aria-describedby="generate-sea-creatures-hint"

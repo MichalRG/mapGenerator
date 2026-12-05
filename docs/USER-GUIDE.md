@@ -226,6 +226,16 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   generators. A fresh editor starts with **Cliffs** Some, **Wilds** Light, **Tree style** Classic,
   **Sea creatures** on, **Resources** Some, **Resource placement** Whole map and **Crests** Cities; the dialog remembers your last choices for the session, like the other
   controls, and presets, *Use this map's settings* and the map's generation record keep them.
+  - **Symbols** (2D/3D, first in Extras, a fresh editor starts with **2D**) chooses 2D or 3D objects
+    for the whole generated map in one step. **3D** turns every generated symbol that has a 3D version
+    into it after generation: mountains, ranges, snowy peaks, hills and foothills (also the blended,
+    sketched and flat variants), trees, settlements by size class, castles, bastions, towers, landmarks
+    (ruins, temple, cave, mine, bridge, oasis), ships and clouds. Positions, names, roads, rivers,
+    resources and crests stay exactly as with 2D; symbols without a 3D version (markers, creatures,
+    dead, jungle and palm trees, bushes, fog, big fish, whirlpools) stay as they are, and **Markers**
+    settlements stay markers. While 3D is chosen, **Mountain style**, **Tree style** and **Settlement
+    style** are disabled with the hint *Set by Symbols: 3D*; their values are kept and apply again when
+    you switch back to 2D. Presets and the map's generation record keep the choice; older ones load as 2D.
   - **Cliffs** (None/Few/Some/Many) draws ordinary, editable Cliff paths: coastal cliffs along high
     coastline runs with the drop facing the sea, and inland escarpments along strong steps at the edges
     of Hills and Rocks with the drop facing the lower ground. Each is 60–260 map units long, keeps clear
