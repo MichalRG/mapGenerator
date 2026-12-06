@@ -15,6 +15,30 @@ interface TextureTile {
 }
 type BuildTiles = (theme: MapTheme) => ReadonlyMap<BiomeCode, TextureTile>;
 
+// Each generator() call evaluates fresh module instances; only the transpiled text is shared.
+const transpiled = new Map<string, string>();
+
+function transpile(file: string): string {
+  let text = transpiled.get(file);
+  if (text === undefined) {
+    text = ts.transpileModule(readFileSync(file, 'utf8'), {
+      fileName: file,
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText;
+    transpiled.set(file, text);
+  }
+  return text;
+}
+
+function firstMismatch(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  if (a.length !== b.length) return Math.min(a.length, b.length);
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return i;
+  return -1;
+}
+
 // As in symbol-placement.spec.ts, missing planned modules fail an assertion, not test collection.
 function generator(): BuildTiles {
   const filename = resolve('src/app/map/biome-textures.ts');
@@ -32,14 +56,7 @@ function generator(): BuildTiles {
       id.startsWith('.')
         ? load(resolve(dirname(file), id.endsWith('.ts') ? id : `${id}.ts`))
         : createRequire(file)(id);
-    const output = ts.transpileModule(readFileSync(file, 'utf8'), {
-      fileName: file,
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    });
-    new Function('require', 'module', 'exports', output.outputText)(
+    new Function('require', 'module', 'exports', transpile(file))(
       require,
       module,
       module.exports,
@@ -161,7 +178,10 @@ describe('T1 procedural biome tile pixels', () => {
           b = second.get(code as BiomeCode)!;
         const data = pixels(a);
         expect([a.width, a.height]).toEqual([b.width, b.height]);
-        expect(Array.from(data)).toEqual(Array.from(pixels(b)));
+        expect(
+          firstMismatch(data, pixels(b)),
+          `${theme}, ${code}: first differing byte`,
+        ).toBe(-1);
         const difference = (x1: number, y1: number, x2: number, y2: number) => {
           let sum = 0;
           for (let c = 0; c < 3; c++)

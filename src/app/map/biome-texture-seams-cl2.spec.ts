@@ -1,9 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BiomeTextureCanvas } from '../editor/biome-texture-canvas';
-import { loadBiomeLooks } from '../editor/biome-texture-drawing';
-import { EditorStore } from '../editor/editor-store';
-import { IconDecoder } from '../editor/icon-decoder';
-import { MapCanvas } from '../editor/map-canvas/map-canvas';
+import type { MapCanvas } from '../editor/map-canvas/map-canvas';
 import type { TextureSource } from '../editor/texture-images';
 import { buildRandomisedBiomeTile } from './biome-texture-randomisation';
 import { BiomeTextureCoverage } from './biome-texture-render';
@@ -16,6 +12,26 @@ import { createMapProject } from './map-project';
 import { parseProjectFile, serializeProject } from './project-file';
 import { MAX_TEXTURE_DIMENSION } from './textures';
 import { MAP_THEMES } from './themes';
+
+// Angular's runner shares module state between spec files (isolate: false), so the built-in
+// tile cache may hold a preparation another file left behind. Each test uses fresh modules.
+async function freshEditorModules() {
+  vi.resetModules();
+  const [drawing, textures, store, decoder, canvas] = await Promise.all([
+    import('../editor/biome-texture-drawing'),
+    import('../editor/biome-texture-canvas'),
+    import('../editor/editor-store'),
+    import('../editor/icon-decoder'),
+    import('../editor/map-canvas/map-canvas'),
+  ]);
+  return {
+    loadBiomeLooks: drawing.loadBiomeLooks,
+    BiomeTextureCanvas: textures.BiomeTextureCanvas,
+    EditorStore: store.EditorStore,
+    IconDecoder: decoder.IconDecoder,
+    MapCanvas: canvas.MapCanvas,
+  };
+}
 
 function pixels(
   width: number,
@@ -588,7 +604,8 @@ describe('CL3 A5 scheduled mounted randomised PNG anchoring', () => {
   });
 
   it('CL3 A5 mounted randomised PNG pixels stay map-anchored through scheduled pan and non-unit zoom', async () => {
-    vi.resetModules();
+    const { loadBiomeLooks, EditorStore, IconDecoder, MapCanvas } =
+      await freshEditorModules();
     pending = new Map();
     let frame = 0;
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -767,7 +784,9 @@ describe('CL3 A5 scheduled mounted randomised PNG anchoring', () => {
 describe('CL2 prepared PNG persistence and failures', () => {
   let buffers: Map<HTMLCanvasElement, BiomeTextureTile>;
   let source: TextureSource;
-  beforeEach(() => {
+  let modules: Awaited<ReturnType<typeof freshEditorModules>>;
+  beforeEach(async () => {
+    modules = await freshEditorModules();
     buffers = new Map();
     vi.stubGlobal('ImageData', RecordedImageData);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
@@ -847,6 +866,7 @@ describe('CL2 prepared PNG persistence and failures', () => {
   });
 
   it('CL2 reopened PNG looks prepare identical native pixels across redraw and view changes with randomisation off unchanged', async () => {
+    const { loadBiomeLooks, EditorStore } = modules;
     const project = texturedProject();
     const saved = serializeProject(project);
     const parsed = parseProjectFile(saved);
@@ -907,6 +927,7 @@ describe('CL2 prepared PNG persistence and failures', () => {
   });
 
   it('CL2 invalid saved texture data and texture preparation failures remain explicit without document edits', async () => {
+    const { loadBiomeLooks, EditorStore, BiomeTextureCanvas } = modules;
     const project = texturedProject();
     const saved = serializeProject(project);
     const file = JSON.parse(saved);
