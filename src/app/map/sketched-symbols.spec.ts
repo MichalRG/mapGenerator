@@ -74,7 +74,7 @@ function insideSilhouette(point: Point, faces: readonly SymbolShape[]): boolean 
 
 describe('Sketched mountains, Sea snake, horses and Mine artwork', () => {
   it('stays inside the design box with a fill, an ink stroke and a non-empty thumbnail', () => {
-    expect([...SKETCHED_ADDITION_KINDS]).toEqual([...SKETCHED_MOUNTAINS, 'sea-snake', 'horse', 'horse-herd', 'mine']);
+    expect([...SKETCHED_ADDITION_KINDS]).toEqual([...SKETCHED_MOUNTAINS, 'sea-snake', 'horse', 'horse-herd', 'mine', 'storm-cloud', 'tornado', 'volcano', 'sheep', 'cow']);
     for (const kind of SKETCHED_ADDITION_KINDS) {
       const entry = art(kind);
       expect(entry.art.some((shape) => shape.fill !== null), `${kind} fill`).toBe(true);

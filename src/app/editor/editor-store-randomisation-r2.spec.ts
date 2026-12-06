@@ -351,14 +351,14 @@ describe('R2 editor placement acceptance', () => {
             mirror: true,
           },
           {
-            kind: 'iso-conifer',
+            kind: 'iso-deciduous-group',
             x: 80,
             y: 64,
             scale: 1.1821640516642946,
             rotation: -2.9960480630397797,
           },
           {
-            kind: 'flat-conifer-group',
+            kind: 'flat-conifer',
             x: 96,
             y: 64,
             scale: 1.1897355219873136,
@@ -367,7 +367,7 @@ describe('R2 editor placement acceptance', () => {
         ],
         scatter: [
           {
-            kind: 'flat-deciduous-group',
+            kind: 'flat-deciduous',
             x: 126.41407510589262,
             y: 130.38813363727905,
             scale: 1.365061650822172,
@@ -375,7 +375,7 @@ describe('R2 editor placement acceptance', () => {
             mirror: true,
           },
           {
-            kind: 'conifer-group',
+            kind: 'deciduous-group',
             x: 386.3703504582375,
             y: 385.3259039563951,
             scale: 1.354338340794202,

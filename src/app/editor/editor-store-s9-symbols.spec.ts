@@ -20,6 +20,8 @@ const creatures = [
   'camel',
   'horse',
   'horse-herd',
+  'sheep',
+  'cow',
   'beaver',
   'flying-dragon',
   'griffin',

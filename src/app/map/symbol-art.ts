@@ -9,6 +9,9 @@ import { createIsoSeaArt } from './iso-sea-art';
 import { createPictogramMarkerArt } from './marker-art';
 import { createPeopleArt } from './people-art';
 import { createBeastfolkArt } from './beastfolk-art';
+import { createFruitTreeArt } from './fruit-tree-art';
+import { withRoofedArt } from './settlement-roof';
+import { createWeatherVolcanoLivestockArt } from './weather-volcano-livestock-art';
 
 /**
  * Built-in symbol artwork as pure vector data. Pure TypeScript: no DOM, Angular or Konva.
@@ -223,6 +226,13 @@ const port: SymbolArt = [
   shape([M(50, 44), L(50, 22), L(60, 42), Z], SAIL, INK, 1.4),
   shape([M(50, 46), L(50, 20), M(11, 32), L(15, 32)], null, INK, 1.5),
   shape([M(6, 57), Q(9, 55, 12, 57), M(40, 58), Q(43, 56, 46, 58)], null, INK, 1),
+];
+
+// The port's warehouse has no roof of its own; a chosen roof colour draws one over its gable.
+const roofedPort: SymbolArt = [
+  ...port.slice(0, 2),
+  shape([M(4.5, 29), L(13, 20.5), L(21.5, 29), Q(13, 27.5, 4.5, 29), Z], ROOF, INK, 1.4),
+  ...port.slice(2),
 ];
 
 const temple: SymbolArt = [
@@ -897,7 +907,7 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   village,
   camp,
   ruins,
-  port,
+  port: withRoofedArt(port, roofedPort),
   temple,
   cave,
   ship,
@@ -959,6 +969,8 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   ...createPictogramMarkerArt(INK),
   ...createPeopleArt(INK),
   ...createBeastfolkArt(INK),
+  ...createFruitTreeArt(INK),
+  ...createWeatherVolcanoLivestockArt(INK),
   ...createResourceArt(INK),
   ...createCrestArt(INK),
 };

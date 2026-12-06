@@ -1,5 +1,6 @@
 import type { SymbolArt } from './symbol-art';
 import { BEASTFOLK_KIND_IDS } from './symbol-categories';
+import { ArtVariants, isOneOf } from './attribute-art';
 
 /**
  * The species of a beastfolk symbol (Beastfolk category). Each species has its own head, paws and tail
@@ -23,7 +24,7 @@ export const BEAST_SPECIES_LABELS: Readonly<Record<BeastSpecies, string>> = {
 };
 
 export function isBeastSpecies(value: unknown): value is BeastSpecies {
-  return BEAST_SPECIES.some((species) => species === value);
+  return isOneOf(BEAST_SPECIES, value);
 }
 
 /** A Beastfolk kind, which carries a species. */
@@ -31,13 +32,11 @@ export function isBeastKind(kind: unknown): boolean {
   return typeof kind === 'string' && BEASTFOLK_KIND_IDS.some((id) => id === kind);
 }
 
-// Per wolf art: the art of every species, registered by the beastfolk art as it is created.
-const bySpecies = new WeakMap<SymbolArt, Readonly<Record<BeastSpecies, SymbolArt>>>();
+const bySpecies = new ArtVariants(BEAST_SPECIES, DEFAULT_BEAST_SPECIES);
 
-/** Records the species variants of a beastfolk kind's catalogue (wolf) art. */
+/** Records the species variants of a beastfolk kind and returns its catalogue (wolf) art. */
 export function registerSpeciesArt(variants: Readonly<Record<BeastSpecies, SymbolArt>>): SymbolArt {
-  bySpecies.set(variants.wolf, variants);
-  return variants.wolf;
+  return bySpecies.register(variants);
 }
 
 /**
@@ -45,7 +44,5 @@ export function registerSpeciesArt(variants: Readonly<Record<BeastSpecies, Symbo
  * variants are prepared once, so theme caches keyed by art keep working.
  */
 export function speciesArt(art: SymbolArt, species: BeastSpecies | undefined): SymbolArt {
-  const variants = bySpecies.get(art);
-  if (!variants) return art;
-  return variants[isBeastSpecies(species) ? species : DEFAULT_BEAST_SPECIES];
+  return bySpecies.variant(art, species);
 }

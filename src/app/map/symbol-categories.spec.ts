@@ -38,7 +38,7 @@ describe('S1 pure symbol category catalogue', () => {
         label: 'Mountains',
         kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
       },
-      { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
+      { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'fruit-tree', 'fruit-trees', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
       {
         id: 'settlements',
         label: 'Settlements',
@@ -57,11 +57,11 @@ describe('S1 pure symbol category catalogue', () => {
       {
         id: 'landmarks',
         label: 'Landmarks',
-        kinds: ['ruins', 'temple', 'cave', 'mine', 'bridge', 'oasis', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
+        kinds: ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
       },
       { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'] },
-      { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'iso-cloud'] },
-      { id: 'creatures', label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'] },
+      { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'storm-cloud', 'tornado', 'iso-cloud'] },
+      { id: 'creatures', label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'sheep', 'cow', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'] },
       { id: 'people', label: 'People', kinds: ['person-farmer-man', 'person-farmer-woman', 'person-farmer-child', 'person-warrior-man', 'person-warrior-woman', 'person-shield-warrior-man', 'person-shield-warrior-woman', 'person-archer-man', 'person-archer-woman', 'person-lord', 'person-lady', 'siege-engine'] },
       { id: 'beastfolk', label: 'Beastfolk', kinds: ['beast-farmer-man', 'beast-farmer-woman', 'beast-farmer-child', 'beast-warrior-man', 'beast-warrior-woman', 'beast-shield-warrior-man', 'beast-shield-warrior-woman', 'beast-archer-man', 'beast-archer-woman', 'beast-chief', 'beast-chieftess'] },
     ]);

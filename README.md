@@ -93,9 +93,10 @@ decorations. Only the markers on Realms of Iron and Grain were placed by hand.
   The **Wilds** brush paints dusty patches and grass tufts over any biome to make the ground look lived-in,
   and each biome has a **Shade** slider to make its colour lighter or darker.
 - **Symbols**: original hand-drawn style mountains, trees, castles, bastions, towers, cities, villages, camps,
-  ruins, ports, temples, caves, mines, ships and bridges, plus markers (dots and pictograms such as crossed
-  swords, a skull, tools, a treasure chest and quest signs), weather, creatures (including
-  horses), people (farmers, warriors, archers, a lord and a lady, each with a chosen skin tone, and a
+  ruins, ports, temples, caves, mines, volcanoes, ships and bridges (settlement roofs and ship sails in a
+  colour you choose), fruit trees and orchards (apple, pear, citrus, lemon, cherry or plum), plus markers (dots and pictograms such as crossed
+  swords, a skull, tools, a treasure chest and quest signs), weather (including storm clouds and
+  tornadoes), creatures (including horses, sheep and cows), people (farmers, warriors, archers, a lord and a lady, each with a chosen skin tone, and a
   siege engine), beastfolk (the same roles as upright wolf, bear, fox, boar, cat or lizard folk) and your
   own imported PNG/SVG icons. **3D** settlements and trees add little isometric
   models of hamlets, villages, towns, cities, castles and ports, and sculpted round-crowned trees and

@@ -10,8 +10,7 @@ import type { PlaceNotes } from './place-notes';
 import { copyPlacedPath, type PlacedPath } from './paths';
 import { copyPlacedRegion, type PlacedRegion } from './regions';
 import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
-import type { PersonSkin } from './person-skin';
-import type { BeastSpecies } from './beast-species';
+import { setSymbolAttributeField, type SymbolAttributeKey, type SymbolAttributeValues } from './symbol-attributes';
 import { setProjectWaterTextureRandomise, type WaterTextureRandomise } from './water-textures';
 
 /**
@@ -29,8 +28,10 @@ export type HistoryEntry =
   | { type: 'symbol-move'; index: number; from: Point; to: Point }
   | { type: 'symbol-shade'; index: number; before: number | undefined; after: number | undefined }
   | { type: 'symbol-opacity'; index: number; before: number | undefined; after: number | undefined }
-  | { type: 'symbol-skin'; index: number; before: PersonSkin | undefined; after: PersonSkin | undefined }
-  | { type: 'symbol-species'; index: number; before: BeastSpecies | undefined; after: BeastSpecies | undefined }
+  | {
+    type: 'symbol-attribute'; key: SymbolAttributeKey; index: number;
+    before: SymbolAttributeValues[SymbolAttributeKey] | undefined; after: SymbolAttributeValues[SymbolAttributeKey] | undefined;
+  }
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
   | { type: 'path-add'; index: number; path: PlacedPath }
   | { type: 'path-delete'; index: number; path: PlacedPath }
@@ -170,8 +171,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
     case 'note-edit':
     case 'symbol-shade':
     case 'symbol-opacity':
-    case 'symbol-skin':
-    case 'symbol-species':
+    case 'symbol-attribute':
       return { ...entry };
     case 'stroke':
       return { type: 'stroke', patch: entry.patch };
@@ -328,22 +328,9 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       }
       return { type: 'symbols' };
     }
-    case 'symbol-skin': {
+    case 'symbol-attribute': {
       const target = project.symbols[entry.index];
-      const skin = direction === 'undo' ? entry.before : entry.after;
-      if (target) {
-        if (skin === undefined) delete target.skin;
-        else target.skin = skin;
-      }
-      return { type: 'symbols' };
-    }
-    case 'symbol-species': {
-      const target = project.symbols[entry.index];
-      const species = direction === 'undo' ? entry.before : entry.after;
-      if (target) {
-        if (species === undefined) delete target.species;
-        else target.species = species;
-      }
+      if (target) setSymbolAttributeField(target, entry.key, direction === 'undo' ? entry.before : entry.after);
       return { type: 'symbols' };
     }
     case 'symbol-move': {
@@ -557,8 +544,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       break;
     case 'symbol-shade':
     case 'symbol-opacity':
-    case 'symbol-skin':
-    case 'symbol-species':
+    case 'symbol-attribute':
       total += 16;
       break;
     case 'path-add':

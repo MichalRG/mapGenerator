@@ -1486,10 +1486,10 @@ iso-castle, iso-port),
 marker-pickaxe, marker-axe, marker-scythe, marker-hammer, marker-bow, marker-shield, marker-flag,
 marker-treasure, marker-x, marker-campfire, marker-quest, marker-unknown),
 **Fortifications** (castle, bastion, tower, iso-tower, iso-bastion), **Landmarks** (ruins, temple, cave,
-mine, bridge, oasis, iso-ruins, iso-temple, iso-cave, iso-cave-outlined, iso-mine, iso-mine-outlined, iso-bridge,
+mine, volcano, bridge, oasis, iso-ruins, iso-temple, iso-cave, iso-cave-outlined, iso-mine, iso-mine-outlined, iso-bridge,
 iso-oasis),
-**Sea** (ship, sailing-ship, big-fish, whirlpool, iso-ship, iso-sailing-ship), **Weather** (fog, cloud, iso-cloud),
-**Creatures** (deer, wolf, brown-bear, polar-bear, camel, horse, horse-herd, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake),
+**Sea** (ship, sailing-ship, big-fish, whirlpool, iso-ship, iso-sailing-ship), **Weather** (fog, cloud, storm-cloud, tornado, iso-cloud),
+**Creatures** (deer, wolf, brown-bear, polar-bear, camel, horse, horse-herd, sheep, cow, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake),
 **People** (person-farmer-man, person-farmer-woman, person-farmer-child, person-warrior-man,
 person-warrior-woman, person-shield-warrior-man, person-shield-warrior-woman, person-archer-man,
 person-archer-woman, person-lord, person-lady, siege-engine),
@@ -1614,6 +1614,11 @@ not category palette order):
 | `iso-ship` | 3D ship |
 | `iso-sailing-ship` | 3D sailing ship |
 | `iso-cloud` | 3D cloud |
+| `storm-cloud` | Storm cloud |
+| `tornado` | Tornado |
+| `volcano` | Volcano |
+| `sheep` | Woolly sheep |
+| `cow` | Cow |
 | `marker-battle` | Battle |
 | `marker-skull` | Skull |
 | `marker-pickaxe` | Pickaxe |
@@ -1894,6 +1899,20 @@ tested in `sketched-symbols.spec.ts`; Parchment and Monochrome recolour them lik
 landmarks. Generate never places them. Older readers reject the new kind IDs as unknown; no file
 version changes.
 
+**Storm cloud, Tornado, Volcano, Sheep and Cow** append two **Weather** designs after Cloud, one
+**Landmarks** design after Mine and two **Creatures** after Wild horses. **Storm cloud** is a dark grey
+cumulonimbus with a darker underside, an ink-outlined yellow zig-zag lightning bolt and slanting rain
+streaks; **Tornado** is a grey funnel of swirling bands under a dark cloud base, bending as it narrows
+to the ground into a brown dust swirl with flying debris. **Volcano** is a cone of dark rock with a
+crater at the top, glowing lava streams running down its shaded side from the crater and a smoke plume
+rising above it. **Woolly sheep** (label distinct from the Sheep resource) has a scalloped white fleece,
+dark face and legs; **Cow** is a black-and-white cow with horns, a pink muzzle and udder; both are side
+views about the size of the Deer, like the other land creatures. They are listed in
+`SKETCHED_ADDITION_KINDS` (outside the S8/TH1 output pins), drawn in
+`weather-volcano-livestock-art.ts` and tested in `weather-volcano-livestock-art.spec.ts`; Parchment
+and Monochrome recolour them like other weather, landmarks and creatures. Generate never places them.
+Older readers reject the new kind IDs as unknown; no file version changes.
+
 **Pictogram markers** append fourteen story and strategy pictograms to **Markers** after Square dot,
 in a compact bold map-marker style with the shared ink outline and about the footprint of the Star
 circle (inside a 28-unit square at the centre of the design box, so the Markers palette preview shows
@@ -1975,6 +1994,41 @@ only when not `wolf`; `species` on any other kind or with any other value, or `s
 the file. Beastfolk are not settlements: the settlement export skips them. Generate never places them.
 Older readers reject the new kind IDs and the `species` key; no file version changes.
 
+**Symbol attributes** (`src/app/map/symbol-attributes.ts`): skin tone, species, roof colour, sail colour
+and fruit share one mechanism. Each attribute names its kinds, values, default, Properties row label and
+picker category; the placed symbol keeps an optional field per attribute, written to the file only on a
+kind that carries it and only when not the default (any other value, or the field on another kind,
+rejects the file). Placement (click, scatter and Random variant) applies the remembered values, Select
+symbol edits one as one undo step (`symbol-attribute` history entry), and drawing applies every attribute
+to the art before any theme rule, so the canvas, PNG/JPEG, tiles, SVG, detail maps, the legend and
+thumbnails agree; absent fields draw the very same art as before. The art helpers in `attribute-art.ts`
+recolour art by a colour map, swap prepared variants and lay stripes, each cached per art and value. In
+Place symbol a row shows only while its category is the open picker category (Skin tone, Species and
+Fruit also need a kind that carries it chosen); in Select symbol it shows for a selected item that
+carries it (`SymbolAttributeProperties`).
+
+- **Roof colour** (`roof`, `settlement-roof.ts`): every Settlements kind but the Camp, classic and 3D;
+  `default` (absent, the mixed red and blue roofs), `red`, `blue`, `slate`, `green`, `brown`, `ochre`,
+  `purple`, `black`. A colour maps every roof colour (the classic tile and thatch roofs, the 3D tile and
+  slate tones, also on cone and spire roofs, the well and the lighthouse cap and bands) to the hue at the
+  same lightness relative to the classic red roof, so lit and shaded planes stay apart. The Port's
+  warehouse, drawn without a roof, gets one over its gable for a chosen colour. Row: **Roof colour**,
+  Settlements.
+- **Sail colour** (`sail`, `ship-sail.ts`): `ship`, `sailing-ship`, `iso-ship`, `iso-sailing-ship`;
+  `white` (default), `cream`, `red`, `black`, `blue`, `green`, `striped`. Colours keep each sail tone's
+  lightness relative to the white sail (3D highlights and folds stay); `striped` lays red vertical stripes,
+  shaded like the cloth beneath, over every other band of the white sails, about seven across the widest
+  sail, with the sail outlines redrawn on top. Ports' boats are not affected. Row: **Sail colour**, Sea.
+- **Fruit** (`fruit`, `tree-fruit.ts`, art in `fruit-tree-art.ts`): the new Trees kinds **Fruit tree**
+  (`fruit-tree`, a round-crowned tree with fruits dotted in the crown) and **Orchard** (`fruit-trees`,
+  three fruit trees), after Desert bush; `apple` (default, red, dimpled), `pear` (yellow-green,
+  pear-shaped), `citrus` (orange), `lemon` (yellow, pointed ovals), `cherry` (dark red pairs on stems),
+  `plum` (purple ovals). Every fruit of each kind is prepared once; the catalogue art is the apple tree.
+  The kinds are listed in `FRUIT_TREE_KINDS` (outside the S8/TH1 output pins); Generate never places them;
+  Random variant in Trees includes them. Row: **Fruit**, Trees, with a fruit tree chosen or selected.
+
+Older readers reject the `roof`, `sail` and `fruit` keys and the fruit tree kinds; no file version changes.
+
 S9 adds **Creatures** immediately after Weather, with ten original ink-outlined vector designs
 readable at the native 64-unit size: **Deer** is an antlered stag; **Wolf** howls; **Brown bear**
 has a heavy brown body; **Polar bear** has a light fill and visible ink outline on snow;
@@ -1982,16 +2036,16 @@ has a heavy brown body; **Polar bear** has a light fill and visible ink outline 
 **Flying dragon** spreads its wings above a faint shadow; **Griffin** combines an eagle head,
 feathered wing and lion body; **Eagle** soars with spread wings; **Sea serpent** raises coils
 above waves. Terrestrial creatures and Griffin use side views. There are no bundled assets.
-The later **Sea snake** addition (see Sketched mountains and Sea snake) brings Creatures to eleven, and the later **Horse** and **Wild horses** (see Horses and Mine) to thirteen.
+The later **Sea snake** addition (see Sketched mountains and Sea snake) brings Creatures to eleven, and the later **Horse** and **Wild horses** (see Horses and Mine) to thirteen, and **Woolly sheep** and **Cow** (see Storm cloud, Tornado, Volcano, Sheep and Cow) to fifteen.
 
 They use ordinary Single and Scatter placement, independent R2 controls, fixed and Random shade,
 undoable shade edits, transformed design-box hits and stored-y/x depth; flying creatures have no
 separate layer. Canvas, PNG, adjacent PNG tiles and vector SVG share artwork, shade, transforms
-and the dragon shadow. Random variant samples all thirteen Creatures, including the selected kind,
+and the dragon shadow. Random variant samples all fifteen Creatures, including the selected kind,
 even while browsing another category. **Only on land** skips both Sea and Water for every creature.
 Explicitly uncheck it to scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea.
 Selecting artwork never changes this checkbox; with it off, Random variant still samples all
-thirteen kinds, not a habitat-filtered pool. Generate places no land Creatures; only the Extras' **Sea creatures** option adds Sea serpents and Sea snakes.
+fifteen kinds, not a habitat-filtered pool. Generate places no land Creatures; only the Extras' **Sea creatures** option adds Sea serpents and Sea snakes.
 
 **S9 compatibility is one-way**: valid older v1-v4 files still open without migration, but pre-S9
 readers reject any file containing `deer`, `wolf`, `brown-bear`, `polar-bear`, `camel`, `beaver`,

@@ -125,11 +125,11 @@ describe('Beastfolk symbols', () => {
 
   it('give placed beasts the remembered species, also through Random variant, and nobody else', () => {
     const off = { size: false, rotation: false, mirror: false, variant: false };
-    expect(randomisePlacedSymbol(beast('beast-chief'), off, () => 0.5, undefined, undefined, 'bear').species).toBe('bear');
-    expect(randomisePlacedSymbol(beast('beast-chief'), off, () => 0.5, undefined, undefined, 'wolf')).not.toHaveProperty('species');
-    expect(randomisePlacedSymbol(beast('person-lord'), off, () => 0.5, undefined, undefined, 'bear')).not.toHaveProperty('species');
+    expect(randomisePlacedSymbol(beast('beast-chief'), off, () => 0.5, undefined, { species: 'bear' }).species).toBe('bear');
+    expect(randomisePlacedSymbol(beast('beast-chief'), off, () => 0.5, undefined, { species: 'wolf' })).not.toHaveProperty('species');
+    expect(randomisePlacedSymbol(beast('person-lord'), off, () => 0.5, undefined, { species: 'bear' })).not.toHaveProperty('species');
     // Variant draws from Beastfolk and keeps the species.
-    const varied = randomisePlacedSymbol(beast('beast-chief'), { ...off, variant: true }, () => 0, undefined, 'dark', 'lizard');
+    const varied = randomisePlacedSymbol(beast('beast-chief'), { ...off, variant: true }, () => 0, undefined, { skin: 'dark', species: 'lizard' });
     expect(varied).toEqual({ kind: 'beast-farmer-man', x: 32, y: 32, scale: 1, species: 'lizard' });
   });
 });

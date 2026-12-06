@@ -143,7 +143,7 @@ describe('People symbols: the Skin tone row', () => {
     fixture.detectChanges();
   }
   const swatches = (): HTMLInputElement[] =>
-    [...root.querySelectorAll<HTMLInputElement>('app-person-skin-properties input[type="radio"]')];
+    [...root.querySelectorAll<HTMLInputElement>('app-symbol-attribute-properties[data-attribute="skin"] input[type="radio"]')];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -165,9 +165,10 @@ describe('People symbols: the Skin tone row', () => {
   });
 
   it('shows six named swatches for a person to place, sets the remembered tone, and hides for other kinds', async () => {
+    fixture.componentInstance.openCategory('people');
     store.selectSymbolKind('person-warrior-woman');
     await settle();
-    expect(root.querySelector('app-person-skin-properties legend')?.textContent?.trim()).toBe('Skin tone');
+    expect(root.querySelector('app-symbol-attribute-properties[data-attribute="skin"] legend')?.textContent?.trim()).toBe('Skin tone');
     expect(swatches().map((input) => input.getAttribute('aria-label'))).toEqual(['Light', 'Fair', 'Medium', 'Olive', 'Brown', 'Dark']);
     expect(swatches().filter((input) => input.checked).map((input) => input.value)).toEqual(['medium']);
     swatches()[5].click();
@@ -179,6 +180,23 @@ describe('People symbols: the Skin tone row', () => {
       await settle();
       expect(swatches()).toEqual([]);
     }
+  });
+
+  it('shows only while People is the open picker category, though the chosen kind stays a person', async () => {
+    fixture.componentInstance.openCategory('people');
+    store.selectSymbolKind('person-lady');
+    await settle();
+    expect(swatches().length).toBe(6);
+    fixture.componentInstance.openCategory('creatures');
+    await settle();
+    expect(store.activeSymbolKind()).toBe('person-lady');
+    expect(swatches()).toEqual([]);
+    fixture.componentInstance.backToCategories();
+    await settle();
+    expect(swatches()).toEqual([]);
+    fixture.componentInstance.openCategory('people');
+    await settle();
+    expect(swatches().length).toBe(6);
   });
 
   it('edits the selected person, and is absent for a selected siege engine', async () => {

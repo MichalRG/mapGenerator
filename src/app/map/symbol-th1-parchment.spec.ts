@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { BEASTFOLK_KINDS, CREST_KINDS, FLAT_TREE_KINDS, ISO_KINDS, PEOPLE_KINDS, PICTOGRAM_MARKER_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
+import { BEASTFOLK_KINDS, CREST_KINDS, FLAT_TREE_KINDS, FRUIT_TREE_KINDS, ISO_KINDS, PEOPLE_KINDS, PICTOGRAM_MARKER_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { MARKER_KINDS } from './settlement-markers';
 import { drawSymbol } from './symbol-render';
 import {
@@ -406,7 +406,7 @@ describe('TH1 placed Parchment ink', () => {
   it('TH1 Coloured and Monochrome keep fixed pre-TH1 transformed shaded gradient paint traces', () => {
     const traces: string[] = [];
     for (const theme of ['coloured', 'monochrome'] as const)
-      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !ISO_KINDS.includes(item.kind) && !PICTOGRAM_MARKER_KINDS.includes(item.kind) && !PEOPLE_KINDS.includes(item.kind) && !BEASTFOLK_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind) && !CREST_KINDS.includes(item.kind)))
+      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !ISO_KINDS.includes(item.kind) && !PICTOGRAM_MARKER_KINDS.includes(item.kind) && !PEOPLE_KINDS.includes(item.kind) && !BEASTFOLK_KINDS.includes(item.kind) && !FRUIT_TREE_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind) && !CREST_KINDS.includes(item.kind)))
         for (const shade of [-0.37, 0, 0.61])
           traces.push(
             render(

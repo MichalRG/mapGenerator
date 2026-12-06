@@ -127,7 +127,7 @@ describe('S2 expanded symbol palette public behavior', () => {
       ...category.legacy,
       ...category.variants.map(([, label]) => label),
       ...additions.map(([, label]) => label),
-      ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers'] : []),
+      ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Fruit tree', 'Orchard', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers'] : []),
       ...(category.label === 'Settlements' ? ['Walled town', 'Castle town', 'Cathedral city', 'Market town', 'Manor', 'Harbour town', '3D hamlet', '3D village', '3D town', '3D city', '3D castle', '3D port'] : []),
     ]);
     for (const [id, label] of [...category.variants, ...additions]) {
@@ -183,7 +183,7 @@ describe('S2 expanded symbol palette public behavior', () => {
     const expected = [
       ...categories[1].legacy,
       ...categories[1].variants.map(([, label]) => label),
-      'Jungle tree', 'Palm tree', 'Bush', 'Desert bush',
+      'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Fruit tree', 'Orchard',
       'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group',
       '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers',
     ];

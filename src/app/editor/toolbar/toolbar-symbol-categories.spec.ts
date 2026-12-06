@@ -215,7 +215,7 @@ describe('S1 category-first symbol palette public contracts', () => {
     expect(before.undo && before.redo).toBe(true);
     expect(before.dirty).toBe(false);
     await click('Trees');
-    expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers']);
+    expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Fruit tree', 'Orchard', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers']);
     expect(checked()).toEqual([]);
     await back();
     await click('Mountains');
@@ -346,7 +346,7 @@ describe('S1 category-first symbol palette public contracts', () => {
     const before = state();
     for (const files of [null, [], [badFile]]) {
       await pick(files);
-      expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers']);
+      expect(radios().map(name)).toEqual(['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Fruit tree', 'Orchard', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers']);
       expect(checked()).toEqual(['Deciduous tree']);
       expect(state()).toEqual(before);
     }

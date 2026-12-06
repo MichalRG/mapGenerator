@@ -412,7 +412,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   (outlined); the plain 3D mountains and hills blend into the ground, the outlined ones are inked all
   round on a crisp shadow),
   **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree, Jungle tree, Palm
-  tree, Bush, Desert bush, Flat conifer, Flat conifer group, Flat deciduous tree, Flat deciduous group;
+  tree, Bush, Desert bush, Fruit tree, Orchard, Flat conifer, Flat conifer group, Flat deciduous tree, Flat deciduous group;
   the four Flat trees use the simple style of the README banner, followed by 3D deciduous tree, 3D
   deciduous trees, 3D conifer and 3D conifers),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town, Walled town, Castle town, Cathedral city,
@@ -422,12 +422,12 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot, Battle, Skull, Pickaxe,
   Axe, Scythe, Hammer, Bow, Shield, Flag, Treasure, X marks the spot, Campfire, Quest, Unknown),
   **Fortifications** (castle, bastion, tower, 3D tower, 3D bastion),
-  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Bridge, Oasis, 3D ruins, 3D temple, 3D
+  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Volcano, Bridge, Oasis, 3D ruins, 3D temple, 3D
   cave, 3D cave (outlined), 3D mine, 3D mine (outlined), 3D bridge, 3D oasis),
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool, 3D ship, 3D sailing ship), **Weather** (Fog, Cloud,
-  3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
+  Storm cloud, Tornado, 3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
   a darker reflection on the water and the cloud a faint shadow on the ground),
-  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
+  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Woolly sheep, Cow, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
   **People** (Farmer (man), Farmer (woman), Farmer (child), Warrior (man), Warrior (woman), Shield warrior
   (man), Shield warrior (woman), Bowman, Bowwoman, Lord, Lady, Siege engine),
   **Beastfolk** (Beast farmer (male), Beast farmer (female), Beast farmer (cub), Beast warrior (male),
@@ -466,19 +466,20 @@ final confirmation. These candidate measurements are not guarantees for other ha
   like other symbols. They are not settlements, so **Export settlements** leaves them out.
 - **Creatures** are original ink-outlined vector pictures: an antlered stag, howling wolf, brown bear,
   light polar bear outlined for snow, single-hump caravan camel, a chestnut horse with a flowing dark mane and tail, a herd of three
-  wild horses (grey, chestnut and bay) and flat-tailed beaver beside a log.
+  wild horses (grey, chestnut and bay), a woolly white sheep with a dark face and legs, a black-and-white
+  cow with horns and flat-tailed beaver beside a log.
   Flying dragon spreads its wings above a faint shadow; Griffin has an eagle head, feathered wing
   and lion body; Eagle soars with spread wings; Sea serpent raises coils above waves; Sea snake is a slim
   teal serpent with a finned head swimming in low arches above short water lines.
   The terrestrial creatures and Griffin are side views, readable at scale 1 (64 map units).
   They support Single, Scatter, all four independent randomisation controls, Shade, Random shade,
   undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
-  layer. Random variant picks from all thirteen Creatures, including your chosen kind, even while
+  layer. Random variant picks from all fifteen Creatures, including your chosen kind, even while
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
   Generate places no land Creatures; only **Sea creatures** in its Extras adds Sea serpents and Sea snakes.
   To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
   Selecting a creature never changes that checkbox. With it on, every creature skips Sea and Water;
-  with it off, Random variant still picks any of the thirteen kinds, without habitat filtering.
+  with it off, Random variant still picks any of the fifteen kinds, without habitat filtering.
 - **People** are standing figures in three-quarter view for story and strategy maps, about as tall as
   the Deer and in the same ink-outlined style: a farmer in a straw hat with a pitchfork, a farmer woman
   in a headscarf and apron with a basket of grain, a farmer child with a sheaf of wheat, a helmeted
@@ -502,8 +503,28 @@ final confirmation. These candidate measurements are not guarantees for other ha
   every export draws the same species; in Parchment and Monochrome the species stay apart by their heads
   and tails. Random variant picks from all eleven Beastfolk. Generate never places them, and they are
   not settlements.
+- **Attribute rows**: each row in Properties shows only while its category is the open picker category
+  with **Place symbol** (People, Beastfolk, Settlements, Sea, Trees), or while the item selected with
+  **Select symbol** has the attribute. A choice applies to the next items you place, by click or scatter,
+  and is remembered; editing a selected item is one undo step. Every export draws the same colours, and
+  Parchment and Monochrome convert them by their usual rules.
+- **Roof colour**: with the Settlements category open, a **Roof colour** row offers Mixed (default, the
+  red and blue roofs), Red, Blue, Slate, Green, Brown, Ochre, Purple and Black. A colour repaints every
+  roof of the settlement, classic or 3D, keeping lit and shaded roof planes apart; the Port's warehouse
+  gets a roof in the chosen colour. The Camp's tents have no roof colour.
+- **Sail colour**: with the Sea category open, a **Sail colour** row offers White (default), Cream, Red,
+  Black, Blue, Green and Striped (red and white vertical stripes) for the Ship, Sailing ship, 3D ship and
+  3D sailing ship; the 3D sails keep their highlights and folds. Boats inside ports keep white sails.
+- **Fruit tree** and **Orchard** (three fruit trees) are round-crowned trees in the deciduous trees'
+  style with small fruits in the crown. With one of them chosen in Trees, a **Fruit** row offers Apple
+  (default, red), Pear (yellow-green, pear-shaped), Citrus (orange), Lemon (yellow), Cherry (dark red
+  pairs) and Plum (purple). Random variant in Trees can pick them too. Generate never places them.
 - **Mine** is a Landmarks picture of a dark mine entrance dug into a small rocky hillside, framed by
   two timber posts and a lintel, with an ore cart on short rails and a pick leaning by the entrance.
+- **Volcano** is a Landmarks cone of dark rock with a crater, glowing lava running down one side and a
+  smoke plume. **Storm cloud** (a dark thundercloud with a yellow lightning bolt and rain) and
+  **Tornado** (a grey swirling funnel narrowing to a dust swirl on the ground) join Fog and Cloud in
+  Weather. Generate never places these, the Woolly sheep or the Cow.
 - **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,
   cream walls, stone greys and ink outlines: **Walled town** has houses inside a curved wall and
   gate tower; **Castle town** has a hilltop keep and towers above houses; **Cathedral city** has a

@@ -121,7 +121,7 @@ describe('R2 Place symbol Properties', () => {
     store.setSymbolScale(1.35);
     await clickButton('Mountains');
     expect(panel().textContent).toContain('Mountain');
-    for (let i = 0; i < 80; i++) store.placeSymbol({ x: 128, y: 128 });
+    for (let i = 0; i < 120; i++) store.placeSymbol({ x: 128, y: 128 });
     const kinds = SYMBOL_CATEGORIES.find(
       (category) => category.id === 'trees',
     )!.kinds;

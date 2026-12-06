@@ -1,0 +1,18 @@
+<fieldset class="swatches">
+  <legend>{{ attribute().label }}</legend>
+  @for (option of options(); track option.value) {
+    <label class="swatch" [class.art]="option.paths" [title]="option.label" [style.--swatch]="option.background">
+      <input type="radio" [name]="(selected() ? 'selected-symbol-' : 'symbol-') + key()" [value]="option.value"
+        [attr.aria-label]="option.label" [attr.data-value]="option.value"
+        [checked]="current() === option.value" (change)="onChoose($event)" />
+      @if (option.paths) {
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          @for (path of option.paths; track $index) {
+            <path [attr.d]="path.d" [attr.fill]="path.fill" [attr.stroke]="path.stroke" [attr.stroke-width]="path.width"
+              stroke-linejoin="round" stroke-linecap="round" />
+          }
+        </svg>
+      }
+    </label>
+  }
+</fieldset>

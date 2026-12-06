@@ -7,11 +7,11 @@ import { MARKER_KINDS, markerContainsPoint } from './settlement-markers';
 import { RESOURCE_KINDS, RESOURCE_LABELS, resourceContainsPoint } from './resources';
 import { CREST_CATALOG_LABELS, CREST_KINDS, crestContainsPoint } from './crests';
 import { PICTOGRAM_MARKER_LABELS, pictogramMarkerContainsPoint } from './marker-art';
-import { BEASTFOLK_KIND_IDS, PEOPLE_KIND_IDS, PICTOGRAM_MARKER_KIND_IDS } from './symbol-categories';
+import { BEASTFOLK_KIND_IDS, FRUIT_TREE_KIND_IDS, PEOPLE_KIND_IDS, PICTOGRAM_MARKER_KIND_IDS } from './symbol-categories';
 import { PEOPLE_LABELS } from './people-art';
-import { isPersonKind, type PersonSkin } from './person-skin';
 import { BEASTFOLK_LABELS } from './beastfolk-art';
-import { isBeastKind, type BeastSpecies } from './beast-species';
+import { FRUIT_TREE_LABELS } from './fruit-tree-art';
+import { copySymbolAttributes, type SymbolAttributeFields } from './symbol-attributes';
 
 /**
  * Placed map symbols and the built-in symbol catalog. Pure TypeScript: no DOM, Angular or Konva.
@@ -126,9 +126,15 @@ const SYMBOL_KINDS = [
   'iso-ship',
   'iso-sailing-ship',
   'iso-cloud',
+  'storm-cloud',
+  'tornado',
+  'volcano',
+  'sheep',
+  'cow',
   ...PICTOGRAM_MARKER_KIND_IDS,
   ...PEOPLE_KIND_IDS,
   ...BEASTFOLK_KIND_IDS,
+  ...FRUIT_TREE_KIND_IDS,
   ...RESOURCE_KINDS,
   ...CREST_KINDS,
 ] as const;
@@ -150,8 +156,10 @@ export const CUSTOM_SYMBOL_KIND = 'custom';
  * imported crests) may carry an opacity from 0.1 to 1 (crests.ts); absent means 1.
  * People kinds other than the siege engine may carry a skin tone (person-skin.ts); absent means 'medium'.
  * Beastfolk kinds may carry a species (beast-species.ts); absent means 'wolf'.
+ * Roofed settlements may carry a roof colour, ships a sail colour and fruit trees a fruit; absent means
+ * the default look (symbol-attributes.ts has every attribute).
  */
-export interface PlacedSymbol extends PlaceNotes {
+export interface PlacedSymbol extends PlaceNotes, SymbolAttributeFields {
   kind: SymbolKind | typeof CUSTOM_SYMBOL_KIND;
   asset?: string;
   x: number;
@@ -162,8 +170,6 @@ export interface PlacedSymbol extends PlaceNotes {
   shade?: number;
   crest?: boolean;
   opacity?: number;
-  skin?: PersonSkin;
-  species?: BeastSpecies;
 }
 
 export function isSymbolShade(value: unknown): value is number {
@@ -281,9 +287,15 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'iso-ship': '3D ship',
   'iso-sailing-ship': '3D sailing ship',
   'iso-cloud': '3D cloud',
+  'storm-cloud': 'Storm cloud',
+  tornado: 'Tornado',
+  volcano: 'Volcano',
+  sheep: 'Woolly sheep',
+  cow: 'Cow',
   ...PICTOGRAM_MARKER_LABELS,
   ...PEOPLE_LABELS,
   ...BEASTFOLK_LABELS,
+  ...FRUIT_TREE_LABELS,
   ...RESOURCE_LABELS,
   ...CREST_CATALOG_LABELS,
 };
@@ -323,8 +335,7 @@ export function copyPlacedSymbol(s: PlacedSymbol): PlacedSymbol {
   if (s.shade !== undefined) copy.shade = s.shade;
   if (s.crest !== undefined && isCustomSymbol(s)) copy.crest = s.crest;
   if (s.opacity !== undefined) copy.opacity = s.opacity;
-  if (s.skin !== undefined && isPersonKind(s.kind)) copy.skin = s.skin;
-  if (s.species !== undefined && isBeastKind(s.kind)) copy.species = s.species;
+  copySymbolAttributes(s, copy);
   return copy;
 }
 

@@ -58,10 +58,8 @@ import { PathProperties } from './path-properties';
 import { LegendProperties } from '../legend-properties/legend-properties';
 import { ResourceProperties } from '../resource-properties/resource-properties';
 import { CrestProperties } from '../crest-properties/crest-properties';
-import { PersonSkinProperties } from '../person-skin-properties/person-skin-properties';
-import { isPersonKind } from '../../map/person-skin';
-import { BeastSpeciesProperties } from '../beast-species-properties/beast-species-properties';
-import { isBeastKind } from '../../map/beast-species';
+import { SymbolAttributeProperties } from '../symbol-attribute-properties/symbol-attribute-properties';
+import { SYMBOL_ATTRIBUTES, type SymbolAttributeKey } from '../../map/symbol-attributes';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -89,7 +87,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties, CrestProperties, PersonSkinProperties, BeastSpeciesProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties, CrestProperties, SymbolAttributeProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -196,10 +194,18 @@ export class Toolbar implements TextureMessageSink {
   readonly labelToolActive = computed(() => this.store.activeTool().group === 'label');
   /** Symbol scale and the palette show only for Place symbol. */
   readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
-  /** Place symbol with a person chosen: the Skin tone row of the next person placed. */
-  readonly personSkinActive = computed(() => this.placeToolActive() && this.store.activeIconId() === null && isPersonKind(this.store.activeSymbolKind()));
-  /** Place symbol with a beast chosen: the Species row of the next beast placed. */
-  readonly beastSpeciesActive = computed(() => this.placeToolActive() && this.store.activeIconId() === null && isBeastKind(this.store.activeSymbolKind()));
+  /**
+   * Place symbol: the attribute rows (Skin tone, Species, Roof colour, Sail colour, Fruit) of the open
+   * picker category, each only while its category is open (and, for some, a kind carrying it is chosen).
+   */
+  readonly placeAttributeKeys = computed((): SymbolAttributeKey[] => {
+    if (!this.placeToolActive() || this.store.activeIconId() !== null) return [];
+    const category = this.openSymbolCategory(), kind = this.store.activeSymbolKind();
+    return SYMBOL_ATTRIBUTES.filter((attribute) => attribute.category === category && (!attribute.needsKind || attribute.supports(kind)))
+      .map((attribute) => attribute.key);
+  });
+  /** Select symbol: the attribute rows the selected symbol carries. */
+  readonly selectedAttributeKeys = computed(() => Object.keys(this.store.selectedSymbolAttributes()) as SymbolAttributeKey[]);
   /** Theme select options, in MAP_THEMES order. */
   readonly themes = MAP_THEME_CATALOG;
   markerPreviewColor(color: string): string {

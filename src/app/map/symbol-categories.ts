@@ -82,7 +82,7 @@ export const ISO_KIND_OF: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
 };
 
 /** Kinds added after the S8/TH1 output hash pins were captured; sketched-symbols.spec.ts tests their art. */
-export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake', 'horse', 'horse-herd', 'mine'];
+export const SKETCHED_ADDITION_KINDS: readonly SymbolKind[] = ['sketched-peak', 'sketched-range', 'sketched-ridge', 'sea-snake', 'horse', 'horse-herd', 'mine', 'storm-cloud', 'tornado', 'volcano', 'sheep', 'cow'];
 
 /**
  * The pictogram markers after the dots in Markers (marker-art.ts). Kinds added after the S8/TH1 output
@@ -149,6 +149,14 @@ export const BEASTFOLK_KIND_IDS = [
 export const BEASTFOLK_KINDS: readonly SymbolKind[] = BEASTFOLK_KIND_IDS;
 
 /**
+ * The fruit trees in Trees, after the illustrated trees (fruit-tree-art.ts), each with a per-item fruit
+ * (tree-fruit.ts). Kinds added after the S8/TH1 output hash pins were captured; symbol-attribute-art.spec.ts
+ * tests their art.
+ */
+export const FRUIT_TREE_KIND_IDS = ['fruit-tree', 'fruit-trees'] as const;
+export const FRUIT_TREE_KINDS: readonly SymbolKind[] = FRUIT_TREE_KIND_IDS;
+
+/**
  * The Resources layer's kinds (resources.ts). They are in no category: the Resource tool has its own
  * picker, and the Symbols palette, scatter and settlement export never list them. Kinds added after the
  * S8/TH1 output hash pins were captured; resources.spec.ts tests their art.
@@ -197,7 +205,7 @@ export const SYMBOL_CATEGORIES = [
     label: 'Mountains',
     kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
   },
-  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
+  { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', ...FRUIT_TREE_KIND_IDS, 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
   {
     id: 'settlements',
     label: 'Settlements',
@@ -216,14 +224,14 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'landmarks',
     label: 'Landmarks',
-    kinds: ['ruins', 'temple', 'cave', 'mine', 'bridge', 'oasis', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
+    kinds: ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
   },
   { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'] },
-  { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'iso-cloud'] },
+  { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'storm-cloud', 'tornado', 'iso-cloud'] },
   {
     id: 'creatures',
     label: 'Creatures',
-    kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'],
+    kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'sheep', 'cow', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'],
   },
   { id: 'people', label: 'People', kinds: PEOPLE_KIND_IDS },
   { id: 'beastfolk', label: 'Beastfolk', kinds: BEASTFOLK_KIND_IDS },

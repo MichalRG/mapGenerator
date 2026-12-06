@@ -329,11 +329,8 @@
         </div>
       }
     </div>
-    @if (personSkinActive()) {
-      <app-person-skin-properties />
-    }
-    @if (beastSpeciesActive()) {
-      <app-beast-species-properties />
+    @for (key of placeAttributeKeys(); track key) {
+      <app-symbol-attribute-properties [key]="key" />
     }
     <button type="button" class="import-icons" (click)="openIconPicker()">Import icons…</button>
     <input
@@ -365,11 +362,8 @@
         [value]="store.selectedSymbolShade()" (change)="onSelectedSymbolShade($event)" />
     </div>
   }
-  @if (store.selectedPersonSkin() !== null) {
-    <app-person-skin-properties [selected]="true" />
-  }
-  @if (store.selectedBeastSpecies() !== null) {
-    <app-beast-species-properties [selected]="true" />
+  @for (key of selectedAttributeKeys(); track key) {
+    <app-symbol-attribute-properties [key]="key" [selected]="true" />
   }
   @if (store.selectedCrestOpacity() !== null) {
     <div class="scale">

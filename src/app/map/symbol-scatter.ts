@@ -12,8 +12,7 @@ import {
   MAX_SYMBOL_SCALE,
   type PlacedSymbol,
 } from './symbols';
-import type { PersonSkin } from './person-skin';
-import type { BeastSpecies } from './beast-species';
+import type { SymbolAttributeValues } from './symbol-attributes';
 
 export interface SymbolScatterSettings extends SymbolRandomisation {
   kind: PlacedSymbol['kind'];
@@ -23,10 +22,8 @@ export interface SymbolScatterSettings extends SymbolRandomisation {
   density: number;
   onlyOnLand: boolean;
   placementShade?: Readonly<SymbolPlacementShade>;
-  /** The skin tone of people placed (person-skin.ts); other kinds ignore it. */
-  skin?: PersonSkin;
-  /** The species of beasts placed (beast-species.ts); other kinds ignore it. */
-  species?: BeastSpecies;
+  /** The attributes of the symbols placed (symbol-attributes.ts); kinds that do not carry one ignore it. */
+  attributes?: Readonly<Partial<SymbolAttributeValues>>;
 }
 
 /** Retains unread speculative draws across run and stroke boundaries. */
@@ -251,7 +248,7 @@ export class SymbolScatterStroke {
           TerrainCode.Land
       )
         continue;
-      const symbol = randomisePlacedSymbol(base, settings, this.random.next, settings.placementShade, settings.skin, settings.species);
+      const symbol = randomisePlacedSymbol(base, settings, this.random.next, settings.placementShade, settings.attributes);
       if (this.crowded(symbol)) continue;
       this.index(symbol);
       this.symbols.push(symbol);

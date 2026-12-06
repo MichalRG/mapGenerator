@@ -92,13 +92,13 @@ describe('People symbols', () => {
   it('give placed people the remembered tone, also through Random variant, and the siege engine none', () => {
     const off = { size: false, rotation: false, mirror: false, variant: false };
     const base = person('person-lord');
-    expect(randomisePlacedSymbol(base, off, () => 0.5, undefined, 'olive').skin).toBe('olive');
-    expect(randomisePlacedSymbol(base, off, () => 0.5, undefined, 'medium')).not.toHaveProperty('skin');
+    expect(randomisePlacedSymbol(base, off, () => 0.5, undefined, { skin: 'olive' }).skin).toBe('olive');
+    expect(randomisePlacedSymbol(base, off, () => 0.5, undefined, { skin: 'medium' })).not.toHaveProperty('skin');
     // Variant draws from People: the last draw picks the siege engine, which never keeps a tone.
-    const siege = randomisePlacedSymbol(base, { ...off, variant: true }, () => 0.999, undefined, 'dark');
+    const siege = randomisePlacedSymbol(base, { ...off, variant: true }, () => 0.999, undefined, { skin: 'dark' });
     expect(siege.kind).toBe('siege-engine');
     expect(siege).not.toHaveProperty('skin');
-    const farmer = randomisePlacedSymbol(person('siege-engine'), { ...off, variant: true }, () => 0, undefined, 'dark');
+    const farmer = randomisePlacedSymbol(person('siege-engine'), { ...off, variant: true }, () => 0, undefined, { skin: 'dark' });
     expect(farmer).toMatchObject({ kind: 'person-farmer-man', skin: 'dark' });
   });
 });

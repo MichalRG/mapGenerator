@@ -269,8 +269,12 @@ import {
 } from '../map/symbols';
 import { DEFAULT_RESOURCE_KIND, isResourceKind, symbolItemLayer, type ResourceKind, type SymbolItemLayer } from '../map/resources';
 import { CREST_LABELS, DEFAULT_CREST_KIND, isCrestItem, isCrestKind, normalizeCrestOpacity, type CrestKind } from '../map/crests';
-import { DEFAULT_PERSON_SKIN, isPersonKind, isPersonSkin, type PersonSkin } from '../map/person-skin';
-import { DEFAULT_BEAST_SPECIES, isBeastKind, isBeastSpecies, type BeastSpecies } from '../map/beast-species';
+import type { PersonSkin } from '../map/person-skin';
+import type { BeastSpecies } from '../map/beast-species';
+import {
+  DEFAULT_SYMBOL_ATTRIBUTES, SYMBOL_ATTRIBUTES, isSymbolAttributeValue, setSymbolAttributeField, symbolAttribute,
+  type SymbolAttributeKey, type SymbolAttributeValues,
+} from '../map/symbol-attributes';
 import type { GenerationClient } from './generation-client';
 import { labelFontMetrics } from './label-fonts';
 import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './place-navigation';
@@ -1804,12 +1808,11 @@ export class EditorStore
   readonly texturesChanged: Observable<TextureArea> = this.texturesSubject.asObservable();
   private readonly symbolScaleState = signal(DEFAULT_SYMBOL_SCALE);
   readonly symbolScale = this.symbolScaleState.asReadonly();
-  // People: the skin tone of the next person placed (Place symbol, also by scatter), remembered.
-  private readonly personSkinState = signal<PersonSkin>(DEFAULT_PERSON_SKIN);
-  readonly personSkin = this.personSkinState.asReadonly();
-  // Beastfolk: the species of the next beast placed (Place symbol, also by scatter), remembered.
-  private readonly beastSpeciesState = signal<BeastSpecies>(DEFAULT_BEAST_SPECIES);
-  readonly beastSpecies = this.beastSpeciesState.asReadonly();
+  // The attributes (skin tone, species, roof, sail, fruit) of the next symbol placed (Place symbol, also by scatter), remembered.
+  private readonly symbolAttributesState = signal<Readonly<SymbolAttributeValues>>(DEFAULT_SYMBOL_ATTRIBUTES);
+  readonly symbolAttributes = this.symbolAttributesState.asReadonly();
+  readonly personSkin = computed((): PersonSkin => this.symbolAttributes().skin);
+  readonly beastSpecies = computed((): BeastSpecies => this.symbolAttributes().species);
   private readonly symbolRandomisationState = signal<Readonly<SymbolRandomisation>>({
     size: false, rotation: false, mirror: false, variant: false,
   });
@@ -1846,20 +1849,19 @@ export class EditorStore
     const symbol = this.project.symbols[this.selectedSymbolIndex()];
     return symbol && this.isSymbolEditable(symbol) ? symbol.shade ?? 0 : null;
   });
+  /** The attributes the selected symbol carries, with their values, while Select symbol can edit it. */
+  readonly selectedSymbolAttributes = computed((): Readonly<Partial<SymbolAttributeValues>> => {
+    this.documentRevision();
+    if (this.activeToolId() !== 'select-symbol') return {};
+    const symbol = this.project.symbols[this.selectedSymbolIndex()];
+    if (!symbol || !this.isSymbolEditable(symbol)) return {};
+    return Object.fromEntries(SYMBOL_ATTRIBUTES.filter((attribute) => attribute.supports(symbol.kind))
+      .map((attribute) => [attribute.key, symbol[attribute.key] ?? attribute.defaultValue]));
+  });
   /** The skin tone of the selected person while Select symbol can edit it, else null. */
-  readonly selectedPersonSkin = computed((): PersonSkin | null => {
-    this.documentRevision();
-    if (this.activeToolId() !== 'select-symbol') return null;
-    const symbol = this.project.symbols[this.selectedSymbolIndex()];
-    return symbol && isPersonKind(symbol.kind) && this.isSymbolEditable(symbol) ? symbol.skin ?? DEFAULT_PERSON_SKIN : null;
-  });
+  readonly selectedPersonSkin = computed((): PersonSkin | null => this.selectedSymbolAttributes().skin ?? null);
   /** The species of the selected beast while Select symbol can edit it, else null. */
-  readonly selectedBeastSpecies = computed((): BeastSpecies | null => {
-    this.documentRevision();
-    if (this.activeToolId() !== 'select-symbol') return null;
-    const symbol = this.project.symbols[this.selectedSymbolIndex()];
-    return symbol && isBeastKind(symbol.kind) && this.isSymbolEditable(symbol) ? symbol.species ?? DEFAULT_BEAST_SPECIES : null;
-  });
+  readonly selectedBeastSpecies = computed((): BeastSpecies | null => this.selectedSymbolAttributes().species ?? null);
   /** The opacity of the selected crest while Select symbol can edit it, else null. */
   readonly selectedCrestOpacity = computed(() => {
     this.documentRevision();
@@ -3244,48 +3246,41 @@ export class EditorStore
     return true;
   }
 
-  /** The skin tone of the next person placed; anything but a known tone is ignored. */
+  /** The attribute value of the next symbol placed; anything but a known value is ignored. */
+  setSymbolAttribute(key: SymbolAttributeKey, value: unknown): void {
+    if (isSymbolAttributeValue(key, value)) this.symbolAttributesState.update((current) => ({ ...current, [key]: value }));
+  }
+
+  /** Sets an attribute of the selected symbol as one undo step. Returns whether it changed. */
+  setSelectedSymbolAttribute(key: SymbolAttributeKey, value: unknown): boolean {
+    const current = this.selectedSymbolAttributes()[key];
+    if (current === undefined || !isSymbolAttributeValue(key, value) || value === current) return false;
+    const index = this.selectedSymbolIndex(), symbol = this.project.symbols[index];
+    if (!symbol) return false;
+    this.endSymbolDrag();
+    const after = value === symbolAttribute(key).defaultValue ? undefined : value;
+    this.project.symbols[index] = { ...symbol };
+    setSymbolAttributeField(this.project.symbols[index], key, after);
+    this.pushHistory({ type: 'symbol-attribute', key, index, before: symbol[key], after });
+    this.syncHistory();
+    this.symbolsSubject.next();
+    return true;
+  }
+
   setPersonSkin(skin: unknown): void {
-    if (isPersonSkin(skin)) this.personSkinState.set(skin);
+    this.setSymbolAttribute('skin', skin);
   }
 
-  /** Sets the selected person's skin tone as one undo step. Returns whether it changed. */
   setSelectedPersonSkin(skin: unknown): boolean {
-    const current = this.selectedPersonSkin();
-    if (current === null || !isPersonSkin(skin) || skin === current) return false;
-    const index = this.selectedSymbolIndex(), symbol = this.project.symbols[index];
-    if (!symbol) return false;
-    this.endSymbolDrag();
-    const after = skin === DEFAULT_PERSON_SKIN ? undefined : skin;
-    this.project.symbols[index] = { ...symbol };
-    if (after === undefined) delete this.project.symbols[index].skin;
-    else this.project.symbols[index].skin = after;
-    this.pushHistory({ type: 'symbol-skin', index, before: symbol.skin, after });
-    this.syncHistory();
-    this.symbolsSubject.next();
-    return true;
+    return this.setSelectedSymbolAttribute('skin', skin);
   }
 
-  /** The species of the next beast placed; anything but a known species is ignored. */
   setBeastSpecies(species: unknown): void {
-    if (isBeastSpecies(species)) this.beastSpeciesState.set(species);
+    this.setSymbolAttribute('species', species);
   }
 
-  /** Sets the selected beast's species as one undo step. Returns whether it changed. */
   setSelectedBeastSpecies(species: unknown): boolean {
-    const current = this.selectedBeastSpecies();
-    if (current === null || !isBeastSpecies(species) || species === current) return false;
-    const index = this.selectedSymbolIndex(), symbol = this.project.symbols[index];
-    if (!symbol) return false;
-    this.endSymbolDrag();
-    const after = species === DEFAULT_BEAST_SPECIES ? undefined : species;
-    this.project.symbols[index] = { ...symbol };
-    if (after === undefined) delete this.project.symbols[index].species;
-    else this.project.symbols[index].species = after;
-    this.pushHistory({ type: 'symbol-species', index, before: symbol.species, after });
-    this.syncHistory();
-    this.symbolsSubject.next();
-    return true;
+    return this.setSelectedSymbolAttribute('species', species);
   }
 
   /** Sets the selected crest's opacity (0.1 to 1, snapped) as one undo step. Returns whether it changed. */
@@ -3337,8 +3332,7 @@ export class EditorStore
       scale: this.symbolScale(),
       ...this.symbolRandomisation(),
       placementShade: this.placementShade(),
-      skin: this.personSkin(),
-      species: this.beastSpecies(),
+      attributes: this.symbolAttributes(),
       radius: this.scatterRadius(),
       density: this.scatterDensity(),
       onlyOnLand: this.scatterOnlyOnLand(),
@@ -3368,7 +3362,7 @@ export class EditorStore
       return symbol.x !== next.x || symbol.y !== next.y || symbol.kind !== next.kind ||
         symbol.asset !== next.asset || symbol.scale !== next.scale ||
         symbol.rotation !== next.rotation || symbol.mirror !== next.mirror || symbol.shade !== next.shade ||
-        symbol.skin !== next.skin || symbol.species !== next.species;
+        SYMBOL_ATTRIBUTES.some((attribute) => symbol[attribute.key] !== next[attribute.key]);
     });
     if (changed) {
       this.project.symbols.length = stroke.index + replaceFrom;
@@ -3415,7 +3409,7 @@ export class EditorStore
       iconId !== null && findProjectAsset(this.project, iconId)
         ? { kind: CUSTOM_SYMBOL_KIND, asset: iconId, x: p.x, y: p.y, scale: this.symbolScale() }
         : { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
-    const symbol = randomisePlacedSymbol(base, this.symbolRandomisation(), this.placementPrng.next, this.placementShade(), this.personSkin(), this.beastSpecies());
+    const symbol = randomisePlacedSymbol(base, this.symbolRandomisation(), this.placementPrng.next, this.placementShade(), this.symbolAttributes());
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();

@@ -1,8 +1,7 @@
 import type { PathCommand, SymbolArt, SymbolShape } from './symbol-art';
 import { SYMBOL_FEATHER_STOPS } from './symbol-art';
 import { parchmentSymbolArt } from './parchment-symbol-art';
-import { skinnedArt } from './person-skin';
-import { speciesArt } from './beast-species';
+import { attributedArt } from './symbol-attributes';
 import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, symbolRotationRadians, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
@@ -168,8 +167,8 @@ export function drawSymbol(
   const entry = symbolEntry(symbol.kind);
   if (!entry) throw new Error('unknown symbol kind');
   const paper = theme === 'parchment' || theme === 'parchment-tinted';
-  // A person's skin tone and a beast's species are applied first, so every theme converts them by its own rules.
-  const source = speciesArt(skinnedArt(entry.art, symbol.skin), symbol.species);
+  // The item's attributes (skin tone, species, roof, sail, fruit) are applied first, so every theme converts them by its own rules.
+  const source = attributedArt(entry.art, entry.kind, symbol);
   const art = paper ? parchmentSymbolArt(entry.kind, source, theme) : source;
   const colour = paper ? null : colourMapper(theme);
   const shadeStrokes = paper && !art.some((shape) => shape.fill !== null);
@@ -285,9 +284,9 @@ function formatNumber(n: number): string {
   return String(Number(n.toFixed(2)));
 }
 
-/** SVG path data for a palette thumbnail, one item per art shape and in art order; people in the default skin tone, beasts as wolves. */
+/** SVG path data for a palette thumbnail, one item per art shape and in art order; every attribute at its default. */
 export function symbolThumbnail(entry: SymbolCatalogEntry): SymbolThumbnailPath[] {
-  return artThumbnail(skinnedArt(entry.art, undefined));
+  return artThumbnail(attributedArt(entry.art, entry.kind, {}));
 }
 
 /** SVG path data for art, one item per shape and in art order. */
