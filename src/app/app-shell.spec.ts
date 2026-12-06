@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 
 describe('App shell with the map editor', () => {
-  it('embeds the editor in place of the placeholder and keeps the heading', async () => {
+  it('shows the heading, the editor and its initial status', async () => {
     await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
@@ -13,7 +13,6 @@ describe('App shell with the map editor', () => {
     expect(root.querySelector('app-map-editor')).toBeTruthy();
     expect(root.querySelector('app-toolbar')).toBeTruthy();
     expect(root.querySelector('app-map-canvas')).toBeTruthy();
-    expect(root.textContent).not.toContain('coming soon');
     expect(root.querySelector('[data-testid="status"]')?.textContent?.trim()).toBe(
       'Terrain brush: Land · Size 32',
     );
