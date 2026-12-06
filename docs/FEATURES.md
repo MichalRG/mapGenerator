@@ -1470,7 +1470,10 @@ iso-oasis),
 **Creatures** (deer, wolf, brown-bear, polar-bear, camel, horse, horse-herd, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake),
 **People** (person-farmer-man, person-farmer-woman, person-farmer-child, person-warrior-man,
 person-warrior-woman, person-shield-warrior-man, person-shield-warrior-woman, person-archer-man,
-person-archer-woman, person-lord, person-lady, siege-engine).
+person-archer-woman, person-lord, person-lady, siege-engine),
+**Beastfolk** (beast-farmer-man, beast-farmer-woman, beast-farmer-child, beast-warrior-man,
+beast-warrior-woman, beast-shield-warrior-man, beast-shield-warrior-woman, beast-archer-man,
+beast-archer-woman, beast-chief, beast-chieftess).
 Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
@@ -1615,6 +1618,17 @@ not category palette order):
 | `person-lord` | Lord |
 | `person-lady` | Lady |
 | `siege-engine` | Siege engine |
+| `beast-farmer-man` | Beast farmer (male) |
+| `beast-farmer-woman` | Beast farmer (female) |
+| `beast-farmer-child` | Beast farmer (cub) |
+| `beast-warrior-man` | Beast warrior (male) |
+| `beast-warrior-woman` | Beast warrior (female) |
+| `beast-shield-warrior-man` | Beast shield warrior (male) |
+| `beast-shield-warrior-woman` | Beast shield warrior (female) |
+| `beast-archer-man` | Beast archer (male) |
+| `beast-archer-woman` | Beast archer (female) |
+| `beast-chief` | Beast chieftain |
+| `beast-chieftess` | Beast chieftess |
 
 The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
 deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
@@ -1874,7 +1888,7 @@ design box. They are listed in `PICTOGRAM_MARKER_KINDS` (outside the S8/TH1 outp
 are still exported. Generate never places them. Older readers reject the new kind IDs as unknown; no
 file version changes.
 
-**People** is a category after Creatures (the last built-in category) with eleven full-body standing
+**People** is a category after Creatures with eleven full-body standing
 figures in three-quarter view facing right and a **Siege engine**, in the illustrated ink-outline style
 of the creatures and about the height of the Deer (art in `src/app/map/people-art.ts`): **Farmer (man)**
 (straw hat, tunic, pitchfork), **Farmer (woman)** (dotted headscarf, dress and apron, basket of grain),
@@ -1903,6 +1917,41 @@ The project file accepts `skin` only on a person kind with one of the six values
 when not `medium`; `skin` on any other kind or with any other value rejects the file. People are not
 settlements: the settlement export skips them. Generate never places them. Older readers reject the new
 kind IDs and the `skin` key; no file version changes.
+
+**Beastfolk** is the last built-in category, after People: upright animal-folk in the eleven roles of
+the People (no siege engine), with the same clothing, gear and poses (art in
+`src/app/map/beastfolk-art.ts`, which reuses the People body parts, and `beastfolk-heads.ts`): **Beast
+farmer (male)** (straw hat, pitchfork), **Beast farmer (female)** (headscarf, apron, basket),
+**Beast farmer (cub)** (a smaller figure with a larger head and a sheaf of wheat), **Beast warrior (male)**
+and **(female)** (nasal helmet or open cap, sword; the female with a braid of head fur), **Beast shield
+warrior (male)** and **(female)** (round or kite shield, spear), **Beast archer (male)** and **(female)**
+(hood, quiver, longbow), **Beast chieftain** (gold crown, crimson cloak, shaggy pelt, a necklace of bone
+fangs and a staff crowned with bone horns) and **Beast chieftess** (gold circlet with a gem, gold collar,
+gown and cloak). Every beast has fur-coloured paws, a tail behind it and, where bare, feet on their toes;
+the females have eyelashes. The kinds are listed in `BEASTFOLK_KINDS` (outside the S8/TH1 output pins)
+and tested in `beastfolk-art.spec.ts`.
+
+Every beast has an optional per-item **species** field, one of `wolf`, `bear`, `fox`, `boar`, `cat` or
+`lizard` (`src/app/map/beast-species.ts`); absent means `wolf`. The species swaps the head, paws, feet and
+tail: a grey wolf with a long muzzle and pointed ears, a brown bear with round ears and a broad snout, an
+orange fox with a white muzzle and large dark-tipped ears, a dark brown boar with a bristly mane, a flat
+snout and tusks, a tawny striped cat with whiskers, and a green scaly lizard with a spiny crest and a thick
+tail. Heads are drawn at a per-body head anchor and scale (`BEASTFOLK_HEAD_ANCHORS`; the cub's is smaller)
+wearing the body's headgear: helmets, hats, scarves and hoods cover the skull with the ears poking out
+(a bear's round ears peek out from behind), crowns and circlets sit in front of the ears. Every kind is
+prepared in every species once; the catalogue art is the wolf and drawing picks the species' art before
+any theme rule, so the canvas, PNG/JPEG, tiles, SVG, detail maps and the legend share one mapping;
+palette thumbnails show the wolf. Parchment and Monochrome convert the colours by their usual rules, and
+the species stay apart by their heads and tails. With **Place symbol** and a beast chosen (no imported
+icon), Properties shows a **Species** row of six head swatches (named on hover) with the current species
+checked; it sets the remembered species of new beasts, including scatter and Random variant. With
+**Select symbol** and a beast selected, the same row edits that beast as one undo step. The row is
+absent for other kinds.
+
+The project file accepts `species` only on a Beastfolk kind with one of the six values and writes it
+only when not `wolf`; `species` on any other kind or with any other value, or `skin` on a beast, rejects
+the file. Beastfolk are not settlements: the settlement export skips them. Generate never places them.
+Older readers reject the new kind IDs and the `species` key; no file version changes.
 
 S9 adds **Creatures** immediately after Weather, with ten original ink-outlined vector designs
 readable at the native 64-unit size: **Deer** is an antlered stag; **Wolf** howls; **Brown bear**
@@ -1933,7 +1982,7 @@ unless detail provenance or a linear path selects v4.
 
 - **Where**: choose **Place symbol** in the Tools strip; the Properties panel shows Symbol scale, the
   Symbol palette, **Import icons…** and (with icons) **Remove icon**. Nothing was added to the menu bar.
-- **Custom category**: appears last after the ten built-in categories only when the project has
+- **Custom category**: appears last after the eleven built-in categories only when the project has
   icons. Opening it shows icons in project order, with their thumbnails and file names (without the
   extension) as accessible names and tooltips. One placement choice is active at a time; it need not
   belong to the currently open category. Accepted imports open Custom and select the first added icon

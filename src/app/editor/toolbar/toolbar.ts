@@ -60,6 +60,8 @@ import { ResourceProperties } from '../resource-properties/resource-properties';
 import { CrestProperties } from '../crest-properties/crest-properties';
 import { PersonSkinProperties } from '../person-skin-properties/person-skin-properties';
 import { isPersonKind } from '../../map/person-skin';
+import { BeastSpeciesProperties } from '../beast-species-properties/beast-species-properties';
+import { isBeastKind } from '../../map/beast-species';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -87,7 +89,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties, CrestProperties, PersonSkinProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties, CrestProperties, PersonSkinProperties, BeastSpeciesProperties],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -196,6 +198,8 @@ export class Toolbar implements TextureMessageSink {
   readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
   /** Place symbol with a person chosen: the Skin tone row of the next person placed. */
   readonly personSkinActive = computed(() => this.placeToolActive() && this.store.activeIconId() === null && isPersonKind(this.store.activeSymbolKind()));
+  /** Place symbol with a beast chosen: the Species row of the next beast placed. */
+  readonly beastSpeciesActive = computed(() => this.placeToolActive() && this.store.activeIconId() === null && isBeastKind(this.store.activeSymbolKind()));
   /** Theme select options, in MAP_THEMES order. */
   readonly themes = MAP_THEME_CATALOG;
   markerPreviewColor(color: string): string {

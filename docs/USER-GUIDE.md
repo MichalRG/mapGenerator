@@ -428,8 +428,11 @@ final confirmation. These candidate measurements are not guarantees for other ha
   a darker reflection on the water and the cloud a faint shadow on the ground),
   **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
   **People** (Farmer (man), Farmer (woman), Farmer (child), Warrior (man), Warrior (woman), Shield warrior
-  (man), Shield warrior (woman), Bowman, Bowwoman, Lord, Lady, Siege engine).
-  **Custom**, when imported icons are present, stays last after these ten built-in categories.
+  (man), Shield warrior (woman), Bowman, Bowwoman, Lord, Lady, Siege engine),
+  **Beastfolk** (Beast farmer (male), Beast farmer (female), Beast farmer (cub), Beast warrior (male),
+  Beast warrior (female), Beast shield warrior (male), Beast shield warrior (female), Beast archer (male),
+  Beast archer (female), Beast chieftain, Beast chieftess).
+  **Custom**, when imported icons are present, stays last after these eleven built-in categories.
   **Symbol scale** goes from 0.25 to 4.
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
   palm, a low rounded green shrub with overlapping leafy lobes, ink leaf strokes and a short ground
@@ -488,6 +491,16 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Faces and hands are drawn in the tone on the canvas and in every export; Parchment and Monochrome
   turn the tones into lighter and darker paper or grey steps. Random variant picks from all twelve People.
   Generate never places them, and they are not settlements, so **Export settlements** leaves them out.
+- **Beastfolk** are the People's roles as upright animal-folk with paws and a tail: farmers (male,
+  female and a cub), warriors, shield warriors and archers (male and female), a chieftain with a crown,
+  a pelt, a bone-fang necklace and a horned staff, and a chieftess with a circlet and a gold collar. With
+  **Place symbol** and a beast chosen, Properties shows a **Species** row of six heads (Wolf, Bear, Fox,
+  Boar, Cat, Lizard; Wolf by default, the name shows on hover): the chosen species is used for the next
+  beasts you place, by click or scatter, and remembered. With **Select symbol**, the same row changes the
+  selected beast's species as one undo step. Helmets, hats and hoods sit between or behind the ears, and
+  every export draws the same species; in Parchment and Monochrome the species stay apart by their heads
+  and tails. Random variant picks from all eleven Beastfolk. Generate never places them, and they are
+  not settlements.
 - **Mine** is a Landmarks picture of a dark mine entrance dug into a small rocky hillside, framed by
   two timber posts and a lintel, with an ore cart on short rails and a pick leaning by the entrance.
 - **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,

@@ -8,6 +8,7 @@ import {
   type PlacedSymbol,
 } from './symbols';
 import { DEFAULT_PERSON_SKIN, isPersonKind, type PersonSkin } from './person-skin';
+import { DEFAULT_BEAST_SPECIES, isBeastKind, type BeastSpecies } from './beast-species';
 
 export interface SymbolRandomisation {
   size: boolean;
@@ -26,6 +27,7 @@ export function randomisePlacedSymbol(
   next: Prng['next'],
   shade?: Readonly<SymbolPlacementShade>,
   skin?: PersonSkin,
+  species?: BeastSpecies,
 ): PlacedSymbol {
   const symbol = copyPlacedSymbol(base);
   if (options.size) {
@@ -56,6 +58,11 @@ export function randomisePlacedSymbol(
     delete symbol.skin;
     if (skin !== DEFAULT_PERSON_SKIN && isPersonKind(symbol.kind)) symbol.skin = skin;
   } else if (symbol.skin !== undefined && !isPersonKind(symbol.kind)) delete symbol.skin;
+  // Likewise a species belongs to beasts only; no draw is used.
+  if (species !== undefined) {
+    delete symbol.species;
+    if (species !== DEFAULT_BEAST_SPECIES && isBeastKind(symbol.kind)) symbol.species = species;
+  } else if (symbol.species !== undefined && !isBeastKind(symbol.kind)) delete symbol.species;
   if (shade) {
     const value = shade.mode === 'fixed'
       ? shade.value

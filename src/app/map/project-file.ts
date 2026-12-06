@@ -78,6 +78,7 @@ import {
 import { MAP_THEMES, isMapTheme, projectTheme, pathThemeColor, type MapTheme } from './themes';
 import { MAX_WILDS_CODE, anyWilds } from './wilds';
 import { DEFAULT_PERSON_SKIN, PERSON_SKINS, isPersonKind, isPersonSkin } from './person-skin';
+import { BEAST_SPECIES, DEFAULT_BEAST_SPECIES, isBeastKind, isBeastSpecies } from './beast-species';
 
 /**
  * Versioned JSON project files. Pure TypeScript: no DOM, Angular or Konva.
@@ -120,7 +121,7 @@ const FILE_KEYS = [
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 // A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
-const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade', 'crest', 'opacity', 'skin']);
+const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade', 'crest', 'opacity', 'skin', 'species']);
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color', 'cliffSide']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
@@ -217,6 +218,8 @@ function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
   if (s.opacity !== undefined && s.opacity !== 1) record['opacity'] = s.opacity;
   // People: a skin tone is written only on a person and only when not the default.
   if (s.skin !== undefined && s.skin !== DEFAULT_PERSON_SKIN && isPersonKind(s.kind)) record['skin'] = s.skin;
+  // Beastfolk: a species is written only on a beast and only when not the default.
+  if (s.species !== undefined && s.species !== DEFAULT_BEAST_SPECIES && isBeastKind(s.kind)) record['species'] = s.species;
   return record;
 }
 
@@ -722,6 +725,12 @@ function parseSymbols(
       if (!isPersonKind(symbol.kind)) reject(`${at}.skin is valid only on a person`);
       if (!isPersonSkin(skin)) reject(`${at}.skin must be one of ${PERSON_SKINS.join(', ')}`);
       if (skin !== DEFAULT_PERSON_SKIN) symbol.skin = skin;
+    }
+    if (Object.prototype.hasOwnProperty.call(item, 'species')) {
+      const species = own(item, 'species');
+      if (!isBeastKind(symbol.kind)) reject(`${at}.species is valid only on a beast`);
+      if (!isBeastSpecies(species)) reject(`${at}.species must be one of ${BEAST_SPECIES.join(', ')}`);
+      if (species !== DEFAULT_BEAST_SPECIES) symbol.species = species;
     }
     symbols.push(symbol);
   }

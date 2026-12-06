@@ -45,6 +45,7 @@ const categories = [
   'Weather',
   'Creatures',
   'People',
+  'Beastfolk',
 ];
 
 describe('S9 creature palette', () => {

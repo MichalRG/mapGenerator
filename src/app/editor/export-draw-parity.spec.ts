@@ -19,6 +19,7 @@ import { drawSymbols } from '../map/symbol-render';
 import { setProjectTexture, type TextureDrawable } from '../map/textures';
 import { mapThemePalette, projectTheme, setProjectTheme, themeSymbolColor, type MapTheme } from '../map/themes';
 import { PERSON_SKIN_COLORS } from '../map/person-skin';
+import { BEAST_LOOKS } from '../map/beastfolk-heads';
 import { canvasLayerPlan } from './map-canvas/canvas-layer-plan';
 import { PngEncoder, snapshotProject, type MapLayersContext } from './png-export';
 import type { IconSource } from './icon-images';
@@ -76,7 +77,8 @@ function combinedProject(): MapProject {
   project.symbols.push({ kind: 'castle', x: 43, y: 47, scale: 0.5 }, { kind: 'resource-gold', x: 60, y: 38, scale: 0.5 },
     { kind: 'crest-lion', x: 28, y: 36, scale: 0.4, opacity: 0.6 },
     { kind: 'custom', asset: 'icon-1', x: 66, y: 58, scale: 0.3, crest: true, opacity: 0.5 },
-    { kind: 'person-lord', x: 52, y: 72, scale: 0.4, skin: 'dark' });
+    { kind: 'person-lord', x: 52, y: 72, scale: 0.4, skin: 'dark' },
+    { kind: 'beast-warrior-man', x: 30, y: 72, scale: 0.4, species: 'fox' });
   project.paths.push({ kind: 'road', width: 3, points: [{ x: 12, y: 31 }, { x: 39, y: 26 }, { x: 78, y: 55 }] });
   project.paths.push({ kind: 'cliff', width: 6, cliffSide: 'left', points: [{ x: 14, y: 60 }, { x: 44, y: 52 }, { x: 80, y: 64 }] });
   project.labels.push({
@@ -456,6 +458,9 @@ describe('CL2 shared drawing export regressions', () => {
       // The person's skin tone is painted identically in every format.
       expect((itemLogs.symbols ?? []).map((op) => JSON.stringify(op)))
         .toContain(JSON.stringify(['set:fillStyle', themeSymbolColor('monochrome', PERSON_SKIN_COLORS.dark)]));
+      // So is the beast's species.
+      expect((itemLogs.symbols ?? []).map((op) => JSON.stringify(op)))
+        .toContain(JSON.stringify(['set:fillStyle', themeSymbolColor('monochrome', BEAST_LOOKS.fox.fur)]));
     }
     expect(load).toHaveBeenCalledWith(project.textures?.land, 'monochrome');
   });

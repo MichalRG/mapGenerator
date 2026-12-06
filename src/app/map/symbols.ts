@@ -7,9 +7,11 @@ import { MARKER_KINDS, markerContainsPoint } from './settlement-markers';
 import { RESOURCE_KINDS, RESOURCE_LABELS, resourceContainsPoint } from './resources';
 import { CREST_CATALOG_LABELS, CREST_KINDS, crestContainsPoint } from './crests';
 import { PICTOGRAM_MARKER_LABELS, pictogramMarkerContainsPoint } from './marker-art';
-import { PEOPLE_KIND_IDS, PICTOGRAM_MARKER_KIND_IDS } from './symbol-categories';
+import { BEASTFOLK_KIND_IDS, PEOPLE_KIND_IDS, PICTOGRAM_MARKER_KIND_IDS } from './symbol-categories';
 import { PEOPLE_LABELS } from './people-art';
 import { isPersonKind, type PersonSkin } from './person-skin';
+import { BEASTFOLK_LABELS } from './beastfolk-art';
+import { isBeastKind, type BeastSpecies } from './beast-species';
 
 /**
  * Placed map symbols and the built-in symbol catalog. Pure TypeScript: no DOM, Angular or Konva.
@@ -126,6 +128,7 @@ const SYMBOL_KINDS = [
   'iso-cloud',
   ...PICTOGRAM_MARKER_KIND_IDS,
   ...PEOPLE_KIND_IDS,
+  ...BEASTFOLK_KIND_IDS,
   ...RESOURCE_KINDS,
   ...CREST_KINDS,
 ] as const;
@@ -146,6 +149,7 @@ export const CUSTOM_SYMBOL_KIND = 'custom';
  * A custom symbol with crest: true is an imported crest (Crests layer). Crests (built-in crest kinds and
  * imported crests) may carry an opacity from 0.1 to 1 (crests.ts); absent means 1.
  * People kinds other than the siege engine may carry a skin tone (person-skin.ts); absent means 'medium'.
+ * Beastfolk kinds may carry a species (beast-species.ts); absent means 'wolf'.
  */
 export interface PlacedSymbol extends PlaceNotes {
   kind: SymbolKind | typeof CUSTOM_SYMBOL_KIND;
@@ -159,6 +163,7 @@ export interface PlacedSymbol extends PlaceNotes {
   crest?: boolean;
   opacity?: number;
   skin?: PersonSkin;
+  species?: BeastSpecies;
 }
 
 export function isSymbolShade(value: unknown): value is number {
@@ -278,6 +283,7 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   'iso-cloud': '3D cloud',
   ...PICTOGRAM_MARKER_LABELS,
   ...PEOPLE_LABELS,
+  ...BEASTFOLK_LABELS,
   ...RESOURCE_LABELS,
   ...CREST_CATALOG_LABELS,
 };
@@ -318,6 +324,7 @@ export function copyPlacedSymbol(s: PlacedSymbol): PlacedSymbol {
   if (s.crest !== undefined && isCustomSymbol(s)) copy.crest = s.crest;
   if (s.opacity !== undefined) copy.opacity = s.opacity;
   if (s.skin !== undefined && isPersonKind(s.kind)) copy.skin = s.skin;
+  if (s.species !== undefined && isBeastKind(s.kind)) copy.species = s.species;
   return copy;
 }
 

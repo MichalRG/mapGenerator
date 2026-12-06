@@ -27,21 +27,21 @@ export const PEOPLE_LABELS: Readonly<Record<PeopleKind, string>> = {
   'siege-engine': 'Siege engine',
 };
 
-type Pt = readonly [number, number];
+export type Pt = readonly [number, number];
 
-const r2 = (n: number): number => Math.round(n * 100) / 100;
-const M = (x: number, y: number): PathCommand => ['M', r2(x), r2(y)];
-const L = (x: number, y: number): PathCommand => ['L', r2(x), r2(y)];
-const Q = (cx: number, cy: number, x: number, y: number): PathCommand => ['Q', r2(cx), r2(cy), r2(x), r2(y)];
-const C = (x1: number, y1: number, x2: number, y2: number, x: number, y: number): PathCommand =>
+export const r2 = (n: number): number => Math.round(n * 100) / 100;
+export const M = (x: number, y: number): PathCommand => ['M', r2(x), r2(y)];
+export const L = (x: number, y: number): PathCommand => ['L', r2(x), r2(y)];
+export const Q = (cx: number, cy: number, x: number, y: number): PathCommand => ['Q', r2(cx), r2(cy), r2(x), r2(y)];
+export const C = (x1: number, y1: number, x2: number, y2: number, x: number, y: number): PathCommand =>
   ['C', r2(x1), r2(y1), r2(x2), r2(y2), r2(x), r2(y)];
-const Z: PathCommand = ['Z'];
+export const Z: PathCommand = ['Z'];
 
-function shape(path: PathCommand[], fill: string | null, stroke: string | null, width?: number): SymbolShape {
+export function shape(path: PathCommand[], fill: string | null, stroke: string | null, width?: number): SymbolShape {
   return width === undefined ? { path, fill, stroke } : { path, fill, stroke, width };
 }
 
-function ellipse(cx: number, cy: number, rx: number, ry = rx): PathCommand[] {
+export function ellipse(cx: number, cy: number, rx: number, ry = rx): PathCommand[] {
   const k = 0.5523;
   return [
     M(cx - rx, cy), C(cx - rx, cy - ry * k, cx - rx * k, cy - ry, cx, cy - ry), C(cx + rx * k, cy - ry, cx + rx, cy - ry * k, cx + rx, cy),
@@ -49,19 +49,19 @@ function ellipse(cx: number, cy: number, rx: number, ry = rx): PathCommand[] {
   ];
 }
 
-function polygon(points: readonly Pt[]): PathCommand[] {
+export function polygon(points: readonly Pt[]): PathCommand[] {
   return [...points.map(([x, y], i) => (i === 0 ? M(x, y) : L(x, y))), Z];
 }
 
 /** A straight rod of the given width from one point to another, as a closed outline. */
-function rod(x1: number, y1: number, x2: number, y2: number, width: number): PathCommand[] {
+export function rod(x1: number, y1: number, x2: number, y2: number, width: number): PathCommand[] {
   const length = Math.hypot(x2 - x1, y2 - y1);
   const nx = (-(y2 - y1) / length) * (width / 2), ny = ((x2 - x1) / length) * (width / 2);
   return polygon([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]]);
 }
 
 /** Moves and scales a path drawn around the standard adult figure (head top at 31, 8). */
-function place(path: readonly PathCommand[], dx: number, dy: number, s = 1, ox = 31, oy = 8): PathCommand[] {
+export function place(path: readonly PathCommand[], dx: number, dy: number, s = 1, ox = 31, oy = 8): PathCommand[] {
   const x = (value: number) => r2(ox + dx + (value - ox) * s);
   const y = (value: number) => r2(oy + dy + (value - oy) * s);
   return path.map((command): PathCommand => {
@@ -76,40 +76,40 @@ function place(path: readonly PathCommand[], dx: number, dy: number, s = 1, ox =
 }
 
 const SKIN = SKIN_PLACEHOLDER;
-const LINEN = '#e9dcc0';
-const CREAM = '#f2e9d4';
-const TAN = '#b48a52';
-const TAN_SHADE = '#8f6a3c';
-const LEATHER = '#6b4a2b';
-const LEATHER_DARK = '#4a3424';
-const BOOT = '#3d2c20';
-const STRAW = '#dcbb63';
-const STRAW_SHADE = '#b8953f';
-const GRAIN = '#e0b54a';
-const WICKER = '#b4874e';
-const WOOD = '#a6774a';
-const WOOD_DARK = '#7a5232';
-const STEEL = '#c3c4c0';
-const STEEL_SHADE = '#8d8f8d';
-const MAIL = '#9c9d9a';
-const RED = '#a8432f';
-const RED_DARK = '#7d2f24';
-const BLUE = '#4a6a9a';
-const BLUE_DARK = '#33496c';
-const GREEN = '#5f7f3e';
-const GREEN_DARK = '#435c2b';
-const GOLD = '#e0b13c';
-const GOLD_SHADE = '#b8862a';
-const CRIMSON = '#8f2b3a';
-const CRIMSON_DARK = '#651e2a';
-const PLUM = '#6f4a8a';
-const SLATE = '#6f7f8f';
-const HAIR_BROWN = '#5c3a22';
-const HAIR_DARK = '#2f221a';
-const HAIR_BLONDE = '#d0a24e';
-const HAIR_AUBURN = '#9a4a28';
-const HAIR_GREY = '#9a948a';
-const STONE = '#9a958c';
+export const LINEN = '#e9dcc0';
+export const CREAM = '#f2e9d4';
+export const TAN = '#b48a52';
+export const TAN_SHADE = '#8f6a3c';
+export const LEATHER = '#6b4a2b';
+export const LEATHER_DARK = '#4a3424';
+export const BOOT = '#3d2c20';
+export const STRAW = '#dcbb63';
+export const STRAW_SHADE = '#b8953f';
+export const GRAIN = '#e0b54a';
+export const WICKER = '#b4874e';
+export const WOOD = '#a6774a';
+export const WOOD_DARK = '#7a5232';
+export const STEEL = '#c3c4c0';
+export const STEEL_SHADE = '#8d8f8d';
+export const MAIL = '#9c9d9a';
+export const RED = '#a8432f';
+export const RED_DARK = '#7d2f24';
+export const BLUE = '#4a6a9a';
+export const BLUE_DARK = '#33496c';
+export const GREEN = '#5f7f3e';
+export const GREEN_DARK = '#435c2b';
+export const GOLD = '#e0b13c';
+export const GOLD_SHADE = '#b8862a';
+export const CRIMSON = '#8f2b3a';
+export const CRIMSON_DARK = '#651e2a';
+export const PLUM = '#6f4a8a';
+export const SLATE = '#6f7f8f';
+export const HAIR_BROWN = '#5c3a22';
+export const HAIR_DARK = '#2f221a';
+export const HAIR_BLONDE = '#d0a24e';
+export const HAIR_AUBURN = '#9a4a28';
+export const HAIR_GREY = '#9a948a';
+export const STONE = '#9a958c';
 
 /** The head in three-quarter view facing right: top at (31, 8), chin near y = 17.6. */
 const HEAD: PathCommand[] = [
@@ -139,8 +139,8 @@ function head(ink: string, { dx = 0, dy = 0, s = 1, over = [], hair = HAIR_BROWN
   ];
 }
 
-function hand(ink: string, x: number, y: number, r = 1.75): SymbolShape {
-  return shape(ellipse(x, y, r, r * 1.08), SKIN, ink, 0.9);
+export function hand(ink: string, x: number, y: number, r = 1.75, color: string = SKIN): SymbolShape {
+  return shape(ellipse(x, y, r, r * 1.08), color, ink, 0.9);
 }
 
 const SHORT_HAIR: PathCommand[] = [M(26.7, 14), Q(25.8, 8.4, 30.8, 7.8), Q(34.8, 7.8, 35.6, 10.8), Q(33, 9.6, 30.6, 10.6), Q(29.6, 12.4, 28.6, 15.2), Z];
@@ -148,7 +148,7 @@ const SHORT_BEARD: PathCommand[] = [M(29.6, 14.4), Q(29.8, 17.6, 32, 18.4), Q(34
 const FULL_BEARD: PathCommand[] = [M(29.4, 14), Q(29.2, 19.4, 32.4, 20.2), Q(35.6, 20, 35.4, 15.2), Q(33.6, 16.4, 32.2, 15.6), Q(30.6, 15, 29.4, 14), Z];
 
 /** Two legs from the hem down to boots planted on the ground (y = 57). */
-function legs(ink: string, hose: string, boot: string, top: number, spread = 0): SymbolShape[] {
+export function legs(ink: string, hose: string, boot: string, top: number, spread = 0): SymbolShape[] {
   return [
     shape([M(27 - spread, top), L(30.2 - spread * 0.4, top), L(29.8 - spread * 0.6, 52.5), L(26.8 - spread, 52.5), Z], hose, ink, 1.1),
     shape([M(26.6 - spread, 52), L(30 - spread * 0.6, 52), L(30.2 - spread * 0.6, 57), L(24.6 - spread, 57), Q(24.4 - spread, 54.6, 26.6 - spread, 54.2), Z], boot, ink, 1),
@@ -158,7 +158,7 @@ function legs(ink: string, hose: string, boot: string, top: number, spread = 0):
 }
 
 /** A belted knee-length tunic over the shoulders (y = 20.5 to its hem). */
-function tunic(ink: string, fill: string, hem = 45, flare = 1.6, belt: string | null = LEATHER_DARK): SymbolShape[] {
+export function tunic(ink: string, fill: string, hem = 45, flare = 1.6, belt: string | null = LEATHER_DARK): SymbolShape[] {
   return [
     shape([
       M(26, 20.5), Q(31.2, 18.8, 36.4, 20.5), Q(38.6, 21.4, 38.4, 24.6), L(37.6, 33), L(38 + flare, hem),
@@ -170,12 +170,71 @@ function tunic(ink: string, fill: string, hem = 45, flare = 1.6, belt: string | 
 }
 
 /** The back (far) arm hanging at the left side, ending in a hand. */
-function backArm(ink: string, sleeve: string, handY = 37.6): SymbolShape[] {
+export function backArm(ink: string, sleeve: string, handY = 37.6, handColor: string = SKIN): SymbolShape[] {
   return [
     shape([M(26.6, 21.2), Q(23.6, 21.4, 23.2, 25), L(22.8, handY - 2), L(25.6, handY - 1.6), L(26.2, 26), Z], sleeve, ink, 1.1),
-    hand(ink, 24.2, handY),
+    hand(ink, 24.2, handY, 1.75, handColor),
   ];
 }
+
+// A sword in the front hand, raised forward at the ready.
+export const sword = (ink: string, hx: number, hy: number): SymbolShape[] => [
+  shape([M(hx + 0.6, hy - 1.6), L(hx + 9.6, hy - 19.4), L(hx + 10.4, hy - 21.8), L(hx + 10.2, hy - 19), L(hx + 2.4, hy - 0.8), Z], '#e4e4dc', ink, 1),
+  shape([M(hx + 1.6, hy - 2.4), L(hx + 9.6, hy - 18.6)], null, STEEL_SHADE, 0.6),
+  shape(rod(hx - 2.2, hy - 3.2, hx + 4.4, hy + 0.2, 1.4), GOLD_SHADE, ink, 0.9),
+  shape(rod(hx + 1, hy - 1, hx - 1.4, hy + 3.6, 1.3), LEATHER_DARK, ink, 0.8),
+  shape(ellipse(hx - 1.8, hy + 4.2, 1, 1), GOLD_SHADE, ink, 0.8),
+];
+
+export const braid = (ink: string, color: string, x = 26.8, y = 14.4, length = 16): SymbolShape[] => {
+  const path: PathCommand[] = [];
+  for (let i = 0; i < 4; i++) path.push(...ellipse(x - 0.5 - i * 0.25, y + 2 + i * (length / 4.4), 1.5 - i * 0.12, length / 7.2));
+  return [
+    shape(path, color, ink, 0.8),
+    shape(ellipse(x - 1.6, y + length + 0.6, 0.9, 1.3), color, ink, 0.7),
+    shape(rod(x - 1.6, y + length - 1.4, x - 1.6, y + length - 0.2, 1.8), RED_DARK, ink, 0.6),
+  ];
+};
+
+// A spear held upright in the front hand, beside the shield.
+export const spear = (ink: string, x: number): SymbolShape[] => [
+  shape(rod(x, 57, x, 9, 1.5), WOOD, ink, 0.9),
+  shape([M(x, 1.6), Q(x + 2.2, 5, x + 1.3, 9.4), L(x - 1.3, 9.4), Q(x - 2.2, 5, x, 1.6), Z], '#e4e4dc', ink, 1),
+  shape([M(x, 3.4), L(x, 8.8)], null, STEEL_SHADE, 0.6),
+  shape(rod(x, 9.2, x, 11, 2.2), LEATHER_DARK, ink, 0.7),
+];
+
+export const roundShield = (ink: string): SymbolShape[] => [
+  shape(ellipse(31.6, 35.4, 11.2, 11.6), STEEL_SHADE, ink, 1.4),
+  shape(ellipse(31.6, 35.4, 9.6, 10), CREAM, ink, 0.8),
+  shape([M(31.6, 35.4), L(31.6, 25.4), C(36.9, 25.4, 41.2, 29.9, 41.2, 35.4), Z, M(31.6, 35.4), L(31.6, 45.4), C(26.3, 45.4, 22, 40.9, 22, 35.4), Z], RED, null),
+  shape([M(31.6, 25.4), L(31.6, 45.4), M(22, 35.4), L(41.2, 35.4)], null, ink, 0.8),
+  shape(ellipse(31.6, 35.4, 2.8, 2.9), STEEL, ink, 1),
+  shape([M(30.4, 34.4), Q(30.8, 33.6, 31.6, 33.4)], null, '#ffffff', 0.7),
+  shape([M(25.4, 27.6), Q(23.2, 30.6, 22.8, 33.6)], null, '#f2f2ec', 0.8),
+];
+
+export const kiteShield = (ink: string): SymbolShape[] => [
+  shape([M(22.4, 26.4), Q(31.2, 22.6, 40.4, 26.4), Q(40.8, 42, 31.4, 51.6), Q(22, 42, 22.4, 26.4), Z], BLUE, ink, 1.4),
+  shape([M(23.9, 27.6), Q(31.2, 24.4, 38.9, 27.6), Q(39.2, 41, 31.4, 49.4), Q(23.6, 41, 23.9, 27.6), Z], null, GOLD, 0.9),
+  shape([M(30.3, 25.2), L(32.5, 25.2), L(32.5, 49.6), Q(31.4, 50.8, 30.3, 49.6), Z, M(23.8, 33.2), Q(31.4, 32, 39, 33.2), L(38.9, 35.4), Q(31.4, 34.2, 23.9, 35.4), Z], GOLD, ink, 0.8),
+  shape([M(25.2, 29), Q(24.8, 36, 27, 41.6)], null, '#8fa8cc', 0.9),
+];
+
+// A longbow held upright at arm's length, its string towards the archer.
+export const longbow = (ink: string): SymbolShape[] => [
+  shape([M(44.4, 7.4), L(44.4, 54.6)], null, CREAM, 0.6),
+  shape([M(44.4, 7.4), Q(51.6, 19, 51.4, 31), Q(51.6, 43, 44.4, 54.6)], null, ink, 2.6),
+  shape([M(44.4, 7.4), Q(51.6, 19, 51.4, 31), Q(51.6, 43, 44.4, 54.6)], null, WOOD, 1.2),
+  shape(rod(51.4, 29, 51.4, 33, 2.2), LEATHER_DARK, ink, 0.7),
+];
+
+export const quiver = (ink: string, strap: string): SymbolShape[] => [
+  shape([M(22.2, 14.4), L(24.4, 13.4), L(25.8, 16.4), L(23.6, 17.4), Z, M(24.8, 13.2), L(27, 12.6), L(27.8, 15.8), L(25.6, 16.4), Z], CREAM, ink, 0.8),
+  shape([M(22.4, 15.6), L(26.8, 14.2), L(29.4, 34.6), L(25.2, 35.6), Z], LEATHER, ink, 1.1),
+  shape([M(23, 18.2), L(27.2, 17), M(24.6, 31.6), L(28.8, 30.6)], null, LEATHER_DARK, 1),
+  shape([M(25.4, 20.6), L(37, 32.6)], null, strap, 1.2),
+];
 
 export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, SymbolArt>> {
   const farmerMan: SymbolArt = [
@@ -266,14 +325,6 @@ export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, Symbol
     hand(ink, 39.4, 44.2, 1.45),
   ];
 
-  // A sword in the front hand, raised forward at the ready.
-  const sword = (hx: number, hy: number): SymbolShape[] => [
-    shape([M(hx + 0.6, hy - 1.6), L(hx + 9.6, hy - 19.4), L(hx + 10.4, hy - 21.8), L(hx + 10.2, hy - 19), L(hx + 2.4, hy - 0.8), Z], '#e4e4dc', ink, 1),
-    shape([M(hx + 1.6, hy - 2.4), L(hx + 9.6, hy - 18.6)], null, STEEL_SHADE, 0.6),
-    shape(rod(hx - 2.2, hy - 3.2, hx + 4.4, hy + 0.2, 1.4), GOLD_SHADE, ink, 0.9),
-    shape(rod(hx + 1, hy - 1, hx - 1.4, hy + 3.6, 1.3), LEATHER_DARK, ink, 0.8),
-    shape(ellipse(hx - 1.8, hy + 4.2, 1, 1), GOLD_SHADE, ink, 0.8),
-  ];
 
   const nasalHelm: PathCommand[][] = [
     [M(26.2, 12.2), Q(26.2, 5.6, 31.1, 3.6), Q(35.8, 5.6, 35.9, 12), Q(31.2, 10.6, 26.2, 12.2), Z],
@@ -294,22 +345,13 @@ export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, Symbol
     shape([M(28.2, 8.8), Q(29.4, 6.2, 31, 5)], null, '#f2f2ec', 0.8),
     // Front arm raised with the sword.
     shape([M(35.2, 21), Q(38.8, 21, 39.4, 24.6), L(40.8, 28.2), L(38.2, 29.8), L(36.2, 26.6), Z], MAIL, ink, 1.1),
-    ...sword(41.4, 29),
+    ...sword(ink, 41.4, 29),
     hand(ink, 40.4, 29.2),
   ];
 
-  const braid = (color: string, x = 26.8, y = 14.4, length = 16): SymbolShape[] => {
-    const path: PathCommand[] = [];
-    for (let i = 0; i < 4; i++) path.push(...ellipse(x - 0.5 - i * 0.25, y + 2 + i * (length / 4.4), 1.5 - i * 0.12, length / 7.2));
-    return [
-      shape(path, color, ink, 0.8),
-      shape(ellipse(x - 1.6, y + length + 0.6, 0.9, 1.3), color, ink, 0.7),
-      shape(rod(x - 1.6, y + length - 1.4, x - 1.6, y + length - 0.2, 1.8), RED_DARK, ink, 0.6),
-    ];
-  };
 
   const warriorWoman: SymbolArt = [
-    ...braid(HAIR_BLONDE, 27.2, 13.8, 17),
+    ...braid(ink, HAIR_BLONDE, 27.2, 13.8, 17),
     ...backArm(ink, MAIL, 36.6),
     ...legs(ink, LEATHER, BOOT, 43, 1.4),
     // Leather skirt of strips over a red tunic, and a fitted breastplate.
@@ -333,27 +375,11 @@ export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, Symbol
     shape([M(34.6, 15.6), Q(35.2, 15.9, 35.6, 15.5)], null, RED, 0.7),
     // Front arm raised with the sword.
     shape([M(35.2, 21), Q(38.6, 21, 39.2, 24.6), L(40.6, 28.2), L(38.2, 29.6), L(36.2, 26.6), Z], MAIL, ink, 1.1),
-    ...sword(41.2, 29),
+    ...sword(ink, 41.2, 29),
     hand(ink, 40.2, 29.2),
   ];
 
-  // A spear held upright in the front hand, beside the shield.
-  const spear = (x: number): SymbolShape[] => [
-    shape(rod(x, 57, x, 9, 1.5), WOOD, ink, 0.9),
-    shape([M(x, 1.6), Q(x + 2.2, 5, x + 1.3, 9.4), L(x - 1.3, 9.4), Q(x - 2.2, 5, x, 1.6), Z], '#e4e4dc', ink, 1),
-    shape([M(x, 3.4), L(x, 8.8)], null, STEEL_SHADE, 0.6),
-    shape(rod(x, 9.2, x, 11, 2.2), LEATHER_DARK, ink, 0.7),
-  ];
 
-  const roundShield: SymbolShape[] = [
-    shape(ellipse(31.6, 35.4, 11.2, 11.6), STEEL_SHADE, ink, 1.4),
-    shape(ellipse(31.6, 35.4, 9.6, 10), CREAM, ink, 0.8),
-    shape([M(31.6, 35.4), L(31.6, 25.4), C(36.9, 25.4, 41.2, 29.9, 41.2, 35.4), Z, M(31.6, 35.4), L(31.6, 45.4), C(26.3, 45.4, 22, 40.9, 22, 35.4), Z], RED, null),
-    shape([M(31.6, 25.4), L(31.6, 45.4), M(22, 35.4), L(41.2, 35.4)], null, ink, 0.8),
-    shape(ellipse(31.6, 35.4, 2.8, 2.9), STEEL, ink, 1),
-    shape([M(30.4, 34.4), Q(30.8, 33.6, 31.6, 33.4)], null, '#ffffff', 0.7),
-    shape([M(25.4, 27.6), Q(23.2, 30.6, 22.8, 33.6)], null, '#f2f2ec', 0.8),
-  ];
 
   const roundHelm: SymbolShape[] = [
     shape([M(26.2, 12.4), Q(25.8, 4.4, 31.1, 4.2), Q(36.2, 4.4, 35.9, 12), Q(31.2, 10.6, 26.2, 12.4), Z], STEEL, ink, 1.1),
@@ -370,18 +396,12 @@ export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, Symbol
     shape([M(26, 20.6), Q(31.2, 18.8, 36.4, 20.6), L(36.6, 24), Q(31.2, 22.6, 25.8, 24), Z], MAIL, ink, 0.9),
     ...head(ink, { over: [FULL_BEARD], hair: HAIR_AUBURN }),
     ...roundHelm,
-    ...spear(44.2),
+    ...spear(ink, 44.2),
     shape([M(36.4, 21.2), Q(39.6, 21.6, 40.4, 25.6), L(43.6, 28.8), L(41.8, 31.2), L(38, 28.4), Z], BLUE, ink, 1.1),
     hand(ink, 44, 30.2),
-    ...roundShield,
+    ...roundShield(ink),
   ];
 
-  const kiteShield: SymbolShape[] = [
-    shape([M(22.4, 26.4), Q(31.2, 22.6, 40.4, 26.4), Q(40.8, 42, 31.4, 51.6), Q(22, 42, 22.4, 26.4), Z], BLUE, ink, 1.4),
-    shape([M(23.9, 27.6), Q(31.2, 24.4, 38.9, 27.6), Q(39.2, 41, 31.4, 49.4), Q(23.6, 41, 23.9, 27.6), Z], null, GOLD, 0.9),
-    shape([M(30.3, 25.2), L(32.5, 25.2), L(32.5, 49.6), Q(31.4, 50.8, 30.3, 49.6), Z, M(23.8, 33.2), Q(31.4, 32, 39, 33.2), L(38.9, 35.4), Q(31.4, 34.2, 23.9, 35.4), Z], GOLD, ink, 0.8),
-    shape([M(25.2, 29), Q(24.8, 36, 27, 41.6)], null, '#8fa8cc', 0.9),
-  ];
 
   const shieldWarriorWoman: SymbolArt = [
     // A long braid swinging out behind the shield.
@@ -405,26 +425,13 @@ export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, Symbol
     shape([M(26.2, 12), Q(31.2, 9.8, 35.8, 11.2), L(35.8, 9.8), Q(31.2, 8.4, 26.4, 10.6), Z], STEEL_SHADE, ink, 0.8),
     shape([M(28.2, 8.4), Q(29.4, 6.8, 31, 6.4)], null, '#f2f2ec', 0.8),
     shape([M(34.6, 15.6), Q(35.2, 15.9, 35.6, 15.5)], null, RED, 0.7),
-    ...spear(43.6),
+    ...spear(ink, 43.6),
     shape([M(36.2, 21.2), Q(39.4, 21.6, 40, 25.6), L(43, 28.8), L(41.2, 31.2), L(37.6, 28.4), Z], RED, ink, 1.1),
     hand(ink, 43.4, 30.2),
-    ...kiteShield,
+    ...kiteShield(ink),
   ];
 
-  // A longbow held upright at arm's length, its string towards the archer.
-  const longbow: SymbolShape[] = [
-    shape([M(44.4, 7.4), L(44.4, 54.6)], null, CREAM, 0.6),
-    shape([M(44.4, 7.4), Q(51.6, 19, 51.4, 31), Q(51.6, 43, 44.4, 54.6)], null, ink, 2.6),
-    shape([M(44.4, 7.4), Q(51.6, 19, 51.4, 31), Q(51.6, 43, 44.4, 54.6)], null, WOOD, 1.2),
-    shape(rod(51.4, 29, 51.4, 33, 2.2), LEATHER_DARK, ink, 0.7),
-  ];
 
-  const quiver = (strap: string): SymbolShape[] => [
-    shape([M(22.2, 14.4), L(24.4, 13.4), L(25.8, 16.4), L(23.6, 17.4), Z, M(24.8, 13.2), L(27, 12.6), L(27.8, 15.8), L(25.6, 16.4), Z], CREAM, ink, 0.8),
-    shape([M(22.4, 15.6), L(26.8, 14.2), L(29.4, 34.6), L(25.2, 35.6), Z], LEATHER, ink, 1.1),
-    shape([M(23, 18.2), L(27.2, 17), M(24.6, 31.6), L(28.8, 30.6)], null, LEATHER_DARK, 1),
-    shape([M(25.4, 20.6), L(37, 32.6)], null, strap, 1.2),
-  ];
 
   const hood = (color: string, shade: string): SymbolShape[] => [
     // Cowl over the shoulders, then the hood framing the face.
@@ -438,19 +445,19 @@ export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, Symbol
   ];
 
   const bowman: SymbolArt = [
-    ...quiver(LEATHER_DARK),
+    ...quiver(ink, LEATHER_DARK),
     ...backArm(ink, GREEN_DARK, 37.2),
     ...legs(ink, TAN_SHADE, BOOT, 43, 0.8),
     ...tunic(ink, GREEN, 45, 1.4),
     ...head(ink, { over: [SHORT_BEARD], hair: HAIR_BROWN }),
     ...hood(GREEN, '#87a35f'),
-    ...longbow,
+    ...longbow(ink),
     shape([M(35.2, 26.2), Q(38.6, 25, 42, 28.6), L(50.4, 29.4), L(50.2, 32.6), L(41.4, 32.2), Q(37.6, 31.6, 35.6, 30), Z], GREEN_DARK, ink, 1.1),
     hand(ink, 51.2, 31),
   ];
 
   const bowwoman: SymbolArt = [
-    ...quiver(LEATHER_DARK),
+    ...quiver(ink, LEATHER_DARK),
     ...backArm(ink, PLUM, 36.6),
     ...legs(ink, TAN_SHADE, BOOT, 43, 0.6),
     // A fitted knee-length tunic-dress, flared below the belt.
@@ -466,7 +473,7 @@ export function createPeopleArt(ink: string): Readonly<Record<PeopleKind, Symbol
     shape([M(30.4, 10.6), Q(34, 9.6, 36.2, 12), Q(33, 11.4, 31.2, 13.2), Q(30.6, 18, 33.6, 22.4), Q(35.6, 26, 33.6, 29.4), Q(31.6, 26.6, 30.2, 23.4), Q(28.6, 17, 30.4, 10.6), Z], HAIR_AUBURN, ink, 0.9),
     shape([M(31.6, 16), Q(32, 21, 33.4, 26)], null, '#c46a3c', 0.7),
     shape([M(34.6, 15.6), Q(35.2, 15.9, 35.6, 15.5)], null, RED, 0.7),
-    ...longbow,
+    ...longbow(ink),
     shape([M(35.2, 26.2), Q(38.6, 25, 42, 28.6), L(50.4, 29.4), L(50.2, 32.6), L(41.4, 32.2), Q(37.6, 31.6, 35.6, 30), Z], PLUM, ink, 1.1),
     hand(ink, 51.2, 31),
   ];

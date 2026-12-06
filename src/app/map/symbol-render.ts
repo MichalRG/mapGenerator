@@ -1,7 +1,8 @@
-import type { PathCommand, SymbolShape } from './symbol-art';
+import type { PathCommand, SymbolArt, SymbolShape } from './symbol-art';
 import { SYMBOL_FEATHER_STOPS } from './symbol-art';
 import { parchmentSymbolArt } from './parchment-symbol-art';
 import { skinnedArt } from './person-skin';
+import { speciesArt } from './beast-species';
 import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, symbolRotationRadians, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
@@ -167,8 +168,8 @@ export function drawSymbol(
   const entry = symbolEntry(symbol.kind);
   if (!entry) throw new Error('unknown symbol kind');
   const paper = theme === 'parchment' || theme === 'parchment-tinted';
-  // A person's skin tone is painted first, so every theme converts the chosen tone by its own rules.
-  const source = skinnedArt(entry.art, symbol.skin);
+  // A person's skin tone and a beast's species are applied first, so every theme converts them by its own rules.
+  const source = speciesArt(skinnedArt(entry.art, symbol.skin), symbol.species);
   const art = paper ? parchmentSymbolArt(entry.kind, source, theme) : source;
   const colour = paper ? null : colourMapper(theme);
   const shadeStrokes = paper && !art.some((shape) => shape.fill !== null);
@@ -284,9 +285,14 @@ function formatNumber(n: number): string {
   return String(Number(n.toFixed(2)));
 }
 
-/** SVG path data for a palette thumbnail, one item per art shape and in art order; people in the default skin tone. */
+/** SVG path data for a palette thumbnail, one item per art shape and in art order; people in the default skin tone, beasts as wolves. */
 export function symbolThumbnail(entry: SymbolCatalogEntry): SymbolThumbnailPath[] {
-  return skinnedArt(entry.art, undefined).map((shape) => ({
+  return artThumbnail(skinnedArt(entry.art, undefined));
+}
+
+/** SVG path data for art, one item per shape and in art order. */
+export function artThumbnail(art: SymbolArt): SymbolThumbnailPath[] {
+  return art.map((shape) => ({
     d: shape.path
       .map((command) => {
         const [letter, ...numbers] = command as readonly [string, ...number[]];

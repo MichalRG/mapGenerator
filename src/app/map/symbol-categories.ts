@@ -129,6 +129,26 @@ export const PEOPLE_KIND_IDS = [
 export const PEOPLE_KINDS: readonly SymbolKind[] = PEOPLE_KIND_IDS;
 
 /**
+ * The Beastfolk category (beastfolk-art.ts): upright animal-folk in the roles of the People, after People.
+ * Kinds added after the S8/TH1 output hash pins were captured; beastfolk-art.spec.ts tests their art. Every
+ * kind carries a per-item species (beast-species.ts) that swaps head, paws and tail. They are not settlements.
+ */
+export const BEASTFOLK_KIND_IDS = [
+  'beast-farmer-man',
+  'beast-farmer-woman',
+  'beast-farmer-child',
+  'beast-warrior-man',
+  'beast-warrior-woman',
+  'beast-shield-warrior-man',
+  'beast-shield-warrior-woman',
+  'beast-archer-man',
+  'beast-archer-woman',
+  'beast-chief',
+  'beast-chieftess',
+] as const;
+export const BEASTFOLK_KINDS: readonly SymbolKind[] = BEASTFOLK_KIND_IDS;
+
+/**
  * The Resources layer's kinds (resources.ts). They are in no category: the Resource tool has its own
  * picker, and the Symbols palette, scatter and settlement export never list them. Kinds added after the
  * S8/TH1 output hash pins were captured; resources.spec.ts tests their art.
@@ -203,6 +223,7 @@ export const SYMBOL_CATEGORIES = [
     kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'],
   },
   { id: 'people', label: 'People', kinds: PEOPLE_KIND_IDS },
+  { id: 'beastfolk', label: 'Beastfolk', kinds: BEASTFOLK_KIND_IDS },
 ] as const satisfies readonly SymbolCategory[];
 
 export type SymbolCategoryId = (typeof SYMBOL_CATEGORIES)[number]['id'];

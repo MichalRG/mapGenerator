@@ -11,6 +11,7 @@ import { copyPlacedPath, type PlacedPath } from './paths';
 import { copyPlacedRegion, type PlacedRegion } from './regions';
 import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
 import type { PersonSkin } from './person-skin';
+import type { BeastSpecies } from './beast-species';
 
 /**
  * One undo/redo history for terrain and biome strokes, symbol, path and label edits, capped together.
@@ -27,6 +28,7 @@ export type HistoryEntry =
   | { type: 'symbol-shade'; index: number; before: number | undefined; after: number | undefined }
   | { type: 'symbol-opacity'; index: number; before: number | undefined; after: number | undefined }
   | { type: 'symbol-skin'; index: number; before: PersonSkin | undefined; after: PersonSkin | undefined }
+  | { type: 'symbol-species'; index: number; before: BeastSpecies | undefined; after: BeastSpecies | undefined }
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
   | { type: 'path-add'; index: number; path: PlacedPath }
   | { type: 'path-delete'; index: number; path: PlacedPath }
@@ -164,6 +166,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
     case 'symbol-shade':
     case 'symbol-opacity':
     case 'symbol-skin':
+    case 'symbol-species':
       return { ...entry };
     case 'stroke':
       return { type: 'stroke', patch: entry.patch };
@@ -323,6 +326,15 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       if (target) {
         if (skin === undefined) delete target.skin;
         else target.skin = skin;
+      }
+      return { type: 'symbols' };
+    }
+    case 'symbol-species': {
+      const target = project.symbols[entry.index];
+      const species = direction === 'undo' ? entry.before : entry.after;
+      if (target) {
+        if (species === undefined) delete target.species;
+        else target.species = species;
       }
       return { type: 'symbols' };
     }
@@ -537,6 +549,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
     case 'symbol-shade':
     case 'symbol-opacity':
     case 'symbol-skin':
+    case 'symbol-species':
       total += 16;
       break;
     case 'path-add':

@@ -1,0 +1,16 @@
+<fieldset class="species">
+  <legend>Species</legend>
+  @for (option of options; track option.species) {
+    <label class="swatch" [title]="option.label">
+      <input type="radio" [name]="selected() ? 'selected-beast-species' : 'beast-species'" [value]="option.species"
+        [attr.aria-label]="option.label" [attr.data-species]="option.species"
+        [checked]="current() === option.species" (change)="onSpecies($event)" />
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        @for (path of option.paths; track $index) {
+          <path [attr.d]="path.d" [attr.fill]="path.fill" [attr.stroke]="path.stroke" [attr.stroke-width]="path.width"
+            stroke-linejoin="round" stroke-linecap="round" />
+        }
+      </svg>
+    </label>
+  }
+</fieldset>

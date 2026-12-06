@@ -332,6 +332,9 @@
     @if (personSkinActive()) {
       <app-person-skin-properties />
     }
+    @if (beastSpeciesActive()) {
+      <app-beast-species-properties />
+    }
     <button type="button" class="import-icons" (click)="openIconPicker()">Import icons…</button>
     <input
       #iconInput
@@ -364,6 +367,9 @@
   }
   @if (store.selectedPersonSkin() !== null) {
     <app-person-skin-properties [selected]="true" />
+  }
+  @if (store.selectedBeastSpecies() !== null) {
+    <app-beast-species-properties [selected]="true" />
   }
   @if (store.selectedCrestOpacity() !== null) {
     <div class="scale">

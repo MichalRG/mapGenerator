@@ -27,9 +27,9 @@ const person = (kind: string, skin?: PersonSkin): PlacedSymbol =>
   ({ kind: kind as PlacedSymbol['kind'], x: 32, y: 32, scale: 1, ...(skin ? { skin } : {}) });
 
 describe('People symbols', () => {
-  it('follow Creatures as the last category, eleven people and a siege engine', () => {
-    expect(SYMBOL_CATEGORIES.map((category) => category.id).slice(-2)).toEqual(['creatures', 'people']);
-    expect(SYMBOL_CATEGORIES.at(-1)!.kinds).toEqual(PEOPLE_KINDS);
+  it('follow Creatures as a category, eleven people and a siege engine', () => {
+    expect(SYMBOL_CATEGORIES.map((category) => category.id).slice(-3, -1)).toEqual(['creatures', 'people']);
+    expect(SYMBOL_CATEGORIES.at(-2)!.kinds).toEqual(PEOPLE_KINDS);
     expect(PEOPLE_KINDS.filter(isPersonKind)).toHaveLength(11);
     expect(isPersonKind('siege-engine')).toBe(false);
     expect(isPersonKind('deer')).toBe(false);
