@@ -1,6 +1,6 @@
 import { createMapProject } from '../map/map-project';
 import { parseProjectFile, serializeProject } from '../map/project-file';
-import { projectWaterColors, projectWaterTextures, setProjectWaterColors, setProjectWaterTextures } from '../map/water-textures';
+import { projectWaterColors, projectWaterTextureRandomise, projectWaterTextures, setProjectWaterColors, setProjectWaterTextureRandomise, setProjectWaterTextures } from '../map/water-textures';
 import { EditorStore } from './editor-store';
 
 describe('EditorStore water textures', () => {
@@ -59,6 +59,49 @@ describe('EditorStore water textures', () => {
     expect(store.setWaterTexture('water', 'lava' as never)).toBe(false);
     expect(emissions).toBe(4);
     expect(store.canUndo()).toBe(false);
+  });
+
+  it('switches Randomise per area as an undo step: dirty, one emission each, undo and redo restore it', () => {
+    store.markDocumentSaved(store.documentRevision());
+    expect(store.waterTextureRandomise()).toBeNull();
+    expect(store.setWaterTextureRandomise('sea', true)).toBe(true);
+    expect(store.waterTextureRandomise()).toEqual({ sea: true });
+    expect(store.project.settings.waterTextureRandomise).toEqual({ sea: true });
+    expect(store.documentDirty()).toBe(true);
+    expect(store.canUndo()).toBe(true);
+    expect(store.setWaterTextureRandomise('sea', true)).toBe(false);
+    expect(store.setWaterTextureRandomise('water', true)).toBe(true);
+    expect(store.waterTextureRandomise()).toEqual({ sea: true, water: true });
+    expect(emissions).toBe(2);
+
+    store.undo();
+    expect(store.waterTextureRandomise()).toEqual({ sea: true });
+    store.undo();
+    expect(store.waterTextureRandomise()).toBeNull();
+    expect(Object.hasOwn(store.project.settings, 'waterTextureRandomise')).toBe(false);
+    expect(emissions).toBe(4);
+    store.redo();
+    expect(store.waterTextureRandomise()).toEqual({ sea: true });
+    expect(emissions).toBe(5);
+
+    expect(store.setWaterTextureRandomise('sea', false)).toBe(true);
+    expect(Object.hasOwn(store.project.settings, 'waterTextureRandomise')).toBe(false);
+    expect(store.setWaterTextureRandomise('sea', false)).toBe(false);
+    expect(store.setWaterTextureRandomise('deep' as never, true)).toBe(false);
+    expect(store.setWaterTextureRandomise('sea', 'yes' as never)).toBe(false);
+  });
+
+  it('follows the opened project silently, Randomise included', () => {
+    const source = createMapProject({ width: 128, height: 128 });
+    setProjectWaterTextureRandomise(source, { water: true });
+    const parsed = parseProjectFile(serializeProject(source));
+    if (!parsed.ok) throw new Error(parsed.error);
+    store.loadProject(parsed.project);
+    expect(store.waterTextureRandomise()).toEqual({ water: true });
+    store.loadProject(createMapProject({ width: 128, height: 128 }));
+    expect(store.waterTextureRandomise()).toBeNull();
+    expect(projectWaterTextureRandomise(store.project)).toBeNull();
+    expect(emissions).toBe(0);
   });
 
   it('follows the opened project silently', () => {

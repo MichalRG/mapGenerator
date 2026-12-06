@@ -110,6 +110,9 @@ function expectSensible(map: ResourceMap, tag: string): number {
       'resource-wood': () => f.forest >= 0.7,
       'resource-wheat': () => f.plain >= 0.7 && f.forest + f.swamp <= 0.15 && !mountainArea,
       'resource-horses': () => f.plain >= 0.75 && f.forest <= 0.1 && near(MOUNTAIN_KINDS, res, 60) === 0,
+      'resource-cattle': () => f.plain >= 0.7 && f.forest + f.swamp <= 0.15 && !mountainArea,
+      'resource-sheep': () => f.plain + f.hills >= 0.7 && f.swamp === 0 && !mountainArea,
+      'resource-pigs': () => f.plain >= 0.5 && f.forest >= 0.15 && f.forest <= 0.5 && f.swamp < f.forest,
       'resource-rice': () => (f.swamp >= 0.4 || (plainCell && f.plain >= 0.5 && f.water + riverLand >= 0.15)) && !snowAdjacent,
       'resource-grapes': () => f.plain + f.hills >= 0.7 && f.swamp === 0 && f.forest <= 0.15 && r >= rows / 2 &&
         toSnow(res) > 8 * CELL_SIZE && !mountainArea,
@@ -271,6 +274,111 @@ describe('generated resources', () => {
     }
     expect(grapes).toBeGreaterThan(0);
     expect(rice).toBeGreaterThan(0);
+  });
+
+  it('places pigs, cattle and sheep on generated maps, in both placements', () => {
+    const livestock = new Set(['resource-pigs', 'resource-cattle', 'resource-sheep']);
+    const counts = new Map<string, number>();
+    for (const base of [CLASSIC, WORLD]) {
+      for (const seed of [1, 1234, 99, 7, 11]) {
+        for (const r of gen({ ...base, seed, resources: 'many' }).resources ?? []) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
+      }
+    }
+    for (const kind of livestock) expect(counts.get(kind) ?? 0, kind).toBeGreaterThan(0);
+    let near = 0;
+    for (const seed of [1, 1234, 99, 7]) {
+      const result = gen({ ...WORLD, seed, settlements: 'many', resources: 'many', resourcePlacement: 'settlements' });
+      near += (result.resources ?? []).filter((r) => livestock.has(r.kind)).length;
+    }
+    expect(near).toBeGreaterThan(0);
+  });
+
+  it('puts pigs at forest edges, cattle on open plains and sheep on grass or hill pasture, none of them by a swamp or among mountains', () => {
+    const columns = 256, rows = 192;
+    const terrain = new Uint8Array(columns * rows).fill(TerrainCode.Land);
+    const biome = new Uint8Array(columns * rows).fill(BiomeCode.Grass);
+    // Grassland with woods, hill country, small swamps and a rocky (mountain area) band.
+    for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
+      const i = r * columns + c;
+      if (c % 64 < 14 && r % 64 < 30) biome[i] = BiomeCode.Forest;
+      else if (c >= 160 && c < 200) biome[i] = BiomeCode.Hills;
+      else if (r % 40 < 4 && c % 40 >= 20 && c % 40 < 24) biome[i] = BiomeCode.Swamp;
+      else if (c >= 220) biome[i] = BiomeCode.Rocks;
+    }
+    const grid = { width: columns * CELL_SIZE, height: rows * CELL_SIZE, columns, rows, terrain, biome };
+    const map = { columns, rows, terrain, biome, symbols: [] };
+    const seen = { pigs: 0, cattle: 0, sheep: 0, hillSheep: 0 };
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const placed = placeResources(seed, grid, [], 'many');
+      for (const r of placed) {
+        const f = footprint(map, r);
+        const at = `${seed} ${r.kind} at ${r.x},${r.y}`;
+        if (r.kind === 'resource-pigs') {
+          seen.pigs++;
+          expect(f.forest, at).toBeGreaterThanOrEqual(0.15);
+          expect(f.forest, at).toBeLessThanOrEqual(0.5);
+          expect(f.plain, at).toBeGreaterThanOrEqual(0.5);
+        }
+        if (r.kind === 'resource-cattle') {
+          seen.cattle++;
+          expect(f.plain, at).toBeGreaterThanOrEqual(0.7);
+          expect(f.forest + f.swamp, at).toBeLessThanOrEqual(0.15);
+          expect(f.rocks, at).toBeLessThan(0.5);
+        }
+        if (r.kind === 'resource-sheep') {
+          seen.sheep++;
+          if (f.hills >= 0.5) seen.hillSheep++;
+          expect(f.swamp, at).toBe(0);
+          expect(f.rocks, at).toBeLessThan(0.5);
+        }
+      }
+      expectSensible({ ...map, resources: placed }, `livestock ${seed}`);
+    }
+    expect(seen.pigs).toBeGreaterThan(0);
+    expect(seen.cattle).toBeGreaterThan(0);
+    expect(seen.sheep).toBeGreaterThan(0);
+    expect(seen.hillSheep).toBeGreaterThan(0);
+  });
+
+  it('keeps cattle and sheep out of mountain areas marked by mountain symbols', () => {
+    const columns = 256, rows = 192;
+    const terrain = new Uint8Array(columns * rows).fill(TerrainCode.Land);
+    const biome = new Uint8Array(columns * rows).fill(BiomeCode.Grass);
+    const grid = { width: columns * CELL_SIZE, height: rows * CELL_SIZE, columns, rows, terrain, biome };
+    // Pairs of mountains 40 units apart over the whole map: every cell within 56 units of two is mountain area.
+    const mountains: PlacedSymbol[] = [];
+    for (let y = 30; y < rows * CELL_SIZE; y += 160) for (let x = 30; x < columns * CELL_SIZE; x += 160) {
+      mountains.push({ kind: 'mountain', x, y, scale: 1 }, { kind: 'mountain', x: x + 40, y, scale: 1 });
+    }
+    const map = { columns, rows, terrain, biome, symbols: mountains };
+    let livestock = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const placed = placeResources(seed, grid, mountains, 'many');
+      livestock += placed.filter((r) => r.kind === 'resource-cattle' || r.kind === 'resource-sheep').length;
+      expectSensible({ ...map, resources: placed }, `mountains ${seed}`);
+    }
+    expect(livestock).toBeGreaterThan(0);
+  });
+
+  it('lists cattle cells near a river more often, so cattle prefer river plains', () => {
+    const columns = 256, rows = 192;
+    const terrain = new Uint8Array(columns * rows).fill(TerrainCode.Land);
+    const biome = new Uint8Array(columns * rows).fill(BiomeCode.Grass);
+    // Woods everywhere but a river plain (columns 40-63) and an equal dry plain (columns 160-183).
+    for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
+      if (!((c >= 40 && c < 64) || (c >= 160 && c < 184))) biome[r * columns + c] = BiomeCode.Forest;
+    }
+    const riverCells = new Uint8Array(columns * rows);
+    for (let r = 0; r < rows; r++) riverCells[r * columns + 52] = 1;
+    const grid = { width: columns * CELL_SIZE, height: rows * CELL_SIZE, columns, rows, terrain, biome, riverCells };
+    let byRiver = 0, dry = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const r of placeResources(seed, grid, [], 'many').filter((s) => s.kind === 'resource-cattle')) {
+        if (r.x < 100 * CELL_SIZE) byRiver++;
+        else dry++;
+      }
+    }
+    expect(byRiver).toBeGreaterThan(dry);
   });
 
   it('keeps generated resources clear of settlement and fortification drawings', () => {

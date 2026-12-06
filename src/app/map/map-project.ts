@@ -44,6 +44,8 @@ export interface MapSettings {
   biomeLooks?: import('./biome-looks').BiomeLooks;
   /** Built-in Sea and lake textures. The key exists only while on (see setProjectWaterTextures in water-textures.ts). */
   waterTextures?: import('./water-textures').WaterTextures;
+  /** Randomised (non-repeating) water textures. The key exists only while some area is randomised (see setProjectWaterTextureRandomise). */
+  waterTextureRandomise?: import('./water-textures').WaterTextureRandomise;
   /** Custom Sea and Water colours. The key exists only while some colour is custom (see setProjectWaterColors in water-textures.ts). */
   waterColors?: import('./water-textures').WaterColors;
   /**

@@ -164,12 +164,16 @@ import {
   isWaterTextureVariant,
   normalizeWaterTextures,
   projectWaterColors,
+  projectWaterTextureRandomise,
   projectWaterTextures,
   setProjectWaterColors,
+  setProjectWaterTextureRandomise,
   setProjectWaterTextures,
   withWaterColor,
   withWaterTexture,
+  withWaterTextureRandomise,
   type WaterColors,
+  type WaterTextureRandomise,
   type WaterTextures,
   type WaterTextureTerrain,
   type WaterTextureVariant,
@@ -614,6 +618,17 @@ export interface MapDecorationsChoice {
    * emits decorationsChanged once); invalid input returns false. Not an undo step. Never throws.
    */
   setWaterColor(terrain: WaterTextureTerrain, color: string | null): boolean;
+  /**
+   * settings.waterTextureRandomise of the current project: which water areas draw their texture
+   * randomised (without a visible repeat); null while neither does.
+   */
+  readonly waterTextureRandomise: Signal<WaterTextureRandomise | null>;
+  /**
+   * Switches the randomised texture of one water area on or off. An undo step; returns true when the
+   * project changed (and emits decorationsChanged once). Invalid input, or a call while generating or
+   * during a stroke, returns false. Never throws.
+   */
+  setWaterTextureRandomise(terrain: WaterTextureTerrain, enabled: boolean): boolean;
   /** Emits after an accepted setter call, once the state reflects it. New and Open emit only projectReplaced. */
   readonly decorationsChanged: Observable<void>;
 }
@@ -1486,6 +1501,28 @@ export class EditorStore
     if (terrain !== 'sea' && terrain !== 'water') return false;
     if (variant !== null && !isWaterTextureVariant(variant)) return false;
     return this.setWaterTextures(withWaterTexture(this.waterTexturesState(), terrain, variant));
+  }
+
+  private readonly waterTextureRandomiseState = signal<WaterTextureRandomise | null>(projectWaterTextureRandomise(this.projectState()));
+  readonly waterTextureRandomise: Signal<WaterTextureRandomise | null> = this.waterTextureRandomiseState.asReadonly();
+
+  setWaterTextureRandomise(terrain: WaterTextureTerrain, enabled: boolean): boolean {
+    if ((terrain !== 'sea' && terrain !== 'water') || typeof enabled !== 'boolean' || this.generating() ||
+        this.strokeActive() || this.scatterStrokeActive() || this.freehandPathActive()) return false;
+    const before = projectWaterTextureRandomise(this.project);
+    const after = withWaterTextureRandomise(before, terrain, enabled);
+    if (!!before?.[terrain] === enabled) return false;
+    // An undo step, like the biome looks' Randomise texture.
+    setProjectWaterTextureRandomise(this.project, after);
+    this.pushHistory({ type: 'water-texture-randomise', before: before ? { ...before } : null, after: after ? { ...after } : null });
+    this.publishWaterTextureRandomise();
+    this.syncHistory();
+    return true;
+  }
+
+  private publishWaterTextureRandomise(): void {
+    this.waterTextureRandomiseState.set(projectWaterTextureRandomise(this.project));
+    this.decorationsSubject.next();
   }
 
   private readonly waterColorsState = signal<WaterColors | null>(projectWaterColors(this.projectState()));
@@ -4244,6 +4281,7 @@ export class EditorStore
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
     this.waterTexturesState.set(projectWaterTextures(project));
+    this.waterTextureRandomiseState.set(projectWaterTextureRandomise(project));
     this.waterColorsState.set(projectWaterColors(project));
     this.mapScaleState.set(projectMapScale(project));
     this.scaleBarState.set(projectScaleBar(project) && projectMapScale(project) !== null);
@@ -4323,6 +4361,9 @@ export class EditorStore
         return;
       case 'biome-looks':
         this.publishBiomeLooks();
+        return;
+      case 'water-texture-randomise':
+        this.publishWaterTextureRandomise();
         return;
       case 'details':
         this.metadataRevision.update((value) => value + 1);

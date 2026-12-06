@@ -166,6 +166,9 @@ export const RESOURCE_KIND_IDS = [
   'resource-salt',
   'resource-grapes',
   'resource-horses',
+  'resource-pigs',
+  'resource-cattle',
+  'resource-sheep',
 ] as const;
 export const RESOURCE_KINDS: readonly SymbolKind[] = RESOURCE_KIND_IDS;
 

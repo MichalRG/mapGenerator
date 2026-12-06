@@ -160,6 +160,23 @@ describe('MapCanvas water textures', () => {
     expect(stipple[1]).toBe(parchment[1]);
   });
 
+  it('fills the sea with the map-sized randomised tile while Randomise is on, and back after undo', () => {
+    store.setWaterTextures({ sea: 'waves', water: 'ripples' });
+    drain();
+    const plain = filledTiles(draw());
+    const allFilled = (log: Call[]): unknown[] =>
+      log.filter((c) => c[0] === 'set:fillStyle' && typeof c[1] === 'object' && c[1] !== null && 'tile' in c[1]).map((c) => (c[1] as { tile: unknown }).tile);
+    store.setWaterTextureRandomise('sea', true);
+    drain();
+    const project = store.project;
+    const randomised = waterTextureCanvas('coloured', 'sea', 'waves', null, { width: project.width, height: project.height });
+    expect([randomised.width, randomised.height]).toEqual([project.width, project.height]);
+    expect(allFilled(draw())).toEqual([randomised, plain[1]]);
+    store.undo();
+    drain();
+    expect(filledTiles(draw())).toEqual(plain);
+  });
+
   it('redraws the coastline fringe and the water tiles in custom Sea and Lake colours', () => {
     store.setWaterTextures({ sea: 'waves', water: 'ripples' });
     drain();

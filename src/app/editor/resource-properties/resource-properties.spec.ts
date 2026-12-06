@@ -22,9 +22,9 @@ describe('ResourceProperties', () => {
 
   const radios = (): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('[role="radiogroup"][aria-label="Resources"] [role="radio"]')];
 
-  it('lists the twelve resources with icons and names, Wood chosen first', () => {
+  it('lists the fifteen resources with icons and names, Wood chosen first', () => {
     expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(
-      ['Wood', 'Stone', 'Iron', 'Gold', 'Coal', 'Diamond', 'Wheat', 'Rice', 'Fish', 'Salt', 'Grapes', 'Horses']);
+      ['Wood', 'Stone', 'Iron', 'Gold', 'Coal', 'Diamond', 'Wheat', 'Rice', 'Fish', 'Salt', 'Grapes', 'Horses', 'Pigs', 'Cattle', 'Sheep']);
     for (const radio of radios()) {
       expect(radio.querySelector('svg path')).not.toBeNull();
       expect(radio.textContent?.trim()).toBe(radio.getAttribute('aria-label'));

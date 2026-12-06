@@ -5,7 +5,7 @@ import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, SYMBOL_SCALE_STEP, symbolEntry } fr
 import { EditorStore } from '../editor-store';
 
 /**
- * The Resources section of the Properties panel (Resource tool): a picker of the twelve resource badges
+ * The Resources section of the Properties panel (Resource tool): a picker of the fifteen resource badges
  * with their names, and the Size of the next resource placed.
  */
 @Component({

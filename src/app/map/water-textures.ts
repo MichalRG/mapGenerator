@@ -78,6 +78,55 @@ export function setProjectWaterTextures(project: SettingsHolder, value: WaterTex
 }
 
 /**
+ * Which water textures are randomised (drawn without a visible repeat, see
+ * water-texture-randomisation.ts). settings.waterTextureRandomise holds only true values and exists
+ * only while some area is randomised; it is kept while that area has no texture.
+ */
+export interface WaterTextureRandomise {
+  readonly sea?: true;
+  readonly water?: true;
+}
+
+/**
+ * A fresh { sea?: true, water?: true } from an object with only the keys sea and water and boolean
+ * values (false values dropped), null when none is true, or undefined for anything invalid.
+ */
+export function normalizeWaterTextureRandomise(input: unknown): WaterTextureRandomise | null | undefined {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
+  const record = input as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.some((key) => (key !== 'sea' && key !== 'water') || typeof record[key] !== 'boolean')) return undefined;
+  const next = { ...(record['sea'] === true ? { sea: true as const } : {}), ...(record['water'] === true ? { water: true as const } : {}) };
+  return next.sea || next.water ? next : null;
+}
+
+/** The randomise flags with one area switched on or off; null when none remain. */
+export function withWaterTextureRandomise(
+  current: WaterTextureRandomise | null,
+  terrain: WaterTextureTerrain,
+  enabled: boolean,
+): WaterTextureRandomise | null {
+  const next: { sea?: true; water?: true } = { ...current };
+  if (enabled) next[terrain] = true;
+  else delete next[terrain];
+  return next.sea || next.water ? next : null;
+}
+
+/** The project's own valid settings.waterTextureRandomise, or null. */
+export function projectWaterTextureRandomise(project: { settings?: unknown } | null | undefined): WaterTextureRandomise | null {
+  const settings = project?.settings;
+  if (typeof settings !== 'object' || settings === null || !Object.hasOwn(settings, 'waterTextureRandomise')) return null;
+  return normalizeWaterTextureRandomise((settings as Record<string, unknown>)['waterTextureRandomise']) ?? null;
+}
+
+/** Stores a copy of the valid randomise flags; null (or anything invalid or all off) removes the key. */
+export function setProjectWaterTextureRandomise(project: SettingsHolder, value: WaterTextureRandomise | null): void {
+  const valid = normalizeWaterTextureRandomise(value);
+  if (valid) project.settings.waterTextureRandomise = valid;
+  else delete project.settings.waterTextureRandomise;
+}
+
+/**
  * Custom Sea and Water (lake) colours, lowercase '#rrggbb'; an absent key uses the theme colour.
  * settings.waterColors holds at least one key and exists only while some colour is custom.
  */

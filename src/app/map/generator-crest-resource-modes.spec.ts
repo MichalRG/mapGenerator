@@ -70,14 +70,15 @@ describe('crest and resource modes: options', () => {
 describe('crest and resource modes: generator output', () => {
   it('is byte-identical to the baseline (1dd81ef) for legacy crests true, cities and whole-map resources', async () => {
     // Digests recorded with the generator at 1dd81ef, before the modes existed; re-recorded for
-    // spec-mapgen-sensible-resources, which intentionally changes only the resources in them.
+    // spec-mapgen-sensible-resources and spec-mapgen-livestock-resources, which intentionally change only
+    // the resources in them.
     const legacy = { ...WORLD, crests: true, resources: 'some' } as const;
-    expect(await digest(generateLandmass(legacy, MAP))).toBe('9faa24433c7b4eae96227394acabf149f376e829c2ed62379c2a7f0c2d04b9bb');
-    expect(await digest(generateLandmass({ ...legacy, crests: 'cities' }, MAP))).toBe('9faa24433c7b4eae96227394acabf149f376e829c2ed62379c2a7f0c2d04b9bb');
+    expect(await digest(generateLandmass(legacy, MAP))).toBe('c82042dcd84f8a00b7681c168af7ebe68c164883a3ddd88381afeb0719fd0b82');
+    expect(await digest(generateLandmass({ ...legacy, crests: 'cities' }, MAP))).toBe('c82042dcd84f8a00b7681c168af7ebe68c164883a3ddd88381afeb0719fd0b82');
     expect(await digest(generateLandmass({ ...legacy, crests: 'cities', resourcePlacement: 'map' }, MAP)))
-      .toBe('9faa24433c7b4eae96227394acabf149f376e829c2ed62379c2a7f0c2d04b9bb');
+      .toBe('c82042dcd84f8a00b7681c168af7ebe68c164883a3ddd88381afeb0719fd0b82');
     const classic = { seed: 9, style: 'continents', landAmount: 0.4, decorate: true, resources: 'few', crests: true } as const;
-    expect(await digest(generateLandmass(classic, MAP))).toBe('eb6d83c7dabd2e29f28ffcd57695d8f6290638efc428b8a91a8ba0e5528fbb5f');
+    expect(await digest(generateLandmass(classic, MAP))).toBe('b1eb41820316f80b02ac5a77e2a30438b1588e4063806533c3a742cd7f138c54');
   });
 
   it('places one crest per region anchor, all different, and changes nothing else', () => {

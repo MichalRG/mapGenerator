@@ -255,8 +255,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
     the [Resources layer](#resources) where the land under the whole badge and the mountains and hills
     around suit them: Gold (rarer) and Diamond (rarest, deep in the mountains or by snowy peaks) among
     mountains; Iron and Stone among mountains or hills; Coal among hills or at the foot of mountains;
-    Wood in thick forest; Wheat on open plains away from mountains (often by rivers); Horses on open
-    plains without forest or mountains nearby; Rice in swamps or on wet lowland by water, not in a cold
+    Wood in thick forest; Wheat and Cattle on open plains away from mountains (often by rivers); Horses
+    on open plains without forest or mountains nearby; Sheep on grass or hill pasture away from swamps
+    and mountains; Pigs at forest edges; Rice in swamps or on wet lowland by water, not in a cold
     north; Grapes on warm (southern) grass and hills away from swamps, forest, snow and mountains; Salt in
     deserts and on sandy coasts; Fish in the water just off a coast. Land resources never hang over the
     sea, and a kind the map has no place for is left out. A 1024 × 768 map with the default land gets
@@ -651,14 +652,16 @@ final confirmation. These candidate measurements are not guarantees for other ha
 ### Resources
 
 - **Resources** mark natural resources for strategy and RPG maps: **Wood**, **Stone**, **Iron**,
-  **Gold**, **Coal**, **Diamond**, **Wheat**, **Rice**, **Fish**, **Salt**, **Grapes** and **Horses**.
+  **Gold**, **Coal**, **Diamond**, **Wheat**, **Rice**, **Fish**, **Salt**, **Grapes**, **Horses**,
+  **Pigs**, **Cattle** and **Sheep**.
   Each is a small round badge (about 26 map units at size 1): a light token with an ink ring and a
   pictogram inside (a log pile, stone blocks, an anvil, gold bars, coal lumps, a cut diamond, a wheat
-  sheaf, a rice bowl, a fish, salt crystals, a grape bunch and a horse head). Coloured uses resource
+  sheaf, a rice bowl, a fish, salt crystals, a grape bunch, a horse head, a pink pig, a black-and-white
+  cow and a woolly sheep). Coloured uses resource
   colours; Parchment, Parchment (tinted) and Monochrome draw them in their ink and paper like the
   other symbols.
 - Choose the **Resource** tool in the **Resources** group of the Tools strip. The Properties panel shows
-  the **Resources** picker (twelve swatches with their names; arrow keys move the choice) and **Size**
+  the **Resources** picker (fifteen swatches with their names; arrow keys move the choice) and **Size**
   (0.25–4). Click the map to place the chosen resource; each placement is one undo step. Nothing is
   placed while the Resources layer is hidden or locked; the status line says so.
 - Resources live on their own **Resources** layer, directly above Symbols in a new map. Hide, lock or
@@ -1073,6 +1076,14 @@ appear the same in the editor, PNG/JPEG, tiles and SVG. An imported sea texture 
 Parchment (tinted) and Monochrome) takes their place, and hiding the Water layer hides them. The choice is saved with the
 map; changing it marks the map unsaved but is not an Undo step.
 
+Under the swatches, **Randomise texture** makes that area's texture look non-repeating: instead of
+one small tile repeated across the map, the marks are scattered with varied size, spacing and
+strength, with calmer and busier patches, so no grid shows across large stretches of water. It is
+greyed out while the area has no texture (None). The randomised pattern is fixed for the map's size,
+so it looks the same every time you open the map and in every export (PNG/JPEG, tiles, SVG); on maps
+larger than 2048 it repeats only every 2048 map units. Switching it on or off can be undone with
+Undo and is saved with the map.
+
 Above the swatches, **Sea colour** (Sea brush) and **Lake colour** (Water brush) let you make the
 water lighter, darker or a different hue. The colour box shows the colour in use, the theme's until
 you pick your own; a picked colour is used exactly as chosen in every theme, for the water itself,
@@ -1086,7 +1097,7 @@ as before.
 ## Undo and redo
 
 - **Undo** and **Redo** (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y) cover every edit: strokes, symbols,
-  paths, labels, regions, notes, generation and legend edits, up to 100 steps.
+  paths, labels, regions, notes, generation, legend edits, biome looks and water texture Randomise, up to 100 steps.
   Layer visibility, locks and ordering are not undoable.
 
 ## Navigation

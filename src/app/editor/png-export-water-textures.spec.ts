@@ -4,7 +4,7 @@ import { setProjectLayerHidden } from '../map/layers';
 import { createMapProject, setProjectBiomeTextures, type MapProject } from '../map/map-project';
 import type { MapTexture, ProjectTextures, TextureDrawable } from '../map/textures';
 import { setProjectTheme, type MapTheme } from '../map/themes';
-import { buildWaterTextureTile, setProjectWaterColors, setProjectWaterTextures } from '../map/water-textures';
+import { buildWaterTextureTile, setProjectWaterColors, setProjectWaterTextureRandomise, setProjectWaterTextures } from '../map/water-textures';
 import { PngEncoder } from './png-export';
 import { SvgEncoder } from './svg-encoder';
 import type { TextureSource } from './texture-images';
@@ -228,6 +228,54 @@ describe('water textures in the image exports', () => {
       expect(doc.querySelector(`[fill="url(#${pattern.getAttribute('id')})"]`)).not.toBeNull();
     }
   });
+  describe('randomised', () => {
+    const SIZE = { width: WIDTH, height: HEIGHT };
+    const randomised = (theme: MapTheme): MapProject => {
+      const project = islandWithLake(theme);
+      setProjectWaterTextureRandomise(project, { sea: true });
+      return project;
+    };
+    /** The randomised sea tile is as large as the map; the lakes keep their repeating tile. */
+    function expectRandomisedSea(theme: MapTheme): void {
+      const sea = waterTextureCanvas(theme, 'sea', 'waves', null, SIZE);
+      expect([sea.width, sea.height]).toEqual([WIDTH, HEIGHT]);
+      const used = (tile: HTMLCanvasElement): boolean => patterns.some((p) => p.image === tile && log.some((c) => c[0] === 'set:fillStyle' && c[1] === p));
+      expect(used(sea)).toBe(true);
+      expect(used(waterTextureCanvas(theme, 'water', 'ripples'))).toBe(true);
+      expect(used(waterTextureCanvas(theme, 'sea', 'waves'))).toBe(false);
+    }
+
+    it('Export PNG fills the sea with the map-sized randomised tile', async () => {
+      await TestBed.inject(PngEncoder).encode(randomised('parchment'));
+      expectRandomisedSea('parchment');
+    });
+
+    it('uses the same randomised tile on every tile of a tiled export', async () => {
+      const job = await TestBed.inject(TileEncoder).prepareSnapshot(randomised('coloured'), undefined, undefined, { format: 'png', scale: 1, tileSize: 64 });
+      for (const tile of job.grid.tiles) {
+        log.length = 0;
+        patterns.length = 0;
+        await job.encodeTile(tile);
+        expectRandomisedSea('coloured');
+      }
+      job.release();
+    });
+
+    it('embeds the randomised tile in the SVG export', async () => {
+      await TestBed.inject(SvgEncoder).encode(randomised('monochrome'));
+      expect(encoded).toContain(waterTextureCanvas('monochrome', 'sea', 'waves', null, SIZE));
+      expect(encoded).not.toContain(waterTextureCanvas('monochrome', 'sea', 'waves'));
+    });
+
+    it('makes no water pattern when the randomised area has no texture', async () => {
+      const project = islandWithLake('coloured', false);
+      setProjectWaterTextureRandomise(project, { sea: true, water: true });
+      await TestBed.inject(PngEncoder).encode(project);
+      expect(log.some((c) => c[0] === 'createPattern' && c[1] instanceof HTMLCanvasElement && (c[1] as HTMLCanvasElement).width === WIDTH)).toBe(false);
+      expect(waterPatterns('coloured')).toEqual([]);
+    });
+  });
+
   describe('with custom Sea and Lake colours', () => {
     const SEA = '#1e6fa8';
     const LAKE = '#7fc8e0';

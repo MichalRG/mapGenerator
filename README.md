@@ -105,8 +105,8 @@ decorations. Only the markers on Realms of Iron and Grain were placed by hand.
   inked all round on a crisp shadow. Generate's **3D** Mountain style uses the blended 3D mountains and
   hills and **3D outlined** the outlined ones, and the **Symbols** 2D / 3D switch
   in Generate's Extras turns every generated symbol with a 3D version 3D in one choice.
-- **Resources**: wood, stone, iron, gold, coal, diamond, wheat, rice, fish, salt, grapes and horses
-  badges for strategy and RPG maps, placed with the Resource tool on their own Resources layer.
+- **Resources**: wood, stone, iron, gold, coal, diamond, wheat, rice, fish, salt, grapes, horses,
+  pigs, cattle and sheep badges for strategy and RPG maps, placed with the Resource tool on their own Resources layer.
 - **Crests**: ten heraldic coats of arms (lion, eagle, dragon, tower, crown, swords, stag, rose, wolf,
   anchor) or your own imported crest images, with per-crest opacity, on their own Crests layer.
 - **Rivers, roads and sea routes** as editable paths, with width and colour controls; roads and sea
@@ -126,8 +126,8 @@ decorations. Only the markers on Realms of Iron and Grain were placed by hand.
 ### Give your world its own look
 
 - **Themes**: Coloured, Parchment (paper texture, inner shading, sea ripples), Parchment (tinted) and
-  Monochrome; custom land and sea textures, biome textures and built-in sea and lake textures (set in the
-  Properties panel of the biome, Sea and Water brushes), sea and lake colour pickers, Soft coast with
+  Monochrome; custom land and sea textures, biome textures and built-in sea and lake textures with an
+  optional non-repeating Randomise (set in the Properties panel of the biome, Sea and Water brushes), sea and lake colour pickers, Soft coast with
   adjustable strength and width plus coastline, land glow and water glow colours (set in the Properties
   panel of the Land, Water and Sea brushes), border frame and compass rose.
 - **Map legend**: an editable panel with built-in symbol entries, title, fonts, columns and parchment or

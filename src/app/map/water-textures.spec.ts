@@ -4,12 +4,16 @@ import { MAP_THEMES, mapThemePalette } from './themes';
 import {
   WATER_TEXTURE_VARIANTS,
   buildWaterTextureTile,
+  normalizeWaterTextureRandomise,
   normalizeWaterTextures,
+  projectWaterTextureRandomise,
   projectWaterTextures,
+  setProjectWaterTextureRandomise,
   setProjectWaterTextures,
   waterCellRects,
   waterLakeRects,
   withWaterTexture,
+  withWaterTextureRandomise,
   type WaterTextureTile,
 } from './water-textures';
 
@@ -169,5 +173,26 @@ describe('waterCellRects', () => {
     project.terrain.fill(TerrainCode.Land);
     for (let row = 4; row < 7; row++) for (let col = 5; col < 9; col++) project.terrain[row * columns + col] = TerrainCode.Water;
     expect(waterCellRects(project)).toEqual([{ x: 5 * cellSize, y: 4 * cellSize, width: 4 * cellSize, height: 3 * cellSize }]);
+  });
+});
+
+describe('water texture Randomise setting', () => {
+  it('normalises to the true flags, null when none is on, undefined for invalid input', () => {
+    expect(normalizeWaterTextureRandomise({ sea: true, water: false })).toEqual({ sea: true });
+    expect(normalizeWaterTextureRandomise({ sea: false })).toBeNull();
+    expect(normalizeWaterTextureRandomise({})).toBeNull();
+    for (const bad of [null, true, [], { sea: 'yes' }, { sea: true, deep: true }]) expect(normalizeWaterTextureRandomise(bad), JSON.stringify(bad)).toBeUndefined();
+  });
+
+  it('switches one area, removing the key when none remains', () => {
+    const project = createMapProject({ width: 128, height: 128 });
+    expect(projectWaterTextureRandomise(project)).toBeNull();
+    setProjectWaterTextureRandomise(project, withWaterTextureRandomise(null, 'water', true));
+    expect(project.settings.waterTextureRandomise).toEqual({ water: true });
+    setProjectWaterTextureRandomise(project, withWaterTextureRandomise(projectWaterTextureRandomise(project), 'sea', true));
+    expect(projectWaterTextureRandomise(project)).toEqual({ sea: true, water: true });
+    expect(withWaterTextureRandomise({ sea: true }, 'sea', false)).toBeNull();
+    setProjectWaterTextureRandomise(project, null);
+    expect(Object.hasOwn(project.settings, 'waterTextureRandomise')).toBe(false);
   });
 });

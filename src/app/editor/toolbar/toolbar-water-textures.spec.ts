@@ -137,6 +137,31 @@ describe('Toolbar water textures in the Properties panel', () => {
     expect(store.waterTextures()).toBeNull();
   });
 
+  it('offers Randomise texture under the swatches, greyed while the area has no texture, as an undo step', async () => {
+    await tool('sea');
+    const randomise = (): HTMLInputElement => fieldset()!.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    expect(randomise().getAttribute('aria-label')).toBe('Randomise sea texture');
+    expect(randomise().disabled).toBe(true);
+    expect(randomise().checked).toBe(false);
+    radio('Sea texture: Waves').click();
+    await settle(fixture);
+    expect(randomise().disabled).toBe(false);
+    randomise().click();
+    await settle(fixture);
+    expect(store.waterTextureRandomise()).toEqual({ sea: true });
+    expect(randomise().checked).toBe(true);
+    store.undo();
+    await settle(fixture);
+    expect(store.waterTextureRandomise()).toBeNull();
+    expect(randomise().checked).toBe(false);
+
+    store.redo();
+    await tool('water');
+    expect(randomise().getAttribute('aria-label')).toBe('Randomise lake texture');
+    expect(randomise().disabled).toBe(true);
+    expect(randomise().checked).toBe(false);
+  });
+
   it('is disabled while a generation runs', async () => {
     await tool('sea');
     store.setGenerationClient({ generate: () => new Promise(() => undefined), dispose() {} });

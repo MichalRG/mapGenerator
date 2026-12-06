@@ -156,6 +156,7 @@ export function snapshotProject(project: MapProject): MapProject {
   if (settings.mapScale) settings.mapScale = { ...settings.mapScale };
   if (settings.grid) settings.grid = { ...settings.grid };
   if (settings.waterTextures) settings.waterTextures = { ...settings.waterTextures };
+  if (settings.waterTextureRandomise) settings.waterTextureRandomise = { ...settings.waterTextureRandomise };
   if (settings.waterColors) settings.waterColors = { ...settings.waterColors };
   if (project.assets) copy.assets = project.assets.map((a) => ({ ...a }));
   if (project.textures) {

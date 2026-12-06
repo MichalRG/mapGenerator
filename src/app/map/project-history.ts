@@ -12,6 +12,7 @@ import { copyPlacedRegion, type PlacedRegion } from './regions';
 import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
 import type { PersonSkin } from './person-skin';
 import type { BeastSpecies } from './beast-species';
+import { setProjectWaterTextureRandomise, type WaterTextureRandomise } from './water-textures';
 
 /**
  * One undo/redo history for terrain and biome strokes, symbol, path and label edits, capped together.
@@ -21,6 +22,7 @@ import type { BeastSpecies } from './beast-species';
 export type HistoryEntry =
   | { type: 'legend-edit'; before: MapLegend | undefined; after: MapLegend | undefined }
   | { type: 'biome-look'; biome: BiomeCode; before: BiomeLooks; after: BiomeLooks }
+  | { type: 'water-texture-randomise'; before: WaterTextureRandomise | null; after: WaterTextureRandomise | null }
   | { type: 'stroke'; patch: EditPatch }
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
   | { type: 'symbol-scatter'; index: number; symbols: readonly PlacedSymbol[] }
@@ -128,6 +130,7 @@ export function unpackCells(project: MapProject, packed: Uint8Array): void {
 export type HistoryEffect =
   | { type: 'legend' }
   | { type: 'biome-looks' }
+  | { type: 'water-texture-randomise' }
   | { type: 'region'; rect: CellRect }
   | { type: 'symbols' }
   | { type: 'paths' }
@@ -154,6 +157,8 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       return { ...entry, before: entry.before && copyLegend(entry.before), after: entry.after && copyLegend(entry.after) };
     case 'biome-look':
       return { ...entry, before: copyBiomeLooks(entry.before), after: copyBiomeLooks(entry.after) };
+    case 'water-texture-randomise':
+      return { ...entry, before: entry.before && { ...entry.before }, after: entry.after && { ...entry.after } };
     case 'symbol-scatter':
       return { ...entry, symbols: entry.symbols.map(copySymbol) };
     case 'region-add':
@@ -260,6 +265,9 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       setProjectBiomeLooks(project, looks);
       return { type: 'biome-looks' };
     }
+    case 'water-texture-randomise':
+      setProjectWaterTextureRandomise(project, direction === 'undo' ? entry.before : entry.after);
+      return { type: 'water-texture-randomise' };
     case 'symbol-scatter':
       if (direction === 'undo') project.symbols.splice(entry.index, entry.symbols.length);
       else insertCopies(project.symbols, entry.index, entry.symbols, copySymbol);
@@ -511,6 +519,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       total += CHAR_BYTES * (JSON.stringify(entry.before ?? null).length + JSON.stringify(entry.after ?? null).length);
       break;
     case 'biome-look':
+    case 'water-texture-randomise':
       total += CHAR_BYTES * (JSON.stringify(entry.before).length + JSON.stringify(entry.after).length);
       break;
     case 'symbol-scatter':

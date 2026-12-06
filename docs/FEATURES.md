@@ -83,13 +83,14 @@ Implementation: `src/app/map/crests.ts`, `src/app/map/crest-art.ts`, `src/app/ma
 
 ## Resources layer
 
-Twelve resource kinds (`resource-wood`, `-stone`, `-iron`, `-gold`, `-coal`, `-diamond`, `-wheat`,
-`-rice`, `-fish`, `-salt`, `-grapes`, `-horses`; labels Wood … Horses) are built-in symbol kinds
+Fifteen resource kinds (`resource-wood`, `-stone`, `-iron`, `-gold`, `-coal`, `-diamond`, `-wheat`,
+`-rice`, `-fish`, `-salt`, `-grapes`, `-horses`, `-pigs`, `-cattle`, `-sheep`; labels Wood … Horses, Pigs,
+Cattle, Sheep) are built-in symbol kinds
 (`RESOURCE_KINDS` in `symbol-categories.ts`, which also keeps them out of every Symbols category, so they
 never reach the Symbols palette, Scatter or the settlement export). Their art is a round badge in the
 64-unit design box: a light token (radius 12.4, ink ring 1.6) with a pictogram inside (log pile, stone
 blocks, anvil, gold bars, coal lumps, cut diamond, wheat sheaf, rice bowl, fish, salt cubes, grapes,
-horse head), `RESOURCE_BADGE_RADIUS` 13 (about 26 map units at scale 1). Coloured draws the art as is;
+horse head, pink pig, black-and-white cow with horns, woolly white sheep with a dark face), `RESOURCE_BADGE_RADIUS` 13 (about 26 map units at scale 1). Coloured draws the art as is;
 Parchment, Parchment (tinted) and Monochrome map it like every other symbol. A resource's hit area is its
 badge circle.
 
@@ -110,7 +111,7 @@ badge circle.
   keeps every other step in place. Files written by version 1 or 2 may not name `resources` in a layer
   list or order, like `regions`.
 - **Resource tool** (`resource`, group **Resources** after Symbols in the Tools strip): the Properties panel
-  shows the **Resources** radiogroup (twelve swatches with icon and name, arrow keys move) and **Size**
+  shows the **Resources** radiogroup (fifteen swatches with icon and name, arrow keys move) and **Size**
   (0.25–4, step 0.05, like Symbol scale) through `ResourceProperties`; a click places one resource
   (`placeResource`, one `symbol-add` undo step). Placement is blocked while the Resources layer is hidden or
   locked (status notes *Resources layer hidden* / *locked*). Select symbol and Erase symbol hit-test only
@@ -130,8 +131,10 @@ badge circle.
   mountain area and 3+ mountain symbols within 64, a snowy peak within 64 or Snow within 15 steps
   (weight 1). Iron: mountain or hill area. Stone: those or ≥ 50% Rocks/Hills. Coal: hill area, or no
   mountain symbol within 56 but one within 90; Snow < 50%. Wood: ≥ 70% Forest. Wheat: ≥ 70% Grass/None,
-  Forest + Swamp ≤ 15%, not mountain area; cells with a river within 6 cells are listed 4 times. Horses:
-  ≥ 75% Grass/None, Forest ≤ 10%, no mountain symbol within 60. Grapes: ≥ 70% Grass/None/Hills, no Swamp,
+  Forest + Swamp ≤ 15%, not mountain area; cells with a river within 6 cells are listed 4 times. Cattle
+  (weight 6): the wheat rule, river cells listed 4 times as well. Horses: ≥ 75% Grass/None, Forest ≤ 10%,
+  no mountain symbol within 60. Sheep (weight 6): ≥ 70% Grass/None/Hills, no Swamp, not mountain area
+  (hill area allowed). Pigs (weight 5): ≥ 50% Grass/None, Forest 15–50%, Swamp below the Forest share. Grapes: ≥ 70% Grass/None/Hills, no Swamp,
   Forest ≤ 15%, southern half, 12+ steps from Snow, not mountain area. Rice (water < 50%): ≥ 40% Swamp
   with < 30% water, or a Grass/None cell with ≥ 50% Grass/None and ≥ 15% water or river cells; 4+ steps
   from Snow and, with a cold north (`coldNorth` or the cold preset), not in the top third. Salt: ≥ 50% Sand
@@ -758,6 +761,25 @@ Files save `settings.waterTextures: { sea?, water? }` with at least one key, and
 both are None; without it every output is unchanged. File versions 2 and later accept the key;
 files with both keys open unchanged. An empty object, an unknown key or an unknown variant (for
 example `settings.waterTextures.sea must be one of waves, ripples, currents, stipple`) rejects the file.
+
+**Randomise texture.** Under the swatches of each fieldset, a **Randomise texture** checkbox
+(`Randomise sea texture` / `Randomise lake texture`) switches that area to a non-repeating texture;
+it is disabled while the area is None. Instead of the 96 x 96 tile, one tile as large as the map (at
+most 2048 x 2048, larger maps repeat it) is built by `buildRandomisedWaterTile`
+(`src/app/map/water-texture-randomisation.ts`): the variant's motifs get per-motif jitter, size,
+arc span and strength (Waves), line phases warped by low-frequency noise and broken into faded
+segments (Ripples), swirl strokes bent by large-scale noise and segmented (Currents), or a
+non-repeating dot hash (Stipple), all modulated by a domain-warped low-frequency density field for
+calmer and busier patches. Every term wraps at the tile size and motifs near an edge are drawn
+wrapped onto the opposite edge, so the tile stays seamless and no motif is cut. The seed is a fixed
+hash of the map width, height and terrain (no runtime RNG), so the editor, PNG/JPEG, tiles, SVG and
+detail maps (seeded from their own size) all draw the same pixels. The built tile is cached (the
+four most recent) like the plain tiles, so redraws do not rebuild it. Toggling is an Undo step
+(`water-texture-randomise` history entry) and marks the document dirty. Files save
+`settings.waterTextureRandomise: { sea?: true, water?: true }` only while some area is randomised (the
+flag is kept while the area is None); without it every output is unchanged. `false` values are
+dropped on Open; a non-boolean value (`settings.waterTextureRandomise.sea must be a boolean`) or an
+unknown key rejects the file.
 
 **Sea and Lake colours.** Above the swatches, the Sea brush panel has a **Sea colour** row
 (`#sea-water-color`) and the Water brush panel a **Lake colour** row (`#water-water-color`), laid out

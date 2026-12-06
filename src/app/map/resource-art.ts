@@ -36,6 +36,18 @@ function circle(cx: number, cy: number, r: number): PathCommand[] {
   ];
 }
 
+function ellipse(cx: number, cy: number, rx: number, ry: number): PathCommand[] {
+  const kx = rx * 0.5523, ky = ry * 0.5523;
+  return [
+    M(cx + rx, cy),
+    C(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry),
+    C(cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy),
+    C(cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry),
+    C(cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy),
+    Z,
+  ];
+}
+
 function polygon(points: readonly (readonly [number, number])[]): PathCommand[] {
   return [...points.map(([x, y], i) => (i === 0 ? M(x, y) : L(x, y))), Z];
 }
@@ -143,6 +155,26 @@ export function createResourceArt(ink: string): Readonly<Record<ResourceKind, Sy
   const HORSE = '#9b6a3f';
   const MANE = '#3f2a1c';
 
+  const leg = (x: number, y0: number, y1: number, fill: string, hoof?: string): SymbolShape[] => [
+    shape(polygon([[x, y0], [x + 1.6, y0], [x + 1.6, y1], [x, y1]]), fill, ink, 0.7),
+    ...(hoof ? [shape(polygon([[x + 0.35, y1 - 1.1], [x + 1.25, y1 - 1.1], [x + 1.25, y1 - 0.35], [x + 0.35, y1 - 0.35]]), hoof, null)] : []),
+  ];
+
+  const PIG = '#f2a9b6';
+  const PIG_SNOUT = '#de8497';
+
+  const COW = '#fbf8f1';
+  const COW_PATCH = '#2f2a27';
+  const MUZZLE = '#efb7ae';
+  const HORN = '#e6dcc4';
+
+  const WOOL = '#fdfcf6';
+  const WOOL_CURL = '#c9c2b0';
+  const SHEEP_FACE = '#3b342e';
+  const woolBalls: readonly (readonly [number, number, number])[] = [
+    [29.2, 30.6, 3.4], [33, 28.6, 3.6], [37, 29.8, 3.4], [39.2, 33.2, 2.7], [35.2, 34.2, 3.2], [31, 34.2, 3.2], [27.6, 33.4, 2.6],
+  ];
+
   return {
     'resource-wood': badge(...log(27.3, 35.6), ...log(36.7, 35.6), ...log(32, 27.6)),
     'resource-stone': badge(
@@ -240,6 +272,52 @@ export function createResourceArt(ink: string): Readonly<Record<ResourceKind, Sy
       shape(circle(30.6, 28.8, 0.8), ink, null),
       shape([M(24.4, 34.4), Q(25.2, 34, 25.6, 34.8)], null, ink, 0.7),
       shape([M(26.8, 36.6), Q(28.6, 33.6, 29.8, 35.6)], null, '#6d4628', 0.6),
+    ),
+    'resource-pigs': badge(
+      ...leg(28.6, 35, 39.4, PIG), ...leg(31.2, 35, 39.6, PIG), ...leg(35.6, 35, 39.6, PIG), ...leg(38.2, 35, 39.2, PIG),
+      shape([M(40.4, 31.6), Q(42.6, 30.8, 41.8, 29), Q(40.8, 28.2, 40.6, 29.6)], null, ink, 0.8),
+      shape(ellipse(34.2, 32.6, 6.8, 4.9), PIG, ink, 1),
+      shape(circle(27, 31, 4.1), PIG, ink, 1),
+      shape(polygon([[26.4, 27.6], [29.6, 26], [29.2, 29.6]]), PIG_SNOUT, ink, 0.8),
+      shape(ellipse(23.4, 32.2, 1.5, 1.9), PIG_SNOUT, ink, 0.9),
+      shape(circle(23.1, 31.5, 0.38), ink, null),
+      shape(circle(23.1, 32.9, 0.38), ink, null),
+      shape(circle(26.4, 29.6, 0.7), ink, null),
+      shape([M(31.4, 30.4), Q(33.8, 28.8, 37, 29.4)], null, '#fbd6dd', 0.9),
+    ),
+    'resource-cattle': badge(
+      ...leg(29.4, 34.6, 39, COW, COW_PATCH), ...leg(31.8, 34.6, 39.2, COW, COW_PATCH),
+      ...leg(36, 34.6, 39.2, COW, COW_PATCH), ...leg(38.4, 34.6, 38.8, COW, COW_PATCH),
+      shape([M(41, 29.2), Q(42.4, 32, 41.6, 35.2)], null, ink, 0.8),
+      shape(polygon([[40.8, 34.6], [42.4, 34.8], [41.8, 36.6]]), COW_PATCH, null),
+      shape([M(29.6, 28), L(39.6, 28), Q(41.2, 28, 41.2, 29.6), L(41.2, 34), Q(41.2, 35.6, 39.6, 35.6), L(29.6, 35.6), Q(28, 35.6, 28, 34), L(28, 29.6), Q(28, 28, 29.6, 28), Z], COW, ink, 1),
+      shape([M(32.2, 28.4), Q(35.4, 28, 36.2, 30.4), Q(35.8, 32.8, 33, 32.2), Q(31.2, 30.8, 32.2, 28.4), Z], COW_PATCH, null),
+      shape([M(38.2, 30.4), Q(41, 30, 40.8, 32.4), Q(40.6, 34.6, 38.4, 34.2), Q(37, 32.4, 38.2, 30.4), Z], COW_PATCH, null),
+      shape(ellipse(33, 35.2, 1.6, 0.9), MUZZLE, ink, 0.6),
+      shape([M(23.4, 28.6), Q(21.6, 27.8, 22.2, 26), M(28, 28.6), Q(29.8, 27.8, 29.2, 26)], null, ink, 1.6),
+      shape([M(23.4, 28.6), Q(21.6, 27.8, 22.2, 26), M(28, 28.6), Q(29.8, 27.8, 29.2, 26)], null, HORN, 0.8),
+      shape([M(23.2, 28.4), Q(25.7, 27.4, 28.2, 28.4), Q(28.8, 31, 27.8, 33.4), L(23.6, 33.4), Q(22.6, 31, 23.2, 28.4), Z], COW, ink, 1),
+      shape([M(23.8, 28.2), Q(25.7, 27.6, 27.6, 28.2), L(26.8, 30.4), Q(25.7, 30.8, 24.6, 30.4), Z], COW_PATCH, null),
+      shape(ellipse(25.7, 33.4, 2.6, 1.6), MUZZLE, ink, 0.9),
+      shape(circle(24.8, 33.3, 0.35), ink, null),
+      shape(circle(26.6, 33.3, 0.35), ink, null),
+      shape(circle(24.4, 31.2, 0.55), ink, null),
+      shape(circle(27, 31.2, 0.55), ink, null),
+    ),
+    'resource-sheep': badge(
+      ...leg(28.2, 34.6, 39.4, SHEEP_FACE), ...leg(31, 34.6, 39.6, SHEEP_FACE),
+      ...leg(35, 34.6, 39.6, SHEEP_FACE), ...leg(37.8, 34.6, 39.2, SHEEP_FACE),
+      ...woolBalls.map(([x, y, r]) => shape(circle(x, y, r), WOOL, ink, 1)),
+      ...woolBalls.map(([x, y, r]) => shape(circle(x, y, r - 0.55), WOOL, null)),
+      shape(ellipse(33.6, 31.8, 5.8, 3.4), WOOL, null),
+      shape([
+        M(30.4, 29.6), Q(31.4, 28.8, 32.2, 29.8), M(34.6, 28.2), Q(35.6, 27.4, 36.4, 28.4), M(36.2, 32.6), Q(37.2, 31.8, 38, 32.8),
+        M(31.6, 33.4), Q(32.6, 32.6, 33.4, 33.6),
+      ], null, WOOL_CURL, 0.7),
+      shape(ellipse(23.2, 29.6, 1.6, 0.85), SHEEP_FACE, ink, 0.7),
+      shape(ellipse(24.6, 31.6, 2.7, 3.5), SHEEP_FACE, ink, 1),
+      shape([M(23.2, 28.6), Q(24.6, 27, 26.6, 28.4), Q(25.2, 29.4, 23.2, 28.6), Z], WOOL, ink, 0.6),
+      shape(circle(23.8, 30.8, 0.6), '#f5edd8', null),
     ),
   };
 }

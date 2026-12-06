@@ -23,3 +23,14 @@
   font-size: 0.75rem;
   padding: 0.1rem 0.3rem;
 }
+// Randomise sits under the swatches, greyed while the area has no texture.
+.randomise {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.35rem 0 0.35rem;
+  font-size: 0.75rem;
+}
+.randomise.disabled {
+  opacity: 0.5;
+}

@@ -31,4 +31,15 @@
     </label>
     }
   </div>
+  <label class="randomise" [class.disabled]="selected() === 'none'">
+    <input
+      type="checkbox"
+      [class]="terrain() + '-water-texture-randomise'"
+      [attr.aria-label]="'Randomise ' + title().toLowerCase()"
+      [checked]="randomised()"
+      [disabled]="selected() === 'none'"
+      (change)="randomise($event)"
+    />
+    Randomise texture
+  </label>
 </fieldset>

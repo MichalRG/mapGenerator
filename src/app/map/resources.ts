@@ -10,7 +10,7 @@ import { isCrestItem } from './crests';
  * symbol-art.ts can import it.
  */
 
-/** The twelve resource kinds, in picker order (listed in symbol-categories.ts, which must stay import-free). */
+/** The fifteen resource kinds, in picker order (listed in symbol-categories.ts, which must stay import-free). */
 export const RESOURCE_KINDS = RESOURCE_KIND_IDS;
 
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
@@ -28,6 +28,9 @@ export const RESOURCE_LABELS: Readonly<Record<ResourceKind, string>> = {
   'resource-salt': 'Salt',
   'resource-grapes': 'Grapes',
   'resource-horses': 'Horses',
+  'resource-pigs': 'Pigs',
+  'resource-cattle': 'Cattle',
+  'resource-sheep': 'Sheep',
 };
 
 export const DEFAULT_RESOURCE_KIND: ResourceKind = 'resource-wood';

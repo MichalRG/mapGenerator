@@ -55,6 +55,9 @@ const WEIGHTS: Readonly<Record<ResourceKind, number>> = {
   'resource-salt': 4,
   'resource-grapes': 4,
   'resource-horses': 6,
+  'resource-pigs': 5,
+  'resource-cattle': 6,
+  'resource-sheep': 6,
 };
 const KINDS = Object.keys(WEIGHTS) as ResourceKind[];
 
@@ -121,9 +124,12 @@ export function placeSettlementResources(
   const candidates = suitableCells(grid, existing);
   const masks = new Uint16Array(columns * rows);
   KINDS.forEach((kind, bit) => { for (const cell of candidates[kind]) masks[cell] |= 1 << bit; });
-  // Wheat cells near a river are listed more than once (see suitableCells); keep that preference in the rings.
-  const wheatCopies = new Uint8Array(columns * rows);
-  for (const cell of candidates['resource-wheat']) wheatCopies[cell]++;
+  // Wheat and cattle cells near a river are listed more than once (see suitableCells); keep that preference in the rings.
+  const riverCopies = new Map(RIVER_KINDS.map((kind) => {
+    const copies = new Uint8Array(columns * rows);
+    for (const cell of candidates[kind]) copies[cell]++;
+    return [kind, copies] as const;
+  }));
   const prng = createPrng(hash2(seed, RESOURCE_SALT, 1));
   const towns = amount === 'few' ? settlements.slice(0, resourceCount(prng, grid.terrain, 'few')) : settlements;
   const [smaller, larger] = SETTLEMENT_RESOURCE_COUNTS[amount];
@@ -147,7 +153,7 @@ export function placeSettlementResources(
         KINDS.forEach((kind, bit) => {
           if (mask & (1 << bit)) {
             const cell = r * columns + c;
-            const copies = kind === 'resource-wheat' ? wheatCopies[cell] : 1;
+            const copies = riverCopies.get(kind)?.[cell] ?? 1;
             let list = ring.get(kind);
             if (!list) ring.set(kind, (list = []));
             for (let k = 0; k < copies; k++) list.push(cell);
@@ -288,10 +294,12 @@ export const MOUNTAIN_SYMBOL_KINDS: ReadonlySet<string> = new Set(['mountain', '
 export const HILL_SYMBOL_KINDS: ReadonlySet<string> = new Set(['hill', 'foothills', 'iso-hill', 'iso-foothills', 'iso-hill-outlined', 'iso-foothills-outlined']);
 /** Cells from a candidate cell to the edge of its footprint: the badge (about 26 units) covers 7 x 7 cells. */
 export const FOOTPRINT_REACH = 3;
-/** Cells from a candidate cell where a river makes wheat more likely. */
-const WHEAT_RIVER_REACH = 6;
-/** How many times a wheat cell near a river is listed, so wheat prefers river plains without needing them. */
-const WHEAT_RIVER_COPIES = 4;
+/** The kinds that prefer river plains: wheat and cattle. */
+const RIVER_KINDS: readonly ResourceKind[] = ['resource-wheat', 'resource-cattle'];
+/** Cells from a candidate cell where a river makes wheat and cattle more likely. */
+const RIVER_REACH = 6;
+/** How many times a wheat or cattle cell near a river is listed, so they prefer river plains without needing them. */
+const RIVER_COPIES = 4;
 /**
  * A badge lies up to 1.42 units from its cell centre, so symbol distances are judged with this slack:
  * "within" a radius means within the radius less the slack of the cell centre, "beyond" it means
@@ -341,8 +349,8 @@ function boxSum(grid: ResourceGrid, sums: Int32Array, c: number, r: number, reac
 
 /**
  * The candidate cells of every kind, away from the map frame, judged by the whole badge footprint (the
- * 7 x 7 cells around the cell) and by the generated mountain and hill symbols near it. Wheat cells near
- * a river are listed WHEAT_RIVER_COPIES times.
+ * 7 x 7 cells around the cell) and by the generated mountain and hill symbols near it. Wheat and cattle
+ * cells near a river are listed RIVER_COPIES times.
  */
 function suitableCells(grid: ResourceGrid, existing: readonly PlacedSymbol[]): Record<ResourceKind, number[]> {
   const { columns, rows, terrain, biome, riverCells } = grid;
@@ -400,10 +408,14 @@ function suitableCells(grid: ResourceGrid, existing: readonly PlacedSymbol[]): R
         if ((hillArea || (mountainsNear56[i] === 0 && mountainsIn90[i] >= 1)) && snow < 0.5) out['resource-coal'].push(i);
         if (forest >= 0.7) out['resource-wood'].push(i);
         if (plain >= 0.7 && forest + swamp <= 0.15 && clearOfMountains) {
-          const copies = boxSum(grid, sums.river, c, r, WHEAT_RIVER_REACH) > 0 ? WHEAT_RIVER_COPIES : 1;
-          for (let k = 0; k < copies; k++) out['resource-wheat'].push(i);
+          // Wheat and cattle share the lush-plain rule.
+          const copies = boxSum(grid, sums.river, c, r, RIVER_REACH) > 0 ? RIVER_COPIES : 1;
+          for (const kind of RIVER_KINDS) for (let k = 0; k < copies; k++) out[kind].push(i);
         }
         if (plain >= 0.75 && forest <= 0.1 && mountainsNear60[i] === 0) out['resource-horses'].push(i);
+        if (plain + hills >= 0.7 && swamp === 0 && clearOfMountains) out['resource-sheep'].push(i);
+        // Forest edge: pasture with woodland, the woodland and not marsh making the rest.
+        if (plain >= 0.5 && forest >= 0.15 && forest <= 0.5 && swamp < forest) out['resource-pigs'].push(i);
         // 12 or more steps from Snow is more than 8 cells away in any direction.
         if (plain + hills >= 0.7 && swamp === 0 && forest <= 0.15 && r >= warmRow && toSnow[i] >= 12 && clearOfMountains) {
           out['resource-grapes'].push(i);

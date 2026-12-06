@@ -59,6 +59,8 @@ export class WaterTextureProperties {
   /** The colour the area is drawn with: the custom one, else the theme's. */
   readonly color = computed(() => this.customColor() ?? themeWaterColor(this.store.theme(), this.terrain()));
   readonly selected = computed<WaterTextureVariant | 'none'>(() => this.store.waterTextures()?.[this.terrain()] ?? 'none');
+  /** Whether this area's texture is drawn randomised, without a visible repeat. */
+  readonly randomised = computed(() => !!this.store.waterTextureRandomise()?.[this.terrain()]);
   readonly swatches = computed<readonly WaterTextureSwatch[]>(() => {
     const theme = this.store.theme(),
       terrain = this.terrain(),
@@ -77,6 +79,12 @@ export class WaterTextureProperties {
 
   resetColor(): void {
     this.store.setWaterColor(this.terrain(), null);
+  }
+
+  randomise(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setWaterTextureRandomise(this.terrain(), input.checked);
+    input.checked = this.randomised();
   }
 
   /** Enter and Space pick the focused swatch (radios natively ignore Enter). */
