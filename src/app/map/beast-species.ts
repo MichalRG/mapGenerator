@@ -1,6 +1,6 @@
 import type { SymbolArt } from './symbol-art';
 import { BEASTFOLK_KIND_IDS } from './symbol-categories';
-import { ArtVariants, isOneOf } from './attribute-art';
+import { ArtVariants } from './attribute-art';
 
 /**
  * The species of a beastfolk symbol (Beastfolk category). Each species has its own head, paws and tail
@@ -22,10 +22,6 @@ export const BEAST_SPECIES_LABELS: Readonly<Record<BeastSpecies, string>> = {
   cat: 'Cat',
   lizard: 'Lizard',
 };
-
-export function isBeastSpecies(value: unknown): value is BeastSpecies {
-  return isOneOf(BEAST_SPECIES, value);
-}
 
 /** A Beastfolk kind, which carries a species. */
 export function isBeastKind(kind: unknown): boolean {

@@ -31,7 +31,6 @@ export interface LegendLayout {
   title: LegendTextRun;
   rows: { text: LegendTextRun; icon: { x: number; y: number; scale: number } }[];
 }
-export const LEGEND_ROW_FONT = '22px serif';
 export const LEGEND_ICON_SIZE = 40;
 
 export function layoutLegend(legend: MapLegend, measure: LegendTextMeasure, map?: MapSize): LegendLayout {

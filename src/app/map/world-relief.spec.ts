@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import * as ts from 'typescript';
@@ -24,7 +24,7 @@ interface ReliefApi {
 }
 const reliefPath = resolve('src/app/map/world-relief.ts');
 
-// The planned seam does not exist at RED. Load its pure TS module without a broken static import.
+// Evaluate the module in a bare context: relief must stay free of DOM and non-local dependencies.
 function loadRelief(): ReliefApi {
   const cache = new Map<string, { exports: Record<string, unknown> }>();
   function load(file: string): Record<string, unknown> {
@@ -146,14 +146,7 @@ function ridgeGeometry(cells: number[], heights: Uint16Array, columns: number) {
 }
 
 describe('GN1 World relief geometry', () => {
-  it('GN1 World relief has seeded noisy elongated coastal ridges eligible biomes and increasing low pass crossings', (context) => {
-    if (
-      !existsSync(reliefPath) &&
-      !validateGenerationOptions({ seed: 1, generator: 'world' }).ok
-    ) {
-      context.skip();
-      return;
-    }
+  it('GN1 World relief has seeded noisy elongated coastal ridges eligible biomes and increasing low pass crossings', () => {
     const api = loadRelief();
     const dimensions = { width: 1025, height: 769 };
     const grid = createMapProject(dimensions);

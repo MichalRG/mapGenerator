@@ -41,7 +41,3 @@ export function withItemNotes<T extends PlaceNotes>(item: T, patch: PlaceNotes):
   }
   return copy;
 }
-
-export function notesEqual(a: PlaceNotes, b: PlaceNotes): boolean {
-  return (a.name ?? '') === (b.name ?? '') && (a.description ?? '') === (b.description ?? '');
-}

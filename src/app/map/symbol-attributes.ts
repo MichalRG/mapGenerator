@@ -95,10 +95,6 @@ export function symbolAttribute<K extends SymbolAttributeKey>(key: K): SymbolAtt
   return SYMBOL_ATTRIBUTES.find((attribute) => attribute.key === key) as unknown as SymbolAttribute<K>;
 }
 
-export function isSymbolAttributeKey(key: unknown): key is SymbolAttributeKey {
-  return isOneOf(SYMBOL_ATTRIBUTE_KEYS, key);
-}
-
 export function isSymbolAttributeValue<K extends SymbolAttributeKey>(key: K, value: unknown): value is SymbolAttributeValues[K] {
   return isOneOf(symbolAttribute(key).values as readonly string[], value);
 }

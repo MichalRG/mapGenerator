@@ -1,20 +1,6 @@
 import type { Point } from './coordinates';
 import { isLandSegment, type LandSegmentGrid } from './land-segment';
-import { MAX_PATH_POINTS } from './paths';
 import { hash2 } from './prng';
-
-export function shapeWorldRoadCourse(
-  grid: LandSegmentGrid,
-  route: readonly Point[],
-  cost: (cell: number) => number,
-  seed = 0,
-): Point[][] {
-  const points = finalizeWorldRoadCourse(grid, route, cost, seed);
-  const spans: Point[][] = [];
-  for (let start = 0; start < points.length - 1; start += MAX_PATH_POINTS - 1)
-    spans.push(points.slice(start, start + MAX_PATH_POINTS));
-  return spans;
-}
 
 export function finalizeWorldRoadCourse(
   grid: LandSegmentGrid,

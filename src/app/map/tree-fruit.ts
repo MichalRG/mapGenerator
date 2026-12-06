@@ -21,10 +21,6 @@ export const TREE_FRUIT_LABELS: Readonly<Record<TreeFruit, string>> = {
   plum: 'Plum',
 };
 
-export function isTreeFruit(value: unknown): value is TreeFruit {
-  return isOneOf(TREE_FRUITS, value);
-}
-
 export function isFruitTreeKind(kind: unknown): boolean {
   return isOneOf(FRUIT_TREE_KIND_IDS, kind);
 }

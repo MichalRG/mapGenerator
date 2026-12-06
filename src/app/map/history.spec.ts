@@ -1,7 +1,8 @@
 import { Brush } from './brush';
 import { BiomeCode, TerrainCode } from './catalog';
-import { applyPatch, EditHistory, EditPatch, MAX_HISTORY, StrokeRecorder } from './history';
+import { applyPatch, EditPatch, StrokeRecorder } from './history';
 import { createMapProject, MapProject } from './map-project';
+import { ProjectHistory } from './project-history';
 
 const LAND: Brush = { kind: 'terrain', terrain: TerrainCode.Land };
 const WATER: Brush = { kind: 'terrain', terrain: TerrainCode.Water };
@@ -32,12 +33,6 @@ function expectRastersEqual(project: MapProject, expected: { terrain: Uint8Array
   expect(Array.from(project.terrain)).toEqual(Array.from(expected.terrain));
   expect(Array.from(project.biome)).toEqual(Array.from(expected.biome));
 }
-
-describe('history constants', () => {
-  it('should cap the history at 100 by default', () => {
-    expect(MAX_HISTORY).toBe(100);
-  });
-});
 
 describe('StrokeRecorder.paint', () => {
   it('should apply the paint rules in place for an array of indices', () => {
@@ -251,127 +246,29 @@ describe('applyPatch', () => {
   });
 });
 
-describe('EditHistory', () => {
-  it('should start empty', () => {
-    const h = new EditHistory();
-    expect(h.canUndo).toBe(false);
-    expect(h.canRedo).toBe(false);
-    expect(h.undoSize).toBe(0);
-    expect(h.redoSize).toBe(0);
-  });
-
+describe('ProjectHistory with overlapping strokes', () => {
   it('should restore the rasters byte for byte through undo-all and redo-all', () => {
     const p = smallProject();
-    const h = new EditHistory();
+    const h = new ProjectHistory();
     const initial = snapshot(p);
 
-    h.push(stroke(p, LAND, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
-    h.push(stroke(p, FOREST, [5, 6, 7, 8, 9, 10, 11]));
-    h.push(stroke(p, WATER, [8, 9, 10, 11, 12]));
-    h.push(stroke(p, SEA, [0, 1, 11]));
-    h.push(stroke(p, LAND, [10, 11, 20]));
-    const final = snapshot(p);
-    expect(h.undoSize).toBe(5);
-
-    for (let i = 0; i < 5; i++) {
-      expect(h.undo(p)).not.toBeNull();
+    for (const [brush, cells] of [
+      [LAND, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]],
+      [FOREST, [5, 6, 7, 8, 9, 10, 11]],
+      [WATER, [8, 9, 10, 11, 12]],
+      [SEA, [0, 1, 11]],
+      [LAND, [10, 11, 20]],
+    ] as const) {
+      h.push({ type: 'stroke', patch: stroke(p, brush, cells) });
     }
+    const final = snapshot(p);
+
+    for (let i = 0; i < 5; i++) expect(h.undo(p)).not.toBeNull();
     expectRastersEqual(p, initial);
     expect(h.canUndo).toBe(false);
-    expect(h.redoSize).toBe(5);
 
-    for (let i = 0; i < 5; i++) {
-      expect(h.redo(p)).not.toBeNull();
-    }
+    for (let i = 0; i < 5; i++) expect(h.redo(p)).not.toBeNull();
     expectRastersEqual(p, final);
     expect(h.canRedo).toBe(false);
-    expect(h.undoSize).toBe(5);
-  });
-
-  it('should return the bounds of the applied patch', () => {
-    const p = smallProject();
-    const h = new EditHistory();
-    const patch = stroke(p, LAND, [11, 23]);
-    h.push(patch);
-    expect(h.undo(p)).toEqual(patch.bounds);
-    expect(h.redo(p)).toEqual(patch.bounds);
-  });
-
-  it('should return null and change nothing on an empty stack', () => {
-    const p = smallProject();
-    new StrokeRecorder(p).paint(LAND, [1]);
-    const before = snapshot(p);
-    const h = new EditHistory();
-    expect(h.undo(p)).toBeNull();
-    expect(h.redo(p)).toBeNull();
-    expectRastersEqual(p, before);
-    expect(h.undoSize).toBe(0);
-    expect(h.redoSize).toBe(0);
-  });
-
-  it('should return null on redo when there is nothing to redo', () => {
-    const p = smallProject();
-    const h = new EditHistory();
-    h.push(stroke(p, LAND, [1]));
-    expect(h.redo(p)).toBeNull();
-    expect(h.undoSize).toBe(1);
-  });
-
-  it('should clear the redo stack on push', () => {
-    const p = smallProject();
-    const h = new EditHistory();
-    h.push(stroke(p, LAND, [1]));
-    h.push(stroke(p, LAND, [2]));
-    h.undo(p);
-    expect(h.canRedo).toBe(true);
-    expect(h.redoSize).toBe(1);
-    h.push(stroke(p, LAND, [3]));
-    expect(h.redoSize).toBe(0);
-    expect(h.canRedo).toBe(false);
-    expect(h.undoSize).toBe(2);
-  });
-
-  it('should drop the oldest entry beyond maxEntries', () => {
-    const p = smallProject();
-    const h = new EditHistory(3);
-    for (const i of [0, 1, 2, 3]) {
-      h.push(stroke(p, LAND, [i]));
-    }
-    expect(h.undoSize).toBe(3);
-    for (let i = 0; i < 3; i++) {
-      expect(h.undo(p)).not.toBeNull();
-    }
-    expect(h.canUndo).toBe(false);
-    expect(h.undo(p)).toBeNull();
-    // the first stroke was dropped, so its change can no longer be undone
-    expect(p.terrain[0]).toBe(TerrainCode.Land);
-    expect(p.terrain[1]).toBe(TerrainCode.Sea);
-    expect(p.terrain[2]).toBe(TerrainCode.Sea);
-    expect(p.terrain[3]).toBe(TerrainCode.Sea);
-  });
-
-  it('should default to a limit of 100 entries', () => {
-    const p = createMapProject({ width: 44, height: 44 }); // 11x11 = 121 cells
-    const h = new EditHistory();
-    for (let i = 0; i <= 100; i++) {
-      h.push(stroke(p, LAND, [i]));
-    }
-    expect(h.undoSize).toBe(100);
-    for (let i = 0; i < 100; i++) {
-      h.undo(p);
-    }
-    expect(h.canUndo).toBe(false);
-    expect(p.terrain[0]).toBe(TerrainCode.Land);
-    expect(p.terrain[1]).toBe(TerrainCode.Sea);
-    expect(p.terrain[100]).toBe(TerrainCode.Sea);
-  });
-
-  it('should not throw for a maxEntries below 1', () => {
-    for (const max of [0, -1]) {
-      const p = smallProject();
-      const h = new EditHistory(max);
-      expect(() => h.push(stroke(p, LAND, [1]))).not.toThrow();
-      expect(() => h.undo(p)).not.toThrow();
-    }
   });
 });

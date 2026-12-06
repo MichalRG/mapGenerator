@@ -23,10 +23,6 @@ export const WILDS_STYLES: readonly { readonly value: WildsStyle; readonly label
 export const DEFAULT_WILDS_STYLE: WildsStyle = 1;
 export const MAX_WILDS_CODE = 3;
 
-export function isWildsCode(value: unknown): value is WildsCode {
-  return value === 0 || value === 1 || value === 2 || value === 3;
-}
-
 export function isWildsStyle(value: unknown): value is WildsStyle {
   return value === 1 || value === 2 || value === 3;
 }
