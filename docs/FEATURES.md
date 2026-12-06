@@ -2013,12 +2013,12 @@ carries it (`SymbolAttributeProperties`).
   slate tones, also on cone and spire roofs, the well and the lighthouse cap and bands) to the hue at the
   same lightness relative to the classic red roof, so lit and shaded planes stay apart. The Port's
   warehouse, drawn without a roof, gets one over its gable for a chosen colour. Row: **Roof colour**,
-  Settlements.
+  Settlements, shown only while a roofed settlement is chosen.
 - **Sail colour** (`sail`, `ship-sail.ts`): `ship`, `sailing-ship`, `iso-ship`, `iso-sailing-ship`;
   `white` (default), `cream`, `red`, `black`, `blue`, `green`, `striped`. Colours keep each sail tone's
   lightness relative to the white sail (3D highlights and folds stay); `striped` lays red vertical stripes,
   shaded like the cloth beneath, over every other band of the white sails, about seven across the widest
-  sail, with the sail outlines redrawn on top. Ports' boats are not affected. Row: **Sail colour**, Sea.
+  sail, with the sail outlines redrawn on top. Ports' boats are not affected. Row: **Sail colour**, Sea, shown only while a ship is chosen.
 - **Fruit** (`fruit`, `tree-fruit.ts`, art in `fruit-tree-art.ts`): the new Trees kinds **Fruit tree**
   (`fruit-tree`, a round-crowned tree with fruits dotted in the crown) and **Orchard** (`fruit-trees`,
   three fruit trees), after Desert bush; `apple` (default, red, dimpled), `pear` (yellow-green,

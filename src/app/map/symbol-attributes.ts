@@ -63,7 +63,7 @@ const species: SymbolAttribute<'species'> = {
 
 const roof: SymbolAttribute<'roof'> = {
   key: 'roof', label: 'Roof colour', holder: 'a settlement with roofs', values: SETTLEMENT_ROOFS, defaultValue: DEFAULT_SETTLEMENT_ROOF,
-  valueLabels: SETTLEMENT_ROOF_LABELS, category: 'settlements', needsKind: false, supports: isRoofedKind,
+  valueLabels: SETTLEMENT_ROOF_LABELS, category: 'settlements', needsKind: true, supports: isRoofedKind,
   art: roofArt,
   swatch: (value) => ({
     background: value === 'default' ? `linear-gradient(135deg, ${settlementRoofColour('red')} 50%, ${settlementRoofColour('slate')} 50%)` : settlementRoofColour(value),
@@ -72,7 +72,7 @@ const roof: SymbolAttribute<'roof'> = {
 
 const sail: SymbolAttribute<'sail'> = {
   key: 'sail', label: 'Sail colour', holder: 'a ship', values: SHIP_SAILS, defaultValue: DEFAULT_SHIP_SAIL, valueLabels: SHIP_SAIL_LABELS,
-  category: 'sea', needsKind: false, supports: isSailedKind,
+  category: 'sea', needsKind: true, supports: isSailedKind,
   art: sailArt,
   swatch: (value) => ({
     background: value === 'striped' ? `repeating-linear-gradient(90deg, ${SAIL_STRIPE} 0 3px, ${CLASSIC_SAIL} 3px 6px)` : shipSailColour(value),

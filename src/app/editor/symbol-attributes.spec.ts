@@ -198,7 +198,7 @@ describe('Symbol attributes: the Roof colour, Sail colour and Fruit rows', () =>
     TestBed.resetTestingModule();
   });
 
-  it('shows each row only while its category is open, Fruit only with a fruit tree chosen', async () => {
+  it('shows each row only while its category is open and a kind carrying it is chosen', async () => {
     const open = async (category: 'settlements' | 'sea' | 'trees' | 'creatures', kind?: Parameters<EditorStore['selectSymbolKind']>[0]) => {
       fixture.componentInstance.openCategory(category);
       if (kind) store.selectSymbolKind(kind);
@@ -212,12 +212,18 @@ describe('Symbol attributes: the Roof colour, Sail colour and Fruit rows', () =>
     swatches('roof')[3].click();
     await settle();
     expect(store.symbolAttributes().roof).toBe('slate');
-    // The chosen kind stays the village, but another category is open: no Roof colour row.
-    expect(await open('sea')).toEqual(['Sail colour']);
+    // The camp's tents have no roof: no Roof colour row.
+    expect(await open('settlements', 'camp')).toEqual([]);
+    // The chosen kind stays the camp, but another category is open: no row until a ship is chosen.
+    expect(await open('sea')).toEqual([]);
+    expect(await open('sea', 'ship')).toEqual(['Sail colour']);
     expect(swatches('sail').map((input) => input.value)).toEqual(['white', 'cream', 'red', 'black', 'blue', 'green', 'striped']);
     swatches('sail')[6].click();
     await settle();
     expect(store.symbolAttributes().sail).toBe('striped');
+    expect(await open('sea', 'big-fish')).toEqual([]);
+    expect(await open('sea', 'whirlpool')).toEqual([]);
+    expect(await open('sea', 'iso-sailing-ship')).toEqual(['Sail colour']);
     expect(await open('trees', 'deciduous')).toEqual([]);
     expect(await open('trees', 'fruit-trees')).toEqual(['Fruit']);
     expect(swatches('fruit').map((input) => input.getAttribute('aria-label'))).toEqual(['Apple', 'Pear', 'Citrus', 'Lemon', 'Cherry', 'Plum']);

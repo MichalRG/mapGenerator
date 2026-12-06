@@ -508,11 +508,11 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Select symbol** has the attribute. A choice applies to the next items you place, by click or scatter,
   and is remembered; editing a selected item is one undo step. Every export draws the same colours, and
   Parchment and Monochrome convert them by their usual rules.
-- **Roof colour**: with the Settlements category open, a **Roof colour** row offers Mixed (default, the
+- **Roof colour**: with a roofed settlement chosen in the Settlements category, a **Roof colour** row offers Mixed (default, the
   red and blue roofs), Red, Blue, Slate, Green, Brown, Ochre, Purple and Black. A colour repaints every
   roof of the settlement, classic or 3D, keeping lit and shaded roof planes apart; the Port's warehouse
   gets a roof in the chosen colour. The Camp's tents have no roof colour.
-- **Sail colour**: with the Sea category open, a **Sail colour** row offers White (default), Cream, Red,
+- **Sail colour**: with a ship chosen in the Sea category, a **Sail colour** row offers White (default), Cream, Red,
   Black, Blue, Green and Striped (red and white vertical stripes) for the Ship, Sailing ship, 3D ship and
   3D sailing ship; the 3D sails keep their highlights and folds. Boats inside ports keep white sails.
 - **Fruit tree** and **Orchard** (three fruit trees) are round-crowned trees in the deciduous trees'
