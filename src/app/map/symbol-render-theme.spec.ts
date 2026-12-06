@@ -2,6 +2,7 @@ import { INK, type SymbolShape } from './symbol-art';
 import { drawSymbol, drawSymbols, type SymbolContext } from './symbol-render';
 import { SYMBOL_CATALOG, type PlacedSymbol } from './symbols';
 import { MAP_THEMES, greyscaleColor, themeSymbolColor, type MapTheme } from './themes';
+import { skinnedArt } from './person-skin';
 
 /**
  * Legacy paint stays exact in Coloured and Monochrome. Placed Parchment art uses sepia
@@ -86,7 +87,8 @@ describe('symbol colours per theme', () => {
     for (const entry of SYMBOL_CATALOG) {
       const written = logOf(entry.kind, 'coloured').filter(isColour);
       const expected: Call[] = [];
-      for (const shape of entry.art) {
+      // People are drawn in the default skin tone.
+      for (const shape of skinnedArt(entry.art, undefined)) {
         const fade = (shape as SymbolShape & { fade?: { from: number; to: number } }).fade;
         const feather = (shape as SymbolShape & { feather?: unknown }).feather;
         if (shape.fill !== null && feather) {

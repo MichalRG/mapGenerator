@@ -1,6 +1,7 @@
 import type { PathCommand, SymbolShape } from './symbol-art';
 import { SYMBOL_FEATHER_STOPS } from './symbol-art';
 import { parchmentSymbolArt } from './parchment-symbol-art';
+import { skinnedArt } from './person-skin';
 import { SYMBOL_DESIGN_SIZE, compareSymbolDepth, isCustomSymbol, symbolEntry, symbolRotationRadians, type PlacedSymbol, type SymbolCatalogEntry } from './symbols';
 import { isMapTheme, themeSymbolColor, type MapTheme } from './themes';
 
@@ -166,7 +167,9 @@ export function drawSymbol(
   const entry = symbolEntry(symbol.kind);
   if (!entry) throw new Error('unknown symbol kind');
   const paper = theme === 'parchment' || theme === 'parchment-tinted';
-  const art = paper ? parchmentSymbolArt(entry.kind, entry.art, theme) : entry.art;
+  // A person's skin tone is painted first, so every theme converts the chosen tone by its own rules.
+  const source = skinnedArt(entry.art, symbol.skin);
+  const art = paper ? parchmentSymbolArt(entry.kind, source, theme) : source;
   const colour = paper ? null : colourMapper(theme);
   const shadeStrokes = paper && !art.some((shape) => shape.fill !== null);
   const outerAlpha = applyOpacity(ctx, symbol);
@@ -281,9 +284,9 @@ function formatNumber(n: number): string {
   return String(Number(n.toFixed(2)));
 }
 
-/** SVG path data for a palette thumbnail, one item per art shape and in art order. */
+/** SVG path data for a palette thumbnail, one item per art shape and in art order; people in the default skin tone. */
 export function symbolThumbnail(entry: SymbolCatalogEntry): SymbolThumbnailPath[] {
-  return entry.art.map((shape) => ({
+  return skinnedArt(entry.art, undefined).map((shape) => ({
     d: shape.path
       .map((command) => {
         const [letter, ...numbers] = command as readonly [string, ...number[]];

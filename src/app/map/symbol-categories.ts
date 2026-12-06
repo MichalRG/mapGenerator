@@ -108,6 +108,27 @@ export const PICTOGRAM_MARKER_KIND_IDS = [
 export const PICTOGRAM_MARKER_KINDS: readonly SymbolKind[] = PICTOGRAM_MARKER_KIND_IDS;
 
 /**
+ * The People category (people-art.ts): standing figures and a siege engine, after Creatures. Kinds added
+ * after the S8/TH1 output hash pins were captured; people-art.spec.ts tests their art. The person kinds
+ * (every kind but the siege engine) carry a per-item skin tone (person-skin.ts). They are not settlements.
+ */
+export const PEOPLE_KIND_IDS = [
+  'person-farmer-man',
+  'person-farmer-woman',
+  'person-farmer-child',
+  'person-warrior-man',
+  'person-warrior-woman',
+  'person-shield-warrior-man',
+  'person-shield-warrior-woman',
+  'person-archer-man',
+  'person-archer-woman',
+  'person-lord',
+  'person-lady',
+  'siege-engine',
+] as const;
+export const PEOPLE_KINDS: readonly SymbolKind[] = PEOPLE_KIND_IDS;
+
+/**
  * The Resources layer's kinds (resources.ts). They are in no category: the Resource tool has its own
  * picker, and the Symbols palette, scatter and settlement export never list them. Kinds added after the
  * S8/TH1 output hash pins were captured; resources.spec.ts tests their art.
@@ -181,6 +202,7 @@ export const SYMBOL_CATEGORIES = [
     label: 'Creatures',
     kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'],
   },
+  { id: 'people', label: 'People', kinds: PEOPLE_KIND_IDS },
 ] as const satisfies readonly SymbolCategory[];
 
 export type SymbolCategoryId = (typeof SYMBOL_CATEGORIES)[number]['id'];

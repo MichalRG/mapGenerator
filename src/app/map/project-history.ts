@@ -10,6 +10,7 @@ import type { PlaceNotes } from './place-notes';
 import { copyPlacedPath, type PlacedPath } from './paths';
 import { copyPlacedRegion, type PlacedRegion } from './regions';
 import { copyPlacedSymbol, symbolUsesAsset, type PlacedSymbol } from './symbols';
+import type { PersonSkin } from './person-skin';
 
 /**
  * One undo/redo history for terrain and biome strokes, symbol, path and label edits, capped together.
@@ -25,6 +26,7 @@ export type HistoryEntry =
   | { type: 'symbol-move'; index: number; from: Point; to: Point }
   | { type: 'symbol-shade'; index: number; before: number | undefined; after: number | undefined }
   | { type: 'symbol-opacity'; index: number; before: number | undefined; after: number | undefined }
+  | { type: 'symbol-skin'; index: number; before: PersonSkin | undefined; after: PersonSkin | undefined }
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
   | { type: 'path-add'; index: number; path: PlacedPath }
   | { type: 'path-delete'; index: number; path: PlacedPath }
@@ -161,6 +163,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
     case 'note-edit':
     case 'symbol-shade':
     case 'symbol-opacity':
+    case 'symbol-skin':
       return { ...entry };
     case 'stroke':
       return { type: 'stroke', patch: entry.patch };
@@ -311,6 +314,15 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       if (target) {
         if (opacity === undefined) delete target.opacity;
         else target.opacity = opacity;
+      }
+      return { type: 'symbols' };
+    }
+    case 'symbol-skin': {
+      const target = project.symbols[entry.index];
+      const skin = direction === 'undo' ? entry.before : entry.after;
+      if (target) {
+        if (skin === undefined) delete target.skin;
+        else target.skin = skin;
       }
       return { type: 'symbols' };
     }
@@ -524,6 +536,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       break;
     case 'symbol-shade':
     case 'symbol-opacity':
+    case 'symbol-skin':
       total += 16;
       break;
     case 'path-add':

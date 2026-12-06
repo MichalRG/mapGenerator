@@ -7,6 +7,7 @@ import { createIsoTerrainArt } from './iso-terrain-art';
 import { createIsoLandmarkArt } from './iso-landmark-art';
 import { createIsoSeaArt } from './iso-sea-art';
 import { createPictogramMarkerArt } from './marker-art';
+import { createPeopleArt } from './people-art';
 
 /**
  * Built-in symbol artwork as pure vector data. Pure TypeScript: no DOM, Angular or Konva.
@@ -955,6 +956,7 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   ...createIsoLandmarkArt(INK),
   ...createIsoSeaArt(INK),
   ...createPictogramMarkerArt(INK),
+  ...createPeopleArt(INK),
   ...createResourceArt(INK),
   ...createCrestArt(INK),
 };

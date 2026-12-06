@@ -1,0 +1,9 @@
+<fieldset class="tones">
+  <legend>Skin tone</legend>
+  @for (tone of tones; track tone.skin) {
+    <input type="radio" [name]="selected() ? 'selected-person-skin' : 'person-skin'" [value]="tone.skin"
+      [attr.aria-label]="tone.label" [title]="tone.label" [attr.data-skin]="tone.skin"
+      [checked]="current() === tone.skin" [style.--swatch]="tone.color"
+      (change)="onTone($event)" />
+  }
+</fieldset>

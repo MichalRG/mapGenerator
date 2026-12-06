@@ -6,6 +6,7 @@ import { drawSymbol, drawSymbols } from '../map/symbol-render';
 import { isSymbolKind, SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry, type PlacedSymbol } from '../map/symbols';
 import { MAP_THEMES, themeSymbolColor, type MapTheme } from '../map/themes';
 import { ISO_KINDS } from '../map/symbol-categories';
+import { skinnedArt } from '../map/person-skin';
 import { formatSvgNumber } from '../map/svg-writer';
 import { EditorStore } from './editor-store';
 import { MapCanvas } from './map-canvas/map-canvas';
@@ -152,7 +153,7 @@ function expected(symbols: readonly PlacedSymbol[], theme: MapTheme, scale = 1, 
     const d = Math.cos(angle) * s;
     const half = SYMBOL_DESIGN_SIZE / 2;
     const matrix: Matrix = [a, b, c, d, symbol.x * scale - origin.x - half * (a + c), symbol.y * scale - origin.y - half * (b + d)];
-    return entry.art.flatMap((shape): Paint[] => {
+    return skinnedArt(entry.art, symbol.skin).flatMap((shape): Paint[] => {
       const opacity = (shape as typeof shape & { opacity?: number }).opacity ?? 1;
       return (['fill', 'stroke'] as const).flatMap((mode) => {
         const fade = mode === 'fill' ? (shape as SymbolShape & { fade?: { from: number; to: number } }).fade : undefined;

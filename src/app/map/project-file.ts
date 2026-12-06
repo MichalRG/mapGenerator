@@ -77,6 +77,7 @@ import {
 } from './textures';
 import { MAP_THEMES, isMapTheme, projectTheme, pathThemeColor, type MapTheme } from './themes';
 import { MAX_WILDS_CODE, anyWilds } from './wilds';
+import { DEFAULT_PERSON_SKIN, PERSON_SKINS, isPersonKind, isPersonSkin } from './person-skin';
 
 /**
  * Versioned JSON project files. Pure TypeScript: no DOM, Angular or Konva.
@@ -119,7 +120,7 @@ const FILE_KEYS = [
 ] as const;
 const FILE_KEY_SET: ReadonlySet<string> = new Set(FILE_KEYS);
 // A built-in symbol has kind, a custom symbol (A1) has asset instead; never both.
-const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade', 'crest', 'opacity']);
+const SYMBOL_KEY_SET: ReadonlySet<string> = new Set(['kind', 'asset', 'x', 'y', 'scale', 'rotation', 'mirror', 'shade', 'crest', 'opacity', 'skin']);
 const ASSET_KEY_SET: ReadonlySet<string> = new Set(['id', 'name', 'data']);
 const PATH_KEY_SET: ReadonlySet<string> = new Set(['kind', 'width', 'points', 'lineStyle', 'color', 'cliffSide']);
 const POINT_KEY_SET: ReadonlySet<string> = new Set(['x', 'y']);
@@ -214,6 +215,8 @@ function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
   // Crests layer: an imported crest is marked; an opacity is written only below 1.
   if (s.crest === true && isCustomSymbol(s)) record['crest'] = true;
   if (s.opacity !== undefined && s.opacity !== 1) record['opacity'] = s.opacity;
+  // People: a skin tone is written only on a person and only when not the default.
+  if (s.skin !== undefined && s.skin !== DEFAULT_PERSON_SKIN && isPersonKind(s.kind)) record['skin'] = s.skin;
   return record;
 }
 
@@ -713,6 +716,12 @@ function parseSymbols(
       if (!isCrestItem(symbol)) reject(`${at}.opacity is valid only on a crest`);
       if (!isCrestOpacity(opacity)) reject(`${at}.opacity must be a number from ${MIN_CREST_OPACITY} to ${MAX_CREST_OPACITY} in steps of ${CREST_OPACITY_STEP}`);
       if (opacity !== 1) symbol.opacity = opacity;
+    }
+    if (Object.prototype.hasOwnProperty.call(item, 'skin')) {
+      const skin = own(item, 'skin');
+      if (!isPersonKind(symbol.kind)) reject(`${at}.skin is valid only on a person`);
+      if (!isPersonSkin(skin)) reject(`${at}.skin must be one of ${PERSON_SKINS.join(', ')}`);
+      if (skin !== DEFAULT_PERSON_SKIN) symbol.skin = skin;
     }
     symbols.push(symbol);
   }

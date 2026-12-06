@@ -62,6 +62,7 @@ describe('S1 pure symbol category catalogue', () => {
       { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'] },
       { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'iso-cloud'] },
       { id: 'creatures', label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'] },
+      { id: 'people', label: 'People', kinds: ['person-farmer-man', 'person-farmer-woman', 'person-farmer-child', 'person-warrior-man', 'person-warrior-woman', 'person-shield-warrior-man', 'person-shield-warrior-woman', 'person-archer-man', 'person-archer-woman', 'person-lord', 'person-lady', 'siege-engine'] },
     ]);
     const members = categories!.flatMap((category) =>
       Array.from(category.kinds),

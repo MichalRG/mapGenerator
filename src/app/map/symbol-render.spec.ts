@@ -7,6 +7,7 @@ import {
   type SymbolContext,
 } from './symbol-render';
 import { SYMBOL_CATALOG, symbolEntry, type PlacedSymbol } from './symbols';
+import { skinnedArt } from './person-skin';
 
 type Call = [string, ...unknown[]];
 
@@ -349,7 +350,8 @@ describe('palette thumbnail data', () => {
     for (const entry of SYMBOL_CATALOG) {
       const paths = symbolThumbnail(entry);
       expect(paths.length, entry.kind).toBe(entry.art.length);
-      entry.art.forEach((shape, i) => {
+      // People show the default skin tone.
+      skinnedArt(entry.art, undefined).forEach((shape, i) => {
         expect(paths[i].fill, `${entry.kind} fill ${i}`).toBe(shape.fill ?? 'none');
         expect(paths[i].stroke, `${entry.kind} stroke ${i}`).toBe(shape.stroke ?? 'none');
         expect(paths[i].width, `${entry.kind} width ${i}`).toBe(shape.width ?? 2);

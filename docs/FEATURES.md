@@ -1467,7 +1467,10 @@ marker-treasure, marker-x, marker-campfire, marker-quest, marker-unknown),
 mine, bridge, oasis, iso-ruins, iso-temple, iso-cave, iso-cave-outlined, iso-mine, iso-mine-outlined, iso-bridge,
 iso-oasis),
 **Sea** (ship, sailing-ship, big-fish, whirlpool, iso-ship, iso-sailing-ship), **Weather** (fog, cloud, iso-cloud),
-**Creatures** (deer, wolf, brown-bear, polar-bear, camel, horse, horse-herd, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake).
+**Creatures** (deer, wolf, brown-bear, polar-bear, camel, horse, horse-herd, beaver, flying-dragon, griffin, eagle, sea-serpent, sea-snake),
+**People** (person-farmer-man, person-farmer-woman, person-farmer-child, person-warrior-man,
+person-warrior-woman, person-shield-warrior-man, person-shield-warrior-woman, person-archer-man,
+person-archer-woman, person-lord, person-lady, siege-engine).
 Adding a registered kind to a category requires no palette UI change.
 
 Category and Back buttons support Tab, Enter and Space. Opening focuses Back without choosing a
@@ -1600,6 +1603,18 @@ not category palette order):
 | `marker-campfire` | Campfire |
 | `marker-quest` | Quest |
 | `marker-unknown` | Unknown |
+| `person-farmer-man` | Farmer (man) |
+| `person-farmer-woman` | Farmer (woman) |
+| `person-farmer-child` | Farmer (child) |
+| `person-warrior-man` | Warrior (man) |
+| `person-warrior-woman` | Warrior (woman) |
+| `person-shield-warrior-man` | Shield warrior (man) |
+| `person-shield-warrior-woman` | Shield warrior (woman) |
+| `person-archer-man` | Bowman |
+| `person-archer-woman` | Bowwoman |
+| `person-lord` | Lord |
+| `person-lady` | Lady |
+| `siege-engine` | Siege engine |
 
 The four Flat trees reuse the single-path tree of `docs/banner.svg` (and a matching round-canopy
 deciduous silhouette) with the shared ink outline; the groups repeat the banner's four-tree grove.
@@ -1859,6 +1874,36 @@ design box. They are listed in `PICTOGRAM_MARKER_KINDS` (outside the S8/TH1 outp
 are still exported. Generate never places them. Older readers reject the new kind IDs as unknown; no
 file version changes.
 
+**People** is a category after Creatures (the last built-in category) with eleven full-body standing
+figures in three-quarter view facing right and a **Siege engine**, in the illustrated ink-outline style
+of the creatures and about the height of the Deer (art in `src/app/map/people-art.ts`): **Farmer (man)**
+(straw hat, tunic, pitchfork), **Farmer (woman)** (dotted headscarf, dress and apron, basket of grain),
+**Farmer (child)** (a smaller figure in a simple tunic with a sheaf of wheat), **Warrior (man)** (nasal
+helmet, mail under a red surcoat, sword at the ready), **Warrior (woman)** (open helmet, long braid,
+fitted breastplate, sword), **Shield warrior (man)** (round painted shield in front, spear),
+**Shield warrior (woman)** (kite shield, spear, braid), **Bowman** and **Bowwoman** (hood, quiver on the
+back, longbow held out), **Lord** (crown, crimson cloak with ermine trim, sceptre) and **Lady** (circlet,
+long gown and cloak); the siege engine is a wooden trebuchet on wheels with a counterweight and a stone
+in its sling. Men are told apart by beards and short hair, women by long hair, braids, headscarves and
+gowns. The kinds are listed in `PEOPLE_KINDS` (outside the S8/TH1 output pins) and tested in
+`people-art.spec.ts`.
+
+Every person kind (all but the siege engine) has an optional per-item **skin** field, one of `light`,
+`fair`, `medium`, `olive`, `brown` or `dark` (`src/app/map/person-skin.ts`); absent means `medium`. The
+art paints skin (faces, necks, hands, bare arms and legs) in a placeholder colour, and drawing replaces
+it with the tone before any theme rule, so the canvas, PNG/JPEG, tiles, SVG, detail maps, the legend and
+palette thumbnails (Medium) share one mapping. The six tones are evenly spaced in lightness, so
+Parchment and Monochrome, which convert colours by lightness, keep them as distinct steps. With **Place
+symbol** and a person chosen (no imported icon), Properties shows a **Skin tone** row of six swatches
+with the current tone checked; it sets the remembered tone of new people, including scatter and Random
+variant (a variant that lands on the siege engine gets no tone). With **Select symbol** and a person
+selected, the same row edits that person as one undo step. The row is absent for other kinds.
+
+The project file accepts `skin` only on a person kind with one of the six values and writes it only
+when not `medium`; `skin` on any other kind or with any other value rejects the file. People are not
+settlements: the settlement export skips them. Generate never places them. Older readers reject the new
+kind IDs and the `skin` key; no file version changes.
+
 S9 adds **Creatures** immediately after Weather, with ten original ink-outlined vector designs
 readable at the native 64-unit size: **Deer** is an antlered stag; **Wolf** howls; **Brown bear**
 has a heavy brown body; **Polar bear** has a light fill and visible ink outline on snow;
@@ -1888,7 +1933,7 @@ unless detail provenance or a linear path selects v4.
 
 - **Where**: choose **Place symbol** in the Tools strip; the Properties panel shows Symbol scale, the
   Symbol palette, **Import icons…** and (with icons) **Remove icon**. Nothing was added to the menu bar.
-- **Custom category**: appears last after the nine built-in categories only when the project has
+- **Custom category**: appears last after the ten built-in categories only when the project has
   icons. Opening it shows icons in project order, with their thumbnails and file names (without the
   extension) as accessible names and tooltips. One placement choice is active at a time; it need not
   belong to the currently open category. Accepted imports open Custom and select the first added icon

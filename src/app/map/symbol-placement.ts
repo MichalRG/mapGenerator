@@ -7,6 +7,7 @@ import {
   MIN_SYMBOL_SCALE,
   type PlacedSymbol,
 } from './symbols';
+import { DEFAULT_PERSON_SKIN, isPersonKind, type PersonSkin } from './person-skin';
 
 export interface SymbolRandomisation {
   size: boolean;
@@ -24,6 +25,7 @@ export function randomisePlacedSymbol(
   options: Readonly<SymbolRandomisation>,
   next: Prng['next'],
   shade?: Readonly<SymbolPlacementShade>,
+  skin?: PersonSkin,
 ): PlacedSymbol {
   const symbol = copyPlacedSymbol(base);
   if (options.size) {
@@ -49,6 +51,11 @@ export function randomisePlacedSymbol(
     if (category)
       symbol.kind = category.kinds[Math.floor(next() * category.kinds.length)];
   }
+  // A skin tone belongs to people only, also when Random variant picks the siege engine; no draw is used.
+  if (skin !== undefined) {
+    delete symbol.skin;
+    if (skin !== DEFAULT_PERSON_SKIN && isPersonKind(symbol.kind)) symbol.skin = skin;
+  } else if (symbol.skin !== undefined && !isPersonKind(symbol.kind)) delete symbol.skin;
   if (shade) {
     const value = shade.mode === 'fixed'
       ? shade.value

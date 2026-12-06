@@ -1,0 +1,37 @@
+:host {
+  display: block;
+}
+
+.tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid #646464;
+
+  legend {
+    font-size: 0.8rem;
+  }
+
+  input {
+    appearance: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    border: 2px solid #b8b8b8;
+    border-radius: 50%;
+    background: var(--swatch);
+    cursor: pointer;
+
+    &:checked {
+      outline: 2px solid #ffd34d;
+      outline-offset: 2px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid white;
+      outline-offset: 2px;
+    }
+  }
+}

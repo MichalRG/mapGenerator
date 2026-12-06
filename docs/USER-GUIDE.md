@@ -426,8 +426,10 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool, 3D ship, 3D sailing ship), **Weather** (Fog, Cloud,
   3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
   a darker reflection on the water and the cloud a faint shadow on the ground),
-  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake).
-  **Custom**, when imported icons are present, stays last after these nine built-in categories.
+  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
+  **People** (Farmer (man), Farmer (woman), Farmer (child), Warrior (man), Warrior (woman), Shield warrior
+  (man), Shield warrior (woman), Bowman, Bowwoman, Lord, Lady, Siege engine).
+  **Custom**, when imported icons are present, stays last after these ten built-in categories.
   **Symbol scale** goes from 0.25 to 4.
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
   palm, a low rounded green shrub with overlapping leafy lobes, ink leaf strokes and a short ground
@@ -473,6 +475,19 @@ final confirmation. These candidate measurements are not guarantees for other ha
   To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
   Selecting a creature never changes that checkbox. With it on, every creature skips Sea and Water;
   with it off, Random variant still picks any of the thirteen kinds, without habitat filtering.
+- **People** are standing figures in three-quarter view for story and strategy maps, about as tall as
+  the Deer and in the same ink-outlined style: a farmer in a straw hat with a pitchfork, a farmer woman
+  in a headscarf and apron with a basket of grain, a farmer child with a sheaf of wheat, a helmeted
+  warrior and a braided warrior woman with raised swords, shield warriors with a round or kite shield
+  and a spear, a hooded bowman and bowwoman with longbows and quivers, a crowned lord in an
+  ermine-trimmed cloak with a sceptre, a lady with a circlet, gown and cloak, and a wooden siege engine
+  (a trebuchet on wheels). With **Place symbol** and a person chosen, Properties shows a **Skin tone**
+  row of six swatches (Light, Fair, Medium, Olive, Brown, Dark; Medium by default): the chosen tone is
+  used for the next people you place, by click or scatter, and remembered. With **Select symbol**,
+  the same row changes the selected person's tone as one undo step. The siege engine has no skin tone.
+  Faces and hands are drawn in the tone on the canvas and in every export; Parchment and Monochrome
+  turn the tones into lighter and darker paper or grey steps. Random variant picks from all twelve People.
+  Generate never places them, and they are not settlements, so **Export settlements** leaves them out.
 - **Mine** is a Landmarks picture of a dark mine entrance dug into a small rocky hillside, framed by
   two timber posts and a lintel, with an ore cart on short rails and a pick leaning by the entrance.
 - **Illustrated settlements** add six original three-quarter-view pictures with red pitched roofs,
