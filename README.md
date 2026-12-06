@@ -99,7 +99,9 @@ decorations. Only the markers on Realms of Iron and Grain were placed by hand.
   models of hamlets, villages, towns, cities, castles and ports, and sculpted round-crowned trees and
   conifers; 3D mountains, hills, a tower and a bastion, ruins, a temple, a cave, a mine, a bridge, an
   oasis, two ships and a cloud complete the set, all lit from the upper left with soft ground shadows.
-  Generate's **3D** Mountain style uses the 3D mountains and hills, and the **Symbols** 2D / 3D switch
+  The 3D mountains, hills, cave and mine blend into the ground; each also comes as an **outlined** twin,
+  inked all round on a crisp shadow. Generate's **3D** Mountain style uses the blended 3D mountains and
+  hills and **3D outlined** the outlined ones, and the **Symbols** 2D / 3D switch
   in Generate's Extras turns every generated symbol with a 3D version 3D in one choice.
 - **Resources**: wood, stone, iron, gold, coal, diamond, wheat, rice, fish, salt, grapes and horses
   badges for strategy and RPG maps, placed with the Resource tool on their own Resources layer.

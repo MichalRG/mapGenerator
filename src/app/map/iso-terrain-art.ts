@@ -4,11 +4,15 @@ import { ellipsePoint, polygon, polyline, scene, type IsoTone, type Pt, type Sce
 /**
  * The 3D mountains and hills: faceted rock peaks and grassy mounds in the light model of the 3D
  * settlements (iso-symbol-art.ts). Light comes from the upper left, so of a peak's four visible facets
- * the far-left one is brightest, then the front-left, the front-right and the far-right. To sit in the
- * terrain rather than on it, each body is outlined along its flanks only and its base thins out into the
- * ground in stacked translucent bands, with scree or tufts along it and a soft layered shadow to the lower
- * right, starting at the base.
+ * the far-left one is brightest, then the front-left, the front-right and the far-right. Each comes in two
+ * looks (IsoLook): blended, where to sit in the terrain rather than on it each body is outlined along its
+ * flanks only and its base thins out into the ground in stacked translucent bands, with scree or tufts
+ * along it and a soft layered shadow to the lower right, starting at the base; and outlined, where the
+ * whole silhouette is inked and one translucent ground shadow is cast to the lower right.
  */
+
+/** Blended: the base thins out into the ground. Outlined: the whole silhouette is inked, on a hard shadow. */
+export type IsoLook = 'blended' | 'outlined';
 
 export const ISO_ROCK: IsoTone = { top: '#e4dac8', lit: '#c4b69d', shade: '#8f826d', core: '#716556' };
 /** Peaks at the back of a range are lighter, as if seen through a little air. */
@@ -90,6 +94,27 @@ export class PeakShape {
   /** A point on facet i (between ridges i and i + 1): d down, s across. */
   facet(i: number, d: number, s: number): Pt {
     return lerp(this.ridge(i, d), this.ridge(i + 1, d), s);
+  }
+
+  /** The base arc from foot i to foot j (j > i), without its end points. */
+  base(i: number, j: number, steps = 3): Pt[] {
+    const points: Pt[] = [];
+    for (let k = i; k < j; k++) {
+      for (let n = 1; n < steps; n++) points.push(ellipsePoint(this.spec.x, this.spec.y, this.rx, this.ry, FEET[k] + ((FEET[k + 1] - FEET[k]) * n) / steps));
+      if (k + 1 < j) points.push(this.ridges[k + 1][DROPS.length - 1]);
+    }
+    return points;
+  }
+
+  /** The whole outline, for the outlined look. */
+  silhouette(): Pt[] {
+    const last = this.ridges.length - 1;
+    return [...this.ridges[0], ...this.base(0, last), ...[...this.ridges[last]].reverse().slice(0, -1)];
+  }
+
+  /** Facet i down to the base, for the outlined look. */
+  facetPolygon(i: number): Pt[] {
+    return [...this.ridges[i], ...this.base(i, i + 1), ...[...this.ridges[i + 1]].reverse().slice(0, -1)];
   }
 
   /** The point on the base ellipse under facet i, s across it. */
@@ -182,6 +207,56 @@ function peakShadow(s: Scene, shape: PeakShape): void {
   sweptShadow(s, arc, h * 0.26, h * 0.05 + shape.ry * 0.45);
 }
 
+/** The hard ground shadow of an outlined peak, cast from its front feet to the lower right. */
+function outlinedPeakShadow(s: Scene, shape: PeakShape): void {
+  const { x, y, w, h } = shape.spec;
+  const right = shape.ridges[4][DROPS.length - 1];
+  s.shadowPolygon([
+    shape.ridges[1][DROPS.length - 1],
+    ...shape.base(1, 4),
+    right,
+    [right[0] + h * 0.22, right[1] + h * 0.07],
+    [x + w * 0.3 + h * 0.12, y + shape.ry + h * 0.09],
+    [x - w * 0.1, y + shape.ry * 1.05],
+  ]);
+}
+
+/** The opaque rock of a blended peak above its fade line, and the translucent bands below it. */
+function blendedPeakBody(s: Scene, shape: PeakShape, tone: IsoTone, seed: number, outline: number): void {
+  // Under the facets: the lit rock, its ink outline open along the base.
+  s.add(polyline(shape.flanks(PEAK_FADE)), tone.lit, s.ink, outline);
+  const fadeLine = (u: number): number => PEAK_FADE + wave(seed, u, 0) * 0.012;
+  const fills = [tone.top, tone.lit, tone.shade, tone.core];
+  fills.forEach((fill, i) => s.flat(shape.upperFacet(i, fadeLine), fill));
+  // Translucent ink deepens the shaded side in every theme, also where Parchment lifts the tones.
+  s.flat(shape.upperFacet(2, fadeLine), s.ink, SHADE_INK);
+  s.flat(shape.upperFacet(3, fadeLine), s.ink, CORE_INK);
+  // The base: each band holds the same facet colours (the ink overlays mixed in), stacked translucent.
+  const faded = [tone.top, tone.lit, mix(tone.shade, s.ink, SHADE_INK), mix(tone.core, s.ink, CORE_INK)];
+  const bandTop = (): number => PEAK_FADE - 0.035;
+  PEAK_BANDS.forEach((band, k) => {
+    const bottom = (u: number): number => band.to + wave(seed, u, k + 1) * band.wave;
+    faded.forEach((fill, i) => s.flat(shape.strip(i, bandTop, bottom), fill, band.opacity));
+  });
+}
+
+/** The inked silhouette of an outlined peak and its four facets down to the base. */
+function outlinedPeakBody(s: Scene, shape: PeakShape, tone: IsoTone, silhouette: Pt[], outline: number): void {
+  s.inked(silhouette, tone.lit, outline);
+  const fills = [tone.top, tone.lit, tone.shade, tone.core];
+  fills.forEach((fill, i) => {
+    if (i !== 1) s.flat(shape.facetPolygon(i), fill);
+  });
+  s.flat(shape.facetPolygon(2), s.ink, SHADE_INK);
+  s.flat(shape.facetPolygon(3), s.ink, CORE_INK);
+}
+
+/** How far down a peak's gullies, crest and strata reach: the blended look keeps them above the fade. */
+const PEAK_DETAIL: Readonly<Record<IsoLook, { readonly crease: readonly [number, number, number]; readonly crest: readonly [number, number]; readonly strata: readonly (readonly [number, number])[] }>> = {
+  blended: { crease: [0.74, 0.1, 0.69], crest: [0.56, 0.72], strata: [[1, 0.56], [2, 0.64]] },
+  outlined: { crease: [0.86, 0.12, 0.8], crest: [0.62, 0.84], strata: [[1, 0.6], [2, 0.72]] },
+};
+
 /** Small stones in muted rock tones along the base, in loose clusters on the fading slope and the ground. */
 function scree(s: Scene, shape: PeakShape, tone: IsoTone, count: number): void {
   const { x, y, w, seed = 1 } = shape.spec;
@@ -208,52 +283,52 @@ function scree(s: Scene, shape: PeakShape, tone: IsoTone, count: number): void {
 
 /**
  * A faceted rock peak: four facets from brightest (far left) to darkest (far right), gullies and strata
- * lines, an optional snow cap that follows the facets, and an ink outline along the flanks only. The base
- * has no outline: the lower slope thins out in stacked translucent bands to a wavy edge, scree lies along
- * it and a soft shadow starts at it.
+ * lines, an optional snow cap that follows the facets, and an ink outline. Blended: the outline runs along
+ * the flanks only; the lower slope thins out in stacked translucent bands to a wavy edge, scree lies along
+ * it and a soft shadow starts at it. Outlined: the whole silhouette is inked, the foot of the slope sits a
+ * little darker and a hard shadow is cast from the front feet.
  */
-export function peak(s: Scene, spec: Peak, shadow = true): PeakShape {
+export function peak(s: Scene, spec: Peak, shadow = true, look: IsoLook = 'blended'): PeakShape {
   const shape = new PeakShape(spec);
   const tone = spec.tone ?? ISO_ROCK;
   const seed = spec.seed ?? 1;
   const detail = spec.detail ?? true;
   const outline = Math.max(0.8, Math.min(1.15, spec.w * 0.035));
-  if (shadow) peakShadow(s, shape);
-  // Under the facets: the lit rock, its ink outline open along the base.
-  s.add(polyline(shape.flanks(PEAK_FADE)), tone.lit, s.ink, outline);
-  const fadeLine = (u: number): number => PEAK_FADE + wave(seed, u, 0) * 0.012;
-  const fills = [tone.top, tone.lit, tone.shade, tone.core];
-  fills.forEach((fill, i) => s.flat(shape.upperFacet(i, fadeLine), fill));
-  // Translucent ink deepens the shaded side in every theme, also where Parchment lifts the tones.
-  s.flat(shape.upperFacet(2, fadeLine), s.ink, SHADE_INK);
-  s.flat(shape.upperFacet(3, fadeLine), s.ink, CORE_INK);
-  // The base: each band holds the same facet colours (the ink overlays mixed in), stacked translucent.
-  const faded = [tone.top, tone.lit, mix(tone.shade, s.ink, SHADE_INK), mix(tone.core, s.ink, CORE_INK)];
-  const bandTop = (): number => PEAK_FADE - 0.035;
-  PEAK_BANDS.forEach((band, k) => {
-    const bottom = (u: number): number => band.to + wave(seed, u, k + 1) * band.wave;
-    faded.forEach((fill, i) => s.flat(shape.strip(i, bandTop, bottom), fill, band.opacity));
-  });
+  const outlined = look === 'outlined';
+  if (shadow) (outlined ? outlinedPeakShadow : peakShadow)(s, shape);
+  const silhouette = outlined ? shape.silhouette() : [];
+  if (outlined) outlinedPeakBody(s, shape, tone, silhouette, outline);
+  else blendedPeakBody(s, shape, tone, seed, outline);
   if (detail) {
+    const { crease, crest, strata: strataAt } = PEAK_DETAIL[look];
     // Gullies: a dark crease down each front facet from its upper ridge, and a lit crest on the shaded side.
     const creases: PathCommand[] = [];
     for (const i of [0, 1, 2]) {
       const s0 = 0.42 + jitter(seed, i, 5) * 0.2, d0 = 0.3 + jitter(seed, i, 9) * 0.1;
-      creases.push(...polygon([shape.facet(i, d0, s0), shape.facet(i, 0.74, s0 + 0.1), shape.facet(i, 0.69, s0 - 0.02)]));
+      creases.push(...polygon([shape.facet(i, d0, s0), shape.facet(i, crease[0], s0 + crease[1]), shape.facet(i, crease[2], s0 - 0.02)]));
     }
     s.add(creases, tone.core, null, 1, 0.45);
-    s.add(polyline([shape.facet(2, 0.36, 0.55), shape.facet(2, 0.56, 0.62), shape.facet(2, 0.72, 0.58)]), null, tone.lit, 0.6, 0.7);
+    s.add(polyline([shape.facet(2, 0.36, 0.55), shape.facet(2, crest[0], 0.62), shape.facet(2, crest[1], 0.58)]), null, tone.lit, 0.6, 0.7);
     // Strata: a few short lines across the facets, tilted with the rock.
     const strata: PathCommand[] = [];
-    for (const [i, d] of [[1, 0.56], [2, 0.64]]) {
+    for (const [i, d] of strataAt) {
       const at = d + jitter(seed, i, d * 10) * 0.06;
       strata.push(...polyline([shape.facet(i, at, 0.2), shape.facet(i, at + 0.05, 0.55), shape.facet(i, at + 0.02, 0.8)]));
     }
     s.add(strata, null, tone.core, 0.5, 0.6);
   }
+  if (outlined) {
+    // The foot of the slope sits a little darker, where the rock meets the ground.
+    const band = [shape.ridge(0, 0.86), ...[1, 2, 3, 4].flatMap((i) => [shape.facet(i - 1, 0.84 + jitter(seed, i, 40) * 0.05, 0.5), shape.ridge(i, 0.86)])];
+    s.flat([...band, shape.ridges[4][DROPS.length - 1], ...shape.base(0, 4).reverse(), shape.ridges[0][DROPS.length - 1]], s.ink, 0.1);
+  }
   if (spec.snow) snowCap(s, shape, spec.snow, seed);
   // The main ridge between the lit and the shaded side, crisp near the top and fading out above the base.
   s.add(polyline([shape.ridge(2, 0), shape.ridge(2, 0.2), shape.ridge(2, 0.42), shape.ridge(2, 0.6)]), null, s.ink, outline * 0.6, 0.75);
+  if (outlined) {
+    s.add(polygon(silhouette), null, s.ink, outline);
+    return shape;
+  }
   // The outline: crisp along the flanks, then thinning out into the ground.
   s.add(polyline(shape.flanks(0.86)), null, s.ink, outline);
   const tails = (from: number, to: number): PathCommand[] => [0, 4].flatMap((i) => polyline([shape.ridge(i, from), shape.ridge(i, to)]));
@@ -294,12 +369,26 @@ const MOUND_BANDS = bands([[0.215, 0.016], [0.17, 0.018], [0.125, 0.02], [0.08, 
 
 const range = (n: number): number[] => Array.from({ length: n + 1 }, (_, i) => i / n);
 
+/** Points of a quadratic Bezier from a through control c to b. */
+function bezier(a: Pt, c: Pt, b: Pt, steps = 6): Pt[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    return [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
+  });
+}
+
+/** A grass tuft with its root at (tx, ty), sized to a mound w wide. */
+function tuft(w: number, [tx, ty]: Pt, size = 1): PathCommand[] {
+  const k = Math.max(0.6, w / 40) * size;
+  return [...polyline([[tx - 1.1 * k, ty - 1.2 * k], [tx, ty], [tx + 0.2 * k, ty - 1.6 * k]]), ...polyline([[tx, ty], [tx + 1.2 * k, ty - 1.1 * k]])];
+}
+
 /**
- * A rounded grassy mound: lit body, a shaded side and a deeper core to the lower right, a highlight cap on
- * the upper left and a few grass tufts. Like a peak, its outline follows only the sides and its base thins
- * out into the ground over stacked translucent bands, with tufts along it and a soft shadow.
+ * The body of a blended mound, its outline along the sides only and its base in stacked translucent bands
+ * over a soft shadow. Returns what goes on top of the highlight and tufts: the thinning outline and the
+ * tufts along the base.
  */
-export function mound(s: Scene, { x, y, w, h, tone = ISO_GRASS, seed = 1 }: Mound, shadow = true): void {
+function blendedMoundBody(s: Scene, { x, y, w, h, tone = ISO_GRASS, seed = 1 }: Mound, shadow: boolean, outline: number): () => void {
   const rx = w / 2, ry = w * 0.17;
   // A point on the dome at level f (share of the height; below 0 just beyond the base), at angle a round
   // its front: 0 on the right side, PI / 2 in front, PI on the left.
@@ -318,7 +407,6 @@ export function mound(s: Scene, { x, y, w, h, tone = ISO_GRASS, seed = 1 }: Moun
   const right = (): number => 0, left = (): number => Math.PI;
   const u = (a: number): number => 4 * (1 - a / Math.PI);
   const fadeLine = (a: number): number => MOUND_FADE + wave(seed, u(a), 0) * 0.01;
-  const outline = Math.max(0.8, Math.min(1.1, w * 0.03));
   if (shadow) sweptShadow(s, (scale, from) => range(12).map((t) => {
     const [px, py] = at(0, Math.PI * (from - (from + 0.16) * t));
     return [x + (px - x) * scale, y + (py - y) * scale];
@@ -338,21 +426,58 @@ export function mound(s: Scene, { x, y, w, h, tone = ISO_GRASS, seed = 1 }: Moun
     s.flat(region(bottom, bandTop, coreEdge, shadeEdge), mix(tone.shade, s.ink, SHADE_INK), band.opacity);
     s.flat(region(bottom, bandTop, right, coreEdge), mix(tone.core, s.ink, SHADE_INK), band.opacity);
   });
+  return () => {
+    // The outline: crisp along the sides, then thinning out into the ground.
+    s.add(polyline(sides(0.16)), null, s.ink, outline);
+    s.add([...polyline(side(left, 0.07, 0.16, 3)), ...polyline(side(right, 0.07, 0.16, 3))], null, s.ink, outline * 0.85, 0.4);
+    s.add([...polyline(side(left, 0, 0.07, 2)), ...polyline(side(right, 0, 0.07, 2))], null, s.ink, outline * 0.7, 0.14);
+    // Tufts along the base stitch the mound into the ground around it.
+    const base = range(6).map((t, n) => at(-0.02 + (jitter(seed, n, 70) + 0.5) * 0.08, Math.PI * (0.12 + 0.76 * t + jitter(seed, n, 71) * 0.08)));
+    s.add(base.flatMap((p, n) => tuft(w, p, 0.7 + (jitter(seed, n, 72) + 0.5) * 0.4)), null, tone.shade, 0.5, 0.85);
+  };
+}
+
+/**
+ * The body of an outlined mound: an inked silhouette on a hard shadow, with crescents for the shaded side
+ * and its core. Returns what goes on top of the highlight and tufts: the silhouette's outline.
+ */
+function outlinedMoundBody(s: Scene, { x, y, w, h, tone = ISO_GRASS }: Mound, shadow: boolean, outline: number): () => void {
+  const rx = w / 2, ry = w * 0.17;
+  const top = (t: number): Pt => [x + rx * t, y - h * Math.max(0, 1 - t * t) ** 0.62];
+  const front = (a: number): Pt => ellipsePoint(x, y, rx, ry, a);
+  const profile = (t0: number, t1: number): Pt[] => Array.from({ length: 13 }, (_, i) => top(t0 + ((t1 - t0) * i) / 12));
+  const arcOf = (a0: number, a1: number): Pt[] => Array.from({ length: 9 }, (_, i) => front(a0 + ((a1 - a0) * i) / 8));
+  if (shadow) s.shadowEllipse(x + rx * 0.28, y + ry * 0.5, rx * 1.02, ry * 1.25);
+  const silhouette = [...profile(-1, 1), ...arcOf(0, Math.PI).slice(1, -1)];
+  s.inked(silhouette, tone.lit, outline);
+  const crescent = (t0: number, a1: number, bow: number, fill: string, opacity?: number): void => {
+    const start = top(t0), end = front(a1);
+    const control: Pt = [(start[0] + end[0]) / 2 + rx * bow, (start[1] + end[1]) / 2 - h * 0.05];
+    s.flat([...profile(t0, 1), ...arcOf(0, a1).slice(1), ...bezier(end, control, start).slice(1, -1)], fill, opacity);
+  };
+  crescent(0.12, Math.PI * 0.42, -0.02, tone.shade);
+  crescent(0.12, Math.PI * 0.42, -0.02, s.ink, SHADE_INK);
+  crescent(0.55, Math.PI * 0.22, 0.12, tone.core);
+  crescent(0.55, Math.PI * 0.22, 0.12, s.ink, SHADE_INK);
+  return () => s.add(polygon(silhouette), null, s.ink, outline);
+}
+
+/**
+ * A rounded grassy mound: lit body, a shaded side and a deeper core to the lower right, a highlight cap on
+ * the upper left and a few grass tufts. Blended: like a peak, its outline follows only the sides and its
+ * base thins out into the ground over stacked translucent bands, with tufts along it and a soft shadow.
+ * Outlined: the whole silhouette is inked, on a hard shadow.
+ */
+export function mound(s: Scene, spec: Mound, shadow = true, look: IsoLook = 'blended'): void {
+  const { x, y, w, h, tone = ISO_GRASS } = spec;
+  const rx = w / 2;
+  const outline = Math.max(0.8, Math.min(1.1, w * 0.03));
+  const finish = (look === 'outlined' ? outlinedMoundBody : blendedMoundBody)(s, spec, shadow, outline);
   const hx = x - rx * 0.35, hy = y - h * (1 - 0.35 ** 2) ** 0.62;
   s.add(ellipseCap(hx + rx * 0.02, hy + h * 0.2, rx * 0.34, h * 0.15), tone.top, null, 1, 0.85);
-  const tuft = ([tx, ty]: Pt, size = 1): PathCommand[] => {
-    const k = Math.max(0.6, w / 40) * size;
-    return [...polyline([[tx - 1.1 * k, ty - 1.2 * k], [tx, ty], [tx + 0.2 * k, ty - 1.6 * k]]), ...polyline([[tx, ty], [tx + 1.2 * k, ty - 1.1 * k]])];
-  };
   // Grass tufts on the lit side.
-  s.add(([[-0.55, 0.45], [-0.15, 0.62], [-0.68, 0.18]] as const).flatMap(([t, f]) => tuft([x + rx * t, y - h * f * 0.7])), null, tone.shade, 0.55, 0.9);
-  // The outline: crisp along the sides, then thinning out into the ground.
-  s.add(polyline(sides(0.16)), null, s.ink, outline);
-  s.add([...polyline(side(left, 0.07, 0.16, 3)), ...polyline(side(right, 0.07, 0.16, 3))], null, s.ink, outline * 0.85, 0.4);
-  s.add([...polyline(side(left, 0, 0.07, 2)), ...polyline(side(right, 0, 0.07, 2))], null, s.ink, outline * 0.7, 0.14);
-  // Tufts along the base stitch the mound into the ground around it.
-  const base = range(6).map((t, n) => at(-0.02 + (jitter(seed, n, 70) + 0.5) * 0.08, Math.PI * (0.12 + 0.76 * t + jitter(seed, n, 71) * 0.08)));
-  s.add(base.flatMap((p, n) => tuft(p, 0.7 + (jitter(seed, n, 72) + 0.5) * 0.4)), null, tone.shade, 0.5, 0.85);
+  s.add(([[-0.55, 0.45], [-0.15, 0.62], [-0.68, 0.18]] as const).flatMap(([t, f]) => tuft(w, [x + rx * t, y - h * f * 0.7])), null, tone.shade, 0.55, 0.9);
+  finish();
 }
 
 function ellipseCap(cx: number, cy: number, rx: number, ry: number): ReturnType<typeof polygon> {
@@ -363,49 +488,59 @@ function ellipseCap(cx: number, cy: number, rx: number, ry: number): ReturnType<
   }));
 }
 
-function isoPeak(ink: string): SymbolArt {
+function isoPeak(ink: string, look: IsoLook): SymbolArt {
   const s = scene(ink);
-  peak(s, { x: 30, y: 52, w: 58, h: 40, seed: 3 });
+  peak(s, { x: 30, y: 52, w: 58, h: 40, seed: 3 }, true, look);
   return s.art({ width: 56, height: 54, bottom: 59 });
 }
 
-function isoSnowyPeak(ink: string): SymbolArt {
+function isoSnowyPeak(ink: string, look: IsoLook): SymbolArt {
   const s = scene(ink);
-  peak(s, { x: 30, y: 52, w: 56, h: 44, seed: 7, snow: 0.46, lean: -0.02 });
+  peak(s, { x: 30, y: 52, w: 56, h: 44, seed: 7, snow: 0.46, lean: -0.02 }, true, look);
   return s.art({ width: 56, height: 56, bottom: 59 });
 }
 
-function isoRange(ink: string): SymbolArt {
+function isoRange(ink: string, look: IsoLook): SymbolArt {
   const s = scene(ink);
-  peak(s, { x: 17, y: 40, w: 30, h: 24, seed: 11, tone: ISO_ROCK_FAR, detail: false });
-  peak(s, { x: 41, y: 37, w: 36, h: 33, seed: 5, tone: ISO_ROCK_FAR, snow: 0.34, detail: false });
-  peak(s, { x: 26, y: 53, w: 38, h: 31, seed: 2 });
-  peak(s, { x: 50, y: 55, w: 26, h: 19, seed: 8 });
+  peak(s, { x: 17, y: 40, w: 30, h: 24, seed: 11, tone: ISO_ROCK_FAR, detail: false }, true, look);
+  peak(s, { x: 41, y: 37, w: 36, h: 33, seed: 5, tone: ISO_ROCK_FAR, snow: 0.34, detail: false }, true, look);
+  peak(s, { x: 26, y: 53, w: 38, h: 31, seed: 2 }, true, look);
+  peak(s, { x: 50, y: 55, w: 26, h: 19, seed: 8 }, true, look);
   return s.art({ width: 60, height: 54, bottom: 59 });
 }
 
-function isoHill(ink: string): SymbolArt {
+function isoHill(ink: string, look: IsoLook): SymbolArt {
   const s = scene(ink);
-  mound(s, { x: 31, y: 50, w: 54, h: 19 });
+  mound(s, { x: 31, y: 50, w: 54, h: 19 }, true, look);
   return s.art({ width: 56, height: 32, bottom: 55 });
 }
 
-function isoFoothills(ink: string): SymbolArt {
+function isoFoothills(ink: string, look: IsoLook): SymbolArt {
   const s = scene(ink);
-  mound(s, { x: 19, y: 43, w: 30, h: 10, tone: ISO_GRASS_FAR, seed: 2 });
-  mound(s, { x: 44, y: 41, w: 32, h: 12, tone: ISO_GRASS_FAR, seed: 3 });
-  mound(s, { x: 30, y: 52, w: 38, h: 12, seed: 4 });
+  mound(s, { x: 19, y: 43, w: 30, h: 10, tone: ISO_GRASS_FAR, seed: 2 }, true, look);
+  mound(s, { x: 44, y: 41, w: 32, h: 12, tone: ISO_GRASS_FAR, seed: 3 }, true, look);
+  mound(s, { x: 30, y: 52, w: 38, h: 12, seed: 4 }, true, look);
   return s.art({ width: 58, height: 34, bottom: 55 });
 }
 
-export type IsoTerrainKind = 'iso-peak' | 'iso-snowy-peak' | 'iso-range' | 'iso-hill' | 'iso-foothills';
+export type IsoTerrainKind =
+  | 'iso-peak' | 'iso-peak-outlined'
+  | 'iso-snowy-peak' | 'iso-snowy-peak-outlined'
+  | 'iso-range' | 'iso-range-outlined'
+  | 'iso-hill' | 'iso-hill-outlined'
+  | 'iso-foothills' | 'iso-foothills-outlined';
 
 export function createIsoTerrainArt(ink: string): Readonly<Record<IsoTerrainKind, SymbolArt>> {
   return {
-    'iso-peak': isoPeak(ink),
-    'iso-snowy-peak': isoSnowyPeak(ink),
-    'iso-range': isoRange(ink),
-    'iso-hill': isoHill(ink),
-    'iso-foothills': isoFoothills(ink),
+    'iso-peak': isoPeak(ink, 'blended'),
+    'iso-peak-outlined': isoPeak(ink, 'outlined'),
+    'iso-snowy-peak': isoSnowyPeak(ink, 'blended'),
+    'iso-snowy-peak-outlined': isoSnowyPeak(ink, 'outlined'),
+    'iso-range': isoRange(ink, 'blended'),
+    'iso-range-outlined': isoRange(ink, 'outlined'),
+    'iso-hill': isoHill(ink, 'blended'),
+    'iso-hill-outlined': isoHill(ink, 'outlined'),
+    'iso-foothills': isoFoothills(ink, 'blended'),
+    'iso-foothills-outlined': isoFoothills(ink, 'outlined'),
   };
 }

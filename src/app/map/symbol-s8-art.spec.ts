@@ -90,10 +90,15 @@ describe('S8 mountain body and ink coverage', () => {
       ['sketched-range', 'Sketched range'],
       ['sketched-ridge', 'Sketched ridge'],
       ['iso-peak', '3D peak'],
+      ['iso-peak-outlined', '3D peak (outlined)'],
       ['iso-snowy-peak', '3D snowy peak'],
+      ['iso-snowy-peak-outlined', '3D snowy peak (outlined)'],
       ['iso-range', '3D mountain range'],
+      ['iso-range-outlined', '3D mountain range (outlined)'],
       ['iso-hill', '3D hill'],
+      ['iso-hill-outlined', '3D hill (outlined)'],
       ['iso-foothills', '3D foothills'],
+      ['iso-foothills-outlined', '3D foothills (outlined)'],
     ]);
     expect(SYMBOL_DESIGN_SIZE).toBe(64);
     for (const kind of mountainKinds) {

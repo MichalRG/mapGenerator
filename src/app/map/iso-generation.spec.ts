@@ -79,7 +79,7 @@ describe('3D generation', () => {
 
   it('validates the 3D mountain style and rejects unknown ones', () => {
     expect(validateGenerationOptions({ ...CLASSIC, mountainStyle: '3d' })).toEqual({ ok: true, options: { ...CLASSIC, mountainStyle: '3d' } });
-    expect(validateGenerationOptions({ ...CLASSIC, mountainStyle: 'x' })).toEqual({ ok: false, reason: 'mountainStyle must be classic, blended, sketched or 3d' });
+    expect(validateGenerationOptions({ ...CLASSIC, mountainStyle: 'x' })).toEqual({ ok: false, reason: 'mountainStyle must be classic, blended, sketched, 3d or 3d-outlined' });
   });
 
   it('remaps generated mountains and hills to the 3D kinds and keeps every position, settlement and resource', () => {
@@ -101,6 +101,21 @@ describe('3D generation', () => {
       expect(iso.resources).toEqual(classic.resources);
     }
     expect([...remapped].sort()).toEqual(['iso-hill', 'iso-peak', 'iso-range', 'iso-snowy-peak']);
+  });
+
+  it('remaps generated mountains and hills to the outlined 3D kinds with 3d-outlined, exactly where 3d puts the blended ones', () => {
+    expect(validateGenerationOptions({ ...CLASSIC, mountainStyle: '3d-outlined' })).toEqual({ ok: true, options: { ...CLASSIC, mountainStyle: '3d-outlined' } });
+    for (const base of [{ ...WORLD, resources: 'many' } as GenerationOptions, CLASSIC]) {
+      const blended = generateLandmass({ ...base, mountainStyle: '3d' }, SIZE);
+      const outlined = generateLandmass({ ...base, mountainStyle: '3d-outlined' }, SIZE);
+      const outline = (kind: string) => Object.values(ISO_MOUNTAINS).includes(kind) ? `${kind}-outlined` : kind;
+      expect(outlined).toEqual({ ...blended, symbols: blended.symbols.map((symbol) => ({ ...symbol, kind: outline(symbol.kind) as SymbolKind })) });
+      expect(outlined.symbols.some((symbol) => symbol.kind.endsWith('-outlined'))).toBe(true);
+      // The Symbols 3D switch keeps the blended kinds, also over a stored 3D outlined style.
+      const symbols3d = generateLandmass({ ...base, symbols3d: true }, SIZE);
+      expect(symbols3d.symbols.some((symbol) => symbol.kind.endsWith('-outlined'))).toBe(false);
+      expect(generateLandmass({ ...base, mountainStyle: '3d-outlined', symbols3d: true }, SIZE)).toEqual(generateLandmass({ ...base, mountainStyle: '3d', symbols3d: true }, SIZE));
+    }
   });
 
   it('exports 3D settlements as settlements with their size class, and leaves other settlements without one', () => {

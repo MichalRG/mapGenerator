@@ -450,6 +450,11 @@ const CLEARABLE = new Set<string>([
   'iso-range',
   'iso-hill',
   'iso-foothills',
+  'iso-peak-outlined',
+  'iso-snowy-peak-outlined',
+  'iso-range-outlined',
+  'iso-hill-outlined',
+  'iso-foothills-outlined',
 ]);
 
 function anchor(grid: WorldSettlementGrid, index: number): Point {

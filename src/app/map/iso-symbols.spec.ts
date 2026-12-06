@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { INK, type SymbolShape } from './symbol-art';
 import {
   ISO_FORTIFICATION_KINDS,
@@ -22,8 +23,8 @@ import {
   ISO_WALL,
   type IsoTone,
 } from './iso-symbol-art';
-import { ISO_FADE_OPACITIES, ISO_GRASS, ISO_ROCK, ISO_ROCK_FAR, ISO_SNOW } from './iso-terrain-art';
-import { ISO_MARBLE, ISO_SAND } from './iso-landmark-art';
+import { createIsoTerrainArt, ISO_FADE_OPACITIES, ISO_GRASS, ISO_ROCK, ISO_ROCK_FAR, ISO_SNOW } from './iso-terrain-art';
+import { createIsoLandmarkArt, ISO_MARBLE, ISO_SAND } from './iso-landmark-art';
 import { ISO_CLOUD } from './iso-sea-art';
 import { parchmentSymbolArt } from './parchment-symbol-art';
 import { drawSymbol, type SymbolContext } from './symbol-render';
@@ -50,8 +51,11 @@ function points(shape: SymbolShape): [number, number][] {
   });
 }
 
+/** The outlined 3D terrain kinds: the look before the blend, inked all round on a hard shadow. */
+const OUTLINED_KINDS: readonly SymbolKind[] = [...ISO_MOUNTAIN_KINDS, ...ISO_LANDMARK_KINDS].filter((kind) => kind.endsWith('-outlined'));
+const BLENDED_MOUNTAIN_KINDS: readonly SymbolKind[] = ISO_MOUNTAIN_KINDS.filter((kind) => !OUTLINED_KINDS.includes(kind));
 /** The 3D terrain kinds whose bodies fade into the ground over a soft layered shadow. */
-const GROUND_KINDS: readonly SymbolKind[] = [...ISO_MOUNTAIN_KINDS, 'iso-cave', 'iso-mine'];
+const GROUND_KINDS: readonly SymbolKind[] = [...BLENDED_MOUNTAIN_KINDS, 'iso-cave', 'iso-mine'];
 
 /**
  * The opacities of the ground shadows a kind starts with: the hard shadow, and for the 3D terrain the soft
@@ -200,16 +204,23 @@ describe('3D symbols', () => {
 /** The volume tone whose lit and shaded faces each new 3D kind is built from. */
 const BODY_TONE: Readonly<Record<string, IsoTone>> = {
   'iso-peak': ISO_ROCK,
+  'iso-peak-outlined': ISO_ROCK,
   'iso-snowy-peak': ISO_ROCK,
+  'iso-snowy-peak-outlined': ISO_ROCK,
   'iso-range': ISO_ROCK,
+  'iso-range-outlined': ISO_ROCK,
   'iso-hill': ISO_GRASS,
+  'iso-hill-outlined': ISO_GRASS,
   'iso-foothills': ISO_GRASS,
+  'iso-foothills-outlined': ISO_GRASS,
   'iso-tower': ISO_STONE,
   'iso-bastion': ISO_STONE,
   'iso-ruins': ISO_STONE,
   'iso-temple': ISO_MARBLE,
   'iso-cave': ISO_ROCK,
+  'iso-cave-outlined': ISO_ROCK,
   'iso-mine': ISO_ROCK,
+  'iso-mine-outlined': ISO_ROCK,
   'iso-bridge': ISO_STONE,
   'iso-oasis': ISO_SAND,
   'iso-ship': ISO_TIMBER,
@@ -222,14 +233,18 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
 
   it('adds each 3D kind at the end of its category', () => {
     const kinds = (id: string) => [...SYMBOL_CATEGORIES.find((category) => category.id === id)!.kinds];
-    expect(kinds('mountains').slice(-5)).toEqual(['iso-peak', 'iso-snowy-peak', 'iso-range', 'iso-hill', 'iso-foothills']);
+    expect(kinds('mountains').slice(-10)).toEqual([
+      'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined',
+      'iso-foothills', 'iso-foothills-outlined',
+    ]);
     expect(kinds('fortifications').slice(-2)).toEqual(['iso-tower', 'iso-bastion']);
-    expect(kinds('landmarks').slice(-6)).toEqual(['iso-ruins', 'iso-temple', 'iso-cave', 'iso-mine', 'iso-bridge', 'iso-oasis']);
+    expect(kinds('landmarks').slice(-8)).toEqual(['iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis']);
     expect(kinds('sea').slice(-2)).toEqual(['iso-ship', 'iso-sailing-ship']);
     expect(kinds('weather').slice(-1)).toEqual(['iso-cloud']);
     expect(added.map((kind) => symbolEntry(kind)!.label)).toEqual([
-      '3D peak', '3D snowy peak', '3D mountain range', '3D hill', '3D foothills', '3D tower', '3D bastion', '3D ruins', '3D temple',
-      '3D cave', '3D mine', '3D bridge', '3D oasis', '3D ship', '3D sailing ship', '3D cloud',
+      '3D peak', '3D peak (outlined)', '3D snowy peak', '3D snowy peak (outlined)', '3D mountain range', '3D mountain range (outlined)',
+      '3D hill', '3D hill (outlined)', '3D foothills', '3D foothills (outlined)', '3D tower', '3D bastion', '3D ruins', '3D temple',
+      '3D cave', '3D cave (outlined)', '3D mine', '3D mine (outlined)', '3D bridge', '3D oasis', '3D ship', '3D sailing ship', '3D cloud',
     ]);
   });
 
@@ -261,7 +276,7 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
   it('caps only the snowy peaks with snow, shaded on the right like the rock, and draws a range\'s back peaks lighter and first', () => {
     for (const kind of added) {
       const fills = art(kind).map((shape) => shape.fill);
-      expect(fills.includes(ISO_SNOW.lit), `${kind} snow`).toBe(kind === 'iso-snowy-peak' || kind === 'iso-range');
+      expect(fills.includes(ISO_SNOW.lit), `${kind} snow`).toBe(['iso-snowy-peak', 'iso-range'].includes(kind.replace(/-outlined$/, '')));
     }
     const snowy = art('iso-snowy-peak').map((shape) => shape.fill);
     expect(snowy.indexOf(ISO_SNOW.shade)).toBeGreaterThan(snowy.indexOf(ISO_ROCK.shade));
@@ -286,7 +301,7 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
   });
 
   it('deepens the shaded side of rock and hills with translucent ink, which every theme keeps darker', () => {
-    for (const kind of GROUND_KINDS) {
+    for (const kind of [...GROUND_KINDS, ...OUTLINED_KINDS]) {
       const overlays = art(kind).slice(shadowOpacities(kind).length)
         .filter((shape) => shape.fill === INK && shape.stroke === null && (shape.opacity ?? 1) < ISO_SHADOW_OPACITY);
       expect(overlays.length, kind).toBeGreaterThan(0);
@@ -318,7 +333,7 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
     };
 
     it('outlines only the flanks of the mountains: no ink runs along the base, only faint tails reach below the opaque rock', () => {
-      for (const kind of ISO_MOUNTAIN_KINDS) {
+      for (const kind of BLENDED_MOUNTAIN_KINDS) {
         const shapes = art(kind);
         const base = opaqueBase(shapes);
         for (const shape of shapes.filter((item) => item.stroke === INK)) {
@@ -367,5 +382,46 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
         expect(detail.length, kind).toBeGreaterThan(0);
       }
     });
+  });
+});
+
+describe('3D outlined mountains, hills, cave and mine', () => {
+  it('lists each outlined kind right after its blended twin', () => {
+    expect([...OUTLINED_KINDS]).toEqual(['iso-peak-outlined', 'iso-snowy-peak-outlined', 'iso-range-outlined', 'iso-hill-outlined', 'iso-foothills-outlined', 'iso-cave-outlined', 'iso-mine-outlined']);
+    for (const category of SYMBOL_CATEGORIES) {
+      const kinds: readonly SymbolKind[] = category.kinds;
+      for (const kind of OUTLINED_KINDS.filter((item) => kinds.includes(item))) {
+        expect(kinds[kinds.indexOf(kind) - 1], kind).toBe(kind.replace(/-outlined$/, ''));
+        expect(ISO_KINDS, kind).toContain(kind);
+      }
+    }
+  });
+
+  it('keeps the look from before the blend (f3f3ed6) exactly', () => {
+    const outlined: Record<string, unknown> = { ...createIsoTerrainArt(INK), ...createIsoLandmarkArt(INK) };
+    const hashes = OUTLINED_KINDS.map((kind) => [kind, createHash('sha256').update(JSON.stringify(outlined[kind])).digest('hex')]);
+    // Captured from f3f3ed6's art for the kinds without the suffix.
+    expect(Object.fromEntries(hashes)).toEqual({
+      'iso-peak-outlined': '97bce1713e75e07720e4bdae3be18f793d48505f8e31f50c8bc235940d40fdc2',
+      'iso-snowy-peak-outlined': 'fcf3ab8df393382572a36be7c81f3f156445f9017ce8bb5c85841da7b71c6cd6',
+      'iso-range-outlined': '13539e7f6aa96ac521c2b5512ab0756cefdbb5c5eafdaae35c02bdecaa85db69',
+      'iso-hill-outlined': '64fdb50d18e73030762397af4fce203f8c8ca4a8e47cac83056ff8a8e822f265',
+      'iso-foothills-outlined': '1744cd8f5ae5c11554fb6da1792fa121dcbffdf09f8c2a6bd190403d4e8e9945',
+      'iso-cave-outlined': '401a0eecbce3879851a149444c30a4554709a746784273f7ca06769bf19d736a',
+      'iso-mine-outlined': 'cd55be2bead89b3e009754aa81e22cf06c32304d2b75ed51ec79d257e2849bf4',
+    });
+  });
+
+  it('inks each outlined body all round on one hard shadow, with no fade bands or soft shadow', () => {
+    for (const kind of OUTLINED_KINDS) {
+      const shapes = art(kind);
+      expect(shapes[0].opacity, kind).toBe(ISO_SHADOW_OPACITY);
+      expect(shapes.some((shape) => shape.fill === INK && (ISO_SOFT_SHADOW_OPACITIES as readonly number[]).includes(shape.opacity ?? 1)), `${kind} soft shadow`).toBe(false);
+      expect(shapes.some((shape) => shape.fill !== INK && shape.stroke === null && (ISO_FADE_OPACITIES as readonly number[]).includes(shape.opacity ?? 1)), `${kind} fade bands`).toBe(false);
+      const tone = BODY_TONE[kind];
+      const silhouettes = shapes.filter((shape) => shape.fill === tone.lit && shape.stroke === INK);
+      expect(silhouettes.length, kind).toBeGreaterThan(0);
+      for (const silhouette of silhouettes) expect(silhouette.path.some((command) => command[0] === 'Z'), `${kind} closed outline`).toBe(true);
+    }
   });
 });

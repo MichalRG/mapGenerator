@@ -27,7 +27,7 @@ import {
   type Scene,
 } from './iso-symbol-art';
 import { crenels, cylinder, extrude, groundAt } from './iso-solid';
-import { ISO_ROCK, peak, type PeakShape } from './iso-terrain-art';
+import { ISO_ROCK, peak, type IsoLook, type PeakShape } from './iso-terrain-art';
 
 /**
  * The 3D fortifications and landmarks: towers, bastions, ruins, temples, caves, mines, bridges and
@@ -206,8 +206,14 @@ function isoTemple(ink: string): SymbolArt {
 }
 
 /** A low rock mound for the cave and the mine. */
-function rockMound(s: Scene, seed: number): PeakShape {
-  return peak(s, { x: 32, y: 48, w: 56, h: 26, seed, lean: 0.04 });
+function rockMound(s: Scene, seed: number, look: IsoLook): PeakShape {
+  return peak(s, { x: 32, y: 48, w: 56, h: 26, seed, lean: 0.04 }, true, look);
+}
+
+/** An opening's outline: blended, open along the sill so it meets the ground without an ink line. */
+function sill(s: Scene, look: IsoLook, points: readonly Pt[], fill: string, width: number): void {
+  if (look === 'outlined') s.inked(points, fill, width);
+  else s.add(polyline(points), fill, s.ink, width);
 }
 
 /** An arched opening on the mound's front-left facet, from `s0` to `s1` across it and up to drop `d`. */
@@ -219,15 +225,14 @@ function opening(shape: PeakShape, s0: number, s1: number, d: number): { readonl
   return { outline, left, right, top };
 }
 
-function isoCave(ink: string): SymbolArt {
+function isoCave(ink: string, look: IsoLook): SymbolArt {
   const s = scene(ink);
-  const shape = rockMound(s, 4);
+  const shape = rockMound(s, 4, look);
   const mouth = opening(shape, 0.12, 0.88, 0.42);
   const centreX = (mouth.left[0] + mouth.right[0]) / 2, base = (mouth.left[1] + mouth.right[1]) / 2;
   const grow = (p: Pt, k: number): Pt => [centreX + (p[0] - centreX) * k, base + (p[1] - base) * k];
-  // Open along the sill, so the opening meets the ground without an ink line.
-  s.add(polyline(mouth.outline.map((p) => grow(p, 1.14))), ISO_ROCK.shade, s.ink, 0.8);
-  s.add(polyline(mouth.outline), DEEP, s.ink, 0.8);
+  sill(s, look, mouth.outline.map((p) => grow(p, 1.14)), ISO_ROCK.shade, 0.8);
+  sill(s, look, mouth.outline, DEEP, 0.8);
   // The far jamb catches a little light; the depth beyond is ink-dark.
   s.flat([...mouth.outline.slice(-5).map((p) => grow(p, 0.98)), ...mouth.outline.slice(-5).reverse().map((p) => [p[0] - 1.6, p[1] + 0.3] as Pt)], ISO_ROCK.core, 0.9);
   s.flat(mouth.outline.map((p) => grow(p, 0.62)), s.ink);
@@ -243,13 +248,13 @@ function isoCave(ink: string): SymbolArt {
   return s.art({ width: 58, height: 40, bottom: 57 });
 }
 
-function isoMine(ink: string): SymbolArt {
+function isoMine(ink: string, look: IsoLook): SymbolArt {
   const s = scene(ink);
-  const shape = rockMound(s, 9);
+  const shape = rockMound(s, 9, look);
   const mouth = opening(shape, 0.22, 0.8, 0.45);
   const [l, r, t] = [mouth.left, mouth.right, mouth.top];
   const frame: Pt[] = [l, [l[0] + 0.6, t[1] + 1.2], [r[0] - 0.6, t[1] + 1.2], r];
-  s.add(polyline(frame), DEEP, s.ink, 0.7);
+  sill(s, look, frame, DEEP, 0.7);
   s.flat([[l[0] + 1.4, l[1]], [l[0] + 1.8, t[1] + 2.6], [r[0] - 1.8, t[1] + 2.6], [r[0] - 1.4, r[1]]], s.ink);
   // Timber posts and a lintel, lit on their left faces.
   for (const [x0, x1, top] of [[l[0] - 0.4, l[0] + 1.3, t[1] + 1.2], [r[0] - 1.3, r[0] + 0.4, t[1] + 1.2]] as const) {
@@ -374,7 +379,7 @@ function isoOasis(ink: string): SymbolArt {
   return s.art({ width: 60, height: 60, bottom: 61 });
 }
 
-export type IsoLandmarkKind = 'iso-tower' | 'iso-bastion' | 'iso-ruins' | 'iso-temple' | 'iso-cave' | 'iso-mine' | 'iso-bridge' | 'iso-oasis';
+export type IsoLandmarkKind = 'iso-tower' | 'iso-bastion' | 'iso-ruins' | 'iso-temple' | 'iso-cave' | 'iso-cave-outlined' | 'iso-mine' | 'iso-mine-outlined' | 'iso-bridge' | 'iso-oasis';
 
 export function createIsoLandmarkArt(ink: string): Readonly<Record<IsoLandmarkKind, SymbolArt>> {
   return {
@@ -382,8 +387,10 @@ export function createIsoLandmarkArt(ink: string): Readonly<Record<IsoLandmarkKi
     'iso-bastion': isoBastion(ink),
     'iso-ruins': isoRuins(ink),
     'iso-temple': isoTemple(ink),
-    'iso-cave': isoCave(ink),
-    'iso-mine': isoMine(ink),
+    'iso-cave': isoCave(ink, 'blended'),
+    'iso-cave-outlined': isoCave(ink, 'outlined'),
+    'iso-mine': isoMine(ink, 'blended'),
+    'iso-mine-outlined': isoMine(ink, 'outlined'),
     'iso-bridge': isoBridge(ink),
     'iso-oasis': isoOasis(ink),
   };

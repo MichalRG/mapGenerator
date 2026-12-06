@@ -168,6 +168,8 @@ const MOUNTAIN_STYLE_KINDS: Readonly<Partial<Record<MountainStyle, Partial<Recor
   blended: { mountain: 'blended-peak', 'mountain-trio': 'blended-range', 'mountain-range': 'blended-range', hill: 'foothills' },
   sketched: { mountain: 'sketched-peak', 'mountain-trio': 'sketched-range', 'mountain-range': 'sketched-range', hill: 'sketched-ridge' },
   '3d': { mountain: 'iso-peak', 'snowy-peak': 'iso-snowy-peak', 'mountain-trio': 'iso-range', 'mountain-range': 'iso-range', hill: 'iso-hill', foothills: 'iso-foothills' },
+  '3d-outlined': { mountain: 'iso-peak-outlined', 'snowy-peak': 'iso-snowy-peak-outlined', 'mountain-trio': 'iso-range-outlined', 'mountain-range': 'iso-range-outlined',
+    hill: 'iso-hill-outlined', foothills: 'iso-foothills-outlined' },
 };
 /** Tree kinds the 'flat' tree style swaps in after placement. */
 const FLAT_TREE_KINDS: Readonly<Partial<Record<SymbolKind, SymbolKind>>> = {
@@ -256,7 +258,9 @@ function generate2dLandmass(
 ): GeneratedLandmass {
   const checked = validateGenerationOptions(options);
   if (!checked.ok) throw new RangeError('Invalid generation options: ' + checked.reason);
-  const { seed, style, landAmount, decorate, mountainStyle, treeStyle } = checked.options;
+  const { seed, style, landAmount, decorate, treeStyle } = checked.options;
+  // The Symbols 3D switch uses the blended 3D kinds, so a stored 3D outlined style counts as 3D there.
+  const mountainStyle = checked.options.symbols3d === true && checked.options.mountainStyle === '3d-outlined' ? '3d' : checked.options.mountainStyle;
   const { width, height } = checkSize(size);
 
   const columns = Math.ceil(width / CELL_SIZE);
