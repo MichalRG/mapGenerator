@@ -41,6 +41,11 @@ export const SAIL = '#f3ead6';
 export const SAIL_SHADE = '#cdbf9f';
 /** The ground shadow's alpha; one path per symbol, so overlapping shadows never darken each other. */
 export const ISO_SHADOW_OPACITY = 0.24;
+/**
+ * The stacked layers of a soft ground shadow (the 3D terrain), widest and faintest first; together at most
+ * about 0.22, so the shadow reads as shading on the ground. Each layer is one path, like the hard shadow.
+ */
+export const ISO_SOFT_SHADOW_OPACITIES = [0.07, 0.08, 0.09] as const;
 /** Translucent ink for ambient occlusion under eaves and between volumes. */
 const OCCLUSION_OPACITY = 0.2;
 
@@ -95,6 +100,7 @@ export function ellipse(cx: number, cy: number, rx: number, ry: number, rot = 0)
 /** Collects one symbol's shapes and ground shadows; the shadows become its first shape. */
 export class Scene {
   private readonly shadows: PathCommand[] = [];
+  private readonly softShadows: PathCommand[][] = ISO_SOFT_SHADOW_OPACITIES.map(() => []);
   readonly shapes: SymbolShape[] = [];
 
   constructor(readonly ink: string, private readonly ox = 32, private readonly oy = 30) {}
@@ -131,6 +137,11 @@ export class Scene {
     this.shadows.push(...polygon(signedArea(points) < 0 ? [...points].reverse() : points));
   }
 
+  /** A soft ground shadow: one polygon per layer of ISO_SOFT_SHADOW_OPACITIES, widest first. */
+  softShadow(layers: readonly (readonly Pt[])[]): void {
+    layers.forEach((points, k) => this.softShadows[k].push(...polygon(signedArea(points) < 0 ? [...points].reverse() : points)));
+  }
+
   /** A ground shadow, or on a raised surface (drawn after it) a translucent occlusion. */
   castShadow(points: readonly Pt[], raised: boolean): void {
     if (raised) this.occlude(polygon(points));
@@ -142,11 +153,14 @@ export class Scene {
   }
 
   /**
-   * The art, shadow first. With a fit, the drawing is scaled uniformly (line widths kept) to fill at most
+   * The art, shadows first: the hard shadow (left out when only soft shadows were cast), then the soft
+   * shadow layers. With a fit, the drawing is scaled uniformly (line widths kept) to fill at most
    * width x height, centred across the box and standing on y = bottom.
    */
   art(fit?: { readonly width: number; readonly height: number; readonly bottom: number }): SymbolArt {
-    const art: SymbolShape[] = [{ path: this.shadows, fill: this.ink, stroke: null, opacity: ISO_SHADOW_OPACITY }, ...this.shapes];
+    const soft = this.softShadows.flatMap((path, k): SymbolShape[] => path.length ? [{ path, fill: this.ink, stroke: null, opacity: ISO_SOFT_SHADOW_OPACITIES[k] }] : []);
+    const hard: SymbolShape[] = this.shadows.length || !soft.length ? [{ path: this.shadows, fill: this.ink, stroke: null, opacity: ISO_SHADOW_OPACITY }] : [];
+    const art: SymbolShape[] = [...hard, ...soft, ...this.shapes];
     if (!fit) return art;
     const xs: number[] = [], ys: number[] = [];
     for (const item of art) for (const command of item.path) for (let i = 1; i + 1 < command.length; i += 2) {

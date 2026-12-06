@@ -16,12 +16,13 @@ import {
   ISO_ROOF,
   ISO_SHADOW_OPACITY,
   ISO_SLATE,
+  ISO_SOFT_SHADOW_OPACITIES,
   ISO_STONE,
   ISO_TIMBER,
   ISO_WALL,
   type IsoTone,
 } from './iso-symbol-art';
-import { ISO_GRASS, ISO_ROCK, ISO_ROCK_FAR, ISO_SNOW } from './iso-terrain-art';
+import { ISO_FADE_OPACITIES, ISO_GRASS, ISO_ROCK, ISO_ROCK_FAR, ISO_SNOW } from './iso-terrain-art';
 import { ISO_MARBLE, ISO_SAND } from './iso-landmark-art';
 import { ISO_CLOUD } from './iso-sea-art';
 import { parchmentSymbolArt } from './parchment-symbol-art';
@@ -49,6 +50,18 @@ function points(shape: SymbolShape): [number, number][] {
   });
 }
 
+/** The 3D terrain kinds whose bodies fade into the ground over a soft layered shadow. */
+const GROUND_KINDS: readonly SymbolKind[] = [...ISO_MOUNTAIN_KINDS, 'iso-cave', 'iso-mine'];
+
+/**
+ * The opacities of the ground shadows a kind starts with: the hard shadow, and for the 3D terrain the soft
+ * layers after it (the mountains and hills cast only soft ones).
+ */
+function shadowOpacities(kind: SymbolKind): number[] {
+  if (!GROUND_KINDS.includes(kind)) return [ISO_SHADOW_OPACITY];
+  return [...((ISO_MOUNTAIN_KINDS as readonly SymbolKind[]).includes(kind) ? [] : [ISO_SHADOW_OPACITY]), ...ISO_SOFT_SHADOW_OPACITIES];
+}
+
 function centroid(shapes: readonly SymbolShape[]): [number, number] {
   const all = shapes.flatMap(points);
   return [all.reduce((sum, [x]) => sum + x, 0) / all.length, all.reduce((sum, [, y]) => sum + y, 0) / all.length];
@@ -71,7 +84,7 @@ describe('3D symbols', () => {
     ]);
   });
 
-  it('stays in the design box, keeps ink outlines and starts with one translucent ground shadow to the lower right', () => {
+  it('stays in the design box, keeps ink outlines and starts with its translucent ground shadows to the lower right', () => {
     for (const kind of ISO_KINDS) {
       const shapes = art(kind);
       for (const [x, y] of shapes.flatMap(points)) {
@@ -81,14 +94,17 @@ describe('3D symbols', () => {
         expect(y, `${kind} y`).toBeLessThanOrEqual(SYMBOL_DESIGN_SIZE);
       }
       expect(shapes.some((shape) => shape.fill !== null && shape.stroke === INK), `${kind} inked volume`).toBe(true);
-      const [shadow, ...body] = shapes;
-      expect(shadow.fill, `${kind} shadow ink`).toBe(INK);
-      expect(shadow.stroke).toBeNull();
-      expect(shadow.opacity).toBe(ISO_SHADOW_OPACITY);
+      const opacities = shadowOpacities(kind);
+      const shadows = shapes.slice(0, opacities.length), body = shapes.slice(opacities.length);
+      for (const shadow of shadows) {
+        expect(shadow.fill, `${kind} shadow ink`).toBe(INK);
+        expect(shadow.stroke).toBeNull();
+      }
+      expect(shadows.map((shadow) => shadow.opacity), `${kind} shadows`).toEqual(opacities);
       expect(ISO_SHADOW_OPACITY).toBeGreaterThanOrEqual(0.2);
       expect(ISO_SHADOW_OPACITY).toBeLessThanOrEqual(0.3);
-      expect(body.some((shape) => shape.fill === INK && shape.opacity === ISO_SHADOW_OPACITY), `${kind} one shadow`).toBe(false);
-      const [shadowX, shadowY] = centroid([shadow]);
+      expect(body.some((shape) => shape.fill === INK && opacities.includes(shape.opacity ?? 1)), `${kind} shadows only first`).toBe(false);
+      const [shadowX, shadowY] = centroid(shadows);
       const [bodyX, bodyY] = centroid(body.filter((shape) => shape.fill !== null && shape.stroke === INK));
       expect(shadowX, `${kind} shadow falls right`).toBeGreaterThan(bodyX);
       expect(shadowY, `${kind} shadow falls low`).toBeGreaterThan(bodyY);
@@ -175,7 +191,7 @@ describe('3D symbols', () => {
         },
       } as unknown as SymbolContext;
       drawSymbol(ctx, { kind, x: 32, y: 32, scale: 1 });
-      expect(fills[0]).toEqual({ style: INK, alpha: 0.5 * ISO_SHADOW_OPACITY });
+      expect(fills[0]).toEqual({ style: INK, alpha: 0.5 * shadowOpacities(kind)[0] });
       expect(ctx.globalAlpha).toBe(0.5);
     }
   });
@@ -249,7 +265,8 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
     }
     const snowy = art('iso-snowy-peak').map((shape) => shape.fill);
     expect(snowy.indexOf(ISO_SNOW.shade)).toBeGreaterThan(snowy.indexOf(ISO_ROCK.shade));
-    const range = art('iso-range').map((shape) => shape.fill);
+    // Each peak's lit rock is one inked shape under its facets.
+    const range = art('iso-range').map((shape) => shape.stroke === INK ? shape.fill : null);
     expect(range.filter((fill) => fill === ISO_ROCK_FAR.lit).length).toBe(2);
     expect(range.filter((fill) => fill === ISO_ROCK.lit).length).toBe(2);
     expect(range.lastIndexOf(ISO_ROCK_FAR.lit)).toBeLessThan(range.indexOf(ISO_ROCK.lit));
@@ -269,9 +286,86 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
   });
 
   it('deepens the shaded side of rock and hills with translucent ink, which every theme keeps darker', () => {
-    for (const kind of ['iso-peak', 'iso-snowy-peak', 'iso-range', 'iso-hill', 'iso-foothills', 'iso-cave', 'iso-mine'] as const) {
-      const overlays = art(kind).slice(1).filter((shape) => shape.fill === INK && shape.stroke === null && (shape.opacity ?? 1) < ISO_SHADOW_OPACITY);
+    for (const kind of GROUND_KINDS) {
+      const overlays = art(kind).slice(shadowOpacities(kind).length)
+        .filter((shape) => shape.fill === INK && shape.stroke === null && (shape.opacity ?? 1) < ISO_SHADOW_OPACITY);
       expect(overlays.length, kind).toBeGreaterThan(0);
     }
+  });
+
+  it('casts a soft layered shadow under the 3D terrain: widest first, together no darker than a quarter', () => {
+    expect(ISO_SOFT_SHADOW_OPACITIES.length).toBeGreaterThanOrEqual(2);
+    expect(ISO_SOFT_SHADOW_OPACITIES.length).toBeLessThanOrEqual(3);
+    expect(1 - ISO_SOFT_SHADOW_OPACITIES.reduce((clear, alpha) => clear * (1 - alpha), 1)).toBeLessThanOrEqual(0.25);
+    for (const kind of GROUND_KINDS) {
+      const layers = art(kind).slice(shadowOpacities(kind).length - ISO_SOFT_SHADOW_OPACITIES.length, shadowOpacities(kind).length);
+      const reach = (shape: SymbolShape) => Math.max(...points(shape).map(([, y]) => y));
+      for (let k = 1; k < layers.length; k++) expect(reach(layers[k]), `${kind} layer ${k} shorter`).toBeLessThan(reach(layers[k - 1]));
+    }
+  });
+
+  describe('3D mountain bases', () => {
+    /** Unstroked rock or grass fills at one of the fade alphas. */
+    const isBand = (shape: SymbolShape) => shape.fill !== null && shape.fill !== INK && shape.stroke === null
+      && (ISO_FADE_OPACITIES as readonly number[]).includes(shape.opacity ?? 1);
+    const isOpaqueBody = (shape: SymbolShape) => shape.fill !== null && shape.fill !== INK && shape.opacity === undefined;
+    const lowest = (shapes: readonly SymbolShape[]) => Math.max(...shapes.flatMap(points).map(([, y]) => y));
+
+    /** The lowest point of the opaque rock or grass, drawn before the last body's fade bands. */
+    const opaqueBase = (shapes: readonly SymbolShape[]) => {
+      const last = shapes.map(isBand).lastIndexOf(true);
+      return lowest(shapes.slice(0, last).filter(isOpaqueBody));
+    };
+
+    it('outlines only the flanks of the mountains: no ink runs along the base, only faint tails reach below the opaque rock', () => {
+      for (const kind of ISO_MOUNTAIN_KINDS) {
+        const shapes = art(kind);
+        const base = opaqueBase(shapes);
+        for (const shape of shapes.filter((item) => item.stroke === INK)) {
+          if ((shape.opacity ?? 1) > 0.4) expect(lowest([shape]), `${kind} crisp ink above the base`).toBeLessThan(base);
+          // An inked body is an open path, so its fill closes along the base without a stroke there.
+          if (shape.fill !== null && shape.fill !== ISO_SNOW.lit) expect(shape.path.some((command) => command[0] === 'Z'), `${kind} open outline`).toBe(false);
+        }
+      }
+    });
+
+    it('fades each body into the ground in translucent bands, densest first, drawn after its opaque rock and reaching below it', () => {
+      const bodies: Partial<Record<SymbolKind, number>> = { 'iso-peak': 1, 'iso-snowy-peak': 1, 'iso-range': 4, 'iso-hill': 1, 'iso-foothills': 3, 'iso-cave': 1, 'iso-mine': 1 };
+      for (const kind of GROUND_KINDS) {
+        const shapes = art(kind);
+        // Runs of bands: a run ends where the alpha rises again, at the next body.
+        const runs: number[][] = [];
+        shapes.forEach((shape, i) => {
+          if (!isBand(shape)) return;
+          const run = runs[runs.length - 1];
+          if (run && (shapes[run[run.length - 1]].opacity ?? 1) >= (shape.opacity ?? 1) && run[run.length - 1] === i - 1) run.push(i);
+          else runs.push([i]);
+        });
+        expect(runs.length, `${kind} one fade per body`).toBe(bodies[kind]);
+        let previous = -1;
+        for (const run of runs) {
+          const alphas = [...new Set(run.map((i) => shapes[i].opacity))];
+          expect(alphas, `${kind} bands densest first`).toEqual([...ISO_FADE_OPACITIES]);
+          expect(alphas.every((alpha) => alpha! < 1), kind).toBe(true);
+          const before = shapes.slice(previous + 1, run[0]);
+          expect(before.some(isOpaqueBody), `${kind} opaque rock first`).toBe(true);
+          const band = (alpha: number) => run.map((i) => shapes[i]).filter((shape) => shape.opacity === alpha);
+          expect(lowest(band(ISO_FADE_OPACITIES[ISO_FADE_OPACITIES.length - 1])), `${kind} faintest band lowest`).toBeGreaterThan(lowest(band(ISO_FADE_OPACITIES[0])));
+          expect(lowest(band(ISO_FADE_OPACITIES[0])), `${kind} bands below the opaque rock`).toBeGreaterThan(lowest(before.filter(isOpaqueBody)));
+          previous = run[run.length - 1];
+        }
+      }
+    });
+
+    it('stitches each base into the ground with scree or grass tufts below the opaque rock', () => {
+      for (const kind of GROUND_KINDS) {
+        const tone = BODY_TONE[kind];
+        const shapes = art(kind).slice(shadowOpacities(kind).length);
+        const base = opaqueBase(shapes);
+        const detail = shapes.filter((shape) => !isBand(shape) && shape.stroke !== INK
+          && [shape.fill, shape.stroke].some((color) => color === tone.shade || color === tone.top) && lowest([shape]) > base);
+        expect(detail.length, kind).toBeGreaterThan(0);
+      }
+    });
   });
 });

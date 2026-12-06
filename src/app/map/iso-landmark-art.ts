@@ -225,8 +225,9 @@ function isoCave(ink: string): SymbolArt {
   const mouth = opening(shape, 0.12, 0.88, 0.42);
   const centreX = (mouth.left[0] + mouth.right[0]) / 2, base = (mouth.left[1] + mouth.right[1]) / 2;
   const grow = (p: Pt, k: number): Pt => [centreX + (p[0] - centreX) * k, base + (p[1] - base) * k];
-  s.inked(mouth.outline.map((p) => grow(p, 1.14)), ISO_ROCK.shade, 0.8);
-  s.inked(mouth.outline, DEEP, 0.8);
+  // Open along the sill, so the opening meets the ground without an ink line.
+  s.add(polyline(mouth.outline.map((p) => grow(p, 1.14))), ISO_ROCK.shade, s.ink, 0.8);
+  s.add(polyline(mouth.outline), DEEP, s.ink, 0.8);
   // The far jamb catches a little light; the depth beyond is ink-dark.
   s.flat([...mouth.outline.slice(-5).map((p) => grow(p, 0.98)), ...mouth.outline.slice(-5).reverse().map((p) => [p[0] - 1.6, p[1] + 0.3] as Pt)], ISO_ROCK.core, 0.9);
   s.flat(mouth.outline.map((p) => grow(p, 0.62)), s.ink);
@@ -248,7 +249,7 @@ function isoMine(ink: string): SymbolArt {
   const mouth = opening(shape, 0.22, 0.8, 0.45);
   const [l, r, t] = [mouth.left, mouth.right, mouth.top];
   const frame: Pt[] = [l, [l[0] + 0.6, t[1] + 1.2], [r[0] - 0.6, t[1] + 1.2], r];
-  s.inked(frame, DEEP, 0.7);
+  s.add(polyline(frame), DEEP, s.ink, 0.7);
   s.flat([[l[0] + 1.4, l[1]], [l[0] + 1.8, t[1] + 2.6], [r[0] - 1.8, t[1] + 2.6], [r[0] - 1.4, r[1]]], s.ink);
   // Timber posts and a lintel, lit on their left faces.
   for (const [x0, x1, top] of [[l[0] - 0.4, l[0] + 1.3, t[1] + 1.2], [r[0] - 1.3, r[0] + 0.4, t[1] + 1.2]] as const) {
