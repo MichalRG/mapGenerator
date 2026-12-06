@@ -114,4 +114,26 @@ describe('S4 Generate apply semantics', () => {
     draft.store.placeSymbol({ x: 300, y: 300 });
     expect(draft.store.project.symbols.filter((record) => ['oasis'].includes(record.kind))).toHaveLength(3);
   }, 120000);
+
+  it('S4 Generate counts retained 3D oases toward the same quota as 2D oases', async () => {
+    const isOasis = (record: PlacedSymbol) => record.kind === 'oasis' || record.kind === 'iso-oasis';
+    for (const retained of [['iso-oasis'], ['oasis', 'iso-oasis'], ['iso-oasis', 'iso-oasis']]) {
+      for (const generatedKind of ['oasis', 'iso-oasis']) {
+        const { store, calls } = setup(0);
+        store.project.symbols = retained.map((kind, i) => symbol(kind, i));
+        const old = store.project.symbols.map((record) => ({ ...record }));
+        const pending = store.generateMapFromDialog(options, true);
+        const generated = result();
+        generated.symbols = generated.symbols.map((record) =>
+          record.kind === 'oasis' ? { ...record, kind: generatedKind as PlacedSymbol['kind'] } : record);
+        calls.at(-1)!.resolve(generated);
+        expect(await pending).toBe('applied');
+        let allowance = Math.max(0, 2 - retained.length);
+        const accepted = generated.symbols.filter((record) => !isOasis(record) || allowance-- > 0);
+        expect(store.project.symbols, `${retained.join('+')} kept, ${generatedKind} generated`)
+          .toEqual([...old, ...accepted]);
+        expect(store.project.symbols.filter(isOasis)).toHaveLength(2);
+      }
+    }
+  });
 });

@@ -189,18 +189,20 @@ export function admitGenerationItems(
   return { symbols: extra.length ? [...symbols, ...extra] : symbols, paths: cliffs.length ? [...paths, ...cliffs] : paths, labels, message };
 }
 
+/** A generated 3D oasis (generation option symbols3d) is the same oasis under the same quota. */
+const isOasis = (symbol: PlacedSymbol): boolean => symbol.kind === 'oasis' || symbol.kind === 'iso-oasis';
+
 /** Applies the oasis quota before capacity, retaining the generator's legacy-first order. */
 export function selectGenerationSymbols(
   symbols: readonly PlacedSymbol[],
   room: number,
   retained: readonly PlacedSymbol[],
 ): { accepted: PlacedSymbol[]; clipped: boolean } {
-  let oases = retained.filter((symbol) => symbol.kind === 'oasis').length;
+  let oases = retained.filter(isOasis).length;
   const accepted: PlacedSymbol[] = [];
   let clipped = false;
   for (const symbol of symbols) {
-    // A generated 3D oasis (generation option symbols3d) is the same oasis under the same quota.
-    if (symbol.kind === 'oasis' || symbol.kind === 'iso-oasis') {
+    if (isOasis(symbol)) {
       if (oases >= 2) continue;
       oases++;
     }
