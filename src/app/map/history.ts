@@ -1,5 +1,6 @@
-import { Brush, resolveCell, resolveWilds } from './brush';
+import { Brush, resolveCell, resolveWilds, resolveCracks } from './brush';
 import { unionRect, type CellRect, type MapProject } from './map-project';
+import { pruneCracks } from './cracks';
 import { pruneWilds } from './wilds';
 
 export const MAX_HISTORY = 100;
@@ -14,6 +15,8 @@ export interface EditPatch {
   /** The Wilds values before and after; present only when the edit changed some Wilds cell. */
   wildsBefore?: Uint8Array;
   wildsAfter?: Uint8Array;
+  cracksBefore?: Uint8Array;
+  cracksAfter?: Uint8Array;
   bounds: CellRect;
 }
 
@@ -24,7 +27,7 @@ function cellRect(idx: number, columns: number): CellRect {
 }
 
 export class StrokeRecorder {
-  // Packed (terrain << 16) | (biome << 8) | wilds of each cell before the stroke first changed it.
+  // Packed (cracks << 24) | (terrain << 16) | (biome << 8) | wilds of each cell before the stroke first changed it.
   private readonly originals = new Map<number, number>();
   private finished = false;
 
@@ -39,14 +42,17 @@ export class StrokeRecorder {
       const t = terrain[idx];
       const b = biome[idx];
       const w = this.project.wilds?.[idx] ?? 0;
+      const c = this.project.cracks?.[idx] ?? 0;
       const next = resolveCell(brush, t, b);
       const nextWilds = resolveWilds(brush, next.terrain, w);
-      if (next.terrain === t && next.biome === b && nextWilds === w) continue;
+      const nextCracks = resolveCracks(brush, next.terrain, c);
+      if (next.terrain === t && next.biome === b && nextWilds === w && nextCracks === c) continue;
       // An unmodified cell still holds its original value, so recording on first change suffices.
-      if (!this.originals.has(idx)) this.originals.set(idx, (t << 16) | (b << 8) | w);
+      if (!this.originals.has(idx)) this.originals.set(idx, (c << 24) | (t << 16) | (b << 8) | w);
       terrain[idx] = next.terrain;
       biome[idx] = next.biome;
       if (nextWilds !== w) (this.project.wilds ??= new Uint8Array(terrain.length))[idx] = nextWilds;
+      if (nextCracks !== c) (this.project.cracks ??= new Uint8Array(terrain.length))[idx] = nextCracks;
       changed?.push(idx);
       rect = unionRect(rect, cellRect(idx, columns));
     }
@@ -59,12 +65,16 @@ export class StrokeRecorder {
     const wilds = this.project.wilds;
     const changed: number[] = [];
     let wildsChanged = false;
+    let cracksChanged = false;
     for (const [idx, packed] of this.originals) {
       const w = wilds?.[idx] ?? 0;
-      if (((terrain[idx] << 16) | (biome[idx] << 8) | w) !== packed) changed.push(idx);
+      const c = this.project.cracks?.[idx] ?? 0;
+      if (((c << 24) | (terrain[idx] << 16) | (biome[idx] << 8) | w) !== packed) changed.push(idx);
       if ((packed & 0xff) !== w) wildsChanged = true;
+      if ((packed >>> 24) !== c) cracksChanged = true;
     }
     pruneWilds(this.project);
+    pruneCracks(this.project);
     if (changed.length === 0) return null;
     changed.sort((a, b) => a - b);
 
@@ -75,6 +85,7 @@ export class StrokeRecorder {
       terrainAfter: new Uint8Array(n),
       biomeBefore: new Uint8Array(n),
       biomeAfter: new Uint8Array(n),
+      ...(cracksChanged ? { cracksBefore: new Uint8Array(n), cracksAfter: new Uint8Array(n) } : {}),
       ...(wildsChanged ? { wildsBefore: new Uint8Array(n), wildsAfter: new Uint8Array(n) } : {}),
       bounds: { minCol: 0, minRow: 0, maxCol: 0, maxRow: 0 },
     };
@@ -82,13 +93,17 @@ export class StrokeRecorder {
     for (let i = 0; i < n; i++) {
       const idx = changed[i];
       const packed = this.originals.get(idx)!;
-      patch.terrainBefore[i] = packed >> 16;
+      patch.terrainBefore[i] = (packed >> 16) & 0xff;
       patch.biomeBefore[i] = (packed >> 8) & 0xff;
       patch.terrainAfter[i] = terrain[idx];
       patch.biomeAfter[i] = biome[idx];
       if (patch.wildsBefore && patch.wildsAfter) {
         patch.wildsBefore[i] = packed & 0xff;
         patch.wildsAfter[i] = wilds?.[idx] ?? 0;
+      }
+      if (patch.cracksBefore && patch.cracksAfter) {
+        patch.cracksBefore[i] = packed >>> 24;
+        patch.cracksAfter[i] = this.project.cracks?.[idx] ?? 0;
       }
       rect = unionRect(rect, cellRect(idx, columns));
     }
@@ -114,6 +129,12 @@ export function applyPatch(
     const wilds = (project.wilds ??= new Uint8Array(project.terrain.length));
     for (let i = 0; i < patch.indices.length; i++) wilds[patch.indices[i]] = wildsValues[i];
     pruneWilds(project);
+  }
+  const cracksValues = direction === 'undo' ? patch.cracksBefore : patch.cracksAfter;
+  if (cracksValues) {
+    const cracks = (project.cracks ??= new Uint8Array(project.terrain.length));
+    for (let i = 0; i < patch.indices.length; i++) cracks[patch.indices[i]] = cracksValues[i];
+    pruneCracks(project);
   }
   return patch.bounds;
 }

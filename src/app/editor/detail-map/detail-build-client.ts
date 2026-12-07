@@ -1,3 +1,4 @@
+import { TerrainCode } from '../../map/catalog';
 import { InjectionToken } from '@angular/core';
 import type { DetailBuildRequest, DetailBuildResult } from './detail-build-protocol';
 
@@ -56,6 +57,8 @@ export function createWorkerDetailBuildClient(factory: () => Worker): DetailBuil
               project.columns === columns && project.rows === rows && project.terrain instanceof Uint8Array &&
               project.biome instanceof Uint8Array && project.terrain.length === cells && project.biome.length === cells &&
               (project.wilds === undefined || (project.wilds instanceof Uint8Array && project.wilds.length === cells)) &&
+              (project.cracks === undefined || (project.cracks instanceof Uint8Array && project.cracks.length === cells &&
+                project.cracks.every((c, i) => c === 0 || (c === 1 && project.terrain[i] === TerrainCode.Land)))) &&
               Array.isArray(project.symbols) && Array.isArray(project.paths) && Array.isArray(project.labels) &&
               Array.isArray(project.regions) && project.settings?.name === request.options.name &&
               render.raster?.width === columns && render.raster.height === rows &&

@@ -65,6 +65,7 @@ export interface GenerateRemovedItems {
  * (GenerateRemovedItems). Costs 2 bytes per cell plus the copies of the items.
  */
 export interface GenerateHistoryEntry extends GenerateRemovedItems {
+  cracks?: { before: Uint8Array | null; after: Uint8Array | null };
   labels?: PlacedLabel[];
   labelInsertIndex?: number;
   paths?: PlacedPath[];
@@ -213,6 +214,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
         insertIndex: entry.insertIndex,
         symbols: entry.symbols.map(copySymbol),
       };
+      if (entry.cracks) copy.cracks = { before: entry.cracks.before?.slice() ?? null, after: entry.cracks.after?.slice() ?? null };
       if (entry.removedSymbols) copy.removedSymbols = entry.removedSymbols.map(copySymbol);
       if (entry.removedPaths) copy.removedPaths = entry.removedPaths.map(copyPath);
       if (entry.paths) {
@@ -403,6 +405,11 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
         if (removedRegions.length > 0) project.regions.splice(0, removedRegions.length);
       }
       unpackCells(project, packed);
+      if (entry.cracks) {
+        const cracks = entry.cracks[direction === 'undo' ? 'before' : 'after'];
+        if (cracks) project.cracks = cracks.slice();
+        else delete project.cracks;
+      }
       if (direction === 'redo' && entry.symbols.length > 0) {
         insertCopies(project.symbols, entry.insertIndex, entry.symbols, copySymbol);
       }
@@ -532,7 +539,8 @@ export function historyEntryBytes(entry: HistoryEntry): number {
         p.biomeBefore.byteLength +
         p.biomeAfter.byteLength +
         (p.wildsBefore?.byteLength ?? 0) +
-        (p.wildsAfter?.byteLength ?? 0);
+        (p.wildsAfter?.byteLength ?? 0) +
+        (p.cracksBefore?.byteLength ?? 0) + (p.cracksAfter?.byteLength ?? 0);
       break;
     }
     case 'symbol-add':
@@ -562,6 +570,7 @@ export function historyEntryBytes(entry: HistoryEntry): number {
       total += labelBytes(entry.before) + labelBytes(entry.after);
       break;
     case 'generate':
+      total += (entry.cracks?.before?.byteLength ?? 0) + (entry.cracks?.after?.byteLength ?? 0);
       if (entry.biomeLooks) total += CHAR_BYTES * JSON.stringify(entry.biomeLooks).length;
       if (entry.provenance) total += CHAR_BYTES * JSON.stringify(entry.provenance).length;
       total +=

@@ -14,5 +14,6 @@ export class WildsProperties {
     { value: 'add', label: 'Add' },
     { value: 'erase', label: 'Erase' },
   ];
+  readonly effects = [ { value: 'wilds', label: 'Dust and tufts' }, { value: 'cracks', label: 'Cracks' } ] as const;
   readonly styles = WILDS_STYLES;
 }

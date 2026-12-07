@@ -17,7 +17,7 @@ export function prepareBucketFill(
   const sourceTerrain = terrain[seedIndex];
   const sourceBiome = biome[seedIndex];
   // Wilds paint with the brush only; Bucket fill is not offered for them.
-  if (brush.kind === 'wilds') return null;
+  if (brush.kind === 'wilds' || brush.kind === 'cracks') return null;
   if (brush.kind === 'biome' && sourceTerrain !== TerrainCode.Land) return null;
   const next = resolveCell(brush, sourceTerrain, sourceBiome);
   if (next.terrain === sourceTerrain && next.biome === sourceBiome) return null;
@@ -78,7 +78,10 @@ export function prepareBucketFill(
     }
     if (any) wildsBefore = values;
   }
+  const cracksBefore = project.cracks && next.terrain !== TerrainCode.Land
+    ? Uint8Array.from(indices, i => project.cracks![i]) : undefined;
   return {
+    ...(cracksBefore?.some(Boolean) ? { cracksBefore, cracksAfter: new Uint8Array(tail) } : {}),
     indices,
     terrainBefore,
     terrainAfter: new Uint8Array(tail).fill(next.terrain),

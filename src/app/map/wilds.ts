@@ -14,6 +14,7 @@ export type WildsCode = 0 | 1 | 2 | 3;
 /** The non-zero codes, as chosen in the Wilds Style control. */
 export type WildsStyle = 1 | 2 | 3;
 export type WildsMode = 'add' | 'erase';
+export type WildsEffect = 'wilds' | 'cracks';
 
 export const WILDS_STYLES: readonly { readonly value: WildsStyle; readonly label: string }[] = [
   { value: 1, label: 'Tufts and dust' },

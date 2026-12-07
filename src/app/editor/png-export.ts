@@ -148,6 +148,7 @@ export function snapshotProject(project: MapProject): MapProject {
   };
   const settings = copy.settings;
   if (project.wilds) copy.wilds = project.wilds.slice();
+  if (project.cracks) copy.cracks = project.cracks.slice();
   if (project.legend) copy.legend = copyLegend(project.legend);
   if (settings.biomeLooks) settings.biomeLooks = copyBiomeLooks(settings.biomeLooks);
   if (settings.hiddenLayers) settings.hiddenLayers = settings.hiddenLayers.slice();

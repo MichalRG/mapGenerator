@@ -34,12 +34,13 @@ export interface ToolDef {
   id: ToolId;
   label: string;
   group: 'view' | 'terrain' | 'biome' | 'symbol' | 'resource' | 'path' | 'region' | 'label';
-  brush: Brush | null;
+  // Cracks are selected through Wilds Effect, never a separate tool.
+  brush: Exclude<Brush, { kind: 'cracks' }> | null;
 }
 
 /** The TERRAIN_TYPES or BIOME_TYPES entry a brush paints, if any. */
 export function brushCatalogEntry(brush: Brush): CatalogEntry | undefined {
-  if (brush.kind === 'wilds') return undefined;
+  if (brush.kind === 'wilds' || brush.kind === 'cracks') return undefined;
   return brush.kind === 'terrain'
     ? TERRAIN_TYPES.find((e) => e.code === brush.terrain)
     : BIOME_TYPES.find((e) => e.code === brush.biome);
@@ -50,7 +51,7 @@ export function toolSupportsBucket(tool: ToolDef): boolean {
   return tool.brush !== null && tool.brush.kind !== 'wilds';
 }
 
-function brushTool(id: ToolId, group: ToolDef['group'], brush: Brush): ToolDef {
+function brushTool(id: ToolId, group: ToolDef['group'], brush: NonNullable<ToolDef['brush']>): ToolDef {
   return { id, label: brushCatalogEntry(brush)?.label ?? id, group, brush };
 }
 

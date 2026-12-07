@@ -83,6 +83,8 @@ export interface MapProject {
    * The key exists only while some cell is non-zero (see pruneWilds in wilds.ts).
    */
   wilds?: Uint8Array;
+  /** Independent ground fissures: 0 none, 1 cracks, only on Land. */
+  cracks?: Uint8Array;
   /** Imported icons (A1), in order. The key exists only while the project has at least one icon. */
   assets?: MapAsset[];
   /** Imported textures (A2), land then sea. The key exists only while the project has at least one texture. */

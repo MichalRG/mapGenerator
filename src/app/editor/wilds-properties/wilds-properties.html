@@ -1,5 +1,15 @@
 <fieldset class="wilds">
   <legend>Wilds</legend>
+  <div class="choices" role="radiogroup" aria-labelledby="wilds-effect-label">
+    <span id="wilds-effect-label" class="choices-label">Effect</span>
+    @for (effect of effects; track effect.value) {
+      <label class="choice">
+        <input type="radio" name="wilds-effect" [value]="effect.value"
+          [checked]="store.wildsEffect() === effect.value" (change)="store.setWildsEffect(effect.value)" />
+        {{ effect.label }}
+      </label>
+    }
+  </div>
   <div class="choices" role="radiogroup" aria-labelledby="wilds-mode-label">
     <span id="wilds-mode-label" class="choices-label">Mode</span>
     @for (mode of modes; track mode.value) {

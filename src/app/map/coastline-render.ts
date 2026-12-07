@@ -9,6 +9,7 @@ import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } 
 import { drawPaperArea, drawPaperSurface, drawWaterTextures, hasTextureFills, waterTextureParts, type TextureFills, type WaterTextureFills } from './texture-render';
 import { mapThemePalette, type MapTheme } from './themes';
 import type { SoftCoastStyle } from './map-project';
+import { drawCracks } from './cracks-render';
 import { drawWilds } from './wilds-render';
 
 export type { PaperLookContext } from './paper-look-render';
@@ -316,7 +317,7 @@ export function drawCoastline(
   }
   const waterPaint = activeWater(geometry, water, look, textures);
   // Nothing to draw touches no context member at all.
-  if (!biomePaint && !waterPaint && !geometry.wilds && isBlank(geometry, true)) return;
+  if (!biomePaint && !waterPaint && !geometry.wilds && !geometry.cracks && isBlank(geometry, true)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -326,6 +327,7 @@ export function drawCoastline(
     fillGroup(ctx, geometry, outside, true);
     fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
     drawWilds(ctx, geometry, theme);
+    drawCracks(ctx, geometry, theme);
     if (waterPaint) drawWaterTextures(ctx, geometry, waterPaint);
     drawSoftCoast(ctx, geometry, theme);
     strokeOutline(ctx, geometry, theme);
@@ -358,6 +360,7 @@ function drawWithPaperLook(
     else drawPaperGrain(ctx, look.grain, look.width, look.height);
     biomePaint?.afterPaper?.(ctx);
     drawWilds(ctx, geometry, theme);
+    drawCracks(ctx, geometry, theme);
     if (!geometry.softCoast) drawInnerShading(ctx, geometry, look);
     drawRipples(ctx, look);
     drawSoftCoast(ctx, geometry, theme);
@@ -403,7 +406,7 @@ export function drawVisibleCoastline(
   if (!land && !water) return;
   const waterPaint = water ? activeWater(geometry, waterFills, look, textures) : null;
   // The biome regions belong to Land, so with Land hidden they count as nothing to draw.
-  if (!look && !biomePaint && !waterPaint && !(land && geometry.wilds) && isBlank(geometry, land)) return;
+  if (!look && !biomePaint && !waterPaint && !(land && (geometry.wilds || geometry.cracks)) && isBlank(geometry, land)) return;
   const { outside, inside } = fillPlan(geometry.fringe);
   ctx.save();
   try {
@@ -413,7 +416,10 @@ export function drawVisibleCoastline(
     if (land) {
       fillGroup(ctx, geometry, hiddenBatch(outside), true);
       fillInsideAndBiomes(ctx, geometry, inside, biomePaint);
-      if (!look) drawWilds(ctx, geometry, theme);
+      if (!look) {
+        drawWilds(ctx, geometry, theme);
+        drawCracks(ctx, geometry, theme);
+      }
     } else {
       fillGroup(ctx, geometry, outside, true);
       fillGroup(ctx, geometry, hiddenBatch(inside), false);
@@ -425,6 +431,7 @@ export function drawVisibleCoastline(
       if (land) {
         biomePaint?.afterPaper?.(ctx);
         drawWilds(ctx, geometry, theme);
+        drawCracks(ctx, geometry, theme);
       }
       if (land && !geometry.softCoast) drawInnerShading(ctx, geometry, look);
       if (water) drawRipples(ctx, look);

@@ -282,7 +282,7 @@ import { admitGenerationItems, checkGenerationResult, generationResultMatchesReq
 import { createDefaultGenerationClient } from './generation-worker-factory';
 // ALL_TOOLS is looked up with find, never through an object index, so names such as 'toString' never match.
 import { ALL_TOOLS, DEFAULT_TOOL_ID, TOOLS, toolLayer, toolLockLayers, toolSupportsBucket, type ToolDef, type ToolId } from './tools';
-import { DEFAULT_WILDS_STYLE, WILDS_STYLES, isWildsStyle, type WildsMode, type WildsStyle } from '../map/wilds';
+import { DEFAULT_WILDS_STYLE, WILDS_STYLES, isWildsStyle, type WildsMode, type WildsStyle, type WildsEffect } from '../map/wilds';
 
 export type PaintMode = 'brush' | 'bucket';
 export type SymbolPlacementMode = 'single' | 'scatter';
@@ -2097,6 +2097,8 @@ export class EditorStore
     () => this.paintModeState() === 'bucket' && toolSupportsBucket(this.activeTool()),
   );
   // The Wilds Mode and Style (Properties panel), for the editor session like the brush size.
+  private readonly wildsEffectState = signal<WildsEffect>('wilds');
+  readonly wildsEffect = this.wildsEffectState.asReadonly();
   private readonly wildsModeState = signal<WildsMode>('add');
   readonly wildsMode: Signal<WildsMode> = this.wildsModeState.asReadonly();
   private readonly wildsStyleState = signal<WildsStyle>(DEFAULT_WILDS_STYLE);
@@ -2182,8 +2184,8 @@ export class EditorStore
       return `${tool.label}: ${label} · Size ${String(this.labelSize())}`;
     }
     if (tool.id === 'wilds') {
-      const style = this.wildsMode() === 'erase' ? 'Erase'
-        : WILDS_STYLES.find((entry) => entry.value === this.wildsStyle())?.label ?? '';
+      const style = this.wildsMode() === 'erase' ? (this.wildsEffect() === 'cracks' ? 'Erase cracks' : 'Erase')
+        : this.wildsEffect() === 'cracks' ? 'Cracks' : WILDS_STYLES.find((entry) => entry.value === this.wildsStyle())?.label ?? '';
       return `Wilds brush: ${style} · Size ${size}`;
     }
     if (this.paintMode() === 'bucket') return `Bucket fill: ${tool.label}`;
@@ -3565,6 +3567,10 @@ export class EditorStore
     if (input === 'brush' || input === 'bucket') this.paintModeState.set(input);
   }
 
+  setWildsEffect(input: unknown): void {
+    if (input === 'wilds' || input === 'cracks') this.wildsEffectState.set(input);
+  }
+
   setWildsMode(input: unknown): void {
     if (input === 'add' || input === 'erase') this.wildsModeState.set(input);
   }
@@ -3577,6 +3583,7 @@ export class EditorStore
   /** The brush a stroke paints with: the tool's brush, or for Wilds the code of the current Mode and Style. */
   private toolBrush(tool: ToolDef): Brush | null {
     if (tool.brush?.kind !== 'wilds') return tool.brush;
+    if (this.wildsEffect() === 'cracks') return { kind: 'cracks', cracks: this.wildsMode() === 'erase' ? 0 : 1 };
     return { kind: 'wilds', wilds: this.wildsMode() === 'erase' ? 0 : this.wildsStyle() };
   }
 
@@ -3662,7 +3669,7 @@ export class EditorStore
 
   /** True while the open stroke paints Wilds (which leave terrain and biomes unchanged). */
   isWildsStroke(): boolean {
-    return this.recorder !== null && this.strokeBrush?.kind === 'wilds';
+    return this.recorder !== null && (this.strokeBrush?.kind === 'wilds' || this.strokeBrush?.kind === 'cracks');
   }
 
   endStroke(): void {
@@ -4124,6 +4131,10 @@ export class EditorStore
     const { symbols: accepted, paths, labels } = admitted;
     const message = [admitted.message, skipCliffs ? 'Cliffs were not generated: the Paths layer is locked.' : '']
       .filter(Boolean).join(' ');
+    const cracksBefore = project.cracks?.slice() ?? null;
+    const keptCracks = project.cracks?.map((c, i) => checked.terrain[i] === TerrainCode.Land ? c : 0);
+    const cracksAfter = keptCracks?.some(Boolean) ? keptCracks : null;
+    const cracksChanged = !sameBytes(cracksBefore ?? new Uint8Array(0), cracksAfter ?? new Uint8Array(0));
     const before = packCells(project.terrain, project.biome, project.wilds);
     // Generated Wilds replace the old ones; otherwise Wilds stay on cells that are still Land and are
     // cleared where the result is not Land.
@@ -4137,7 +4148,7 @@ export class EditorStore
     const newProvenance: GenerationProvenance = { generatorVersion: MAP_GENERATOR_VERSION, options: copyGenerationOptions(options) };
     const provenanceChanged = !sameGenerationProvenance(oldProvenance, newProvenance);
     // An identical result changes nothing, including the settings (so provenance is not updated).
-    if (!clearingLooks && !removing && accepted.length === 0 && paths.length === 0 && labels.length === 0 && sameBytes(before, after)) {
+    if (!clearingLooks && !removing && accepted.length === 0 && paths.length === 0 && labels.length === 0 && !cracksChanged && sameBytes(before, after)) {
       this.generationMessageState.set(message);
       return 'applied';
     }
@@ -4157,6 +4168,8 @@ export class EditorStore
       delete project.settings.biomeLooks;
       if (provenanceChanged) project.settings.generation = copyGenerationProvenance(newProvenance);
       unpackCells(project, after);
+      if (cracksAfter) project.cracks = cracksAfter.slice();
+      else delete project.cracks;
       if (removing) {
         project.symbols.length = 0;
         project.paths.length = 0;
@@ -4170,6 +4183,7 @@ export class EditorStore
       for (const label of labels) project.labels.push(copyPlacedLabel(label));
       for (const s of accepted) project.symbols.push({ kind: s.kind, x: s.x, y: s.y, scale: s.scale });
       this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted,
+        ...(cracksBefore || cracksAfter ? { cracks: { before: cracksBefore, after: cracksAfter } } : {}),
         ...(paths.length ? { paths, pathInsertIndex } : {}),
         ...(labels.length ? { labels, labelInsertIndex } : {}), ...removed, ...(clearingLooks ? { biomeLooks } : {}),
         ...(provenanceChanged ? { provenance: { before: oldProvenance ?? null, after: newProvenance } } : {}) });
@@ -4184,6 +4198,8 @@ export class EditorStore
       if (oldProvenance) project.settings.generation = oldProvenance;
       else delete project.settings.generation;
       unpackCells(project, before);
+      if (cracksBefore) project.cracks = cracksBefore.slice();
+      else delete project.cracks;
       restoreArray(project.symbols, oldSymbols);
       restoreArray(project.paths, oldPaths);
       restoreArray(project.labels, oldLabels);
@@ -4312,7 +4328,7 @@ export class EditorStore
     const locks = terrainLocks(this.lockedLayersState());
     // Wilds never change the biome fills, so their cells are not reported for the deferred biome mask.
     const changed: number[] | undefined =
-      defersStrokeCoastline(this.project.columns, this.project.rows) && this.strokeBrush.kind !== 'wilds' ? [] : undefined;
+      defersStrokeCoastline(this.project.columns, this.project.rows) && this.strokeBrush.kind !== 'wilds' && this.strokeBrush.kind !== 'cracks' ? [] : undefined;
     if (!locks.land && !locks.water) {
       this.emit(this.recorder.paint(this.strokeBrush, indices, changed));
       if (changed?.length) this.strokeCellsSubject.next(changed);

@@ -1,0 +1,32 @@
+import { TerrainCode, BiomeCode } from './catalog';
+import { createMapProject } from './map-project';
+import { ProjectHistory, historyEntryBytes, packCells, type HistoryEntry } from './project-history';
+
+it('generation history owns crack buffers replays them and includes them in its byte budget', () => {
+  const p = Object.assign(createMapProject({ width: 32, height: 32 }), { cracks: undefined as Uint8Array | undefined });
+  p.terrain.fill(TerrainCode.Land); p.biome.fill(BiomeCode.Grass);
+  p.wilds = new Uint8Array(p.terrain.length).fill(3);
+  const packed = packCells(p.terrain, p.biome, p.wilds);
+  const before = new Uint8Array(p.terrain.length); before[0] = 1;
+  const after = before.slice(); after[1] = 1;
+  const plain: HistoryEntry = { type: 'generate', before: packed, after: packed.slice(), insertIndex: 0, symbols: [] };
+  const entry = { ...plain, cracks: { before, after } } as HistoryEntry;
+  const extra = historyEntryBytes(entry) - historyEntryBytes(plain);
+  expect(extra).toBeGreaterThanOrEqual(before.byteLength + after.byteLength);
+  const history = new ProjectHistory(); p.cracks = after.slice(); history.push(entry);
+  before.fill(0); after.fill(0);
+  history.undo(p); expect(p.cracks?.[0]).toBe(1); expect(p.cracks?.[1]).toBe(0);
+  p.cracks!.fill(0);
+  history.redo(p); expect(p.cracks?.[0]).toBe(1); expect(p.cracks?.[1]).toBe(1);
+  expect(packCells(p.terrain, p.biome, p.wilds)).toEqual(packed);
+  const budget = new ProjectHistory(100, historyEntryBytes(plain) + extra - 1);
+  budget.push(plain); budget.push(entry); expect(budget.undoSize).toBe(1);
+  const expected = p.cracks!.slice();
+  const optional = { ...plain, cracks: { before: null, after: expected } } as HistoryEntry;
+  history.push(optional); history.undo(p); expect(p.cracks).toBeUndefined();
+  history.redo(p); expect(p.cracks).toEqual(expected);
+  const cleared = { ...plain, cracks: { before: expected, after: null } } as HistoryEntry;
+  delete p.cracks; history.push(cleared);
+  history.undo(p); expect(p.cracks).toEqual(expected);
+  history.redo(p); expect(p.cracks).toBeUndefined();
+});
