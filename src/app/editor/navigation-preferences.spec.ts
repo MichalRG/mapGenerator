@@ -39,10 +39,10 @@ describe('NV1 local navigation preferences', () => {
     vi.restoreAllMocks();
   });
 
-  function create(): Preferences {
+  function create(defaultView: object | null = { localStorage: storage }): Preferences {
     const injector = Injector.create({
       providers: [
-        { provide: DOCUMENT, useValue: { defaultView: { localStorage: storage } } },
+        { provide: DOCUMENT, useValue: { defaultView } },
         preferenceType,
       ],
     });
@@ -62,27 +62,40 @@ describe('NV1 local navigation preferences', () => {
   }
 
   it('restores both navigation choices in a fresh app injector using the same storage', () => {
-    const first = create();
-    expect(first.setTouchpadNavigation(true)).toBe('saved');
-    expect(first.setZoomSpeed(0.5)).toBe('saved');
-    const restored = create();
-    expect(restored).not.toBe(first);
-    expect(restored.touchpadNavigation()).toBe(true);
-    expect(restored.zoomSpeed()).toBe(0.5);
+    const keys = savedKeys();
+    for (const mode of [true, false]) {
+      for (const speed of ['0.5', 'not-json']) {
+        const first = create();
+        expect(first.setTouchpadNavigation(mode)).toBe('saved');
+        expect(first.setZoomSpeed(0.5)).toBe('saved');
+        if (speed !== '0.5') values.set(keys.speed, speed);
+        const restored = create();
+        expect(restored).not.toBe(first);
+        expect(restored.touchpadNavigation()).toBe(mode);
+        expect(restored.zoomSpeed()).toBe(speed === '0.5' ? 0.5 : 1);
+      }
+    }
   });
+
+  function readFailed(preferences: Preferences): boolean {
+    return typeof preferences.storageReadFailed === 'function'
+      ? preferences.storageReadFailed() : preferences.storageReadFailed;
+  }
 
   it('defaults missing or malformed preferences independently without losing a valid sibling', () => {
     const empty = create();
-    expect(empty.touchpadNavigation()).toBe(false);
+    expect(empty.touchpadNavigation()).toBe(true);
     expect(empty.zoomSpeed()).toBe(1);
+    expect(readFailed(empty)).toBe(false);
     const keys = savedKeys();
     for (const invalid of [null, '', 'not-json', '"true"', '1', '{}', 'null']) {
       values.set(keys.speed, '1.5');
       if (invalid === null) values.delete(keys.mode);
       else values.set(keys.mode, invalid);
       const preferences = create();
-      expect(preferences.touchpadNavigation(), String(invalid)).toBe(false);
+      expect(preferences.touchpadNavigation(), String(invalid)).toBe(true);
       expect(preferences.zoomSpeed(), String(invalid)).toBe(1.5);
+      expect(readFailed(preferences), String(invalid)).toBe(false);
     }
     for (const invalid of [null, '', 'not-json', '"0.5"', '0', '0.75', '3', 'true', 'null']) {
       values.set(keys.mode, 'true');
@@ -91,6 +104,24 @@ describe('NV1 local navigation preferences', () => {
       const preferences = create();
       expect(preferences.touchpadNavigation(), String(invalid)).toBe(true);
       expect(preferences.zoomSpeed(), String(invalid)).toBe(1);
+    }
+    values.set(keys.speed, '1.5');
+    const getItem = storage.getItem;
+    storage.getItem = (key) => {
+      if (key === keys.mode) throw new DOMException('Read denied', 'SecurityError');
+      return getItem(key);
+    };
+    const denied = create();
+    expect(denied.touchpadNavigation()).toBe(true);
+    expect(denied.zoomSpeed()).toBe(1.5);
+    expect(readFailed(denied)).toBe(true);
+    for (const view of [null, {}, {
+      get localStorage(): Storage { throw new DOMException('Storage blocked', 'SecurityError'); },
+    }]) {
+      const unavailable = create(view);
+      expect(unavailable.touchpadNavigation()).toBe(true);
+      expect(unavailable.zoomSpeed()).toBe(1);
+      expect(readFailed(unavailable)).toBe(true);
     }
   });
 });

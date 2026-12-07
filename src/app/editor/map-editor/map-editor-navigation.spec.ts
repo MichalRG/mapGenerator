@@ -243,19 +243,19 @@ describe('NV1 mounted navigation acceptance', () => {
       file: serializeProject(store.project),
       revision: store.documentRevision(), dirty: store.documentDirty(),
       undo: store.canUndo(), redo: store.canRedo(),
+      selectedSymbol: store.selectedSymbolIndex(),
     };
   }
 
   it('applies labelled navigation controls on the next wheel event without moving the view on selection', async () => {
-    expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe('Off');
+    expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe('On');
     expect(control('Zoom speed').selectedOptions[0]?.textContent?.trim()).toBe('1x');
     const before = { ...store.view() };
-    await choose('Touchpad navigation', 'On');
-    await choose('Zoom speed', '0.5x');
-    expectView(before);
     wheel({ deltaX: 12.5, deltaY: -4 });
     expectView({ ...before, x: before.x - 12.5, y: before.y + 4 });
     const panned = { ...store.view() };
+    await choose('Zoom speed', '0.5x');
+    expectView(panned);
     wheel({ deltaY: -1, ctrlKey: true });
     expectZoom(panned, ZOOM_STEP ** 0.5);
   });
@@ -284,7 +284,8 @@ describe('NV1 mounted navigation acceptance', () => {
     expectZoom(panned, ZOOM_STEP ** 1.5);
   });
 
-  it('preserves legacy default wheel steps across tools modifiers magnitudes and units', () => {
+  it('preserves legacy wheel steps with explicit Off across tools modifiers magnitudes and units', async () => {
+    await choose('Touchpad navigation', 'Off');
     for (const tool of ['land', 'select-symbol', 'pan'] as const) {
       store.selectTool(tool);
       for (const ctrlKey of [false, true]) {
@@ -304,21 +305,23 @@ describe('NV1 mounted navigation acceptance', () => {
   });
 
   it('pans fractional horizontal vertical and diagonal wheel input in every representative tool and unit', async () => {
-    await choose('Touchpad navigation', 'On');
     for (const speed of ['0.25x', '2x']) {
       await choose('Zoom speed', speed);
-      for (const tool of ['land', 'draw-path', 'select-symbol', 'pan'] as const) {
+      for (const tool of ['land', 'sand', 'wilds', 'place-symbol', 'draw-path', 'draw-region', 'add-label', 'select-symbol', 'pan', 'measure'] as const) {
         store.selectTool(tool);
         for (const deltaMode of [0, 1, 2]) {
-          for (const [deltaX, deltaY] of [[2.25, 0], [0, -1.5], [-0.25, 0.5]]) {
-            reset();
-            const before = { ...store.view() };
-            const unitX = deltaMode === 1 ? 16 : deltaMode === 2 ? host.clientWidth : 1;
-            const unitY = deltaMode === 1 ? 16 : deltaMode === 2 ? host.clientHeight : 1;
-            wheel({ deltaX, deltaY, deltaMode });
-            expectView({
-              ...before, x: before.x - deltaX * unitX, y: before.y - deltaY * unitY,
-            });
+          for (const scale of [MIN_ZOOM, 1, MAX_ZOOM]) {
+            for (const [deltaX, deltaY] of [[2.25, 0], [-2.25, 0], [0, -1.5], [0, 1.5], [-0.25, 0.5], [0.25, -0.5], [0.25, 0.5], [-0.25, -0.5]]) {
+              reset();
+              store.zoomAt(pointer, scale / store.view().scale);
+              const before = { ...store.view() };
+              const unitX = deltaMode === 1 ? 16 : deltaMode === 2 ? host.clientWidth : 1;
+              const unitY = deltaMode === 1 ? 16 : deltaMode === 2 ? host.clientHeight : 1;
+              wheel({ deltaX, deltaY, deltaMode });
+              expectView({
+                ...before, x: before.x - deltaX * unitX, y: before.y - deltaY * unitY,
+              });
+            }
           }
         }
       }
@@ -385,6 +388,11 @@ describe('NV1 mounted navigation acceptance', () => {
     for (const [deltaX, deltaY] of [[0, 0], [NaN, 1], [1, Infinity], [-Infinity, 0], [0, NaN]]) {
       const before = { ...store.view() };
       wheel({ deltaX, deltaY });
+      expectView(before);
+    }
+    for (const deltaMode of [3, 99]) {
+      const before = { ...store.view() };
+      wheel({ deltaX: 4, deltaY: -2, deltaMode });
       expectView(before);
     }
     for (const mode of ['Off', 'On']) {
@@ -510,9 +518,23 @@ describe('NV1 mounted navigation acceptance', () => {
     const before = { ...store.view() };
     wheel({ deltaX: 3, deltaY: 0 });
     expectView({ ...before, x: before.x - 3 });
+    for (const mode of ['On', 'Off']) {
+      await choose('Touchpad navigation', mode);
+      destroy();
+      await mount();
+      expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe(mode);
+      expect(control('Zoom speed').selectedOptions[0]?.textContent?.trim()).toBe('0.25x');
+      const restored = { ...store.view() };
+      wheel({ deltaX: 3, deltaY: -1 });
+      if (mode === 'On') expectView({ ...restored, x: restored.x - 3, y: restored.y + 1 });
+      else expectZoom(restored, ZOOM_STEP ** 0.25);
+    }
   });
 
   it('leaves saved project bytes revision dirty state and Undo Redo unchanged after preferences and wheel navigation', async () => {
+    store.selectTool('place-symbol');
+    store.placeSymbol({ x: 150, y: 150 });
+    expect(store.project.symbols.length).toBeGreaterThan(0);
     store.selectTool('land');
     store.beginStroke({ x: 100, y: 100 });
     store.endStroke();
@@ -521,6 +543,10 @@ describe('NV1 mounted navigation acceptance', () => {
     store.undo();
     expect(store.canUndo()).toBe(true);
     expect(store.canRedo()).toBe(true);
+    store.selectTool('select-symbol');
+    store.selectSymbolAt({ x: 150, y: 150 });
+    store.endSymbolDrag();
+    expect(store.selectedSymbolIndex()).toBeGreaterThanOrEqual(0);
     const before = checkpoint();
     const parts = new WeakMap<Blob, BlobPart[]>();
     const OriginalBlob = globalThis.Blob;
@@ -545,6 +571,28 @@ describe('NV1 mounted navigation acceptance', () => {
     expect(downloads.length).toBe(2);
     expect(parts.get(downloads[1])).toEqual(savedBefore);
     expect(checkpoint()).toEqual(before);
+    for (const tool of ['land', 'place-symbol', 'select-symbol'] as const) {
+      store.selectTool(tool);
+      if (tool === 'select-symbol') {
+        store.selectSymbolAt({ x: 150, y: 150 });
+        store.endSymbolDrag();
+        expect(store.selectedSymbolIndex()).toBeGreaterThanOrEqual(0);
+      }
+      const unchanged = checkpoint();
+      const view = { ...store.view() };
+      wheel({ deltaX: -8, deltaY: 6 });
+      expectView({ ...view, x: view.x + 8, y: view.y - 6 });
+      expect(checkpoint()).toEqual(unchanged);
+    }
+    const currentFile = serializeProject(store.project);
+    store.redo();
+    expect(serializeProject(store.project)).not.toBe(currentFile);
+    store.undo();
+    expect(serializeProject(store.project)).toBe(currentFile);
+    store.undo();
+    expect(serializeProject(store.project)).not.toBe(currentFile);
+    store.redo();
+    expect(serializeProject(store.project)).toBe(currentFile);
   });
 
   it('reports unavailable storage and keeps valid navigation edits usable for the current session', async () => {
@@ -552,6 +600,14 @@ describe('NV1 mounted navigation acceptance', () => {
     unavailable = true;
     await mount();
     warning();
+    expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe('On');
+    const initial = { ...store.view() };
+    wheel({ deltaX: 2, deltaY: -3 });
+    expectView({ ...initial, x: initial.x - 2, y: initial.y + 3 });
+    await choose('Touchpad navigation', 'Off');
+    const off = { ...store.view() };
+    wheel({ deltaY: -1 });
+    expectZoom(off, ZOOM_STEP);
     await choose('Touchpad navigation', 'On');
     await choose('Zoom speed', '0.5x');
     expect(warning()).toMatch(/session|not.*sav|could not.*sav|cannot.*sav|unable.*sav/i);
@@ -574,11 +630,14 @@ describe('NV1 mounted navigation acceptance', () => {
     deniedReads.add(modeKey!);
     await mount();
     warning();
-    expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe('Off');
+    expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe('On');
     expect(control('Zoom speed').selectedOptions[0]?.textContent?.trim()).toBe('1.5x');
     const before = { ...store.view() };
-    wheel({ deltaY: -1 });
-    expectZoom(before, ZOOM_STEP ** 1.5);
+    wheel({ deltaX: 4, deltaY: -1 });
+    expectView({ ...before, x: before.x - 4, y: before.y + 1 });
+    const panned = { ...store.view() };
+    wheel({ deltaY: -1, ctrlKey: true });
+    expectZoom(panned, ZOOM_STEP ** 1.5);
     destroy();
     deniedReads.clear();
     deniedReads.add(speedKey!);
@@ -593,19 +652,19 @@ describe('NV1 mounted navigation acceptance', () => {
 
   it('reports rejected writes without claiming persistence and applies both valid changes immediately', async () => {
     rejectWrites = true;
-    await choose('Touchpad navigation', 'On');
+    await choose('Touchpad navigation', 'Off');
     await choose('Zoom speed', '2x');
     expect(warning()).toMatch(/session|not.*sav|could not.*sav|cannot.*sav|unable.*sav/i);
     const before = { ...store.view() };
     wheel({ deltaX: 3.5, deltaY: -1.25 });
-    expectView({ ...before, x: before.x - 3.5, y: before.y + 1.25 });
+    expectZoom(before, ZOOM_STEP ** 2);
     const panned = { ...store.view() };
     wheel({ deltaY: -1, ctrlKey: true });
     expectZoom(panned, ZOOM_STEP ** 2);
     destroy();
     rejectWrites = false;
     await mount();
-    expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe('Off');
+    expect(control('Touchpad navigation').selectedOptions[0]?.textContent?.trim()).toBe('On');
     expect(control('Zoom speed').selectedOptions[0]?.textContent?.trim()).toBe('1x');
   });
 });

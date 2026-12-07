@@ -7,7 +7,7 @@ export type NavigationPreferenceResult = 'invalid' | 'saved' | 'session-only';
 
 @Injectable({ providedIn: 'root' })
 export class NavigationPreferences {
-  private readonly touchpadState = signal(false);
+  private readonly touchpadState = signal(true);
   private readonly speedState = signal<NavigationZoomSpeed>(1);
   private readonly readFailedState = signal(false);
   readonly touchpadNavigation = this.touchpadState.asReadonly();

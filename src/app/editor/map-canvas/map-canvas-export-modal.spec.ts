@@ -27,7 +27,7 @@ function pointer(button: number, x: number, y: number, pointerId = 1): Record<st
 }
 
 function wheel(deltaY: number, x: number, y: number): Record<string, unknown> {
-  return { deltaY, clientX: x, clientY: y, preventDefault: () => undefined };
+  return { deltaY, ctrlKey: true, clientX: x, clientY: y, preventDefault: () => undefined };
 }
 
 function space(type: 'keydown' | 'keyup'): KeyboardEvent {

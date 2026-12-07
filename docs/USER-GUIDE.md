@@ -1124,10 +1124,11 @@ as before.
 ## Navigation
 
 - **Pan**: the Pan tool, middle-mouse drag, or hold Space and drag with any tool.
-- **Zoom**: the mouse wheel (around the cursor) or Zoom in / Zoom out; **Reset view** fits the map.
-- **Touchpad navigation**, beside the zoom percentage, defaults to **Off**: wheel input zooms as before.
-  Turn it **On** to pan with two-finger horizontal, vertical or diagonal swipes in any tool, without
-  painting. Ctrl-wheel, including macOS pinch input, still zooms around the cursor.
+- **Zoom**: Ctrl-wheel (around the cursor) or Zoom in / Zoom out; **Reset view** fits the map.
+- **Touchpad navigation**, beside the zoom percentage, defaults to **On**: non-Ctrl mouse-wheel input
+  and two-finger horizontal, vertical or diagonal swipes pan in any tool, without painting.
+  Ctrl-wheel, including macOS pinch input, zooms around the cursor. Select **Off** for ordinary
+  wheel zoom; a saved **Off** choice is restored after reload.
 - **Zoom speed**, beside the percentage, offers **0.25x**, **0.5x**, **1x** (default), **1.5x** and **2x**.
   Lower values make wheel and pinch zoom gentler. At 1x each upward step multiplies zoom by 1.25;
   other speeds use 1.25 raised to that speed, and downward steps use the reciprocal. Zoom stays
