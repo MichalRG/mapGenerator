@@ -384,18 +384,23 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Shapes do not change coastline rendering or the existing large-grid coastline limits (D3b).
 - By default, coastlines and biome borders are drawn smooth with an ink outline at every zoom, on screen and in exports.
 
-#### Wilds (dust and grass tufts)
+#### Wilds (dust, grass tufts and cracks)
 
 - **Wilds** is the last button of the **Biomes** group. It paints an overlay over Land without changing
   the biome underneath: dirty, mottled dust (dark olive-brown blotches and fine grit; sepia on Parchment,
   grey in Monochrome) that darkens the ground, and small ink grass tufts and specks scattered on some
   cells. The dust fades out over a ragged edge, so painted areas blend into the ground around them.
+- **Effect** selects **Dust and tufts** (the default) or **Cracks**, in both Add and Erase.
+  Cracks add ground fissures independently: painting or erasing either effect preserves the other.
+  Painting cracks on bare Land adds no dust or tufts. Repeated painting creates no extra undo step.
 - The **Wilds** fieldset in Properties has **Mode** (**Add** or **Erase**) and **Style** (**Tufts and dust**,
-  **Dust only** or **Tufts only**; disabled in Erase mode). Add paints the chosen style, Erase removes Wilds.
+  **Dust only** or **Tufts only**; disabled in Erase mode). Add paints the chosen effect (using Style for dust/tufts); Erase removes only that effect.
 - Wilds use the usual **Brush size** and **Brush shape**; they paint with the brush only, so Paint mode is
   hidden and Bucket fill does not apply. Each stroke is one Undo step.
 - Wilds only stay on Land: Sea, Water and lakes are never painted, and painting Water or Sea (brush,
   Bucket fill or Generate) over Wilds removes them in the same Undo step. New clears them.
+  Land biome changes preserve cracks. Generate preserves cracks on surviving Land, even when it
+  replaces dust and tufts; Undo and Redo restore both effects together.
 - They are drawn over biome colours and textures and under the coastline, paths, symbols and labels, at map
   scale. Hiding the **Land** layer hides them; locking it blocks Wilds strokes like the biome brushes.
   Saved projects, detail maps and every PNG, JPEG, tile and SVG export keep them. The look is fixed by the
@@ -422,10 +427,10 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot, Battle, Skull, Pickaxe,
   Axe, Scythe, Hammer, Bow, Shield, Flag, Treasure, X marks the spot, Campfire, Quest, Unknown),
   **Fortifications** (castle, bastion, tower, 3D tower, 3D bastion),
-  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Volcano, Bridge, Oasis, 3D ruins, 3D temple, 3D
+  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Volcano, Bridge, Oasis, Crater, 3D ruins, 3D temple, 3D
   cave, 3D cave (outlined), 3D mine, 3D mine (outlined), 3D bridge, 3D oasis),
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool, 3D ship, 3D sailing ship), **Weather** (Fog, Cloud,
-  Storm cloud, Tornado, 3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
+  Storm cloud, Tornado, Sea waves, 3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
   a darker reflection on the water and the cloud a faint shadow on the ground),
   **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Woolly sheep, Cow, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
   **People** (Farmer (man), Farmer (woman), Farmer (child), Warrior (man), Warrior (woman), Shield warrior
@@ -519,6 +524,11 @@ final confirmation. These candidate measurements are not guarantees for other ha
   style with small fruits in the crown. With one of them chosen in Trees, a **Fruit** row offers Apple
   (default, red), Pear (yellow-green, pear-shaped), Citrus (orange), Lemon (yellow), Cherry (dark red
   pairs) and Plum (purple). Random variant in Trees can pick them too. Generate never places them.
+- **Sea waves** in Weather depicts breaking waves; **Crater** in Landmarks depicts a raised rim
+  around a shaded depression. They use the existing placement size and random rotation/mirror
+  controls, selection, movement, deletion and Undo/Redo, and do not change terrain or water textures.
+  Both symbols and cracks survive Save/Open, detail maps and image exports. Existing projects need no
+  migration; older editors may reject files containing these symbol kinds or the optional crack raster.
 - **Mine** is a Landmarks picture of a dark mine entrance dug into a small rocky hillside, framed by
   two timber posts and a lintel, with an ore cart on short rails and a pick leaning by the entrance.
 - **Volcano** is a Landmarks cone of dark rock with a crater, glowing lava running down one side and a

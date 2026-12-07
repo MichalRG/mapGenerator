@@ -251,7 +251,7 @@ describe('S8 mountain body and ink coverage', () => {
 
   it('S8 non-blended catalogue artwork retains the pre-S8 vector paint contract', () => {
     const thumbnails = SYMBOL_CATALOG.filter(
-      (entry) => entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
+      (entry) => !['sea-waves', 'crater'].includes(entry.kind) && entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
         !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind) &&
         !SKETCHED_ADDITION_KINDS.includes(entry.kind) &&
         !ISO_KINDS.includes(entry.kind) &&

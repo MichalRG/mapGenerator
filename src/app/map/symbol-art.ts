@@ -896,6 +896,16 @@ const mine: SymbolArt = [
 
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
+  'sea-waves': [
+    { path: [['M', 5, 28], ['Q', 13, 30, 18, 19], ['Q', 23, 8, 31, 16], ['Q', 23, 13, 25, 23], ['Q', 30, 32, 43, 26], ['Q', 52, 21, 59, 27], ['Q', 51, 30, 43, 31], ['Q', 30, 37, 23, 29], ['L', 18, 24], ['Q', 12, 33, 5, 31], ['Z']], fill: '#7ca6ad', stroke: INK, width: 2.4 },
+    { path: [['M', 7, 41], ['Q', 17, 44, 23, 33], ['Q', 30, 23, 37, 32], ['Q', 29, 28, 32, 38], ['Q', 39, 45, 56, 38]], fill: null, stroke: '#407585', width: 2.4 },
+    { path: [['M', 12, 49], ['Q', 22, 53, 32, 48], ['Q', 43, 44, 53, 48]], fill: null, stroke: INK, width: 1.4 },
+  ],
+  crater: [
+    { path: [['M', 6, 39], ['L', 12, 30], ['L', 21, 25], ['L', 27, 21], ['L', 38, 23], ['L', 48, 28], ['L', 58, 39], ['Q', 54, 51, 32, 52], ['Q', 11, 51, 6, 39], ['Z']], fill: STONE, stroke: INK },
+    { path: [['M', 15, 36], ['Q', 17, 28, 32, 28], ['Q', 47, 28, 50, 37], ['Q', 46, 45, 32, 46], ['Q', 19, 44, 15, 36], ['Z']], fill: ROCK_SHADOW, stroke: INK, width: 1.5 },
+    { path: [['M', 19, 36], ['Q', 32, 43, 46, 36], ['M', 12, 40], ['L', 17, 46], ['M', 51, 41], ['L', 47, 47]], fill: null, stroke: INK, width: 1.2 },
+  ],
   mountain,
   'mountain-range': mountainRange,
   conifer,

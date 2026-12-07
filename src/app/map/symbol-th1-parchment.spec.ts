@@ -406,7 +406,7 @@ describe('TH1 placed Parchment ink', () => {
   it('TH1 Coloured and Monochrome keep fixed pre-TH1 transformed shaded gradient paint traces', () => {
     const traces: string[] = [];
     for (const theme of ['coloured', 'monochrome'] as const)
-      for (const entry of SYMBOL_CATALOG.filter((item) => !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !ISO_KINDS.includes(item.kind) && !PICTOGRAM_MARKER_KINDS.includes(item.kind) && !PEOPLE_KINDS.includes(item.kind) && !BEASTFOLK_KINDS.includes(item.kind) && !FRUIT_TREE_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind) && !CREST_KINDS.includes(item.kind)))
+      for (const entry of SYMBOL_CATALOG.filter((item) => !['sea-waves', 'crater'].includes(item.kind) && !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !ISO_KINDS.includes(item.kind) && !PICTOGRAM_MARKER_KINDS.includes(item.kind) && !PEOPLE_KINDS.includes(item.kind) && !BEASTFOLK_KINDS.includes(item.kind) && !FRUIT_TREE_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind) && !CREST_KINDS.includes(item.kind)))
         for (const shade of [-0.37, 0, 0.61])
           traces.push(
             render(

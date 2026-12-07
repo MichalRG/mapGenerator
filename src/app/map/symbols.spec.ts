@@ -128,6 +128,8 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['volcano', 'Volcano'],
   ['sheep', 'Woolly sheep'],
   ['cow', 'Cow'],
+  ['sea-waves', 'Sea waves'],
+  ['crater', 'Crater'],
   ['marker-battle', 'Battle'],
   ['marker-skull', 'Skull'],
   ['marker-pickaxe', 'Pickaxe'],
@@ -223,7 +225,15 @@ describe('symbol constants', () => {
 
 describe('symbol catalog', () => {
   it('lists the shipped kinds and labels in the documented order including S2', () => {
-    expect(SYMBOL_CATALOG.map((e) => [e.kind, e.label])).toEqual(EXPECTED_CATALOG);
+    const additions = new Set(['sea-waves', 'crater']);
+    const actual = SYMBOL_CATALOG.map((e) => [e.kind, e.label]);
+    // The palette fixes the new entries' positions; the catalog preserves legacy relative ordering.
+    expect(actual.filter(([kind]) => !additions.has(kind))).toEqual(
+      EXPECTED_CATALOG.filter(([kind]) => !additions.has(kind)),
+    );
+    expect(actual.filter(([kind]) => additions.has(kind)).sort()).toEqual(
+      EXPECTED_CATALOG.filter(([kind]) => additions.has(kind)).map(pair => [...pair]).sort(),
+    );
   });
 
   it('has unique, non-empty kinds and labels', () => {

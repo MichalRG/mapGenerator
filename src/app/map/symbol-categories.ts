@@ -224,10 +224,10 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'landmarks',
     label: 'Landmarks',
-    kinds: ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
+    kinds: ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'crater', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
   },
   { id: 'sea', label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'] },
-  { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'storm-cloud', 'tornado', 'iso-cloud'] },
+  { id: 'weather', label: 'Weather', kinds: ['fog', 'cloud', 'storm-cloud', 'tornado', 'sea-waves', 'iso-cloud'] },
   {
     id: 'creatures',
     label: 'Creatures',

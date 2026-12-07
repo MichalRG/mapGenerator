@@ -8,8 +8,8 @@ import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from './editor-store';
 const kinds = ['jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'oasis', 'fog', 'cloud'];
 const pools = [
   ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'fruit-tree', 'fruit-trees', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'],
-  ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
-  ['fog', 'cloud', 'storm-cloud', 'tornado', 'iso-cloud'],
+  ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'crater', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'],
+  ['fog', 'cloud', 'storm-cloud', 'tornado', 'sea-waves', 'iso-cloud'],
 ];
 const off = { size: false, rotation: false, mirror: false, variant: false };
 function placed(kind: string): PlacedSymbol {
