@@ -125,7 +125,7 @@ export const DEFAULT_DECORATE = true;
 export type GenerationGenerator = 'classic' | 'world';
 export type Mountains = 'none' | 'few' | 'normal' | 'many';
 export type MountainPasses = 'none' | 'some' | 'many';
-export type Coastline = 'smooth' | 'normal' | 'rugged';
+export type Coastline = 'smooth' | 'normal' | 'rugged' | 'mixed';
 export type Rivers = 'none' | 'few' | 'some' | 'many';
 export const LAKE_AMOUNTS = ['natural', 'none', 'few', 'some', 'many'] as const;
 export type Lakes = (typeof LAKE_AMOUNTS)[number];
@@ -160,6 +160,7 @@ export function isRivers(value: unknown): value is Rivers {
 }
 export const DEFAULT_WORLD_MOUNTAINS: Mountains = 'normal';
 export const DEFAULT_WORLD_MOUNTAIN_PASSES: MountainPasses = 'some';
+/** Requests saved without a coastline choice use the original profile. */
 export const DEFAULT_WORLD_COASTLINE: Coastline = 'normal';
 
 export function isGenerationGenerator(value: unknown): value is GenerationGenerator {
@@ -175,7 +176,7 @@ export function isMountainPasses(value: unknown): value is MountainPasses {
 }
 
 export function isCoastline(value: unknown): value is Coastline {
-  return value === 'smooth' || value === 'normal' || value === 'rugged';
+  return value === 'smooth' || value === 'normal' || value === 'rugged' || value === 'mixed';
 }
 
 interface SharedGenerationOptions {
@@ -445,7 +446,7 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   const coastline = hasOwn(obj, 'coastline') ? obj['coastline'] : DEFAULT_WORLD_COASTLINE;
   if (!isMountains(mountains)) return { ok: false, reason: 'mountains must be none, few, normal or many' };
   if (!isMountainPasses(mountainPasses)) return { ok: false, reason: 'mountainPasses must be none, some or many' };
-  if (!isCoastline(coastline)) return { ok: false, reason: 'coastline must be smooth, normal or rugged' };
+  if (!isCoastline(coastline)) return { ok: false, reason: 'coastline must be smooth, normal, rugged or mixed' };
   const climate = validateWorldClimateOptions(obj);
   if (!climate.ok) return climate;
   const rivers = hasOwn(obj, 'rivers') ? obj['rivers'] : DEFAULT_WORLD_RIVERS;

@@ -444,8 +444,10 @@ function elevationField(seed: number, style: LandmassStyle, columns: number, row
   const spanX = columns / longer;
   const spanY = rows / longer;
   const blobs = makeBlobs(layout, shape, spanX, spanY);
+  const mixed = coastline === 'mixed';
   const noiseWeight = (1 - shape.maskWeight) * (coastline === 'smooth' ? 0.3 : coastline === 'rugged' ? 1.4 : 1);
   const frequency = shape.frequency * (coastline === 'smooth' ? 0.65 : coastline === 'normal' ? 1.25 : coastline === 'rugged' ? 3 : 1);
+  const persistence = mixed ? 0.7 * shape.persistence : shape.persistence;
   const out = new Uint16Array(columns * rows);
   for (let r = 1; r < rows - 1; r++) {
     const v = (r + 0.5) / longer;
@@ -453,15 +455,30 @@ function elevationField(seed: number, style: LandmassStyle, columns: number, row
       const u = (c + 0.5) / longer;
       let e =
         noiseWeight *
-        fractalNoise2D(noise, u * frequency, v * frequency, shape.octaves, shape.persistence);
+        fractalNoise2D(noise, u * frequency, v * frequency, shape.octaves, persistence);
+      let x = u;
+      let y = v;
+      if (mixed) {
+        const nx = u * frequency;
+        const ny = v * frequency;
+        // Broad warps break up the round blob silhouettes. Rough detail comes and goes
+        // along one shore, with gradual changes between sheltered and craggy stretches.
+        x += (noise(nx + 23, ny) - 0.5) * 0.85 / frequency;
+        y += (noise(nx, ny + 37) - 0.5) * 0.85 / frequency;
+        const roughness = noise(nx * 2 + 11, ny * 2 + 29);
+        const fringe = Math.min(1, Math.max(0, (roughness - 0.3) / 0.4));
+        e += 0.16 * fringe * fringe * (3 - 2 * fringe) *
+          (noise(nx * 10 + 3, ny * 10 + 5) - 0.5);
+      }
       let mask = 0;
       for (const b of blobs) {
-        const dx = u - b.x;
-        const dy = v - b.y;
+        const dx = x - b.x;
+        const dy = y - b.y;
         if (dx >= b.radius || -dx >= b.radius || dy >= b.radius || -dy >= b.radius) continue;
         const m = 1 - Math.sqrt(dx * dx + dy * dy) / b.radius;
         if (m > mask) mask = m;
       }
+      if (mixed) mask = mask * mask * (3 - 2 * mask);
       e += shape.maskWeight * mask;
       const edge = Math.min(u, v, spanX - u, spanY - v) / EDGE_FADE;
       if (edge < 1) e *= edge;

@@ -217,7 +217,7 @@ describe('GN2 Generate dialog acceptance', () => {
       generator: 'world',
       mountains: 'normal',
       mountainPasses: 'some',
-      coastline: 'normal',
+      coastline: 'mixed',
       cliffs: 'some',
       wilds: 'light',
       seaCreatures: true,
@@ -420,7 +420,7 @@ describe('GN2 Generate dialog acceptance', () => {
           generator: 'world',
           mountains: 'normal',
           mountainPasses: 'some',
-          coastline: 'normal',
+          coastline: 'mixed',
           climatePreset: 'custom',
           customShares: {
             plains: 18,

@@ -321,7 +321,7 @@ describe('Z1 Generate map size acceptance', () => {
     expect(calls).toHaveLength(0);
     await confirm();
     expect(calls.at(-1)!.request).toEqual({
-      options: { seed: 17, style: 'islands', landAmount: 0.6, decorate: true, mountainStyle: 'blended', terrainRelief: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' }, ...size,
+      options: { seed: 17, style: 'islands', landAmount: 0.6, decorate: true, mountainStyle: 'blended', terrainRelief: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'mixed', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' }, ...size,
     });
     expect(store.generating()).toBe(true);
     unchanged(source);

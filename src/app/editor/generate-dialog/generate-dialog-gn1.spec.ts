@@ -158,6 +158,7 @@ describe('GN1 Generate dialog acceptance', () => {
         ['many', 'Many'],
       ],
       Coastline: [
+        ['mixed', 'Mixed'],
         ['smooth', 'Smooth'],
         ['normal', 'Normal'],
         ['rugged', 'Rugged'],
@@ -173,7 +174,7 @@ describe('GN1 Generate dialog acceptance', () => {
     expect(select('Generator').value).toBe('world');
     expect(select('Mountains').value).toBe('normal');
     expect(select('Mountain passes').value).toBe('some');
-    expect(select('Coastline').value).toBe('normal');
+    expect(select('Coastline').value).toBe('mixed');
     for (const label of [
       'Mountain style',
       'Width',

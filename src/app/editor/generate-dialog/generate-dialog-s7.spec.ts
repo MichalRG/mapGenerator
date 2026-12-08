@@ -183,7 +183,7 @@ describe('S7 remembered Generate Mountain style', () => {
         generator: 'world',
         mountains: 'normal',
         mountainPasses: 'some',
-        coastline: 'normal',
+        coastline: 'mixed',
         cliffs: 'some',
         wilds: 'light',
         seaCreatures: true,

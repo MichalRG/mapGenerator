@@ -155,7 +155,7 @@ describe('S9 Generate regression', () => {
                 generator: 'world',
                 mountains: 'normal',
                 mountainPasses: 'some',
-                coastline: 'normal',
+                coastline: 'mixed',
               };
         const expected = generateLandmass(expectedOptions, size);
         const button = [...dialog!.querySelectorAll('button')].find(

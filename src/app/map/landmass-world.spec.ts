@@ -237,6 +237,19 @@ describe('GN1 World rasters', () => {
     expect(roughness.rugged).toBeGreaterThan(roughness.normal);
   }, 120000);
 
+  it('generates distinct seeded mixed coastlines while keeping the land target and sea connectivity', () => {
+    for (const style of styles) {
+      const options = { style, coastline: 'mixed', decorate: false, rivers: 'none', settlements: 'none' };
+      const mixed = world(options);
+      checkTarget(mixed, legacy.landAmount);
+      checkWater(mixed);
+      expect(world(options).terrain).toEqual(mixed.terrain);
+      for (const coastline of ['smooth', 'normal', 'rugged']) {
+        expect(world({ ...options, coastline }).terrain).not.toEqual(mixed.terrain);
+      }
+    }
+  });
+
   it('GN1 World mountain share responds to density preserves gentle hills and reuses decoration artwork policy', () => {
     let fewShare = 0,
       manyShare = 0,

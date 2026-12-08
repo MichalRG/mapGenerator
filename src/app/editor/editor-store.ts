@@ -32,7 +32,6 @@ import {
   DEFAULT_LANDMASS_STYLE,
   DEFAULT_WORLD_MOUNTAINS,
   DEFAULT_WORLD_MOUNTAIN_PASSES,
-  DEFAULT_WORLD_COASTLINE,
   DEFAULT_WORLD_RIVERS,
   DEFAULT_WORLD_SETTLEMENTS,
   DEFAULT_WORLD_SETTLEMENT_STYLE,
@@ -2048,7 +2047,7 @@ export class EditorStore
   readonly generationMountains = this.generationMountainsState.asReadonly();
   private readonly generationMountainPassesState = signal<MountainPasses>(DEFAULT_WORLD_MOUNTAIN_PASSES);
   readonly generationMountainPasses = this.generationMountainPassesState.asReadonly();
-  private readonly generationCoastlineState = signal<Coastline>(DEFAULT_WORLD_COASTLINE);
+  private readonly generationCoastlineState = signal<Coastline>('mixed');
   readonly generationCoastline = this.generationCoastlineState.asReadonly();
   private readonly generationRiversState = signal<Rivers>(DEFAULT_WORLD_RIVERS);
   readonly generationRivers = this.generationRiversState.asReadonly();

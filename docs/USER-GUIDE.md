@@ -43,17 +43,18 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   8192-unit maps and rectangular maps. Mountain ridges wind laterally and vary in width, with Snow
   and Rocks following the high ground. These shapes are stored in the generated raster and shared
   by the editor, PNG and SVG exports. Regenerating an old World seed can change biomes and dependent
-  decorations, rivers, settlements, roads and names; the terrain output and Classic algorithm are
-  unchanged. Open keeps an existing project's saved rasters and objects intact, without regeneration
+  decorations, rivers, settlements, roads and names. Open keeps an existing project's saved rasters and objects intact, without regeneration
   or migration.
 - World adds **Mountains** (None, Few, Normal, Many; default Normal), **Mountain passes** (None, Some,
-  Many; default Some) and **Coastline** (Smooth, Normal, Rugged; default Normal).
+  Many; default Some) and **Coastline** (Mixed, Smooth, Normal, Rugged; default Mixed).
   Mountains changes ridge count and length. None removes Rocks and, with default Temperate and
   Cold north off, Snow, but keeps gentle Hills;
   Hills may still receive Mountain artwork under the existing decoration policy.
   Passes cut low crossings through ridges where there is room, without creating rivers or roads;
   they have no effect with Mountains None. Neither relief control changes the coastline.
-  Coastline changes coastal noise, not the separate Soft coast rendering setting.
+  Mixed creates broad curves and adds irregular detail in patches, so one shoreline can have both
+  soft bays and rough headlands. Choose Normal to regenerate a previous Normal coastline.
+  The separate Soft coast setting controls how the shoreline is drawn.
   Land amount targets Land plus enclosed Water; the nearest attainable threshold can differ from
   the requested share when a bay closes into a lake.
   Classic hides all World-only controls. Switching back to World restores their choices.

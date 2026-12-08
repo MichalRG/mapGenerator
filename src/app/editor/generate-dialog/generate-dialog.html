@@ -131,6 +131,7 @@
     <div class="field">
       <label for="generate-coastline">Coastline</label>
       <select id="generate-coastline" [disabled]="locked()" (change)="onCoastline($event)">
+        <option value="mixed" [selected]="store.generationCoastline() === 'mixed'">Mixed</option>
         <option value="smooth" [selected]="store.generationCoastline() === 'smooth'">Smooth</option>
         <option value="normal" [selected]="store.generationCoastline() === 'normal'">Normal</option>
         <option value="rugged" [selected]="store.generationCoastline() === 'rugged'">Rugged</option>

@@ -842,7 +842,7 @@ describe('Generate… menu button and dialog', () => {
       await open();
       await press(dialogButton('Generate'));
       expect(client.calls[0].request).toEqual({
-        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, mountainStyle: 'blended', terrainRelief: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' },
+        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, mountainStyle: 'blended', terrainRelief: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'mixed', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' },
         width: 64,
         height: 48,
       });
