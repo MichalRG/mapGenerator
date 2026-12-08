@@ -47,6 +47,9 @@ import {
   type GenerationOptions,
   isRivers,
   type Rivers,
+  DEFAULT_LAKES,
+  isLakes,
+  type Lakes,
   isGenerationGenerator,
   isMountains,
   isMountainPasses,
@@ -480,6 +483,7 @@ export interface GenerateDialogState {
   readonly generationMountainPasses: Signal<MountainPasses>;
   readonly generationCoastline: Signal<Coastline>;
   readonly generationRivers: Signal<Rivers>;
+  readonly generationLakes: Signal<Lakes>;
   readonly generationSettlements: Signal<SettlementDensity>;
   readonly generationSettlementStyle: Signal<SettlementStyle>;
   readonly generationRoads: Signal<Roads>;
@@ -491,6 +495,7 @@ export interface GenerateDialogState {
   readonly generationCustomShares: Signal<ClimateShares>;
   readonly generationLandAmount: Signal<number>;
   readonly generationDecorate: Signal<boolean>;
+  readonly generationTerrainRelief: Signal<boolean>;
   /** The Extras controls (Cliffs, Wilds, Tree style, Sea creatures). */
   readonly generationCliffs: Signal<Cliffs>;
   readonly generationWilds: Signal<WildsAmount>;
@@ -511,6 +516,7 @@ export interface GenerateDialogState {
   setGenerationMountainPasses(input: unknown): void;
   setGenerationCoastline(input: unknown): void;
   setGenerationRivers(input: unknown): void;
+  setGenerationLakes(input: unknown): void;
   setGenerationSettlements(input: unknown): void;
   setGenerationSettlementStyle(input: unknown): void;
   setGenerationRoads(input: unknown): void;
@@ -524,6 +530,7 @@ export interface GenerateDialogState {
   setGenerationLandAmount(input: unknown): void;
   /** Accepts only a boolean. */
   setGenerationDecorate(input: unknown): void;
+  setGenerationTerrainRelief(input: unknown): void;
   setGenerationCliffs(input: unknown): void;
   setGenerationWilds(input: unknown): void;
   setGenerationTreeStyle(input: unknown): void;
@@ -1289,6 +1296,11 @@ export class EditorStore
   private readonly biomeTexturesSubject = new Subject<boolean>();
   readonly biomeTexturesChanged: Observable<boolean> = this.biomeTexturesSubject.asObservable();
 
+  private readonly smoothBiomeTransitionsState = signal(this.project.settings.smoothBiomeTransitions === true);
+  readonly smoothBiomeTransitions = this.smoothBiomeTransitionsState.asReadonly();
+  private readonly smoothBiomeTransitionsSubject = new Subject<void>();
+  readonly smoothBiomeTransitionsChanged = this.smoothBiomeTransitionsSubject.asObservable();
+
   private readonly biomeLooksState = signal(copyBiomeLooks(this.project.settings.biomeLooks));
   readonly biomeLooks = this.biomeLooksState.asReadonly();
   private readonly biomeLooksSubject = new Subject<void>();
@@ -1375,6 +1387,15 @@ export class EditorStore
     this.biomeTexturesState.set(input);
     this.biomeTexturesSubject.next(input);
     return true;
+  }
+
+  setSmoothBiomeTransitions(enabled: boolean): void {
+    if (this.generating() || enabled === this.smoothBiomeTransitions()) return;
+    if (enabled) this.project.settings.smoothBiomeTransitions = true;
+    else delete this.project.settings.smoothBiomeTransitions;
+    this.smoothBiomeTransitionsState.set(enabled);
+    this.documentChanged();
+    this.smoothBiomeTransitionsSubject.next();
   }
 
   setSoftCoast(input: unknown): boolean {
@@ -2019,7 +2040,7 @@ export class EditorStore
   readonly exportStatus = this.exportStatusState.asReadonly();
   private readonly generationStyleState = signal<LandmassStyle>(DEFAULT_LANDMASS_STYLE);
   readonly generationStyle = this.generationStyleState.asReadonly();
-  private readonly generationMountainStyleState = signal<MountainStyle>('classic');
+  private readonly generationMountainStyleState = signal<MountainStyle>('blended');
   readonly generationMountainStyle = this.generationMountainStyleState.asReadonly();
   private readonly generationGeneratorState = signal<GenerationGenerator>('world');
   readonly generationGenerator = this.generationGeneratorState.asReadonly();
@@ -2031,6 +2052,8 @@ export class EditorStore
   readonly generationCoastline = this.generationCoastlineState.asReadonly();
   private readonly generationRiversState = signal<Rivers>(DEFAULT_WORLD_RIVERS);
   readonly generationRivers = this.generationRiversState.asReadonly();
+  private readonly generationLakesState = signal<Lakes>(DEFAULT_LAKES);
+  readonly generationLakes = this.generationLakesState.asReadonly();
   private readonly generationSettlementsState = signal<SettlementDensity>(DEFAULT_WORLD_SETTLEMENTS);
   readonly generationSettlements = this.generationSettlementsState.asReadonly();
   private readonly generationSettlementStyleState = signal<SettlementStyle>(DEFAULT_WORLD_SETTLEMENT_STYLE);
@@ -2058,6 +2081,8 @@ export class EditorStore
   readonly generationLandAmount = this.generationLandAmountState.asReadonly();
   private readonly generationDecorateState = signal(DEFAULT_DECORATE);
   readonly generationDecorate = this.generationDecorateState.asReadonly();
+  private readonly generationTerrainReliefState = signal(true);
+  readonly generationTerrainRelief = this.generationTerrainReliefState.asReadonly();
   private readonly generationCliffsState = signal<Cliffs>(DEFAULT_DIALOG_CLIFFS);
   readonly generationCliffs = this.generationCliffsState.asReadonly();
   private readonly generationWildsState = signal<WildsAmount>(DEFAULT_DIALOG_WILDS);
@@ -3834,6 +3859,10 @@ export class EditorStore
     if (isRivers(input)) this.generationRiversState.set(input);
   }
 
+  setGenerationLakes(input: unknown): void {
+    if (isLakes(input)) this.generationLakesState.set(input);
+  }
+
   setGenerationSettlements(input: unknown): void {
     if (isSettlementDensity(input)) this.generationSettlementsState.set(input);
   }
@@ -3888,6 +3917,10 @@ export class EditorStore
     if (typeof input === 'boolean') this.generationDecorateState.set(input);
   }
 
+  setGenerationTerrainRelief(input: unknown): void {
+    if (typeof input === 'boolean') this.generationTerrainReliefState.set(input);
+  }
+
   setGenerationCliffs(input: unknown): void {
     if (isCliffs(input)) this.generationCliffsState.set(input);
   }
@@ -3928,6 +3961,8 @@ export class EditorStore
     this.generationStyleState.set(options.style);
     this.generationLandAmountState.set(options.landAmount);
     this.generationDecorateState.set(options.decorate);
+    this.generationTerrainReliefState.set(options.terrainRelief === true);
+    this.generationLakesState.set(options.lakes ?? DEFAULT_LAKES);
     this.generationMountainStyleState.set(options.mountainStyle ?? 'classic');
     // Options without the extras (older presets and maps) generate without them, as before.
     this.generationCliffsState.set(options.cliffs ?? 'none');
@@ -4305,6 +4340,7 @@ export class EditorStore
     this.softCoastWaterColorState.set(softCoastStyle.waterColor ?? null);
     this.coastlineColorState.set(projectCoastlineColor(project));
     this.biomeTexturesState.set(projectBiomeTextures(project));
+    this.smoothBiomeTransitionsState.set(project.settings.smoothBiomeTransitions === true);
     this.publishBiomeLooks(false);
     this.publishGenerationProvenance();
     // The layer visibility follows the new project silently (L1); projectReplaced tells the canvas.

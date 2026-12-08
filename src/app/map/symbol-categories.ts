@@ -199,11 +199,34 @@ export const CREST_KIND_IDS = [
 ] as const;
 export const CREST_KINDS: readonly SymbolKind[] = CREST_KIND_IDS;
 
+export const TERRAIN_RELIEF_KIND_IDS = [
+  'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field',
+  'mountain-hills', 'mountain-dunes',
+] as const;
+
+/** Filters within the Mountains palette. The full category remains the random-variant pool. */
+export const MOUNTAIN_SYMBOL_GROUPS = [
+  { id: 'peaks', label: 'Peaks', kinds: [
+    'mountain', 'mountain-range', 'mountain-trio', 'snowy-peak',
+    'blended-peak', 'blended-range', 'shaded-peak', 'sketched-peak', 'sketched-range',
+    'sketched-ridge', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak',
+    'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined',
+  ] },
+  { id: 'hills', label: 'Hills', kinds: [
+    'hill', 'foothills', 'iso-hill', 'iso-hill-outlined', 'iso-foothills',
+    'iso-foothills-outlined', 'hill-pair', 'hill-range', 'desert-hill',
+  ] },
+  { id: 'dunes', label: 'Dunes', kinds: ['dune', 'dune-pair', 'dune-field'] },
+  { id: 'mixed', label: 'Mixed', kinds: ['mountain-hills', 'mountain-dunes'] },
+] as const satisfies readonly SymbolCategory[];
+
+export type MountainSymbolGroupId = (typeof MOUNTAIN_SYMBOL_GROUPS)[number]['id'];
+
 export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',
     label: 'Mountains',
-    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
+    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', ...TERRAIN_RELIEF_KIND_IDS, 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
   },
   { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', ...FRUIT_TREE_KIND_IDS, 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
   {

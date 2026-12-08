@@ -7,7 +7,7 @@ import { MARKER_KINDS, markerContainsPoint } from './settlement-markers';
 import { RESOURCE_KINDS, RESOURCE_LABELS, resourceContainsPoint } from './resources';
 import { CREST_CATALOG_LABELS, CREST_KINDS, crestContainsPoint } from './crests';
 import { PICTOGRAM_MARKER_LABELS, pictogramMarkerContainsPoint } from './marker-art';
-import { BEASTFOLK_KIND_IDS, FRUIT_TREE_KIND_IDS, PEOPLE_KIND_IDS, PICTOGRAM_MARKER_KIND_IDS } from './symbol-categories';
+import { BEASTFOLK_KIND_IDS, FRUIT_TREE_KIND_IDS, PEOPLE_KIND_IDS, PICTOGRAM_MARKER_KIND_IDS, TERRAIN_RELIEF_KIND_IDS } from './symbol-categories';
 import { PEOPLE_LABELS } from './people-art';
 import { BEASTFOLK_LABELS } from './beastfolk-art';
 import { FRUIT_TREE_LABELS } from './fruit-tree-art';
@@ -133,6 +133,7 @@ const SYMBOL_KINDS = [
   'cow',
   'sea-waves',
   'crater',
+  ...TERRAIN_RELIEF_KIND_IDS,
   ...PICTOGRAM_MARKER_KIND_IDS,
   ...PEOPLE_KIND_IDS,
   ...BEASTFOLK_KIND_IDS,
@@ -296,6 +297,14 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   cow: 'Cow',
   'sea-waves': 'Sea waves',
   crater: 'Crater',
+  'hill-pair': 'Hill pair',
+  'hill-range': 'Hill range',
+  'desert-hill': 'Desert hill',
+  dune: 'Dune',
+  'dune-pair': 'Dune pair',
+  'dune-field': 'Dune field',
+  'mountain-hills': 'Mountains and hills',
+  'mountain-dunes': 'Mountains and dunes',
   ...PICTOGRAM_MARKER_LABELS,
   ...PEOPLE_LABELS,
   ...BEASTFOLK_LABELS,

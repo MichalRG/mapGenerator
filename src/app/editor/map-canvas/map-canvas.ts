@@ -11,7 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { Subscription } from 'rxjs';
+import { merge, type Subscription } from 'rxjs';
 import { copyLegend, MAX_LEGEND_SIZE, type MapLegend } from '../../map/map-legend';
 import { layoutLegend, type LegendLayout } from '../../map/legend-layout';
 import { drawLegend } from '../../map/legend-render';
@@ -151,7 +151,7 @@ export class MapCanvas {
   private subscription: Subscription | null = null;
   private replacedSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
-  private softCoastSubscription: Subscription | null = null;
+  private coastAppearanceSubscription: Subscription | null = null;
   private biomeSubscription: Subscription | null = null;
   private biomeLookSubscription: Subscription | null = null;
   private biomeTextures: BiomeTextureCanvas | null = null;
@@ -316,7 +316,8 @@ export class MapCanvas {
     });
     // Also here, so a theme switch is a safe no-op under jsdom, where no layers exist.
     this.themeSubscription = this.store.themeChanged.subscribe(() => this.onThemeChanged());
-    this.softCoastSubscription = this.store.softCoastChanged.subscribe(() => this.onSoftCoastChanged());
+    this.coastAppearanceSubscription = merge(this.store.softCoastChanged, this.store.smoothBiomeTransitionsChanged)
+      .subscribe(() => this.onCoastAppearanceChanged());
     this.biomeSubscription = this.store.biomeTexturesChanged.subscribe(() => {
       if (this.destroyed) return;
       const installing = !!this.detailRender;
@@ -494,7 +495,7 @@ export class MapCanvas {
     this.redrawWholeMap();
   }
 
-  private onSoftCoastChanged(): void {
+  private onCoastAppearanceChanged(): void {
     if (this.destroyed) return;
     const installing = !!this.detailRender;
     this.cancelDetailInstall();
@@ -1932,8 +1933,8 @@ export class MapCanvas {
     this.replacedSubscription = null;
     this.themeSubscription?.unsubscribe();
     this.themeSubscription = null;
-    this.softCoastSubscription?.unsubscribe();
-    this.softCoastSubscription = null;
+    this.coastAppearanceSubscription?.unsubscribe();
+    this.coastAppearanceSubscription = null;
     this.decorationSubscription?.unsubscribe();
     this.decorationSubscription = null;
     this.scaleGridSubscription?.unsubscribe();

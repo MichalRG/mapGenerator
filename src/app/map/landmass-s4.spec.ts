@@ -95,10 +95,11 @@ describe('S4 Sand decorations', () => {
 
   it('S4 real generation preserves pinned legacy records and rasters before adding deterministic spaced Sand art', () => {
     const fixtures = [
-      { width: 1025, height: 769, count: 185,
+      // One legacy decoration overhangs an inland lake at this size.
+      { width: 1025, height: 769, count: 184,
         terrain: 'bb6e694315062c0064b3c20d5ee6b51207c580ed66198fc89866205af7c0b0aa',
         biome: 'f257411129cebe244742b4bf6ae905e94c9d91513509bc458c9d270a8164ad00',
-        symbols: '40729a97a560750bf691c315331d77c03d5d8587d887285d2c175468bfc450b0' },
+        symbols: '9880e0e9ce97ff37104596b7c7b3980ab0356c6efba84e71dd9254cb59918853' },
       { width: 4096, height: 4096, count: MAX_DECORATIONS,
         terrain: '611463f490f4d16297fa694ec35e72937e456bf21280d4ea76039b278f592122',
         biome: '462a8f470a61e9efd4a4f6d25435f31e0529281f470db3e29d2d36eba8206dba',

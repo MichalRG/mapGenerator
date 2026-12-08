@@ -160,7 +160,7 @@ function expected(symbols: readonly PlacedSymbol[], theme: MapTheme, scale = 1, 
         return shape[mode] === null ? [] : [{
         path: world(shape.path.flat(), matrix), mode,
         sepia: theme === 'parchment',
-        hatches: theme === 'parchment' && ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'conifer', 'conifer-group', 'deciduous', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'oasis'].includes(symbol.kind),
+        hatches: theme === 'parchment' && ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'conifer', 'conifer-group', 'deciduous', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'oasis'].includes(symbol.kind),
         color: themeSymbolColor(theme, shape[mode]!),
         width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
         alpha: alpha * opacity,

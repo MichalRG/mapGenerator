@@ -260,13 +260,23 @@
         </div>
       } @else {
         <button type="button" class="palette-back" (click)="backToCategories()">Back to categories</button>
+        @if (openSymbolCategory() === 'mountains') {
+          <div class="terrain-symbol-groups" role="group" aria-label="Mountain symbol types">
+            <button type="button" [attr.aria-pressed]="mountainSymbolGroup() === null"
+              (click)="mountainSymbolGroup.set(null)">All</button>
+            @for (group of mountainSymbolGroups; track group.id) {
+              <button type="button" [attr.aria-pressed]="mountainSymbolGroup() === group.id"
+                (click)="mountainSymbolGroup.set(group.id)">{{ group.label }}</button>
+            }
+          </div>
+        }
         <div
           role="radiogroup"
           [attr.aria-label]="openSymbolCategory() === 'custom' ? 'Custom' : symbolCategory()?.label"
           class="palette"
           (keydown)="onSymbolArrow($event)"
         >
-          @for (item of symbolCategory()?.variants ?? []; track item.kind) {
+          @for (item of visibleSymbolVariants(); track item.kind) {
             <button
               type="button"
               role="radio"

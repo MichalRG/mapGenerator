@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import {
   LAND_AMOUNT_STEP,
+  DEFAULT_LAKES,
   LANDMASS_STYLE_CATALOG,
   MAX_LAND_AMOUNT,
   MAX_SEED,
@@ -245,6 +246,11 @@ export class GenerateDialog {
     this.store.setGenerationRivers((event.target as HTMLSelectElement).value);
   }
 
+  onLakes(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationLakes((event.target as HTMLSelectElement).value);
+  }
+
   onSettlements(event: Event): void {
     if (this.locked()) return;
     this.store.setGenerationSettlements((event.target as HTMLSelectElement).value);
@@ -354,6 +360,12 @@ export class GenerateDialog {
     const box = event.target as HTMLInputElement;
     this.store.setGenerationDecorate(box.checked);
     box.checked = this.store.generationDecorate();
+  }
+
+  onTerrainRelief(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    this.store.setGenerationTerrainRelief(box.checked);
+    box.checked = this.store.generationTerrainRelief();
   }
 
   onKeepExisting(event: Event): void {
@@ -523,6 +535,9 @@ export class GenerateDialog {
     }
     const mountainStyle = this.store.generationMountainStyle();
     if (mountainStyle !== 'classic') options.mountainStyle = mountainStyle;
+    if (this.store.generationTerrainRelief()) options.terrainRelief = true;
+    const lakes = this.store.generationLakes();
+    if (lakes !== DEFAULT_LAKES) options.lakes = lakes;
     // Like mountainStyle, an extra is sent only when it differs from the absent behaviour.
     const cliffs = this.store.generationCliffs();
     if (cliffs !== 'none') options.cliffs = cliffs;

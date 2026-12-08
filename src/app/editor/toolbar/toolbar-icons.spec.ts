@@ -336,7 +336,7 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
       expect(customRadios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
       await openCategory(/back|categories/i);
       await openCategory('Mountains');
-      expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['Mountain', 'Mountain range', 'Mountain trio', 'Snowy peak', 'Hill', 'Blended peak', 'Blended range', 'Foothills', 'Shaded peak', 'Sketched peak', 'Sketched range', 'Sketched ridge', '3D peak', '3D peak (outlined)', '3D snowy peak', '3D snowy peak (outlined)', '3D mountain range', '3D mountain range (outlined)', '3D hill', '3D hill (outlined)', '3D foothills', '3D foothills (outlined)']);
+      expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['Mountain', 'Mountain range', 'Mountain trio', 'Snowy peak', 'Hill', 'Blended peak', 'Blended range', 'Foothills', 'Shaded peak', 'Sketched peak', 'Sketched range', 'Sketched ridge', 'Hill pair', 'Hill range', 'Desert hill', 'Dune', 'Dune pair', 'Dune field', 'Mountains and hills', 'Mountains and dunes', '3D peak', '3D peak (outlined)', '3D snowy peak', '3D snowy peak (outlined)', '3D mountain range', '3D mountain range (outlined)', '3D hill', '3D hill (outlined)', '3D foothills', '3D foothills (outlined)']);
       expect(radios().some((r) => r.getAttribute('aria-checked') === 'true')).toBe(false);
     });
 

@@ -127,6 +127,13 @@ export type Mountains = 'none' | 'few' | 'normal' | 'many';
 export type MountainPasses = 'none' | 'some' | 'many';
 export type Coastline = 'smooth' | 'normal' | 'rugged';
 export type Rivers = 'none' | 'few' | 'some' | 'many';
+export const LAKE_AMOUNTS = ['natural', 'none', 'few', 'some', 'many'] as const;
+export type Lakes = (typeof LAKE_AMOUNTS)[number];
+export const DEFAULT_LAKES: Lakes = 'natural';
+
+export function isLakes(value: unknown): value is Lakes {
+  return LAKE_AMOUNTS.some((amount) => amount === value);
+}
 export type SettlementDensity = 'none' | 'few' | 'some' | 'many';
 export type SettlementStyle = 'illustrated' | 'markers' | '3d';
 export type Roads = 'none' | 'main' | 'all';
@@ -176,6 +183,10 @@ interface SharedGenerationOptions {
   style: LandmassStyle;
   landAmount: number;
   decorate: boolean;
+  /** Adds dunes and green hills. Older settings omit this to reproduce their output. */
+  terrainRelief?: boolean;
+  /** Natural keeps the basins already created by the coastline shape. */
+  lakes?: Lakes;
   mountainStyle?: MountainStyle;
   cliffs?: Cliffs;
   wilds?: WildsAmount;
@@ -270,6 +281,8 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'style',
   'landAmount',
   'decorate',
+  'terrainRelief',
+  'lakes',
   'mountainStyle',
   'cliffs',
   'wilds',
@@ -344,6 +357,16 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   }
 
   const options: GenerationOptions = { seed, style, landAmount, decorate };
+  if (hasOwn(obj, 'lakes')) {
+    const value = obj['lakes'];
+    if (!isLakes(value)) return { ok: false, reason: 'lakes must be natural, none, few, some or many' };
+    if (value !== DEFAULT_LAKES) options.lakes = value;
+  }
+  if (hasOwn(obj, 'terrainRelief')) {
+    const value = obj['terrainRelief'];
+    if (typeof value !== 'boolean') return { ok: false, reason: 'terrainRelief must be true or false' };
+    if (value) options.terrainRelief = true;
+  }
   if (hasOwn(obj, 'mountainStyle')) {
     const value = obj['mountainStyle'];
     if (!isMountainStyle(value)) return { ok: false, reason: 'mountainStyle must be classic, blended, sketched, 3d or 3d-outlined' };

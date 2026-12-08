@@ -116,6 +116,14 @@ describe('S2 expanded symbol palette public behavior', () => {
       ['blended-peak', 'Blended peak'], ['blended-range', 'Blended range'],
       ['foothills', 'Foothills'], ['shaded-peak', 'Shaded peak'],
       ['sketched-peak', 'Sketched peak'], ['sketched-range', 'Sketched range'], ['sketched-ridge', 'Sketched ridge'],
+      ['hill-pair', 'Hill pair'],
+      ['hill-range', 'Hill range'],
+      ['desert-hill', 'Desert hill'],
+      ['dune', 'Dune'],
+      ['dune-pair', 'Dune pair'],
+      ['dune-field', 'Dune field'],
+      ['mountain-hills', 'Mountains and hills'],
+      ['mountain-dunes', 'Mountains and dunes'],
       ['iso-peak', '3D peak'], ['iso-peak-outlined', '3D peak (outlined)'],
       ['iso-snowy-peak', '3D snowy peak'], ['iso-snowy-peak-outlined', '3D snowy peak (outlined)'],
       ['iso-range', '3D mountain range'], ['iso-range-outlined', '3D mountain range (outlined)'],
@@ -160,6 +168,36 @@ describe('S2 expanded symbol palette public behavior', () => {
 
   it('S2 Mountains exposes selectable labeled previews for all three new variants', async () => {
     await previewCategory(0);
+  });
+
+  it('filters mountain terrain types and places a dune at the current scale', async () => {
+    await click('Mountains');
+    const filter = async (label: string) => {
+      const filters = root.querySelector('[aria-label="Mountain symbol types"]')!;
+      const choice = [...filters.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
+      expect(choice).toBeDefined();
+      choice!.click();
+      await settle(fixture);
+    };
+    const labels = () => radios().map((entry) => entry.getAttribute('aria-label'));
+    await filter('Dunes');
+    expect(labels()).toEqual(['Dune', 'Dune pair', 'Dune field']);
+    await click('Dune field');
+    store.setSymbolScale(1.5);
+    store.placeSymbol({ x: 100, y: 120 });
+    expect(store.project.symbols.at(-1)).toMatchObject({ kind: 'dune-field', scale: 1.5 });
+
+    await filter('Mixed');
+    expect(labels()).toEqual(['Mountains and hills', 'Mountains and dunes']);
+    await filter('Hills');
+    expect(labels()).toContain('Desert hill');
+    expect(labels()).not.toContain('Dune');
+    await filter('Peaks');
+    expect(labels()).toContain('Snowy peak');
+    expect(labels()).not.toContain('Hill pair');
+    await filter('All');
+    expect(labels()).toContain('Dune field');
+    expect(button('Dune field').getAttribute('aria-checked')).toBe('true');
   });
   it('S2 Trees exposes selectable labeled previews for all three new variants', async () => {
     await previewCategory(1);

@@ -587,6 +587,16 @@ describe('GenerateDialog', () => {
   });
 
   describe('Generate request', () => {
+    it('sends an optional lake amount for either generator', async () => {
+      const lakes = root().querySelector<HTMLSelectElement>('#generate-lakes')!;
+      expect(lakes.value).toBe('natural');
+      lakes.value = 'many';
+      lakes.dispatchEvent(new Event('change', { bubbles: true }));
+      store.setGenerationGenerator('classic');
+      await press(generateButton());
+      expect(client.calls[0].request.options).toMatchObject({ lakes: 'many' });
+      expect(store.generationLakes()).toBe('many');
+    });
     beforeEach(async () => {
       await mount();
     });
@@ -595,7 +605,7 @@ describe('GenerateDialog', () => {
       await press(generateButton());
       expect(client.generate).toHaveBeenCalledTimes(1);
       expect(client.calls[0].request).toEqual({
-        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' },
+        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, mountainStyle: 'blended', terrainRelief: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'normal', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' },
         width: 64,
         height: 48,
       });
@@ -613,6 +623,8 @@ describe('GenerateDialog', () => {
         style: 'islands',
         landAmount: 0.55,
         decorate: false,
+        mountainStyle: 'blended',
+        terrainRelief: true,
         generator: 'world',
         mountains: 'normal',
         mountainPasses: 'some',
@@ -722,6 +734,8 @@ describe('GenerateDialog', () => {
         style: 'islands',
         landAmount: 0.4,
         decorate: true,
+        mountainStyle: 'blended',
+        terrainRelief: true,
         generator: 'world',
         mountains: 'normal',
         mountainPasses: 'some',

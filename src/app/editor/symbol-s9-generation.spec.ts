@@ -31,8 +31,10 @@ const sharedLabels = [
   'Width',
   'Height',
   'Land amount',
+  'Lakes',
   'Seed',
   'Decorations',
+  'Hills and dunes',
   'Symbols',
   'Cliffs',
   'Wilds',
@@ -92,6 +94,8 @@ describe('S9 Generate regression', () => {
         store.setGenerationGenerator(generator);
         // The Extras (on by default since the generator extras) would add cliffs, Wilds, sea
         // creatures, resources and crests; switched off, Generate must stay the unchanged requested generation.
+        store.setGenerationMountainStyle('classic');
+        store.setGenerationTerrainRelief(false);
         store.setGenerationCliffs('none');
         store.setGenerationWilds('none');
         store.setGenerationSeaCreatures(false);

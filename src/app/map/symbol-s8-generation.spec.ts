@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { GenerationOptions } from './generation-options';
 import { generateLandmass } from './landmass';
 
-// Published S7 Classic fixtures, verified on the pinned S8 base.
+// S7 Classic fixtures with the Archipelago lake-shore clearance applied.
 const fixtures = [
   {
     style: 'continents',
@@ -21,7 +21,7 @@ const fixtures = [
     style: 'archipelago',
     terrain: '222d7051287baa83dd2edc6dac302138b21fbf0ee46e9356abdd666baf39f95f',
     biome: 'a62532724ae4b3cfedf9aa8a32ca816585c783eae998db3519d952e26acda60f',
-    symbols: '32ec148c9a6b750c1c0415095bb1f2f4914ba13a807d8fe3031938b027e390d9',
+    symbols: 'ee581538ad50cb7008e712ab07a33df74d21ed1c68a558b19e7453c48a36e1e4',
   },
   {
     style: 'pangaea',

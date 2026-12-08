@@ -152,7 +152,7 @@ const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
 /** The allow-listed keys of the settings object. */
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'smoothBiomeTransitions', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
 const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'waterTextureRandomise', 'softCoastStyle', 'coastlineColor', 'waterColors']);
@@ -184,6 +184,7 @@ function serializeSettings(project: MapProject): MapSettings {
     if (!isDefaultSoftCoastStyle(style)) settings.softCoastStyle = { ...style };
   }
   if (projectBiomeTextures(project)) settings.biomeTextures = true;
+  if (project.settings.smoothBiomeTransitions === true) settings.smoothBiomeTransitions = true;
   const looks = copyBiomeLooks(project.settings.biomeLooks);
   if (Object.keys(looks).length) settings.biomeLooks = looks;
   const waterTextures = projectWaterTextures(project);
@@ -1039,6 +1040,10 @@ function parseOrReject(text: string): MapProject {
   const coastlineColor = parseCoastlineColor(own(settings, 'coastlineColor'));
   const rawBiomeTextures = own(settings, 'biomeTextures');
   if (rawBiomeTextures !== undefined && typeof rawBiomeTextures !== 'boolean') reject('settings.biomeTextures must be a boolean');
+  const rawSmoothBiomeTransitions = own(settings, 'smoothBiomeTransitions');
+  if (rawSmoothBiomeTransitions !== undefined && typeof rawSmoothBiomeTransitions !== 'boolean') {
+    reject('settings.smoothBiomeTransitions must be a boolean');
+  }
   const mapScale = parseMapScale(own(settings, 'mapScale'));
   const rawScaleBar = own(settings, 'scaleBar');
   if (rawScaleBar !== undefined && typeof rawScaleBar !== 'boolean') reject('settings.scaleBar must be a boolean');
@@ -1061,6 +1066,7 @@ function parseOrReject(text: string): MapProject {
   if (rawSoftCoast === true) parsedSettings.softCoast = true;
   if (softCoastStyle) parsedSettings.softCoastStyle = softCoastStyle;
   if (rawBiomeTextures === true) parsedSettings.biomeTextures = true;
+  if (rawSmoothBiomeTransitions === true) parsedSettings.smoothBiomeTransitions = true;
   const biomeLooks = parseBiomeLooks(own(settings, 'biomeLooks'));
   if (biomeLooks) parsedSettings.biomeLooks = biomeLooks;
   if (waterTextures) parsedSettings.waterTextures = waterTextures;

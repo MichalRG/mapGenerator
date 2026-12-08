@@ -89,6 +89,14 @@ describe('S8 mountain body and ink coverage', () => {
       ['sketched-peak', 'Sketched peak'],
       ['sketched-range', 'Sketched range'],
       ['sketched-ridge', 'Sketched ridge'],
+      ['hill-pair', 'Hill pair'],
+      ['hill-range', 'Hill range'],
+      ['desert-hill', 'Desert hill'],
+      ['dune', 'Dune'],
+      ['dune-pair', 'Dune pair'],
+      ['dune-field', 'Dune field'],
+      ['mountain-hills', 'Mountains and hills'],
+      ['mountain-dunes', 'Mountains and dunes'],
       ['iso-peak', '3D peak'],
       ['iso-peak-outlined', '3D peak (outlined)'],
       ['iso-snowy-peak', '3D snowy peak'],
@@ -249,9 +257,24 @@ describe('S8 mountain body and ink coverage', () => {
     expect(silhouettes.size).toBe(mountainKinds.length);
   });
 
-  it('S8 non-blended catalogue artwork retains the pre-S8 vector paint contract', () => {
+  it('Snowy peak has a shaped lower edge without an ink baseline', () => {
+    const art = symbolEntry('snowy-peak')!.art;
+    expect(art.some((shape) => !shape.stroke && shape.fill && shape.path.some(
+      (command) => command[0] === 'Q' && command[4] >= 55,
+    ))).toBe(true);
+    for (const shape of art.filter((item) => item.stroke)) {
+      for (const points of contours(shape)) {
+        expect(points.some(([x, y], i) => {
+          const next = points[i + 1];
+          return next && y >= 54 && next[1] >= 54 && Math.abs(next[1] - y) < 1 && Math.abs(next[0] - x) > 10;
+        })).toBe(false);
+      }
+    }
+  });
+
+  it('S8 non-blended catalogue artwork retains its vector paint contract with the revised snowy peak', () => {
     const thumbnails = SYMBOL_CATALOG.filter(
-      (entry) => !['sea-waves', 'crater'].includes(entry.kind) && entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
+      (entry) => !['sea-waves', 'crater', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes'].includes(entry.kind) && entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
         !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind) &&
         !SKETCHED_ADDITION_KINDS.includes(entry.kind) &&
         !ISO_KINDS.includes(entry.kind) &&
@@ -280,6 +303,6 @@ describe('S8 mountain body and ink coverage', () => {
     // Captured from a8ddc5462c8bffbc1d17fd2d0ced064e897904fe, excluding the four S8 designs and Fog.
     expect(
       createHash('sha256').update(JSON.stringify(thumbnails)).digest('hex'),
-    ).toBe('842aae448c3c8fc02a8bae62dd720cb467f5f078b0ed832f185c9d2777a1e4a1');
+    ).toBe('51b2deb2f16a16c0a630166a93900309f87539f9ab9766ca99a8d3b0c082c091');
   });
 });

@@ -5,7 +5,7 @@ import { randomisePlacedSymbol } from '../map/symbol-placement';
 import { isSymbolKind, type PlacedSymbol } from '../map/symbols';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from './editor-store';
 
-const additions = ['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'];
+const additions = ['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'];
 const mountains = [
   'mountain',
   'mountain-range',
@@ -35,8 +35,8 @@ function editor(kind: string, mode: 'single' | 'scatter'): EditorStore {
 }
 function dab(store: EditorStore, index: number) {
   const point = {
-    x: 64 + (index % 12) * 144,
-    y: 64 + Math.floor(index / 12) * 144,
+    x: 64 + (index % 20) * 96,
+    y: 64 + Math.floor(index / 20) * 96,
   };
   if (store.symbolPlacementMode() === 'single') store.placeSymbol(point);
   else {
@@ -161,7 +161,7 @@ describe('S7 Single and Scatter mountain contracts', () => {
           expect(typeof setStyle).toBe('function');
           setStyle.call(store, preference);
           store.setSymbolRandomisation('variant', true);
-          for (let i = 0; i < 120; i++) dab(store, i);
+          for (let i = 0; i < 400; i++) dab(store, i);
           expect(
             new Set(store.project.symbols.map((record) => record.kind)),
           ).toEqual(new Set(mountains));

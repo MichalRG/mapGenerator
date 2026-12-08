@@ -10,6 +10,7 @@ import {
 } from './world-river-course';
 import { WorldRiverIndex } from './world-river-index';
 import { WorldRiverLandIndex } from './world-river-land-index';
+import { WORLD_MOUNTAIN_MIN } from './world-relief';
 
 export interface WorldRiverGrid extends WorldDrainageGrid {
   readonly width: number;
@@ -17,6 +18,8 @@ export interface WorldRiverGrid extends WorldDrainageGrid {
   readonly cellSize: number;
   readonly wetness: Uint16Array;
   readonly temperature: Uint16Array;
+  /** Grid indices of carved mountain passes. An empty list still allows highland sources. */
+  readonly mountainPassCells?: readonly number[];
 }
 
 export interface WorldRiverNetwork {
@@ -27,7 +30,7 @@ export interface WorldRiverNetwork {
 export function buildWorldRivers(
   seed: number,
   grid: WorldRiverGrid,
-  options: { rivers: Rivers; arid: boolean },
+  options: { rivers: Rivers; arid: boolean; preferLakeInlets?: boolean },
 ): WorldRiverNetwork {
   if (options.rivers === 'none') return { paths: [] };
   const { terrain, elevation, columns, rows } = grid;
@@ -73,6 +76,24 @@ export function buildWorldRivers(
   const blocksX = Math.ceil(columns / block);
   const shortlist = new Int32Array(blocksX * Math.ceil(rows / block)).fill(-1);
   const scores = new Float64Array(shortlist.length).fill(-Infinity);
+  const lakeShortlist = options.preferLakeInlets ? new Int32Array(shortlist.length).fill(-1) : null;
+  const lakeScores = options.preferLakeInlets ? new Float64Array(shortlist.length).fill(-Infinity) : null;
+  const uplandShortlist = grid.mountainPassCells ? new Int32Array(shortlist.length).fill(-1) : null;
+  const uplandScores = grid.mountainPassCells ? new Float64Array(shortlist.length).fill(-Infinity) : null;
+  const passVicinity = new Set<number>();
+  const passRadius = Math.max(3, Math.min(12, Math.round(shorter / grid.cellSize * 0.024)));
+  for (const cell of grid.mountainPassCells ?? []) {
+    const col = cell % columns, row = Math.floor(cell / columns);
+    for (let dy = -passRadius; dy <= passRadius; dy++) {
+      for (let dx = -passRadius; dx <= passRadius; dx++) {
+        const x = col + dx, y = row + dy;
+        if (x >= 0 && x < columns && y >= 0 && y < rows && dx * dx + dy * dy <= passRadius ** 2) {
+          passVicinity.add(y * columns + x);
+        }
+      }
+    }
+  }
+  const isHighland = (cell: number) => passVicinity.has(cell) || elevation[cell] >= WORLD_MOUNTAIN_MIN;
   for (let i = 0; i < terrain.length; i++) {
     if (
       terrain[i] !== TerrainCode.Land ||
@@ -97,6 +118,23 @@ export function buildWorldRivers(
     if (score > scores[slot]) {
       scores[slot] = score;
       shortlist[slot] = i;
+    }
+    if (uplandShortlist && uplandScores && isHighland(i) && distances[i] >= 0.08 * shorter) {
+      const sourceScore = score + elevation[i] / 24 + (passVicinity.has(i) ? 6000 : 0);
+      if (sourceScore > uplandScores[slot]) {
+        uplandScores[slot] = sourceScore;
+        uplandShortlist[slot] = i;
+      }
+    }
+    if (lakeShortlist && lakeScores && terrain[outlets[i]] === TerrainCode.Water &&
+        distances[i] >= 0.08 * shorter) {
+      // Keep mountain-fed routes in the running even if a nearby wetter source drains to sea.
+      const lakeScore = score + elevation[i] / 24 +
+        (elevation[i] >= WORLD_MOUNTAIN_MIN ? 4000 : 0);
+      if (lakeScore > lakeScores[slot]) {
+        lakeScores[slot] = lakeScore;
+        lakeShortlist[slot] = i;
+      }
     }
   }
   const candidates = Array.from(shortlist, (cell, slot) => ({
@@ -193,10 +231,17 @@ export function buildWorldRivers(
     for (let p = receiver; p >= 0; p = reaches[p].receiver) reaches[p].heads++;
     return true;
   };
-  // Choose geographically diverse mouths before allocating any tributary reaches.
-  const selectMains = (reverse: boolean) => {
-    const remaining = candidates.slice();
-    while (remaining.length && mouths.size < target) {
+  const lakeInlets = lakeShortlist && lakeScores
+    ? Array.from(lakeShortlist, (cell, slot) => ({ cell, score: lakeScores[slot] }))
+        .filter(({ cell }) => cell >= 0)
+        .sort((a, b) => b.score - a.score || a.cell - b.cell)
+    : [];
+  const uplands = uplandShortlist && uplandScores
+    ? Array.from(uplandShortlist, (cell, slot) => ({ cell, score: uplandScores[slot] })).filter(({ cell }) => cell >= 0)
+    : [];
+  const selectFrom = (pool: typeof candidates, limit: number, reverse = false, favorPasses = false) => {
+    const remaining = pool.slice();
+    while (remaining.length && mouths.size < limit) {
       let best = 0,
         bestScore = -Infinity;
       for (let i = 0; i < remaining.length; i++) {
@@ -213,6 +258,7 @@ export function buildWorldRivers(
         }
         const score =
           (reverse ? -candidate.score : candidate.score) +
+          (favorPasses && passVicinity.has(candidate.cell) ? shorter * 100 : 0) +
           Math.min(shorter, separation) * 100;
         if (score > bestScore) {
           best = i;
@@ -223,6 +269,19 @@ export function buildWorldRivers(
       const candidate = remaining.splice(best, 1)[0];
       admit(candidate.cell, false);
     }
+  };
+  // Keep the lake inlets, favor passes and highlands for most main rivers, then use any viable
+  // downhill source to fill the remaining budget. Mouth spacing still applies to every route.
+  const selectMains = (reverse: boolean) => {
+    const lakeBudget = Math.max(1, Math.floor(target / 3));
+    for (const { cell } of lakeInlets) {
+      if (mouths.size >= lakeBudget) break;
+      admit(cell, false);
+    }
+    const highlandCount = Array.from(sources).filter(isHighland).length;
+    const uplandBudget = Math.max(0, Math.ceil(target * 2 / 3) - highlandCount);
+    selectFrom(uplands, Math.min(target, mouths.size + uplandBudget), false, true);
+    selectFrom(candidates, target, reverse);
   };
   selectMains(false);
   if (

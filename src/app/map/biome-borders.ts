@@ -45,6 +45,14 @@ export interface BiomeRegion {
 export interface BiomeBorders {
   /** In ascending class order. */
   readonly regions: readonly BiomeRegion[];
+  readonly transitions?: readonly BiomeTransition[];
+}
+
+export interface BiomeTransition {
+  readonly a: BiomeRegion;
+  readonly b: BiomeRegion;
+  /** Shared border segments as x0, y0, x1, y1 groups. */
+  readonly segments: readonly number[];
 }
 
 const MAX_CLASS = 7;
@@ -118,7 +126,69 @@ export function buildBiomeBorders(
   }
   const regions: BiomeRegion[] = [];
   byClass.forEach((rings, k) => regions.push({ biome: k, rgb: [...cellColor(TerrainCode.Land, k, theme, project)], rings }));
+  if (project.settings?.smoothBiomeTransitions) {
+    const touchesLandPair = (x: number, y: number, a: number, b: number) => {
+      const col = Math.floor(x / CELL_SIZE);
+      const row = Math.floor(y / CELL_SIZE);
+      for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
+        for (let c = Math.max(0, col - 1); c <= Math.min(columns - 1, col + 1); c++) {
+          const i = (r + 1) * pw + c + 1;
+          if (pad[i] === a && offsets.some((offset) => pad[i + offset] === b)) return true;
+        }
+      }
+      return false;
+    };
+    return { regions, transitions: sharedBorders(regions, touchesLandPair) };
+  }
   return { regions };
+}
+
+/** Match shared edges and discard any parts generated only by the fringe labels over water. */
+function sharedBorders(
+  regions: readonly BiomeRegion[],
+  touchesLandPair: (x: number, y: number, a: number, b: number) => boolean,
+): BiomeTransition[] {
+  const owners = new Map<string, BiomeRegion>();
+  const pairs = new Map<number, { a: BiomeRegion; b: BiomeRegion; segments: number[] }>();
+  for (const region of regions) {
+    for (const ring of region.rings) {
+      for (let i = 0, prev = ring.length - 2; i < ring.length; prev = i, i += 2) {
+        const x0 = ring[prev], y0 = ring[prev + 1];
+        const x1 = ring[i], y1 = ring[i + 1];
+        const forward = x0 < x1 || (x0 === x1 && y0 < y1);
+        const key = forward ? `${x0},${y0}:${x1},${y1}` : `${x1},${y1}:${x0},${y0}`;
+        const other = owners.get(key);
+        if (!other) {
+          owners.set(key, region);
+          continue;
+        }
+        if (other === region) continue;
+        owners.delete(key);
+        const pairKey = other.biome * (MAX_CLASS + 1) + region.biome;
+        let pair = pairs.get(pairKey);
+        if (!pair) {
+          pair = { a: other, b: region, segments: [] };
+          pairs.set(pairKey, pair);
+        }
+        const dx = x1 - x0, dy = y1 - y0;
+        const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / CELL_SIZE));
+        let start = -1;
+        for (let step = 0; step <= steps; step++) {
+          const t = (step + 0.5) / steps;
+          if (step < steps && touchesLandPair(x0 + t * dx, y0 + t * dy, other.biome, region.biome)) {
+            if (start < 0) start = step;
+          } else if (start >= 0) {
+            pair.segments.push(
+              x0 + dx * start / steps, y0 + dy * start / steps,
+              x0 + dx * step / steps, y0 + dy * step / steps,
+            );
+            start = -1;
+          }
+        }
+      }
+    }
+  }
+  return [...pairs.values()].filter(({ segments }) => segments.length > 0);
 }
 
 // ---- labelling ---------------------------------------------------------------------------------

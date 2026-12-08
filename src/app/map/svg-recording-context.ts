@@ -420,6 +420,20 @@ export class SvgRecordingContext {
     this.emit(svgElement('path', attrs));
   }
 
+  /** Draws the current path at several widths while storing its coordinates once in the SVG. */
+  strokeBands(bands: readonly { readonly width: number; readonly opacity: number }[]): void {
+    const placed = this.placement();
+    if (!placed || !this.path.length) return;
+    const id = this.writer.nextId('s');
+    this.writer.addDefinition(svgElement('path', [['id', id], ['d', this.pathData(placed.inverse)]]));
+    for (const { width, opacity } of bands) {
+      this.emit(svgElement('use', [
+        ['href', `#${id}`], ['xlink:href', `#${id}`], ...placed.transform,
+        ['fill', 'none'], ...this.strokeAttributes(true, width), ['opacity', opacity],
+      ]));
+    }
+  }
+
   fillRect(x: number, y: number, w: number, h: number): void {
     if (!finite(x, y, w, h)) return;
     const attrs = [...this.rectAttributes(x, y, w, h), ['fill', this.paint(this.state.fillStyle)] as SvgAttribute];
@@ -650,11 +664,11 @@ export class SvgRecordingContext {
     return value instanceof SvgPatternToken ? `url(#${value.id})` : value;
   }
 
-  private strokeAttributes(withCap: boolean): SvgAttribute[] {
+  private strokeAttributes(withCap: boolean, width = this.state.lineWidth): SvgAttribute[] {
     const s = this.state;
     const attrs: SvgAttribute[] = [
       ['stroke', this.paint(s.strokeStyle)],
-      ['stroke-width', s.lineWidth],
+      ['stroke-width', width],
       ['stroke-linejoin', s.lineJoin],
     ];
     if (withCap) attrs.push(['stroke-linecap', s.lineCap]);

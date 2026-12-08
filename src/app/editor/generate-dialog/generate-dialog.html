@@ -188,6 +188,18 @@
   </div>
 
   <div class="field">
+    <label for="generate-lakes">Lakes</label>
+    <select id="generate-lakes" aria-describedby="generate-lakes-hint" [disabled]="locked()" (change)="onLakes($event)">
+      <option value="natural" [selected]="store.generationLakes() === 'natural'">Natural</option>
+      <option value="none" [selected]="store.generationLakes() === 'none'">None</option>
+      <option value="few" [selected]="store.generationLakes() === 'few'">Few</option>
+      <option value="some" [selected]="store.generationLakes() === 'some'">Some</option>
+      <option value="many" [selected]="store.generationLakes() === 'many'">Many</option>
+    </select>
+  </div>
+  <p id="generate-lakes-hint" class="hint">Natural keeps existing basins. Few, Some, and Many add inland Water.</p>
+
+  <div class="field">
     <label for="generate-seed">Seed</label>
     <span class="pair">
       <input
@@ -218,6 +230,13 @@
     />
   </div>
   <p id="generate-decorate-hint" class="hint">Auto-place biome decorations and a few symbols in open seas</p>
+  <div class="field">
+    <label for="generate-terrain-relief">Hills and dunes</label>
+    <input id="generate-terrain-relief" type="checkbox" aria-describedby="generate-terrain-relief-hint"
+      [checked]="store.generationTerrainRelief()" [disabled]="locked() || !store.generationDecorate()"
+      (change)="onTerrainRelief($event)" />
+  </div>
+  <p id="generate-terrain-relief-hint" class="hint">Green hills on Grass, Forest and Hills; dunes on Sand</p>
 
   <fieldset class="extras" aria-labelledby="generate-extras-title">
     <legend id="generate-extras-title">Extras</legend>

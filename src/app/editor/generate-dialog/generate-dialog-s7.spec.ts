@@ -102,12 +102,15 @@ describe('S7 remembered Generate Mountain style', () => {
 
   it('Sketched Mountain style is sent with the generation request and remembered', async () => {
     await mount();
+    expect(mountain().value).toBe('blended');
+    expect(document.querySelector<HTMLInputElement>('#generate-terrain-relief')?.checked).toBe(true);
     await select('sketched');
     expect(store.generationMountainStyle()).toBe('sketched');
     const index = calls.length;
     await click('Generate');
     expect(calls).toHaveLength(index + 1);
     expect(calls[index].request.options).toHaveProperty('mountainStyle', 'sketched');
+    expect(calls[index].request.options).toHaveProperty('terrainRelief', true);
     const result = await finish(index);
     // Generated resources and crests (the Extras defaults) follow the symbols.
     expect(store.project.symbols).toEqual([...result.symbols, ...(result.resources ?? []), ...(result.crests ?? [])]);
@@ -130,7 +133,7 @@ describe('S7 remembered Generate Mountain style', () => {
       ['3d', '3D'],
       ['3d-outlined', '3D outlined'],
     ]);
-    expect(mountain().value).toBe('classic');
+    expect(mountain().value).toBe('blended');
     const before = serializeProject(store.project),
       revision = store.documentRevision();
     await select('blended');
@@ -176,6 +179,7 @@ describe('S7 remembered Generate Mountain style', () => {
         landAmount: 0.4,
         decorate: true,
         mountainStyle: 'blended',
+        terrainRelief: true,
         generator: 'world',
         mountains: 'normal',
         mountainPasses: 'some',

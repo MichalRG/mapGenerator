@@ -117,6 +117,24 @@ describe('T1 biome texture Properties setting and document transactions', () => 
     }
   });
 
+  it('saves the optional transition checkbox with the project', async () => {
+    const transitionBox = () => root.querySelector<HTMLInputElement>('#smooth-biome-transitions')!;
+    expect(transitionBox().checked).toBe(false);
+    transitionBox().click();
+    await settle();
+    expect(transitionBox().checked).toBe(true);
+    expect(store.project.settings.smoothBiomeTransitions).toBe(true);
+    const saved = serializeProject(store.project);
+
+    transitionBox().click();
+    await settle();
+    expect(transitionBox().checked).toBe(false);
+    expect(store.project.settings.smoothBiomeTransitions).toBeUndefined();
+    await open(saved);
+    expect(transitionBox().checked).toBe(true);
+    expect(store.project.settings.smoothBiomeTransitions).toBe(true);
+  });
+
   it('T1 Biome settings shows for every biome brush only and is disabled while a generation runs', async () => {
     for (const tool of ['grass', 'sand', 'rocks', 'forest', 'snow', 'swamp', 'hills'] as const) {
       store.selectTool(tool);

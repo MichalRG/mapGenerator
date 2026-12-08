@@ -16,8 +16,8 @@ import {
   projectFileName,
   serializeProject,
 } from '../../map/project-file';
-import { symbolEntry } from '../../map/symbols';
-import { SYMBOL_CATEGORIES, type SymbolCategoryId } from '../../map/symbol-categories';
+import { symbolEntry, type SymbolKind } from '../../map/symbols';
+import { MOUNTAIN_SYMBOL_GROUPS, SYMBOL_CATEGORIES, type MountainSymbolGroupId, type SymbolCategoryId } from '../../map/symbol-categories';
 import type { SymbolRandomisation } from '../../map/symbol-placement';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
@@ -152,12 +152,23 @@ export class Toolbar implements TextureMessageSink {
   readonly openSymbolCategory = signal<SymbolCategoryId | 'custom' | null>(null);
   readonly symbolCategory = computed(() =>
     this.symbolCategories.find((category) => category.id === this.openSymbolCategory()));
+  readonly mountainSymbolGroups = MOUNTAIN_SYMBOL_GROUPS;
+  readonly mountainSymbolGroup = signal<MountainSymbolGroupId | null>(null);
+  readonly visibleSymbolVariants = computed(() => {
+    const category = this.symbolCategory();
+    const variants = category?.variants ?? [];
+    if (category?.id !== 'mountains') return variants;
+    const group = this.mountainSymbolGroups.find(({ id }) => id === this.mountainSymbolGroup());
+    if (!group) return variants;
+    const kinds: readonly SymbolKind[] = group.kinds;
+    return variants.filter(({ kind }) => kinds.includes(kind));
+  });
   readonly symbolTabStop = computed(() => {
     if (this.openSymbolCategory() === 'custom') {
       const icons = this.store.icons();
       return icons.find((icon) => icon.id === this.store.activeIconId())?.id ?? icons[0]?.id;
     }
-    const variants = this.symbolCategory()?.variants ?? [];
+    const variants = this.visibleSymbolVariants();
     return variants.find((item) =>
       this.store.activeIconId() === null && item.kind === this.store.activeSymbolKind())?.kind ?? variants[0]?.kind;
   });
@@ -467,6 +478,7 @@ export class Toolbar implements TextureMessageSink {
   }
 
   openCategory(id: SymbolCategoryId | 'custom'): void {
+    this.mountainSymbolGroup.set(null);
     this.openSymbolCategory.set(id);
     this.focusPaletteControl('.palette-back');
   }

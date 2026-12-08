@@ -290,8 +290,8 @@ describe('GN4 real World pipeline', () => {
 
   it('Sketched mountains are cleared around World settlement sites like the other mountains', () => {
     const background = {
+      seed: 1,
       mountains: 'many',
-      rivers: 'many',
       decorate: true,
       style: 'continents',
       landAmount: 0.4,

@@ -1,14 +1,14 @@
 import type { CoastFringeCell, CoastRgb, CoastlineGeometry } from './coastline';
 import { TerrainCode } from './catalog';
-import type { BiomeBorders } from './biome-borders';
-import { addLandAreaPath, addLandRings } from './land-area-path';
+import type { BiomeBorders, BiomeRegion } from './biome-borders';
+import { addLandAreaPath, addLandRings, hasLandArea } from './land-area-path';
 import { HIDDEN_LAYER_COLOR, type TerrainVisibility } from './layers';
 import { INK } from './symbol-art';
 import type { PaperLook } from './paper-look';
 import { drawInnerShading, drawPaperGrain, drawRipples, type PaperLookContext } from './paper-look-render';
 import { drawPaperArea, drawPaperSurface, drawWaterTextures, hasTextureFills, waterTextureParts, type TextureFills, type WaterTextureFills } from './texture-render';
 import { mapThemePalette, type MapTheme } from './themes';
-import type { SoftCoastStyle } from './map-project';
+import { CELL_SIZE, type SoftCoastStyle } from './map-project';
 import { drawCracks } from './cracks-render';
 import { drawWilds } from './wilds-render';
 
@@ -17,6 +17,7 @@ export type { PaperLookContext } from './paper-look-render';
 export interface BiomeTexturePaint {
   readonly draw: (ctx: CoastlineContext) => void;
   readonly preserveBase?: boolean;
+  readonly biomeStyles?: ReadonlyMap<number, string | CanvasPattern>;
   readonly afterPaper?: (ctx: CoastlineContext) => void;
 }
 
@@ -52,7 +53,16 @@ export type CoastlineContext = Pick<
   | 'lineWidth'
   | 'lineJoin'
   | 'lineCap'
->;
+  | 'globalAlpha'
+> & {
+  /** SVG can reference one path for all the widths in a feathered stroke. */
+  strokeBands?(bands: readonly StrokeBand[]): void;
+};
+
+interface StrokeBand {
+  readonly width: number;
+  readonly opacity: number;
+}
 
 /** Outline width in map units, so it scales with the map like path widths. */
 export const COASTLINE_WIDTH = 1.5;
@@ -155,13 +165,12 @@ function isBlank(geometry: CoastlineGeometry, withBiomes: boolean): boolean {
  */
 function fillInsideAndBiomes(ctx: CoastlineContext, geometry: CoastlineGeometry, batches: readonly FillBatch[], paint?: BiomeTexturePaint | null): void {
   const biomes = biomesOf(geometry);
-  if (paint && !paint.preserveBase) {
-    paint.draw(ctx);
-    return;
+  if (!paint || paint.preserveBase) {
+    if (biomes && geometry.fringe.length === 0) fillBiomeRegions(ctx, biomes);
+    else fillGroup(ctx, geometry, batches, false, biomes);
   }
-  if (biomes && geometry.fringe.length === 0) fillBiomeRegions(ctx, biomes);
-  else fillGroup(ctx, geometry, batches, false, biomes);
-  if (paint?.preserveBase) paint.draw(ctx);
+  paint?.draw(ctx);
+  drawBiomeTransitions(ctx, geometry, paint?.biomeStyles);
 }
 
 function fillBiomeRegions(ctx: CoastlineContext, biomes: BiomeBorders): void {
@@ -170,6 +179,84 @@ function fillBiomeRegions(ctx: CoastlineContext, biomes: BiomeBorders): void {
     ctx.beginPath();
     addLandRings(ctx, region.rings);
     ctx.fill('evenodd');
+  }
+}
+
+const BIOME_BLEND_BANDS = (() => {
+  const steps = 8;
+  let opacity = 0;
+  return Array.from({ length: steps }, (_, step): StrokeBand => {
+    const t = (step + 1) / steps;
+    const next = 0.5 * t * t * (3 - 2 * t);
+    // Each narrower stroke builds on the opacity of the broader ones underneath it.
+    const band = { width: 6 * CELL_SIZE * (1 - step / steps), opacity: (next - opacity) / (1 - opacity) };
+    opacity = next;
+    return band;
+  });
+})();
+
+/** Fade in each neighbour's fill on the opposite side of their common border. */
+function drawBiomeTransitions(
+  ctx: CoastlineContext,
+  geometry: CoastlineGeometry,
+  styles?: BiomeTexturePaint['biomeStyles'],
+): void {
+  const biomes = geometry.biomes;
+  if (!biomes?.transitions?.length) return;
+  const styleOf = (region: BiomeRegion) => styles?.get(region.biome) ?? coastlineFillStyle(region.rgb);
+  ctx.save();
+  try {
+    if (hasLandArea(geometry)) {
+      ctx.beginPath();
+      addLandRings(ctx, geometry.fillRings);
+      ctx.clip('evenodd');
+    }
+    ctx.setLineDash([]);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const region of biomes.regions) {
+      const style = styleOf(region);
+      const neighbours = biomes.transitions.flatMap(({ a, b, segments }) => {
+        const other = a === region ? b : b === region ? a : null;
+        if (!other) return [];
+        const otherStyle = styleOf(other);
+        return otherStyle === style ? [] : [{ style: otherStyle, segments }];
+      });
+      if (!neighbours.length) continue;
+      ctx.save();
+      try {
+        ctx.beginPath();
+        addLandRings(ctx, region.rings);
+        ctx.clip('evenodd');
+        for (const neighbour of neighbours) blendBiomeSide(ctx, neighbour.style, neighbour.segments);
+      } finally {
+        ctx.restore();
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+function blendBiomeSide(
+  ctx: CoastlineContext,
+  style: string | CanvasPattern,
+  segments: readonly number[],
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < segments.length; i += 4) {
+    ctx.moveTo(segments[i], segments[i + 1]);
+    ctx.lineTo(segments[i + 2], segments[i + 3]);
+  }
+  ctx.strokeStyle = style;
+  if (ctx.strokeBands) {
+    ctx.strokeBands(BIOME_BLEND_BANDS);
+    return;
+  }
+  for (const { width, opacity } of BIOME_BLEND_BANDS) {
+    ctx.globalAlpha = opacity;
+    ctx.lineWidth = width;
+    ctx.stroke();
   }
 }
 

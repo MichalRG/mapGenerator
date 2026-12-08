@@ -41,6 +41,7 @@ export interface MapSettings {
    */
   softCoastStyle?: StoredSoftCoastStyle;
   biomeTextures?: true;
+  smoothBiomeTransitions?: true;
   biomeLooks?: import('./biome-looks').BiomeLooks;
   /** Built-in Sea and lake textures. The key exists only while on (see setProjectWaterTextures in water-textures.ts). */
   waterTextures?: import('./water-textures').WaterTextures;

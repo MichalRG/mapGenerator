@@ -403,10 +403,10 @@ describe('TH1 placed Parchment ink', () => {
     }
   });
 
-  it('TH1 Coloured and Monochrome keep fixed pre-TH1 transformed shaded gradient paint traces', () => {
+  it('TH1 Coloured and Monochrome keep fixed transformed paint traces with the revised snowy peak', () => {
     const traces: string[] = [];
     for (const theme of ['coloured', 'monochrome'] as const)
-      for (const entry of SYMBOL_CATALOG.filter((item) => !['sea-waves', 'crater'].includes(item.kind) && !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !ISO_KINDS.includes(item.kind) && !PICTOGRAM_MARKER_KINDS.includes(item.kind) && !PEOPLE_KINDS.includes(item.kind) && !BEASTFOLK_KINDS.includes(item.kind) && !FRUIT_TREE_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind) && !CREST_KINDS.includes(item.kind)))
+      for (const entry of SYMBOL_CATALOG.filter((item) => !['sea-waves', 'crater', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes'].includes(item.kind) && !FLAT_TREE_KINDS.includes(item.kind) && !SKETCHED_ADDITION_KINDS.includes(item.kind) && !ISO_KINDS.includes(item.kind) && !PICTOGRAM_MARKER_KINDS.includes(item.kind) && !PEOPLE_KINDS.includes(item.kind) && !BEASTFOLK_KINDS.includes(item.kind) && !FRUIT_TREE_KINDS.includes(item.kind) && !RESOURCE_KINDS.includes(item.kind) && !CREST_KINDS.includes(item.kind)))
         for (const shade of [-0.37, 0, 0.61])
           traces.push(
             render(
@@ -424,6 +424,6 @@ describe('TH1 placed Parchment ink', () => {
           );
     expect(
       createHash('sha256').update(JSON.stringify(traces)).digest('hex'),
-    ).toBe('ce23b011055ebf668188b320bce4fda1cb8d302473df71d6ab1f724019fe1772');
+    ).toBe('5bf7431358901bf707232261d0b8cca584fb2374de7c441c49f36af05a31144b');
   });
 });

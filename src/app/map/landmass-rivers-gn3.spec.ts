@@ -166,7 +166,7 @@ describe('GN3 generated World effects and compatibility', () => {
     const generateWithReserved = loadReservedGeneration((biome) => {
       reserved = biome;
     });
-    for (const seed of [1, 42, 137, 20261116]) {
+    for (const seed of [1, 7, 42, 137, 20261116]) {
       const options = accepted({
         ...base,
         seed,

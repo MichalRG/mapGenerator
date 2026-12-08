@@ -100,7 +100,9 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Many **8-14**, regardless of map size or climate, including Arid. A main system has its
   own water mouth; its tributaries do not count as additional systems. Unsuitable terrain
   may support fewer.
-  Passes can carry rivers, and Mountains None still permits hill sources. None generates no new
+  Most main systems favor mountain passes and nearby high ground when suitable routes exist.
+  Mountain passes that cannot support a downhill course are skipped, and Mountains None still permits
+  hill sources. Lakes can receive a river at its mouth. None generates no new
   rivers; with Settlements also None there are no new settlement roads or names. It preserves
   terrain for the same request, not the biomes or decorations produced by older algorithm versions.
   Classic never generates rivers.
@@ -209,14 +211,14 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Kept user rivers do not affect the climate. Preset changes preserve area choices and Custom
   values; all climate preferences survive reopening, New, Open and switching Classic/World,
   without dirtying the map, adding undo steps or saving climate fields.
-- **Mountain style** in Generate offers **Classic** (default, unchanged output), **Blended**,
+- **Mountain style** in Generate offers **Blended** (the default for fresh settings), **Classic**,
   **Sketched**, **3D** and **3D outlined**. Blended substitutes Blended peak for Mountain, Blended range for Mountain trio and
   Mountain range, and Foothills for Hill, including in Snow, Hills and Rocks. Sketched substitutes
   Sketched peak for Mountain, Sketched range for Mountain trio and Mountain range, and Sketched ridge
   for Hill. 3D substitutes 3D peak for Mountain, 3D snowy peak for Snowy peak, 3D mountain range
   for Mountain trio and Mountain range, and 3D hill for Hill; 3D outlined does the same with the
-  outlined 3D kinds (3D peak (outlined) and so on). Blended and Sketched leave Snowy peak
-  unchanged; Shaded peak is manual-only. Positions, scales,
+  outlined 3D kinds (3D peak (outlined) and so on). Blended and Sketched keep the snowy cap
+  on Snowy peak, whose base is now rounded and uninked. Shaded peak is manual-only. Positions, scales,
   spacing, counts, terrain and biomes stay identical for the same seed and other options. With
   Decorations off no mountain style adds decorations.
   The choice alone does not edit the map. It is remembered across dialog reopening, New and Open
@@ -293,8 +295,16 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Desert bush (5% of candidates) and rare Oasis, only within a complete 17 x 17-cell Land/Sand square.
   Generate adds at most two oases; with Keep existing on, every retained oasis counts toward that
   limit, and none is removed if you already have more than two. Manual placement has no oasis limit.
-  Other Land biomes receive no decorations. Existing generated artwork takes priority over these
-  Sand additions for spacing and capacity. Open Sea may get up to five Ship, Sailing ship, Big fish or Whirlpool symbols,
+  **Lakes** is available in both Classic and World. **Natural** keeps the enclosed basins formed by
+  the coastline, **None** fills them, and **Few**, **Some**, and **Many** add progressively more
+  inland Water where a lake and its shore fit. In World maps with rivers on, these settings reserve
+  some river routes for lake inlets when suitable drainage exists, favoring sources in the mountains.
+  **Hills and dunes** adds sparse green Hill pairs and Hill ranges to Grass, Forest and Hills, and Dunes,
+  Dune pairs and Dune fields to interior Sand. The new accents use spare decoration space and can
+  coexist with resources. This choice is on for fresh editor settings, and saved generation settings
+  that predate it retain their original placements until you turn it on.
+  The generator leaves space for the full size of each land decoration beside rivers and lake shores.
+  Existing generated artwork takes priority for spacing and capacity. Open Sea may get up to five Ship, Sailing ship, Big fish or Whirlpool symbols,
   at least 48 map units from Land cell centres, never on inland Water lakes. All generated centres
   stay at least 24 units apart. Generate adds at most **3000 decorations** per run, distinct from the
   **10000 symbols per project** limit; with Keep existing on, only the remaining capacity is available.
@@ -440,6 +450,12 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Beast archer (female), Beast chieftain, Beast chieftess).
   **Custom**, when imported icons are present, stays last after these eleven built-in categories.
   **Symbol scale** goes from 0.25 to 4.
+- Open **Mountains** and choose **Peaks**, **Hills**, **Dunes**, or **Mixed** to narrow the previews.
+  **All** shows the full category. Use **Hill pair** or **Hill range** across green terrain,
+  **Desert hill** for low, rounded sandy ground, and **Dune**, **Dune pair**, or **Dune field**
+  for wind-shaped sand ridges. **Mountains and hills** and **Mountains and dunes** layer taller
+  rocky peaks behind lower terrain. Use **Symbol scale** to blend from larger clusters to smaller
+  shapes around the edges.
 - The nature additions are original vector art: broad jungle leaves with hanging fronds, a spreading
   palm, a low rounded green shrub with overlapping leafy lobes, ink leaf strokes and a short ground
   shadow, spiky desert scrub and a pool ringed by palms. Weather offers drifting
@@ -1021,6 +1037,10 @@ Generate start off; same-size Generate keeps it. Toggling marks the map unsaved 
 Undo step or clearing Redo. Old files open unchanged; Open rejects a non-boolean setting without
 replacing your map. Older pre-T1 editors can reject enabled saves: turn it off before Save to omit
 the new field, while still observing other file compatibility limits.
+
+**Smooth biome transitions** in the same **Biome settings** group fades neighbouring land biomes
+into each other at their shared edges. It works with flat colours and biome textures, is off by
+default, and is saved with the map. The transition also appears in PNG and SVG exports.
 
 Textures cover only visible Land, not Sea or inland Water. Imported land textures take priority
 where Parchment or Monochrome actually draws them, keeping their existing colour base and opacity,

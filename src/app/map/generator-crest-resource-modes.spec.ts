@@ -29,7 +29,7 @@ const MAP = { width: 1024, height: 768 };
 const WORLD = { seed: 4242, style: 'continents', landAmount: 0.4, decorate: true, generator: 'world' } as const;
 const CLASSIC = { seed: 9, style: 'archipelago', landAmount: 0.4, decorate: true } as const;
 
-async function digest(result: GeneratedLandmass): Promise<string> {
+async function digest(result: Partial<GeneratedLandmass>): Promise<string> {
   const json = JSON.stringify(result, (_key, value: unknown) => value instanceof Uint8Array ? Array.from(value) : value);
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json)));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -68,15 +68,18 @@ describe('crest and resource modes: options', () => {
 });
 
 describe('crest and resource modes: generator output', () => {
-  it('is byte-identical to the baseline (1dd81ef) for legacy crests true, cities and whole-map resources', async () => {
-    // Digests recorded with the generator at 1dd81ef, before the modes existed; re-recorded for
-    // spec-mapgen-sensible-resources and spec-mapgen-livestock-resources, which intentionally change only
-    // the resources in them.
+  it('keeps crests and generation modes compatible with riverbank clearance', async () => {
     const legacy = { ...WORLD, crests: true, resources: 'some' } as const;
-    expect(await digest(generateLandmass(legacy, MAP))).toBe('c82042dcd84f8a00b7681c168af7ebe68c164883a3ddd88381afeb0719fd0b82');
-    expect(await digest(generateLandmass({ ...legacy, crests: 'cities' }, MAP))).toBe('c82042dcd84f8a00b7681c168af7ebe68c164883a3ddd88381afeb0719fd0b82');
+    const result = generateLandmass(legacy, MAP);
+    const { columns, rows, terrain } = result;
+    // Recorded before mountain headwaters. Seeded coastlines stay fixed while river-fed biomes
+    // and downstream settlement and resource placement can change.
+    expect(await digest({ columns, rows, terrain })).toBe('f2550644b45c4a8e46e0f9db8282d0c851958b93d637446b82a716bd0d94c4b3');
+    const cleared = '195a542cd0b541f6967b0352478404e1d9d5ec31a47fb14f30c7008a46b3b48e';
+    expect(await digest(result)).toBe(cleared);
+    expect(await digest(generateLandmass({ ...legacy, crests: 'cities' }, MAP))).toBe(cleared);
     expect(await digest(generateLandmass({ ...legacy, crests: 'cities', resourcePlacement: 'map' }, MAP)))
-      .toBe('c82042dcd84f8a00b7681c168af7ebe68c164883a3ddd88381afeb0719fd0b82');
+      .toBe(cleared);
     const classic = { seed: 9, style: 'continents', landAmount: 0.4, decorate: true, resources: 'few', crests: true } as const;
     expect(await digest(generateLandmass(classic, MAP))).toBe('b1eb41820316f80b02ac5a77e2a30438b1588e4063806533c3a742cd7f138c54');
   });

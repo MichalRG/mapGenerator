@@ -12,6 +12,9 @@ import { createBeastfolkArt } from './beastfolk-art';
 import { createFruitTreeArt } from './fruit-tree-art';
 import { withRoofedArt } from './settlement-roof';
 import { createWeatherVolcanoLivestockArt } from './weather-volcano-livestock-art';
+import { CRATER_ART, SEA_WAVES_ART } from './terrain-accent-art';
+import { TERRAIN_RELIEF_ART } from './terrain-relief-art';
+import { INK } from './symbol-ink';
 
 /**
  * Built-in symbol artwork as pure vector data. Pure TypeScript: no DOM, Angular or Konva.
@@ -52,8 +55,7 @@ export const SYMBOL_FEATHER_STOPS = [
   { offset: 1, alpha: 0 },
 ] as const;
 
-/** The ink colour of every outline. */
-export const INK = '#2b2118';
+export { INK };
 
 const STONE = '#b9ad98';
 const STONE_LIGHT = '#a99d88';
@@ -290,11 +292,12 @@ const mountainTrio: SymbolArt = [
 ];
 
 const snowyPeak: SymbolArt = [
-  shape([M(8, 58), L(21, 33), L(26, 19), L(37, 5), L(44, 30), L(57, 58), Z], STONE_LIGHT, INK, 2),
-  shape([M(37, 5), L(44, 30), L(57, 58), L(34, 58), L(39, 36), Z], ROCK_SHADOW, null),
+  shape([M(7, 57), L(21, 33), L(26, 19), L(37, 5), L(44, 30), L(59, 54),
+    Q(54, 58, 46, 58), Q(34, 62, 22, 59), Q(15, 58, 7, 57), Z], STONE_LIGHT, null),
+  shape([M(37, 5), L(44, 30), L(59, 54), Q(51, 59, 42, 59), L(35, 57), L(39, 36), Z], ROCK_SHADOW, null),
   shape([M(18, 39), L(26, 19), L(37, 5), L(44, 30), L(49, 41), L(39, 32), L(35, 39), L(30, 29), L(24, 39), L(23, 33), Z], SNOW, INK, 1.5),
-  shape([M(8, 58), L(21, 33), L(26, 19), L(37, 5), L(44, 30), L(57, 58)], null, INK, 2),
-  shape([M(18, 50), L(23, 44), M(43, 45), L(47, 51), M(41, 52), L(44, 56), M(5, 58), L(60, 58)], null, INK, 1.2),
+  shape([M(16, 43), L(21, 33), L(26, 19), L(37, 5), L(44, 30), L(50, 43)], null, INK, 1.6),
+  shape([M(18, 50), L(23, 44), M(43, 45), L(47, 51), M(41, 52), L(44, 55)], null, ROCK_SHADOW, 1),
 ];
 
 const hill: SymbolArt = [
@@ -896,16 +899,9 @@ const mine: SymbolArt = [
 
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
 export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
-  'sea-waves': [
-    { path: [['M', 5, 28], ['Q', 13, 30, 18, 19], ['Q', 23, 8, 31, 16], ['Q', 23, 13, 25, 23], ['Q', 30, 32, 43, 26], ['Q', 52, 21, 59, 27], ['Q', 51, 30, 43, 31], ['Q', 30, 37, 23, 29], ['L', 18, 24], ['Q', 12, 33, 5, 31], ['Z']], fill: '#7ca6ad', stroke: INK, width: 2.4 },
-    { path: [['M', 7, 41], ['Q', 17, 44, 23, 33], ['Q', 30, 23, 37, 32], ['Q', 29, 28, 32, 38], ['Q', 39, 45, 56, 38]], fill: null, stroke: '#407585', width: 2.4 },
-    { path: [['M', 12, 49], ['Q', 22, 53, 32, 48], ['Q', 43, 44, 53, 48]], fill: null, stroke: INK, width: 1.4 },
-  ],
-  crater: [
-    { path: [['M', 6, 39], ['L', 12, 30], ['L', 21, 25], ['L', 27, 21], ['L', 38, 23], ['L', 48, 28], ['L', 58, 39], ['Q', 54, 51, 32, 52], ['Q', 11, 51, 6, 39], ['Z']], fill: STONE, stroke: INK },
-    { path: [['M', 15, 36], ['Q', 17, 28, 32, 28], ['Q', 47, 28, 50, 37], ['Q', 46, 45, 32, 46], ['Q', 19, 44, 15, 36], ['Z']], fill: ROCK_SHADOW, stroke: INK, width: 1.5 },
-    { path: [['M', 19, 36], ['Q', 32, 43, 46, 36], ['M', 12, 40], ['L', 17, 46], ['M', 51, 41], ['L', 47, 47]], fill: null, stroke: INK, width: 1.2 },
-  ],
+  'sea-waves': SEA_WAVES_ART,
+  crater: CRATER_ART,
+  ...TERRAIN_RELIEF_ART,
   mountain,
   'mountain-range': mountainRange,
   conifer,

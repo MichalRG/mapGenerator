@@ -14,6 +14,7 @@ export function buildWorldRelief(
     NormalizedWorldGenerationOptions,
     'mountains' | 'mountainPasses'
   >,
+  passCells?: number[],
 ): Uint16Array {
   const field = new Uint16Array(terrain.length);
   const shorter = Math.min(columns, rows);
@@ -191,11 +192,18 @@ export function buildWorldRelief(
         terrain[right] !== TerrainCode.Land
       )
         continue;
-      visitCorridor(gap, columns, rows, (i, _along, across) => {
+      let passCell = -1;
+      let nearest = Infinity;
+      visitCorridor(gap, columns, rows, (i, along, across) => {
         if (terrain[i] !== TerrainCode.Land) return;
         const ceiling = Math.floor(28000 + 16000 * (across / gap.width));
+        if (passCells && field[i] > ceiling && along * along + across * across < nearest) {
+          passCell = i;
+          nearest = along * along + across * across;
+        }
         field[i] = Math.min(field[i], ceiling);
       });
+      if (passCell >= 0) passCells?.push(passCell);
     }
   }
   return field;

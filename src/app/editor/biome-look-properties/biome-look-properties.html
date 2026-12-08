@@ -10,6 +10,16 @@
     />
     Biome textures
   </label>
+  <label class="toggle">
+    <input
+      #smoothTransitions
+      type="checkbox"
+      id="smooth-biome-transitions"
+      [checked]="store.smoothBiomeTransitions()"
+      (change)="store.setSmoothBiomeTransitions(smoothTransitions.checked)"
+    />
+    Smooth biome transitions
+  </label>
 </fieldset>
 <hr class="separator" />
 <fieldset [disabled]="store.generating()">

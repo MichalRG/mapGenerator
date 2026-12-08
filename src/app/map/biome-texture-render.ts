@@ -32,6 +32,7 @@ export class BiomeTextureCoverage {
     for (const [biome, color] of colors ?? []) styles.set(biome, color);
     return {
       ...(selective ? { preserveBase: true } : {}),
+      biomeStyles: styles,
       draw: (ctx) => {
         const smooth = !!geometry.biomes?.regions.length;
         const rows: (readonly Run[])[] = [];

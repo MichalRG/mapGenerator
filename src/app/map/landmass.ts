@@ -1,5 +1,5 @@
 import { BiomeCode, TerrainCode } from './catalog';
-import { crestsModeOf, validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle, type MountainStyle } from './generation-options';
+import { DEFAULT_LAKES, crestsModeOf, validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle, type MountainStyle } from './generation-options';
 import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from './landmass-decoration-policy';
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
@@ -12,7 +12,7 @@ import { addRiverWetness, buildWorldClimateFields } from './world-climate-fields
 import { buildWorldRivers, type WorldRiverNetwork } from './world-rivers';
 import { MAX_PATHS, type GeneratedPath } from './paths';
 import type { PlacedLabel } from './labels';
-import { planWorldSettlements, clearSettlementDecorations, materializeWorldSettlements, type WorldSettlementGrid } from './world-settlements';
+import { planWorldSettlements, clearSettlementDecorations, materializeWorldSettlements, SETTLEMENT_CLEARANCE, type WorldSettlementGrid } from './world-settlements';
 import type { SettlementNameBounds } from './world-settlement-name-runs';
 import type { GeneratedRoadLink } from './world-road-network';
 import { buildWorldRoads } from './world-roads';
@@ -21,6 +21,9 @@ import { generateWilds } from './generated-wilds';
 import { placeSeaCreatures } from './generated-sea-creatures';
 import { placeResources, placeSettlementResources, type ResourceSettlement } from './generated-resources';
 import { placeCrests, placeRegionCrests, type RegionAnchor } from './generated-crests';
+import { placeTerrainRelief } from './generated-terrain-relief';
+import { generateLakes } from './generated-lakes';
+import { lakeDecorationClearance, riverDecorationClearance, type DecorationClearance } from './land-decoration-clearance';
 import type { Point } from './coordinates';
 import type { GeneratedCliff } from './paths';
 
@@ -273,7 +276,10 @@ function generate2dLandmass(
   const world = checked.options.generator === 'world' ? checked.options : null;
   const coast = elevationField(seed, style, columns, rows, world?.coastline);
   const threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
-  const elevation = world ? buildWorldRelief(seed, terrain, columns, rows, world) : coast;
+  const lakes = checked.options.lakes ?? DEFAULT_LAKES;
+  generateLakes(seed, terrain, coast, columns, rows, lakes);
+  const passCells: number[] = [];
+  const elevation = world ? buildWorldRelief(seed, terrain, columns, rows, world, passCells) : coast;
   let rivers: WorldRiverNetwork = { paths: [] };
   let settlementGrid: WorldSettlementGrid | undefined;
   assignBiomes(seed, elevation, world ? 0 : threshold, terrain, biome, columns, rows, world ? WORLD_MOUNTAIN_MIN : 0);
@@ -302,8 +308,10 @@ function generate2dLandmass(
     const grid = { columns, rows, terrain, elevation, biome };
     const fields = buildWorldClimateFields(seed, grid, world.coldNorth ?? world.climatePreset === 'cold');
     rivers = buildWorldRivers(seed, { ...grid, width, height, cellSize: CELL_SIZE,
-      wetness: fields.wetness, temperature: fields.temperature },
-      { rivers: world.rivers ?? 'some', arid: world.climatePreset === 'arid' });
+      wetness: fields.wetness, temperature: fields.temperature,
+      ...(world.mountains !== 'none' ? { mountainPassCells: passCells } : {}) },
+      { rivers: world.rivers ?? 'some', arid: world.climatePreset === 'arid',
+        preferLakeInlets: lakes !== 'natural' && lakes !== 'none' });
     if (rivers.riverCells) addRiverWetness(fields, terrain, columns, rivers.riverCells);
     assignWorldClimateBiomes(
       seed,
@@ -352,10 +360,25 @@ function generate2dLandmass(
   const layout = settlementGrid && world
     ? planWorldSettlements(seed, settlementGrid, world.settlements ?? 'some', nameBounds) : { sites: [], labels: [] };
   const sites = layout.sites;
+  const clearsRiver = riverDecorationClearance(decorate ? rivers.paths : []);
+  const clearsLake = decorate ? lakeDecorationClearance(terrain, columns, rows) : () => true;
+  const clearsWater: DecorationClearance = (symbol) => clearsRiver(symbol) && clearsLake(symbol);
+  // Filter after initial placement so other decorations don't shift. Resource eligibility must
+  // see the remaining mountains and hills, but the optional accent pass must not move any badges.
+  const visibleSymbols = symbols.filter((symbol) => {
+    const cell = Math.floor(symbol.y / CELL_SIZE) * columns + Math.floor(symbol.x / CELL_SIZE);
+    return terrain[cell] !== TerrainCode.Land || clearsWater(symbol);
+  });
+  const withRelief = (result: GeneratedLandmass): GeneratedLandmass => {
+    if (!decorate || !checked.options.terrainRelief) return result;
+    const relief = placeTerrainRelief(seed, { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells },
+      symbols, sites, MAX_DECORATIONS - symbols.length, DECORATION_MIN_SPACING, SETTLEMENT_CLEARANCE, clearsWater);
+    return relief.length ? { ...result, symbols: [...result.symbols, ...relief] } : result;
+  };
   if (!sites.length || !settlementGrid || !world) {
     const crests = crestsMode === 'regions' ? regionCrests([], []) : [];
-    return withResources({ columns, rows, terrain, biome, symbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}),
-      ...extras(rivers.paths, sites), ...(crests.length ? { crests } : {}) });
+    return withRelief(withResources({ columns, rows, terrain, biome, symbols: visibleSymbols, ...(rivers.paths.length ? { paths: rivers.paths } : {}),
+      ...extras(rivers.paths, sites), ...(crests.length ? { crests } : {}) }));
   }
   const settlements = materializeWorldSettlements(seed, sites, world.settlementStyle ?? 'illustrated');
   const roads = buildWorldRoads(settlementGrid, sites, world.roads ?? 'main', MAX_PATHS - rivers.paths.length, seed);
@@ -364,8 +387,8 @@ function generate2dLandmass(
   const crests = crestsMode === 'cities' ? placeCrests(seed, { width, height }, sites, settlements, labels)
     : crestsMode === 'regions' ? regionCrests(settlements, labels) : [];
   const towns = settlements.map((town, i) => ({ x: town.x, y: town.y, large: sites[i].tier === 'capital' || sites[i].tier === 'large' }));
-  return withResources({ columns, rows, terrain, biome,
-    symbols: [...settlements, ...clearSettlementDecorations(symbols, sites)],
+  return withRelief(withResources({ columns, rows, terrain, biome,
+    symbols: [...settlements, ...clearSettlementDecorations(visibleSymbols, sites)],
     settlementCount: settlements.length,
     ...(paths.length ? { paths } : {}),
     ...extras(paths, sites),
@@ -374,7 +397,7 @@ function generate2dLandmass(
     ...(roads.roadSpanCounts ? { roadSpanCounts: roads.roadSpanCounts } : {}),
     ...(roads.roadCapacityOmitted ? { roadCapacityOmitted: true } : {}),
     ...(crests.length ? { crests } : {}),
-  }, towns);
+  }, towns));
 }
 
 function makeBlobs(prng: Prng, shape: StyleShape, spanX: number, spanY: number): Blob[] {
