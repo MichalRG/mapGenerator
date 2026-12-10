@@ -7,6 +7,7 @@ import { WaterTextureProperties } from '../water-texture-properties/water-textur
 import { CoastProperties } from '../coast-properties/coast-properties';
 import { WildsProperties } from '../wilds-properties/wilds-properties';
 import type { MapProject } from '../../map/map-project';
+import { compassLayout, COMPASS_STYLES } from '../../map/map-decorations';
 import type { MapSize } from '../../map/map-size';
 import {
   MAX_PROJECT_FILE_BYTES,
@@ -262,6 +263,24 @@ export class Toolbar implements TextureMessageSink {
   onCompassRoseChange(event: Event): void {
     const box = event.target as HTMLInputElement;
     if (!this.store.setCompassRose(box.checked)) box.checked = this.store.compassRose();
+  }
+
+  readonly compassStyles = COMPASS_STYLES;
+
+  onCompassMoveKey(event: KeyboardEvent): void {
+    if (!this.store.movingCompass()) return;
+    if (event.key === 'Escape') {
+      this.store.setMovingCompass(false);
+      return;
+    }
+    const step = event.shiftKey ? 48 : 12;
+    const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+    const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+    if (!dx && !dy) return;
+    event.preventDefault();
+    const project = this.store.project;
+    const compass = compassLayout(project, this.store.borderFrame(), project.settings.compassPosition);
+    if (compass) this.store.moveCompass({ x: compass.centerX + dx, y: compass.centerY + dy });
   }
 
   /** Switches the scale bar; a rejected change (for example without a scale) puts the box back. */

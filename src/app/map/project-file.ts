@@ -36,7 +36,7 @@ import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type 
 import { ITEM_LAYERS, compactLayerOrder, isDefaultLayerOrder, isItemLayer, isLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
 import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, regionPaletteColor, DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
 import { regionThemeBorderColor } from './region-render';
-import { projectBorderFrame, projectCompassRose } from './map-decorations';
+import { isCompassStyle, projectBorderFrame, projectCompassRose } from './map-decorations';
 import { isWaterColor, isWaterTextureVariant, projectWaterColors, projectWaterTextureRandomise, projectWaterTextures, WATER_TEXTURE_VARIANTS, type WaterTextureVariant } from './water-textures';
 import { MAX_SCALE_DISTANCE, MAX_SCALE_UNIT_LENGTH, MIN_SCALE_DISTANCE, isScaleDistance, isScaleUnit, projectMapScale, projectScaleBar } from './map-scale';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE, GRID_SHAPES, isGridShape, isGridSize, projectGrid } from './map-grid';
@@ -152,7 +152,7 @@ const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
 /** The allow-listed keys of the settings object. */
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'softCoast', 'biomeTextures', 'smoothBiomeTransitions', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'compassStyle', 'compassPosition', 'softCoast', 'biomeTextures', 'smoothBiomeTransitions', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
 const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'waterTextureRandomise', 'softCoastStyle', 'coastlineColor', 'waterColors']);
@@ -168,6 +168,8 @@ function serializeSettings(project: MapProject): MapSettings {
   if (description) settings.description = description;
   if (projectBorderFrame(project)) settings.borderFrame = true;
   if (projectCompassRose(project)) settings.compassRose = true;
+  if (project.settings.compassStyle && project.settings.compassStyle !== 'classic') settings.compassStyle = project.settings.compassStyle;
+  if (project.settings.compassPosition) settings.compassPosition = { ...project.settings.compassPosition };
   const mapScale = projectMapScale(project);
   if (mapScale) {
     settings.mapScale = { distance: mapScale.distance, unit: mapScale.unit };
@@ -1034,6 +1036,9 @@ function parseOrReject(text: string): MapProject {
   if (rawFrame !== undefined && typeof rawFrame !== 'boolean') reject('settings.borderFrame must be a boolean');
   const rawCompass = own(settings, 'compassRose');
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
+  const compassStyle = own(settings, 'compassStyle');
+  if (compassStyle !== undefined && !isCompassStyle(compassStyle)) reject('settings.compassStyle is unknown');
+  const compassPosition = own(settings, 'compassPosition');
   const rawSoftCoast = own(settings, 'softCoast');
   if (rawSoftCoast !== undefined && typeof rawSoftCoast !== 'boolean') reject('settings.softCoast must be a boolean');
   const softCoastStyle = parseSoftCoastStyle(own(settings, 'softCoastStyle'), rawSoftCoast === true);
@@ -1058,6 +1063,17 @@ function parseOrReject(text: string): MapProject {
   if (description) parsedSettings.description = description;
   if (rawFrame === true) parsedSettings.borderFrame = true;
   if (rawCompass === true) parsedSettings.compassRose = true;
+  if (isCompassStyle(compassStyle) && compassStyle !== 'classic') parsedSettings.compassStyle = compassStyle;
+  if (compassPosition !== undefined) {
+    if (!isPlainObject(compassPosition) || Object.keys(compassPosition).length !== 2) {
+      reject('settings.compassPosition must contain x and y');
+    }
+    const x = own(compassPosition, 'x');
+    const y = own(compassPosition, 'y');
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) ||
+        x < 0 || y < 0 || x > width || y > height) reject('settings.compassPosition must be within the map');
+    parsedSettings.compassPosition = { x, y };
+  }
   if (mapScale) parsedSettings.mapScale = mapScale;
   // The scale bar is drawn only with a scale, so without one it is normalised away like false.
   if (mapScale && rawScaleBar === true) parsedSettings.scaleBar = true;

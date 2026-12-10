@@ -100,6 +100,15 @@
   border: 0;
 }
 
+.menu-decorations {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.compass-move[aria-pressed='true'] {
+  outline: 1px solid #ffd34d;
+}
+
 .zoom {
   min-width: 3.5rem;
   text-align: right;

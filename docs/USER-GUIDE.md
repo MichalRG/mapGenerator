@@ -971,7 +971,9 @@ Invalid style fields on Open leave your current map and Undo history intact.
 - **Textures**: in both Parchment choices and Monochrome, the Properties panel's **Textures** section imports your own
   PNG textures for Land and for Sea and water.
 - **Border frame** adds a decorative double frame with a paper margin; **Compass rose** adds a compass in
-  the bottom-right corner.
+  the bottom-right corner. Choose **Classic**, **Nautical**, **Star**, or **North arrow** next to the checkbox.
+  Select **Move compass**, then drag the rose to a new spot. You can also use the arrow keys while the
+  Move compass button has focus. The style and position are saved with the map and used in exports.
 - **Map scale**: in **Map details…**, *Map width represents* takes a distance (0.001 to 1 000 000) and a
   unit (1 to 16 characters, for example `mi`, `km` or `leagues`): the whole width of the map spans that
   distance. The fields commit on Enter or when you leave them; clear the distance to remove the scale. A

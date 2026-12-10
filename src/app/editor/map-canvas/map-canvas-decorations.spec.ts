@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { setProjectBorderFrame, setProjectCompassRose } from '../../map/map-decorations';
+import { mapToScreen } from '../../map/coordinates';
+import { compassLayout, setProjectBorderFrame, setProjectCompassRose } from '../../map/map-decorations';
 import { createMapProject } from '../../map/map-project';
 import { EditorStore, type MapDecorationsChoice } from '../editor-store';
 import type { ToolId } from '../tools';
@@ -71,6 +72,34 @@ describe('MapCanvas with the border frame and compass rose (jsdom, 2D context fo
     expect(choice.setBorderFrame('yes')).toBe(false);
     expect(choice.setCompassRose(false)).toBe(false);
     expect(redraw).not.toHaveBeenCalled();
+  });
+
+  it('moves the compass using map coordinates and commits only on pointer release', () => {
+    const canvas = fixture.componentInstance as unknown as {
+      onPointerDown(event: PointerEvent): void;
+      onPointerMove(event: PointerEvent): void;
+      onPointerEnd(event: PointerEvent): void;
+    };
+    const project = createMapProject({ width: 400, height: 300 });
+    store.loadProject(project);
+    store.setCompassRose(true);
+    store.selectTool('pan');
+    store.setMovingCompass(true);
+    const compass = compassLayout(project, false)!;
+    const start = mapToScreen(store.view(), { x: compass.centerX, y: compass.centerY });
+    const end = mapToScreen(store.view(), { x: 120, y: 80 });
+    const pointer = (type: string, point: { x: number; y: number }) => ({
+      type, clientX: point.x, clientY: point.y, button: 0, buttons: 1, pointerId: 1, isPrimary: true,
+    }) as PointerEvent;
+    canvas.onPointerDown(pointer('pointerdown', start));
+    canvas.onPointerMove(pointer('pointermove', end));
+    expect(project.settings.compassPosition).toBeUndefined();
+    canvas.onPointerEnd(pointer('pointercancel', end));
+    expect(project.settings.compassPosition).toBeUndefined();
+    canvas.onPointerDown(pointer('pointerdown', start));
+    canvas.onPointerEnd(pointer('pointerup', end));
+    expect(project.settings.compassPosition).toEqual({ x: 120, y: 80 });
+    expect(store.movingCompass()).toBe(false);
   });
 
   it('toggles while a path draft is open and while a symbol is selected without throwing', async () => {

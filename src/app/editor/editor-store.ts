@@ -154,10 +154,13 @@ import {
   type PlacedLabel,
 } from '../map/labels';
 import {
+  compassLayout,
+  isCompassStyle,
   projectBorderFrame,
   projectCompassRose,
   setProjectBorderFrame,
   setProjectCompassRose,
+  type CompassStyle,
 } from '../map/map-decorations';
 import { formatMeasurement, measureLength, normalizeMapScale, projectMapScale, projectScaleBar, setProjectMapScale, setProjectScaleBar, type MapScale, type MeasurementMark } from '../map/map-scale';
 import { normalizeMapGrid, projectGrid, setProjectGrid, type MapGrid } from '../map/map-grid';
@@ -1483,6 +1486,12 @@ export class EditorStore
   readonly borderFrame: Signal<boolean> = this.borderFrameState.asReadonly();
   private readonly compassRoseState = signal<boolean>(projectCompassRose(this.projectState()));
   readonly compassRose: Signal<boolean> = this.compassRoseState.asReadonly();
+  private readonly compassStyleState = signal<CompassStyle>('classic');
+  readonly compassStyle = this.compassStyleState.asReadonly();
+  private readonly movingCompassState = signal(false);
+  readonly movingCompass = this.movingCompassState.asReadonly();
+  readonly canMoveCompass = computed(() => this.compassRose() &&
+    compassLayout(this.projectState(), this.borderFrame()) !== null && !this.generating());
   private readonly decorationsSubject = new Subject<void>();
   readonly decorationsChanged: Observable<void> = this.decorationsSubject.asObservable();
 
@@ -1501,8 +1510,32 @@ export class EditorStore
     setProjectCompassRose(this.project, input);
     this.documentChanged();
     this.compassRoseState.set(input);
+    if (!input) this.movingCompassState.set(false);
     this.decorationsSubject.next();
     return true;
+  }
+
+  setCompassStyle(style: unknown): void {
+    if (!isCompassStyle(style) || style === this.compassStyle() || this.generating()) return;
+    if (style === 'classic') delete this.project.settings.compassStyle;
+    else this.project.settings.compassStyle = style;
+    this.compassStyleState.set(style);
+    this.documentChanged();
+    this.decorationsSubject.next();
+  }
+
+  setMovingCompass(enabled: boolean): void {
+    this.movingCompassState.set(enabled && this.canMoveCompass());
+  }
+
+  moveCompass(position: Point): void {
+    if (!this.canMoveCompass() || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
+    const current = compassLayout(this.project, this.borderFrame(), this.project.settings.compassPosition);
+    const next = compassLayout(this.project, this.borderFrame(), position);
+    if (!current || !next || (next.centerX === current.centerX && next.centerY === current.centerY)) return;
+    this.project.settings.compassPosition = { x: next.centerX, y: next.centerY };
+    this.documentChanged();
+    this.decorationsSubject.next();
   }
 
   private readonly waterTexturesState = signal<WaterTextures | null>(projectWaterTextures(this.projectState()));
@@ -4324,6 +4357,8 @@ export class EditorStore
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));
     this.compassRoseState.set(projectCompassRose(project));
+    this.compassStyleState.set(project.settings.compassStyle ?? 'classic');
+    this.movingCompassState.set(false);
     this.waterTexturesState.set(projectWaterTextures(project));
     this.waterTextureRandomiseState.set(projectWaterTextureRandomise(project));
     this.waterColorsState.set(projectWaterColors(project));

@@ -1,6 +1,6 @@
 import { TerrainCode } from './catalog';
 import { LABEL_FONT_CATALOG } from './labels';
-import type { CompassLayout, FrameLayout } from './map-decorations';
+import type { CompassLayout, CompassStyle, FrameLayout } from './map-decorations';
 import { paperTheme, type PaperGrain } from './paper-look';
 import { drawPaperGrain, type PaperLookContext } from './paper-look-render';
 import type { TextureFill } from './texture-render';
@@ -94,7 +94,12 @@ function drawPoint(
  * toward negative y), four shorter intercardinal points, a thin ring and a small serif 'N' above the
  * north point, in the theme ink and Land colour.
  */
-export function drawCompassRose(ctx: DecorationContext, layout: CompassLayout | null, theme: unknown): void {
+export function drawCompassRose(
+  ctx: DecorationContext,
+  layout: CompassLayout | null,
+  theme: unknown,
+  style: CompassStyle = 'classic',
+): void {
   if (!layout) return;
   const palette = mapThemePalette(theme);
   const ink = palette.ink;
@@ -106,6 +111,10 @@ export function drawCompassRose(ctx: DecorationContext, layout: CompassLayout | 
     ctx.strokeStyle = ink;
     ctx.lineWidth = OUTLINE_WIDTH * r;
     ctx.lineJoin = 'miter';
+    if (style !== 'classic') {
+      drawCompassVariant(ctx, layout, style, ink, paper);
+      return;
+    }
     ctx.beginPath();
     ctx.arc(cx, cy, RING_RADIUS * r, 0, Math.PI * 2);
     ctx.stroke();
@@ -124,6 +133,60 @@ export function drawCompassRose(ctx: DecorationContext, layout: CompassLayout | 
   } finally {
     ctx.restore();
   }
+}
+
+function drawCompassVariant(
+  ctx: DecorationContext,
+  { centerX: x, centerY: y, radius: r }: CompassLayout,
+  style: Exclude<CompassStyle, 'classic'>,
+  ink: string,
+  paper: string,
+): void {
+  const ring = (radius: number) => {
+    ctx.beginPath();
+    ctx.arc(x, y, radius * r, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (style === 'nautical') {
+    ring(0.65);
+    ring(0.76);
+    ctx.beginPath();
+    for (let i = 0; i < 32; i++) {
+      const angle = i * Math.PI / 16;
+      const dx = Math.cos(angle) * r;
+      const dy = Math.sin(angle) * r;
+      const reach = i % 4 === 0 ? 0.65 : 0.71;
+      ctx.moveTo(x + reach * dx, y + reach * dy);
+      ctx.lineTo(x + 0.76 * dx, y + 0.76 * dy);
+    }
+    ctx.stroke();
+    for (const dir of CARDINALS) drawPoint(ctx, x, y, dir, 0.57 * r, 0.2 * r, ink, paper);
+    ctx.fillStyle = ink;
+    ctx.font = `bold ${0.17 * r}px ${serifFamily()}`;
+    CARDINALS.forEach(([dx, dy], i) => ctx.fillText('NESW'[i], x + dx * 0.89 * r, y + dy * 0.89 * r));
+    return;
+  }
+  if (style === 'star') {
+    ring(0.32);
+    for (const [i, dir] of CARDINALS.entries()) {
+      drawPoint(ctx, x, y, dir, (i === 0 ? 0.78 : 0.68) * r, 0.24 * r, ink, paper);
+    }
+    for (const dir of INTERCARDINALS) drawPoint(ctx, x, y, dir, 0.56 * r, 0.18 * r, ink, paper);
+    ring(0.087);
+  } else {
+    drawPoint(ctx, x, y, CARDINALS[0], 0.7 * r, 0.41 * r, ink, paper);
+    drawPoint(ctx, x, y, CARDINALS[2], 0.52 * r, 0.15 * r, paper, ink);
+    ctx.beginPath();
+    ctx.moveTo(x - 0.43 * r, y);
+    ctx.lineTo(x + 0.43 * r, y);
+    ctx.stroke();
+    ring(0.13);
+  }
+  ctx.fillStyle = ink;
+  ctx.font = `bold ${0.2 * r}px ${serifFamily()}`;
+  ctx.fillText('N', x, y - 0.89 * r);
 }
 
 /** The band between the map edge and depth margin, as the current path (fill or clip it even-odd). */

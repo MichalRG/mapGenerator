@@ -1,6 +1,6 @@
 import { TerrainCode } from './catalog';
 import { labelFontEntry } from './labels';
-import { compassLayout, frameLayout, type CompassLayout, type FrameLayout } from './map-decorations';
+import { compassLayout, COMPASS_STYLES, frameLayout, type CompassLayout, type FrameLayout } from './map-decorations';
 import {
   drawCompassRose,
   drawFrameLines,
@@ -426,6 +426,19 @@ function compassCases(): Array<{ label: string; layout: CompassLayout }> {
 }
 
 describe('drawCompassRose', () => {
+  it('draws every variant at a relocated, frame-clamped centre', () => {
+    const layout = compassLayout(SQUARE, true, { x: 0, y: 0 })!;
+    expect(layout.left).toBeCloseTo(SQUARE.width * 0.05);
+    expect(layout.top).toBeCloseTo(SQUARE.height * 0.05);
+    const outputs = COMPASS_STYLES.map(({ id }) => {
+      const surface = runCompass('coloured', null);
+      drawCompassRose(surface.ctx, layout, 'coloured', id);
+      const labels = textBoxes(surface.ops);
+      expect(labels.length).toBe(id === 'nautical' ? 4 : 1);
+      return JSON.stringify(surface.ops);
+    });
+    expect(new Set(outputs).size).toBe(COMPASS_STYLES.length);
+  });
   it('draws the letter N with fillText in the serif label font family', () => {
     const family = labelFontEntry('serif')?.family;
     expect(family).toBeTruthy();

@@ -26,6 +26,8 @@ export interface MapSettings {
   borderFrame?: true;
   /** The compass rose (P1 THEME T3). The key exists only while true (see setProjectCompassRose in map-decorations.ts). */
   compassRose?: true;
+  compassStyle?: import('./map-decorations').CompassStyle;
+  compassPosition?: import('./coordinates').Point;
   /** The map scale: the full map width spans distance unit (see setProjectMapScale in map-scale.ts). */
   mapScale?: import('./map-scale').MapScale;
   /** The scale bar. The key exists only while true (see setProjectScaleBar in map-scale.ts). */

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { projectBorderFrame, projectCompassRose, setProjectBorderFrame, setProjectCompassRose } from '../../map/map-decorations';
 import { createMapProject } from '../../map/map-project';
-import { serializeProject } from '../../map/project-file';
+import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { EditorStore, type MapDecorationsChoice } from '../editor-store';
 import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
@@ -79,6 +79,39 @@ describe('Toolbar map decoration checkboxes', () => {
     target.click();
     await settle(fixture);
   }
+
+  it('keeps the compass controls in place when visibility changes', async () => {
+    const select = root.querySelector<HTMLSelectElement>('[aria-label="Compass rose style"]')!;
+    const move = root.querySelector<HTMLButtonElement>('.compass-move')!;
+    expect(select.disabled).toBe(true);
+    expect(move.disabled).toBe(true);
+    await click(compassBox());
+    expect(select.disabled).toBe(false);
+    expect(move.disabled).toBe(false);
+    await click(compassBox());
+    expect(root.querySelector('[aria-label="Compass rose style"]')).toBe(select);
+    expect(root.querySelector('.compass-move')).toBe(move);
+    expect(select.disabled).toBe(true);
+    expect(move.disabled).toBe(true);
+  });
+
+  it('chooses a compass design and saves the position moved with the keyboard', async () => {
+    await click(compassBox());
+    const select = root.querySelector<HTMLSelectElement>('[aria-label="Compass rose style"]')!;
+    expect([...select.options].map((option) => option.value)).toEqual(['classic', 'nautical', 'star', 'north-arrow']);
+    select.value = 'nautical';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const move = root.querySelector<HTMLButtonElement>('.compass-move')!;
+    move.click();
+    move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    const position = store.project.settings.compassPosition;
+    expect(position).toBeDefined();
+    const parsed = parseProjectFile(serializeProject(store.project));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.project.settings.compassStyle).toBe('nautical');
+    expect(parsed.project.settings.compassPosition).toEqual(position);
+  });
 
   describe('markup', () => {
     it('labels the checkboxes Border frame and Compass rose with native labels', () => {

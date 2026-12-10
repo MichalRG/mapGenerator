@@ -1,4 +1,4 @@
-<div #container class="stage"></div>
+<div #container class="stage" [class.moving-compass]="movingCompass()"></div>
 @if (brushPreview(); as preview) {
   <div
     aria-hidden="true"

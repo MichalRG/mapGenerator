@@ -114,6 +114,7 @@ export class MapCanvas {
   private legendSubscription: Subscription | undefined;
   private legendPreview: MapLegend | undefined;
   private legendDrag: { start: Point; before: MapLegend; layout: LegendLayout; resize: boolean } | undefined;
+  private compassDrag: { offset: Point; preview: Point } | undefined;
   private legendFontRequest: { project: MapProject; font: string } | undefined;
   private readonly fontRequests = new WeakMap<MapProject, Set<string>>();
   private readonly store = inject(EditorStore);
@@ -128,13 +129,14 @@ export class MapCanvas {
   private readonly tooltip = viewChild<ElementRef<HTMLElement>>('tooltip');
 
   readonly unsupported = signal(false);
+  readonly movingCompass = this.store.movingCompass;
   private readonly ready = signal(false);
   private readonly previewPointer = signal<Point | null>(null);
   private readonly previewPanning = signal(false);
   readonly brushPreview = computed(() => {
     const pointer = this.previewPointer();
     if (!pointer || !this.ready() ||
-        this.store.modalDialogOpen() || this.previewPanning()) return null;
+        this.store.modalDialogOpen() || this.previewPanning() || this.movingCompass()) return null;
     if (this.store.activeToolId() === 'place-symbol' && this.store.symbolPlacementMode() === 'scatter') {
       return { ...pointer, shape: 'hard', diameter: 2 * this.store.effectiveScatterRadius() * this.store.view().scale };
     }
@@ -287,6 +289,7 @@ export class MapCanvas {
     effect(() => {
       if (this.store.modalDialogOpen()) {
         this.previewPointer.set(null);
+        this.store.setMovingCompass(false);
         this.stopInteraction();
       }
     });
@@ -741,8 +744,9 @@ export class MapCanvas {
   /** The compass rose, as in Export PNG. */
   private drawCompassLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
-    const compass = projectCompassRose(project) ? compassLayout(project, projectBorderFrame(project)) : null;
-    drawCompassRose(ctx, compass, this.store.theme());
+    const position = this.compassDrag?.preview ?? project.settings.compassPosition;
+    const compass = projectCompassRose(project) ? compassLayout(project, projectBorderFrame(project), position) : null;
+    drawCompassRose(ctx, compass, this.store.theme(), project.settings.compassStyle);
   }
 
   /** The grid over every item layer, as in Export PNG; never hidden by a layer toggle. */
@@ -1349,6 +1353,12 @@ export class MapCanvas {
   onKeydown(e: KeyboardEvent): void {
     // While the Generate or Export dialog is open, Space must not arm a pan hold (keyup still resets it).
     if (this.store.modalDialogOpen()) return;
+    if (e.key === 'Escape' && this.movingCompass()) {
+      this.store.setMovingCompass(false);
+      this.stopInteraction();
+      e.preventDefault();
+      return;
+    }
     if (this.spacePan.keydown(e) === 'hold-prevent') e.preventDefault();
     this.previewPanning.set(this.panning || this.spacePan.held);
   }
@@ -1617,7 +1627,7 @@ export class MapCanvas {
     if (this.freehandDrawing) return;
     const p = this.localPoint(e);
     if (!p) return;
-    const decision = this.spacePan.pointerDown(e.button, this.store.activeToolId());
+    const decision = this.spacePan.pointerDown(e.button, this.movingCompass() ? 'land' : this.store.activeToolId());
     if (decision === 'ignore') return;
     // Ends a pending text edit first, so its blur commit runs before any routing or drag start.
     this.blurTypingFocus();
@@ -1632,6 +1642,17 @@ export class MapCanvas {
       return;
     }
     const mapPoint = screenToMap(this.store.view(), p);
+    if (this.movingCompass()) {
+      const project = this.store.project;
+      const compass = compassLayout(project, this.store.borderFrame(), project.settings.compassPosition);
+      if (compass && this.store.canMoveCompass() &&
+          mapPoint.x >= compass.left && mapPoint.x <= compass.left + compass.size &&
+          mapPoint.y >= compass.top && mapPoint.y <= compass.top + compass.size) {
+        const preview = { x: compass.centerX, y: compass.centerY };
+        this.compassDrag = { offset: { x: preview.x - mapPoint.x, y: preview.y - mapPoint.y }, preview };
+      }
+      return;
+    }
     if (this.beginLegendGesture(mapPoint)) return;
     const tool = this.store.activeToolId();
     switch (tool) {
@@ -1696,7 +1717,7 @@ export class MapCanvas {
 
   /** A primary double-click under Draw path finishes the draft; Space-held or other-button ones pan. */
   private onDoubleClick(e: MouseEvent): void {
-    if (this.store.modalDialogOpen()) return;
+    if (this.store.modalDialogOpen() || this.movingCompass()) return;
     if (e.button !== 0 || this.spacePan.held) return;
     if (this.store.legendEditing()) {
       const point = this.localPoint(e);
@@ -1733,6 +1754,18 @@ export class MapCanvas {
 
   private onPointerEnd(e: PointerEvent): void {
     if (!this.isOtherPointer(e)) {
+      if (this.compassDrag) {
+        const drag = this.compassDrag;
+        if (e.type === 'pointerup' && e.button === 0 && e.isPrimary !== false &&
+            this.movingCompass() && !this.store.modalDialogOpen()) {
+          const p = this.localPoint(e);
+          if (p) this.previewCompassGesture(screenToMap(this.store.view(), p));
+          this.store.moveCompass(drag.preview);
+          this.store.setMovingCompass(false);
+        }
+        this.stopInteraction();
+        return;
+      }
       if (this.legendDrag) {
         if (e.type === 'pointerup' && e.button === 0 && e.isPrimary !== false && !this.store.modalDialogOpen()) {
           const p = this.localPoint(e);
@@ -1789,6 +1822,11 @@ export class MapCanvas {
       this.lastScreen = p;
     }
     const mapPoint = screenToMap(this.store.view(), p);
+    if (this.movingCompass() && !this.panning) {
+      if (this.compassDrag && !(e.buttons & 1)) this.stopInteraction();
+      else this.previewCompassGesture(mapPoint);
+      return;
+    }
     if (this.legendDrag) {
       if (!(e.buttons & 1) || !this.store.legendEditing()) this.stopInteraction();
       else this.previewLegendGesture(mapPoint);
@@ -1863,7 +1901,18 @@ export class MapCanvas {
     return p.x >= 0 && p.y >= 0 && p.x <= host.clientWidth && p.y <= host.clientHeight;
   }
 
+  private previewCompassGesture(point: Point): void {
+    const drag = this.compassDrag;
+    if (!drag) return;
+    drag.preview = { x: point.x + drag.offset.x, y: point.y + drag.offset.y };
+    this.itemLayer?.batchDraw();
+  }
+
   private stopInteraction(): void {
+    if (this.compassDrag) {
+      this.compassDrag = undefined;
+      this.itemLayer?.batchDraw();
+    }
     this.cancelLegendGesture();
     this.hoverName.set(null);
     this.freehandDrawing = false;

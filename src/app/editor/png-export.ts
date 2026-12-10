@@ -147,6 +147,7 @@ export function snapshotProject(project: MapProject): MapProject {
     settings: { ...project.settings },
   };
   const settings = copy.settings;
+  if (settings.compassPosition) settings.compassPosition = { ...settings.compassPosition };
   if (project.wilds) copy.wilds = project.wilds.slice();
   if (project.cracks) copy.cracks = project.cracks.slice();
   if (project.legend) copy.legend = copyLegend(project.legend);
@@ -406,7 +407,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   // nothing is drawn for them. The layouts are pure and make no context calls.
   const frameOn = projectBorderFrame(project);
   const frame = frameOn ? frameLayout(project) : null;
-  const compass = projectCompassRose(project) ? compassLayout(project, frameOn) : null;
+  const compass = projectCompassRose(project) ? compassLayout(project, frameOn, project.settings.compassPosition) : null;
   // P1 LAYERS L3: paths, symbols, labels, the compass and the margin paper in the shared drawing order
   // of the item layers (the default gives T3's paths, symbols, compass, margin, labels); the frame
   // lines follow on top. The compass and the margin never depend on the visibility of an item layer.
@@ -477,7 +478,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
       case 'compass':
         if (compass) {
           try {
-            drawCompassRose(ctx, compass, theme);
+            drawCompassRose(ctx, compass, theme, project.settings.compassStyle);
           } catch {
             throw new Error(COMPASS_FAILED);
           }

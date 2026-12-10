@@ -695,6 +695,19 @@ describe('SvgEncoder', () => {
       if (layout && letter[0].getAttribute('transform') === null) expect(num(letter[0], 'x')).toBeCloseTo(layout.centerX, 1);
     });
 
+    it('exports the chosen compass style at its saved position', async () => {
+      const project = island('coloured', { width: 256, height: 192, frame: true, compass: true });
+      project.settings.compassStyle = 'nautical';
+      project.settings.compassPosition = { x: 80, y: 70 };
+      const svg = await render(project);
+      const letters = drawn(svg).filter((el: Element) => el.localName === 'text');
+      expect(letters.map(textOf)).toEqual(['N', 'E', 'S', 'W']);
+      expect(num(letters[0], 'x')).toBeCloseTo(80, 2);
+      expect(num(letters[2], 'x')).toBeCloseTo(80, 2);
+      expect(num(letters[1], 'x')).toBeGreaterThan(80);
+      expect(num(letters[3], 'x')).toBeLessThan(80);
+    });
+
     it('writes neither the frame nor the compass on a map under 128 units on its smaller side', async () => {
       const small = island('coloured', { width: 100, height: 100, frame: true, compass: true });
       small.labels.push({ ...STRAIGHT, x: 50, y: 50 });

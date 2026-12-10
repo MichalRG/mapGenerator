@@ -1,4 +1,5 @@
 import type { MapProject } from './map-project';
+import type { Point } from './coordinates';
 
 /**
  * Map decorations (P1 THEME T3): the optional border frame and compass rose settings and their layout
@@ -25,6 +26,17 @@ export const COMPASS_DIAMETER_RATIO = 0.12;
 export const COMPASS_MAX_DIAMETER = 320;
 /** The compass padding from the inner frame line (frame on) or the map edge (frame off). */
 export const COMPASS_PADDING_RATIO = 0.02;
+export const COMPASS_STYLES = [
+  { id: 'classic', label: 'Classic' },
+  { id: 'nautical', label: 'Nautical' },
+  { id: 'star', label: 'Star' },
+  { id: 'north-arrow', label: 'North arrow' },
+] as const;
+export type CompassStyle = typeof COMPASS_STYLES[number]['id'];
+
+export function isCompassStyle(value: unknown): value is CompassStyle {
+  return COMPASS_STYLES.some(({ id }) => id === value);
+}
 
 type SettingsHolder = Pick<MapProject, 'settings'>;
 type DecorationKey = 'borderFrame' | 'compassRose';
@@ -122,19 +134,30 @@ export function frameLayout(size: DecorationSize | null | undefined): FrameLayou
 }
 
 /**
- * The compass layout in the bottom-right corner, or null for an invalid size or a map whose smaller
- * side is under 128 units. With the frame on, the box keeps its padding from the inner frame line.
+ * The compass layout, defaulting to the bottom-right corner. The box keeps its padding from the
+ * frame or map edge. Invalid sizes and maps whose smaller side is under 128 units return null.
  */
-export function compassLayout(size: DecorationSize | null | undefined, frameOn: boolean): CompassLayout | null {
+export function compassLayout(
+  size: DecorationSize | null | undefined,
+  frameOn: boolean,
+  position?: Point,
+): CompassLayout | null {
   const valid = validSize(size);
   if (!valid) return null;
   const s = valid.side;
   const diameter = Math.min(COMPASS_DIAMETER_RATIO * s, COMPASS_MAX_DIAMETER);
   const inset = COMPASS_PADDING_RATIO * s + (frameOn === true ? FRAME_MARGIN_RATIO * s : 0);
-  const right = valid.width - inset;
-  const bottom = valid.height - inset;
-  const left = right - diameter;
-  const top = bottom - diameter;
   const radius = diameter / 2;
-  return { left, top, size: diameter, centerX: left + radius, centerY: top + radius, radius };
+  const defaultLeft = valid.width - inset - diameter;
+  const defaultTop = valid.height - inset - diameter;
+  if (!position) {
+    return { left: defaultLeft, top: defaultTop, size: diameter,
+      centerX: defaultLeft + radius, centerY: defaultTop + radius, radius };
+  }
+  const min = inset + radius;
+  const centerX = Math.min(defaultLeft + radius, Math.max(min, position.x));
+  const centerY = Math.min(defaultTop + radius, Math.max(min, position.y));
+  const left = centerX - radius;
+  const top = centerY - radius;
+  return { left, top, size: diameter, centerX, centerY, radius };
 }

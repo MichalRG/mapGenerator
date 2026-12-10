@@ -29,6 +29,15 @@
     <label for="map-frame">Border frame</label>
     <input type="checkbox" id="map-compass" [checked]="store.compassRose()" (change)="onCompassRoseChange($event)" />
     <label for="map-compass">Compass rose</label>
+    <select #compassStyle aria-label="Compass rose style" [disabled]="!store.compassRose() || store.generating()"
+      (change)="store.setCompassStyle(compassStyle.value)">
+      @for (style of compassStyles; track style.id) {
+        <option [value]="style.id" [selected]="store.compassStyle() === style.id">{{ style.label }}</option>
+      }
+    </select>
+    <button type="button" class="compass-move" title="Drag the rose on the map or use the arrow keys"
+      [disabled]="!store.canMoveCompass()" [attr.aria-pressed]="store.movingCompass()"
+      (click)="store.setMovingCompass(!store.movingCompass())" (keydown)="onCompassMoveKey($event)">Move compass</button>
     <input type="checkbox" id="map-legend" [checked]="store.legend()?.visible === true"
       (change)="onLegendChange($event)" />
     <label for="map-legend">Legend</label>
