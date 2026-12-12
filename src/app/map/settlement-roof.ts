@@ -28,6 +28,7 @@ export const SETTLEMENT_ROOF_LABELS: Readonly<Record<SettlementRoof, string>> = 
 /** The settlements with roofs: every Settlements kind but the camp's tents. */
 export const ROOFED_SETTLEMENT_KINDS = [
   'city', 'village', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town',
+  'stone-cottages', 'round-walled-town',
   'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port',
 ] as const;
 
@@ -67,19 +68,10 @@ export function settlementRoofColour(roof: Exclude<SettlementRoof, 'default'>): 
   return roofMaps.get(roof)!.get(CLASSIC_ROOF)!;
 }
 
-// A settlement whose default art draws no roof surface (the port's warehouse) has a roofed art for the colours.
-const roofedArts = new WeakMap<SymbolArt, SymbolArt>();
-
-/** Records the art drawn for a chosen roof colour; returns the default art. */
-export function withRoofedArt(art: SymbolArt, roofed: SymbolArt): SymbolArt {
-  roofedArts.set(art, roofed);
-  return art;
-}
-
 const roofed = new DerivedArtCache<SettlementRoof>();
 
 /** The art with its roofs in the colour (absent or default: as drawn); kinds without roofs as is. */
 export function roofArt(art: SymbolArt, roof: SettlementRoof | undefined, kind: string): SymbolArt {
   if (!isRoofedKind(kind) || !isSettlementRoof(roof) || roof === DEFAULT_SETTLEMENT_ROOF) return art;
-  return roofed.get(art, roof, () => recolouredArt(roofedArts.get(art) ?? art, roofMaps.get(roof)!));
+  return roofed.get(art, roof, () => recolouredArt(art, roofMaps.get(roof)!));
 }

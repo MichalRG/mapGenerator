@@ -7,7 +7,11 @@ import { MARKER_KINDS, markerContainsPoint } from './settlement-markers';
 import { RESOURCE_KINDS, RESOURCE_LABELS, resourceContainsPoint } from './resources';
 import { CREST_CATALOG_LABELS, CREST_KINDS, crestContainsPoint } from './crests';
 import { PICTOGRAM_MARKER_LABELS, pictogramMarkerContainsPoint } from './marker-art';
-import { BEASTFOLK_KIND_IDS, FRUIT_TREE_KIND_IDS, PEOPLE_KIND_IDS, PICTOGRAM_MARKER_KIND_IDS, TERRAIN_RELIEF_KIND_IDS } from './symbol-categories';
+import {
+  BEASTFOLK_KIND_IDS, FRUIT_TREE_KIND_IDS, MONOCHROME_SYMBOL_SOURCES, PEOPLE_KIND_IDS,
+  PICTOGRAM_MARKER_KIND_IDS, TERRAIN_RELIEF_KIND_IDS, monochromeSymbolKind, type MonochromeSymbolKind,
+} from './symbol-categories';
+import { themeSymbolColor } from './themes';
 import { PEOPLE_LABELS } from './people-art';
 import { BEASTFOLK_LABELS } from './beastfolk-art';
 import { FRUIT_TREE_LABELS } from './fruit-tree-art';
@@ -45,6 +49,8 @@ const SYMBOL_KINDS = [
   'bridge',
   'mountain-trio',
   'snowy-peak',
+  'ice-mountains',
+  'rock-mountains',
   'hill',
   'conifer-group',
   'deciduous-group',
@@ -133,6 +139,9 @@ const SYMBOL_KINDS = [
   'cow',
   'sea-waves',
   'crater',
+  'stone-cottages',
+  'round-walled-town',
+  'stone-watchtower',
   ...TERRAIN_RELIEF_KIND_IDS,
   ...PICTOGRAM_MARKER_KIND_IDS,
   ...PEOPLE_KIND_IDS,
@@ -142,7 +151,8 @@ const SYMBOL_KINDS = [
   ...CREST_KINDS,
 ] as const;
 
-export type SymbolKind = (typeof SYMBOL_KINDS)[number];
+export type BaseSymbolKind = (typeof SYMBOL_KINDS)[number];
+export type SymbolKind = BaseSymbolKind | MonochromeSymbolKind;
 
 export const DEFAULT_SYMBOL_KIND: SymbolKind = 'mountain';
 
@@ -185,7 +195,7 @@ export interface SymbolCatalogEntry {
   readonly art: SymbolArt;
 }
 
-const LABELS: Readonly<Record<SymbolKind, string>> = {
+const LABELS: Readonly<Record<BaseSymbolKind, string>> = {
   mountain: 'Mountain',
   'mountain-range': 'Mountain range',
   conifer: 'Conifer tree',
@@ -204,6 +214,8 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   bridge: 'Bridge',
   'mountain-trio': 'Mountain trio',
   'snowy-peak': 'Snowy peak',
+  'ice-mountains': 'Ice Mountains',
+  'rock-mountains': 'Rock Mountains',
   hill: 'Hill',
   'conifer-group': 'Conifer group',
   'deciduous-group': 'Deciduous group',
@@ -297,6 +309,9 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   cow: 'Cow',
   'sea-waves': 'Sea waves',
   crater: 'Crater',
+  'stone-cottages': 'Stone cottages',
+  'round-walled-town': 'Round walled town',
+  'stone-watchtower': 'Stone watchtower',
   'hill-pair': 'Hill pair',
   'hill-range': 'Hill range',
   'desert-hill': 'Desert hill',
@@ -313,9 +328,18 @@ const LABELS: Readonly<Record<SymbolKind, string>> = {
   ...CREST_CATALOG_LABELS,
 };
 
-export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze(
-  SYMBOL_KINDS.map((kind) => Object.freeze({ kind, label: LABELS[kind], art: SYMBOL_ART[kind] })),
-);
+export const SYMBOL_CATALOG: readonly SymbolCatalogEntry[] = Object.freeze([
+  ...SYMBOL_KINDS.map((kind) => Object.freeze({ kind, label: LABELS[kind], art: SYMBOL_ART[kind] })),
+  ...MONOCHROME_SYMBOL_SOURCES.map((source) => Object.freeze({
+    kind: monochromeSymbolKind(source),
+    label: `${LABELS[source]} (black and white)`,
+    art: SYMBOL_ART[source].map(({ tintInParchment: _tint, ...shape }) => ({
+      ...shape,
+      fill: shape.fill === null ? null : themeSymbolColor('monochrome', shape.fill),
+      stroke: shape.stroke === null ? null : themeSymbolColor('monochrome', shape.stroke),
+    })),
+  })),
+]);
 
 // A Map, so lookups never reach Object.prototype names such as 'toString' or '__proto__'.
 const BY_KIND: ReadonlyMap<string, SymbolCatalogEntry> = new Map(SYMBOL_CATALOG.map((e) => [e.kind, e]));

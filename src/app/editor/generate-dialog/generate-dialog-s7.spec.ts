@@ -180,6 +180,7 @@ describe('S7 remembered Generate Mountain style', () => {
         decorate: true,
         mountainStyle: 'blended',
         terrainRelief: true,
+        mirrorDecorations: true,
         generator: 'world',
         mountains: 'normal',
         mountainPasses: 'some',

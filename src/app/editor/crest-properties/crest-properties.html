@@ -53,7 +53,7 @@
     hidden
     (change)="onFilesChosen($event)"
   />
-  <div class="slider">
+  <div class="slider" title="Change the size of the next crest. 1 is its original size.">
     <label for="crest-scale">Size</label>
     <input
       id="crest-scale"
@@ -74,6 +74,10 @@
       (change)="onScale($event)"
     />
   </div>
+  <label title="Flip the crest left to right across its vertical axis (M).">
+    <input #mirror type="checkbox" [checked]="store.symbolMirrored()" (change)="store.setSymbolMirrored(mirror.checked)" />
+    Mirror horizontally
+  </label>
   <div class="slider">
     <label for="crest-opacity">Opacity</label>
     <input

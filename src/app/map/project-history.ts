@@ -26,13 +26,16 @@ export type HistoryEntry =
   | { type: 'symbol-add'; index: number; symbol: PlacedSymbol }
   | { type: 'symbol-scatter'; index: number; symbols: readonly PlacedSymbol[] }
   | { type: 'symbol-move'; index: number; from: Point; to: Point }
+  | { type: 'symbol-scale'; scale: number; items: readonly { index: number; before: number }[] }
   | { type: 'symbol-shade'; index: number; before: number | undefined; after: number | undefined }
+  | { type: 'symbol-mirror'; index: number; before: boolean | undefined; after: true | undefined }
   | { type: 'symbol-opacity'; index: number; before: number | undefined; after: number | undefined }
   | {
     type: 'symbol-attribute'; key: SymbolAttributeKey; index: number;
     before: SymbolAttributeValues[SymbolAttributeKey] | undefined; after: SymbolAttributeValues[SymbolAttributeKey] | undefined;
   }
   | { type: 'symbol-delete'; index: number; symbol: PlacedSymbol }
+  | { type: 'symbol-delete-many'; items: readonly { index: number; symbol: PlacedSymbol }[] }
   | { type: 'path-add'; index: number; path: PlacedPath }
   | { type: 'path-delete'; index: number; path: PlacedPath }
   | { type: 'path-edit'; index: number; before: PlacedPath; after: PlacedPath }
@@ -163,6 +166,8 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
       return { ...entry, before: entry.before && { ...entry.before }, after: entry.after && { ...entry.after } };
     case 'symbol-scatter':
       return { ...entry, symbols: entry.symbols.map(copySymbol) };
+    case 'symbol-scale':
+      return { ...entry, items: entry.items.map((item) => ({ ...item })) };
     case 'region-add':
     case 'region-delete':
       return { ...entry, region: copyPlacedRegion(entry.region) };
@@ -171,6 +176,7 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
     case 'details-edit':
     case 'note-edit':
     case 'symbol-shade':
+    case 'symbol-mirror':
     case 'symbol-opacity':
     case 'symbol-attribute':
       return { ...entry };
@@ -179,6 +185,8 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
     case 'symbol-add':
     case 'symbol-delete':
       return { type: entry.type, index: entry.index, symbol: copySymbol(entry.symbol) };
+    case 'symbol-delete-many':
+      return { type: entry.type, items: entry.items.map(({ index, symbol }) => ({ index, symbol: copySymbol(symbol) })) };
     case 'symbol-move':
       return {
         type: 'symbol-move',
@@ -312,12 +320,28 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       if (direction === 'undo') project.symbols.splice(entry.index, 0, copySymbol(entry.symbol));
       else project.symbols.splice(entry.index, 1);
       return { type: 'symbols' };
+    case 'symbol-delete-many':
+      if (direction === 'undo') {
+        for (const { index, symbol } of entry.items) project.symbols.splice(index, 0, copySymbol(symbol));
+      } else {
+        for (let i = entry.items.length - 1; i >= 0; i--) project.symbols.splice(entry.items[i].index, 1);
+      }
+      return { type: 'symbols' };
     case 'symbol-shade': {
       const target = project.symbols[entry.index];
       const shade = direction === 'undo' ? entry.before : entry.after;
       if (target) {
         if (shade === undefined) delete target.shade;
         else target.shade = shade;
+      }
+      return { type: 'symbols' };
+    }
+    case 'symbol-mirror': {
+      const target = project.symbols[entry.index];
+      const mirror = direction === 'undo' ? entry.before : entry.after;
+      if (target) {
+        if (mirror === undefined) delete target.mirror;
+        else target.mirror = mirror;
       }
       return { type: 'symbols' };
     }
@@ -344,6 +368,12 @@ function apply(project: MapProject, entry: HistoryEntry, direction: 'undo' | 're
       }
       return { type: 'symbols' };
     }
+    case 'symbol-scale':
+      for (const { index, before } of entry.items) {
+        const symbol = project.symbols[index];
+        if (symbol) symbol.scale = direction === 'undo' ? before : entry.scale;
+      }
+      return { type: 'symbols' };
     case 'path-add':
       if (direction === 'undo') project.paths.splice(entry.index, 1);
       else project.paths.splice(entry.index, 0, copyPath(entry.path));
@@ -449,6 +479,8 @@ function entryUsesAsset(entry: HistoryEntry, id: string): boolean {
     case 'symbol-add':
     case 'symbol-delete':
       return symbolUsesAsset(entry.symbol, id);
+    case 'symbol-delete-many':
+      return entry.items.some(({ symbol }) => symbolUsesAsset(symbol, id));
     case 'generate':
       return (
         entry.symbols.some((s) => symbolUsesAsset(s, id)) ||
@@ -547,10 +579,17 @@ export function historyEntryBytes(entry: HistoryEntry): number {
     case 'symbol-delete':
       total += symbolBytes(entry.symbol);
       break;
+    case 'symbol-delete-many':
+      for (const { symbol } of entry.items) total += 8 + symbolBytes(symbol);
+      break;
     case 'symbol-move':
       total += MOVE_BYTES;
       break;
+    case 'symbol-scale':
+      total += entry.items.length * 16;
+      break;
     case 'symbol-shade':
+    case 'symbol-mirror':
     case 'symbol-opacity':
     case 'symbol-attribute':
       total += 16;

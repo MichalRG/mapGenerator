@@ -27,7 +27,7 @@ describe('Toolbar', () => {
   });
 
   function toolButtons(): HTMLButtonElement[] {
-    return Array.from(root.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'));
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('[aria-label="Tools"] button[aria-pressed]'));
   }
 
   function actionButton(label: string): HTMLButtonElement {

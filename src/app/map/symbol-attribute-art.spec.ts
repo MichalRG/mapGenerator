@@ -72,11 +72,14 @@ describe('Roof colour', () => {
     expect(fills(item('village', { roof: 'purple' }))).toContain(settlementRoofColour('purple'));
   });
 
-  it('gives the port a roof over its warehouse only for a chosen colour', () => {
+  it('recolours the port’s tiled roof while retaining its sail', () => {
     const art = symbolEntry('port')!.art;
-    expect(colours(art).has(CLASSIC_ROOF)).toBe(false);
-    expect(roofArt(art, 'red', 'port')).toHaveLength(art.length + 1);
-    expect(colours(roofArt(art, 'red', 'port')).has(settlementRoofColour('red'))).toBe(true);
+    expect(colours(art).has(ISO_SLATE.shade)).toBe(true);
+    const recoloured = roofArt(art, 'red', 'port');
+    expect(recoloured).toHaveLength(art.length);
+    expect(colours(recoloured).has(ISO_SLATE.shade)).toBe(false);
+    expect(colours(recoloured).has(CLASSIC_SAIL)).toBe(true);
+    expect(recoloured.map(({ path }) => path)).toEqual(art.map(({ path }) => path));
   });
 
   it('converts by the theme rules, the colours staying apart in Monochrome', () => {

@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BiomeCode } from '../../map/catalog';
+import { BiomeCode, TerrainCode } from '../../map/catalog';
 import { createMapProject } from '../../map/map-project';
 import { serializeProject } from '../../map/project-file';
+import { cellColor } from '../../map/raster-renderer';
 import { EditorStore } from '../editor-store';
 import { IconDecoder } from '../icon-decoder';
 import { TextureImages } from '../texture-images';
@@ -367,6 +368,53 @@ describe('T2 mounted biome Properties and Open', () => {
     expect(
       panel().querySelector<HTMLInputElement>('input[type=color]')?.value,
     ).toBe('#123456');
+  });
+
+  it('uses the picked colour for painting after leaving a picker that only emitted input', async () => {
+    await mount();
+    const project = createMapProject({ width: 128, height: 128 });
+    project.terrain.fill(TerrainCode.Land);
+    project.biome.fill(BiomeCode.Grass);
+    store.loadProject(project);
+    await tool('forest');
+    radio(/manual colou?r/i).click();
+    await settle();
+    const input = panel().querySelector<HTMLInputElement>('#biome-manual-color')!;
+    input.focus();
+    input.value = '#a64c27';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.blur();
+    store.beginStroke({ x: 34, y: 34 });
+    store.endStroke();
+
+    const cell = 8 * project.columns + 8;
+    expect(project.biome[cell]).toBe(BiomeCode.Forest);
+    expect(cellColor(project.terrain[cell], project.biome[cell], 'coloured', project)).toEqual([166, 76, 39]);
+    store.undo();
+    expect(project.biome[cell]).toBe(BiomeCode.Grass);
+    store.undo();
+    expect(store.biomeLooks()[BiomeCode.Forest]).toMatchObject({ mode: 'manual' });
+    expect(cellColor(TerrainCode.Land, BiomeCode.Forest, 'coloured', project)).not.toEqual([166, 76, 39]);
+  });
+
+  it('changes and resets a texture colour without switching the selected texture', async () => {
+    await mount();
+    await tool('forest');
+    radio(/built-in 2/i).click();
+    await settle();
+    const picker = panel().querySelector<HTMLInputElement>('#biome-texture-color')!;
+    picker.value = '#a64c27';
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(store.biomeLooks()[BiomeCode.Forest]).toMatchObject({
+      mode: 'built-in', builtInVariant: 2, textureColor: '#a64c27',
+    });
+    expect(radio(/built-in 2/i).checked).toBe(true);
+    panel().querySelector<HTMLButtonElement>('[aria-label="Reset texture colour"]')!.click();
+    await settle();
+    expect(store.biomeLooks()[BiomeCode.Forest]?.textureColor).toBeUndefined();
+    store.undo();
+    expect(store.biomeLooks()[BiomeCode.Forest]?.textureColor).toBe('#a64c27');
   });
 
   it('T2 browser and native Open decode inactive PNGs before replacement and preserve current history and shared images on failure', async () => {

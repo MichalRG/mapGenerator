@@ -9,6 +9,7 @@ export type BiomeLook = Readonly<{
   randomiseTexture?: boolean;
   overrideLandTexture?: true;
   shade?: number;
+  textureColor?: string;
 }> &
   (
     | Readonly<{ mode: 'built-in'; png?: MapTexture }>
@@ -21,6 +22,7 @@ export type BiomeLookEdit =
   | { type: 'randomise'; enabled: boolean }
   | { type: 'select'; mode: BiomeLook['mode'] }
   | { type: 'color'; color: string }
+  | { type: 'texture-color'; color: string | null }
   | { type: 'install-png'; png: MapTexture }
   | { type: 'remove-png' }
   | { type: 'shade'; shade: number };
@@ -77,7 +79,7 @@ export function isTextureBiome(value: unknown): value is BiomeCode {
 
 export function hasExplicitBiomeLooks(project: MapProject): boolean {
   return Object.values(project.settings.biomeLooks ?? {}).some(
-    (look) => look.mode !== 'built-in' || !!look.png,
+    (look) => look.mode !== 'built-in' || !!look.png || !!look.textureColor,
   );
 }
 
@@ -114,6 +116,7 @@ export function copyBiomeLooks(looks: BiomeLooks | undefined): BiomeLooks {
         !look.overrideLandTexture &&
         (!look.builtInVariant || look.builtInVariant === 1) &&
         !look.randomiseTexture &&
+        !look.textureColor &&
         !(isPaintableBiome(biome) && isBiomeShade(look.shade)))
     )
       continue;
@@ -127,6 +130,9 @@ export function copyBiomeLooks(looks: BiomeLooks | undefined): BiomeLooks {
         : {}),
       ...(isPaintableBiome(biome) && isBiomeShade(look.shade)
         ? { shade: look.shade }
+        : {}),
+      ...(isPaintableBiome(biome) && isBiomeColor(look.textureColor)
+        ? { textureColor: look.textureColor.toLowerCase() }
         : {}),
     };
     const png = look.png

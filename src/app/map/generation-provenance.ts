@@ -4,7 +4,7 @@ import { validateGenerationOptions, type GenerationOptions } from './generation-
  * The generator version recorded with every generated map. Bump it whenever the same seed and
  * options would produce different terrain, so reopened maps can warn that a rerun may differ.
  */
-export const MAP_GENERATOR_VERSION = 1;
+export const MAP_GENERATOR_VERSION = 2;
 
 /** How a map was generated: the generator version and the validated options, seed included. */
 export interface GenerationProvenance {

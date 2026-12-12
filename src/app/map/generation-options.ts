@@ -1,4 +1,5 @@
 import { parseNumericInput } from './numeric-input';
+import type { BrushShape } from './brush';
 import {
   validateWorldClimateOptions,
   type WorldClimateOptions,
@@ -18,6 +19,17 @@ export type {
 
 export const LANDMASS_STYLES = ['continents', 'islands', 'archipelago', 'pangaea'] as const;
 export type LandmassStyle = (typeof LANDMASS_STYLES)[number];
+export type SeaCoverage = 'standard' | 'narrow' | 'central' | 'varied' | 'none';
+export type CoastBrushShape = BrushShape | 'mixed';
+export type CoastBrushChoice = CoastBrushShape | 'original';
+
+export function isCoastBrushChoice(value: unknown): value is CoastBrushChoice {
+  return value === 'original' || value === 'hard' || value === 'soft' || value === 'rough' || value === 'mixed';
+}
+
+export function isSeaCoverage(value: unknown): value is SeaCoverage {
+  return value === 'standard' || value === 'narrow' || value === 'central' || value === 'varied' || value === 'none';
+}
 
 export type MountainStyle = 'classic' | 'blended' | 'sketched' | '3d' | '3d-outlined';
 
@@ -183,7 +195,11 @@ interface SharedGenerationOptions {
   seed: number;
   style: LandmassStyle;
   landAmount: number;
+  seaCoverage?: SeaCoverage;
+  coastBrushShape?: CoastBrushShape;
   decorate: boolean;
+  /** Horizontally flips a seeded subset of generated decorations. */
+  mirrorDecorations?: boolean;
   /** Adds dunes and green hills. Older settings omit this to reproduce their output. */
   terrainRelief?: boolean;
   /** Natural keeps the basins already created by the coastline shape. */
@@ -281,8 +297,11 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'seed',
   'style',
   'landAmount',
+  'seaCoverage',
+  'coastBrushShape',
   'decorate',
   'terrainRelief',
+  'mirrorDecorations',
   'lakes',
   'mountainStyle',
   'cliffs',
@@ -358,10 +377,25 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   }
 
   const options: GenerationOptions = { seed, style, landAmount, decorate };
+  if (hasOwn(obj, 'coastBrushShape')) {
+    const value = obj['coastBrushShape'];
+    if (!isCoastBrushChoice(value)) return { ok: false, reason: 'coastBrushShape must be original, hard, soft, rough or mixed' };
+    if (value !== 'original') options.coastBrushShape = value;
+  }
+  if (hasOwn(obj, 'seaCoverage')) {
+    const value = obj['seaCoverage'];
+    if (!isSeaCoverage(value)) return { ok: false, reason: 'seaCoverage must be standard, narrow, central, varied or none' };
+    if (value !== 'standard') options.seaCoverage = value;
+  }
   if (hasOwn(obj, 'lakes')) {
     const value = obj['lakes'];
     if (!isLakes(value)) return { ok: false, reason: 'lakes must be natural, none, few, some or many' };
     if (value !== DEFAULT_LAKES) options.lakes = value;
+  }
+  if (hasOwn(obj, 'mirrorDecorations')) {
+    const value = obj['mirrorDecorations'];
+    if (typeof value !== 'boolean') return { ok: false, reason: 'mirrorDecorations must be true or false' };
+    if (value) options.mirrorDecorations = true;
   }
   if (hasOwn(obj, 'terrainRelief')) {
     const value = obj['terrainRelief'];

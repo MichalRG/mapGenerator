@@ -18,6 +18,7 @@ export interface SymbolScatterSettings extends SymbolRandomisation {
   kind: PlacedSymbol['kind'];
   asset?: string;
   scale: number;
+  mirrored?: boolean;
   radius: number;
   density: number;
   onlyOnLand: boolean;
@@ -240,6 +241,7 @@ export class SymbolScatterStroke {
         x: point.x + Math.cos(angle) * radius,
         y: point.y + Math.sin(angle) * radius,
         scale: settings.scale,
+        ...(settings.mirrored ? { mirror: true } : {}),
       };
       if (!isInsideMap(this.grid, base)) continue;
       if (

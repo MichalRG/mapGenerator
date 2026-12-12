@@ -21,21 +21,15 @@ const kinds = [
   'market-town',
   'manor',
   'harbour-town',
+  'stone-cottages',
+  'round-walled-town',
 ];
+const settlementSources = ['city', 'village', 'camp', 'port', 'hamlet', 'town', ...kinds];
+const isoSettlements = ['iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'];
 const settlements = [
-  'city',
-  'village',
-  'camp',
-  'port',
-  'hamlet',
-  'town',
-  ...kinds,
-  'iso-hamlet',
-  'iso-village',
-  'iso-town',
-  'iso-city',
-  'iso-castle',
-  'iso-port',
+  ...settlementSources,
+  ...[...settlementSources, ...isoSettlements].map((kind) => `${kind}-monochrome`),
+  ...isoSettlements,
 ];
 const off = { size: false, rotation: false, mirror: false, variant: false };
 type Mode = 'single' | 'scatter';

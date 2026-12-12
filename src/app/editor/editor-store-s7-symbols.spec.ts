@@ -11,6 +11,8 @@ const mountains = [
   'mountain-range',
   'mountain-trio',
   'snowy-peak',
+  'ice-mountains',
+  'rock-mountains',
   'hill',
   ...additions,
 ];

@@ -1,5 +1,5 @@
 export type ClimatePreset =
-  'temperate' | 'arid' | 'lush' | 'cold' | 'swampy' | 'custom';
+  'temperate' | 'arid' | 'lush' | 'cold' | 'swampy' | 'zoned' | 'custom';
 export type ClimateAreaCount = 'none' | 'few' | 'some' | 'many';
 export interface ClimateShares {
   readonly plains: number;
@@ -38,6 +38,7 @@ export function isClimatePreset(value: unknown): value is ClimatePreset {
     value === 'lush' ||
     value === 'cold' ||
     value === 'swampy' ||
+    value === 'zoned' ||
     value === 'custom'
   );
 }
@@ -75,7 +76,7 @@ export function validateWorldClimateOptions(
       return {
         ok: false,
         reason:
-          'climatePreset must be temperate, arid, lush, cold, swampy or custom',
+          'climatePreset must be temperate, arid, lush, cold, swampy, zoned or custom',
       };
     options.climatePreset = input['climatePreset'];
   }
@@ -143,6 +144,7 @@ const PRESET_SHARES: Readonly<
   arid: { plains: 29, forest: 12, desert: 53, swamp: 5, snow: 1 },
   lush: { plains: 24, forest: 61, desert: 5, swamp: 8, snow: 2 },
   cold: { plains: 26, forest: 19, desert: 6, swamp: 4, snow: 45 },
+  zoned: { plains: 35, forest: 29, desert: 18, swamp: 4, snow: 14 },
   swampy: { plains: 32, forest: 28, desert: 7, swamp: 30, snow: 3 },
 };
 

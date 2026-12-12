@@ -782,6 +782,13 @@ export class Toolbar implements TextureMessageSink {
     input.value = String(this.store.symbolScale());
   }
 
+  onSelectedSymbolScale(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.store.setSelectedSymbolScale(input.value);
+    const size = this.store.selectedSymbolSize();
+    if (size) input.value = size.mixed && input.type === 'number' ? '' : String(size.scale);
+  }
+
   onSymbolPlacementMode(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.store.setSymbolPlacementMode(select.value);

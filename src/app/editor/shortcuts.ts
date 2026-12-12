@@ -36,6 +36,10 @@ function isPlainKeyEvent(e: PlainKeyEvent): boolean {
   return !isTypingTarget(e.target);
 }
 
+export function isSymbolMirrorKey(e: PlainKeyEvent & Pick<KeyboardEvent, 'repeat'>): boolean {
+  return !e.repeat && (e.key === 'm' || e.key === 'M') && isPlainKeyEvent(e);
+}
+
 /** Delete or Backspace with no Ctrl, Meta or Alt held, outside a typing target: delete the selected symbol. */
 export function isSymbolDeleteKey(e: PlainKeyEvent): boolean {
   if (e.key !== 'Delete' && e.key !== 'Backspace') return false;

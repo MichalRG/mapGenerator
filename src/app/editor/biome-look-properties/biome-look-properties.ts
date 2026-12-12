@@ -52,6 +52,7 @@ export class BiomeLookProperties {
       ? mapThemePalette(this.store.theme()).terrainColors[TerrainCode.Land]
       : mapThemePalette(this.store.theme()).biomeColors[this.biome() ?? 0],
   );
+  readonly textureColor = computed(() => this.look().textureColor ?? this.builtinColor());
   readonly minShadePercent = Math.round(MIN_BIOME_SHADE * 100);
   readonly maxShadePercent = Math.round(MAX_BIOME_SHADE * 100);
   readonly storedShadePercent = computed(() => {
@@ -181,6 +182,16 @@ export class BiomeLookProperties {
         type: 'color',
         color: (event.target as HTMLInputElement).value,
       });
+  }
+
+  commitTextureColor(event: Event): void {
+    const color = (event.target as HTMLInputElement).value;
+    if (event.type === 'change' || color !== this.textureColor()) this.setTextureColor(color);
+  }
+
+  setTextureColor(color: string | null): void {
+    const biome = this.biome();
+    if (biome !== null) this.store.setBiomeLook(this.store.project, biome, { type: 'texture-color', color });
   }
 
   openPicker(): void {

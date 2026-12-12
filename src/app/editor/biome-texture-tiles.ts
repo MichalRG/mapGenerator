@@ -28,19 +28,20 @@ const preparations = new Map<
   Promise<ReadonlyMap<BiomeCode, HTMLCanvasElement>>
 >();
 
-/** One biome's built-in tile lightened or darkened by a non-zero Built-in look shade. */
+/** One built-in tile with custom colour or shade. */
 export function loadShadedBiomeTextureTile(
   theme: MapTheme,
   variant: BiomeTextureVariant,
   biome: BiomeCode,
   shade: number,
+  textureColor?: string,
 ): Promise<HTMLCanvasElement> {
-  const key = `${theme}:${variant}:${biome}:${shade}`;
+  const key = `${theme}:${variant}:${biome}:${shade}:${textureColor ?? ''}`;
   let pending = shadedPreparations.get(key);
   if (!pending) {
     pending = import('../map/biome-textures').then(
       ({ buildShadedBiomeTextureTile }) =>
-        tileCanvas(buildShadedBiomeTextureTile(biome, theme, variant, shade)),
+        tileCanvas(buildShadedBiomeTextureTile(biome, theme, variant, shade, textureColor)),
     );
     const loading = pending;
     loading.catch(() => {

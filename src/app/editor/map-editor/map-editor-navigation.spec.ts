@@ -214,6 +214,31 @@ describe('NV1 mounted navigation acceptance', () => {
     expect(store.view().y).toBeCloseTo(expected.y, 10);
   }
 
+  it('uses Command-scroll to resize the current brush without zooming or panning', () => {
+    store.selectTool('land');
+    store.setBrushRadius(32);
+    const view = store.view();
+    expect(wheel({ metaKey: true, deltaY: -24 }).defaultPrevented).toBe(true);
+    expect(store.brushRadius()).toBe(35);
+    wheel({ metaKey: true, deltaMode: 1, deltaY: 2 });
+    expect(store.brushRadius()).toBe(31);
+    expectView(view);
+  });
+
+  it('uses Command-pinch to resize the brush and an unmodified pinch to zoom', () => {
+    store.selectTool('land');
+    store.setBrushRadius(32);
+    const view = store.view();
+    wheel({ metaKey: true, ctrlKey: true, deltaY: -24 });
+    expect(store.brushRadius()).toBe(35);
+    wheel({ metaKey: true, ctrlKey: true, deltaY: 16 });
+    expect(store.brushRadius()).toBe(33);
+    expectView(view);
+    wheel({ ctrlKey: true, deltaY: -24 });
+    expect(store.brushRadius()).toBe(33);
+    expect(store.view().scale).toBeGreaterThan(view.scale);
+  });
+
   function expectZoom(before: ViewTransform, factor: number, anchor: Point = pointer): void {
     const scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, before.scale * factor));
     expectView({

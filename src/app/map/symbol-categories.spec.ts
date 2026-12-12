@@ -36,13 +36,13 @@ describe('S1 pure symbol category catalogue', () => {
       {
         id: 'mountains',
         label: 'Mountains',
-        kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
+        kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
       },
       { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'fruit-tree', 'fruit-trees', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
       {
         id: 'settlements',
         label: 'Settlements',
-        kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town', 'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'],
+        kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town', 'stone-cottages', 'round-walled-town', 'city-monochrome', 'village-monochrome', 'camp-monochrome', 'port-monochrome', 'hamlet-monochrome', 'town-monochrome', 'walled-town-monochrome', 'castle-town-monochrome', 'cathedral-city-monochrome', 'market-town-monochrome', 'manor-monochrome', 'harbour-town-monochrome', 'stone-cottages-monochrome', 'round-walled-town-monochrome', 'iso-hamlet-monochrome', 'iso-village-monochrome', 'iso-town-monochrome', 'iso-city-monochrome', 'iso-castle-monochrome', 'iso-port-monochrome', 'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'],
       },
       {
         id: 'markers',
@@ -52,7 +52,7 @@ describe('S1 pure symbol category catalogue', () => {
       {
         id: 'fortifications',
         label: 'Fortifications',
-        kinds: ['castle', 'bastion', 'tower', 'iso-tower', 'iso-bastion'],
+        kinds: ['castle', 'bastion', 'tower', 'stone-watchtower', 'castle-monochrome', 'bastion-monochrome', 'tower-monochrome', 'stone-watchtower-monochrome', 'iso-tower-monochrome', 'iso-bastion-monochrome', 'iso-tower', 'iso-bastion'],
       },
       {
         id: 'landmarks',

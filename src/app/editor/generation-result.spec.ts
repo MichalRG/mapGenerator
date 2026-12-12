@@ -75,6 +75,11 @@ describe('checkGenerationResult acceptance', () => {
     expect(checked!.symbols).toEqual([]);
   });
 
+  it('retains a valid horizontal mirror flag on generated symbols', () => {
+    expect(check(valid({ symbols: [symbolWith({ mirror: true })] }))?.symbols[0].mirror).toBe(true);
+    expect(check(valid({ symbols: [symbolWith({ mirror: 'true' })] }))).toBeNull();
+  });
+
   it('accepts symbols on the map edges at the smallest and largest scale', () => {
     const symbols = [
       symbolWith({ x: 0, y: 0, scale: MIN_SYMBOL_SCALE }),

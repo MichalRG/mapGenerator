@@ -54,7 +54,70 @@ describe('MapEditor Delete and Backspace for the selected symbol', () => {
     return el;
   }
 
+  it('resizes one or several selected symbols through Properties in one undo step per change', async () => {
+    selectSymbolAt(A);
+    await settle(fixture);
+    const scaleInput = () => fixture.nativeElement.querySelector(
+      'input[aria-label="Selected symbol scale value"]',
+    ) as HTMLInputElement;
+    const resize = (scale: string) => {
+      const input = scaleInput();
+      input.value = scale;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    resize('1.5');
+    expect(listed()).toEqual([{ ...A, scale: 1.5 }, B, C]);
+    store.selectSymbolAt(B, true);
+    store.selectSymbolAt(C, true);
+    await settle(fixture);
+    expect(scaleInput().value).toBe('');
+    resize('2');
+    expect(listed()).toEqual([A, B, C].map((symbol) => ({ ...symbol, scale: 2 })));
+    store.undo();
+    expect(listed()).toEqual([{ ...A, scale: 1.5 }, B, C]);
+    store.redo();
+    expect(listed()).toEqual([A, B, C].map((symbol) => ({ ...symbol, scale: 2 })));
+  });
+
+  it('mirrors a selected symbol with M and restores it with Undo', () => {
+    selectSymbolAt(A);
+    expect(key({ key: 'm' }, attach(document.createElement('input'))).defaultPrevented).toBe(false);
+    expect(key({ key: 'm' }).defaultPrevented).toBe(true);
+    expect(store.project.symbols[0].mirror).toBe(true);
+    expect(key({ key: 'm', repeat: true }).defaultPrevented).toBe(false);
+    store.undo();
+    expect(listed()).toEqual([A, B, C]);
+    store.redo();
+    expect(store.project.symbols[0].mirror).toBe(true);
+  });
+
+  it('updates the placement preview and places with the same manual mirror and scale', () => {
+    store.selectTool('place-symbol');
+    store.setSymbolScale(1.5);
+    store.setSymbolRandomisation('mirror', true);
+    expect(key({ key: 'm' }).defaultPrevented).toBe(true);
+    expect(store.symbolRandomisation().mirror).toBe(false);
+    const point = { x: 150, y: 120 };
+    const preview = store.previewPlacedSymbol(point);
+    expect(preview).toMatchObject({ ...point, scale: 1.5, mirror: true });
+    expect(store.project.symbols).toEqual([]);
+    store.placeSymbol(point);
+    expect(listed()).toEqual([preview]);
+  });
+
   describe('deleting', () => {
+    it('deletes a noncontiguous selection in one undoable edit', () => {
+      selectSymbolAt(C);
+      store.selectSymbolAt(A, true);
+      expect(key({ key: 'Delete' }).defaultPrevented).toBe(true);
+      expect(listed()).toEqual([B]);
+      expect(store.selectedSymbolIndices()).toEqual([]);
+      store.undo();
+      expect(listed()).toEqual([A, B, C]);
+      store.redo();
+      expect(listed()).toEqual([B]);
+    });
+
     it('deletes the selected symbol on Delete, prevents the default and clears the selection', () => {
       selectSymbolAt({ x: 1000, y: 1000 });
       expect(store.selectedSymbolIndex()).toBe(1);

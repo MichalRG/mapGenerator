@@ -582,7 +582,7 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
     const item = raw[key];
     if (!isPlainObject(item)) reject(`${at} must be an object`);
     for (const field of Object.keys(item)) {
-      if (!['mode', 'color', 'png', 'builtInVariant', 'randomiseTexture', 'overrideLandTexture', 'shade'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
+      if (!['mode', 'color', 'png', 'builtInVariant', 'randomiseTexture', 'overrideLandTexture', 'shade', 'textureColor'].includes(field)) reject(`${at} has an unknown key ${quoteKey(field)}`);
     }
     const mode = own(item, 'mode'), color = own(item, 'color');
     const variant = own(item, 'builtInVariant'), randomise = own(item, 'randomiseTexture');
@@ -596,6 +596,9 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
     if (randomise !== undefined && typeof randomise !== 'boolean')
       reject(`${at}.randomiseTexture must be a boolean`);
     const shade = own(item, 'shade');
+    const textureColor = own(item, 'textureColor');
+    if (textureColor !== undefined && (biome === BiomeCode.None || !isBiomeColor(textureColor)))
+      reject(`${at}.textureColor must be a six-digit RGB colour for a paintable biome`);
     if (biome === BiomeCode.None && shade !== undefined) reject(`${at}.shade is not valid for None`);
     if (shade !== undefined && !isBiomeShade(shade))
       reject(`${at}.shade must be a non-zero number from -0.5 to 0.5 with at most two decimals`);
@@ -621,6 +624,7 @@ function parseBiomeLooks(raw: unknown): MapSettings['biomeLooks'] {
       ...(randomise === true ? { randomiseTexture: true } : {}),
       ...(overrideLandTexture === true ? { overrideLandTexture: true } : {}),
       ...(isBiomeShade(shade) ? { shade } : {}),
+      ...(isBiomeColor(textureColor) ? { textureColor } : {}),
     };
   }
   const copy = copyBiomeLooks(looks);

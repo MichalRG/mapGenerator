@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { EditorStore } from '../editor-store';
 import { MapCanvas } from '../map-canvas/map-canvas';
-import { isPathCancelKey, isPathFinishKey, isSymbolDeleteKey, shortcutAction } from '../shortcuts';
+import { isPathCancelKey, isPathFinishKey, isSymbolDeleteKey, isSymbolMirrorKey, shortcutAction } from '../shortcuts';
 import { Toolbar } from '../toolbar/toolbar';
 import { DesktopBridge } from '../desktop-bridge';
 import { LEGEND_TEXT_MEASURE, measureLegendText } from '../legend-text-measure';
@@ -35,6 +35,10 @@ export class MapEditor {
     if (this.store.modalDialogOpen()) return;
     const action = shortcutAction(e);
     if (action === null) {
+      if (isSymbolMirrorKey(e)) {
+        if (this.store.toggleSymbolMirror()) e.preventDefault();
+        return;
+      }
       // Each key is prevented only when the store reports that it actually did something.
       if (isSymbolDeleteKey(e)) {
         if (

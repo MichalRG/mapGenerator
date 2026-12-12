@@ -49,9 +49,9 @@ import { drawRegion } from '../../map/region-render';
 import { rasterDisplay } from '../../map/raster-display';
 import { renderCells, renderHiddenTerrainMask } from '../../map/raster-renderer';
 import type { MapTheme } from '../../map/themes';
-import { symbolRotationRadians, SYMBOL_DESIGN_SIZE } from '../../map/symbols';
+import { symbolRotationRadians, SYMBOL_DESIGN_SIZE, type PlacedSymbol } from '../../map/symbols';
 import { projectAssets } from '../../map/assets';
-import { drawSymbols } from '../../map/symbol-render';
+import { drawSymbol, drawSymbols } from '../../map/symbol-render';
 import { isCustomSymbol } from '../../map/symbols';
 import { RESOURCE_BADGE_RADIUS, isResourceKind, layerSymbols } from '../../map/resources';
 import { CREST_HALF_HEIGHT, CREST_HALF_WIDTH, isCrestKind } from '../../map/crests';
@@ -133,6 +133,14 @@ export class MapCanvas {
   private readonly ready = signal(false);
   private readonly previewPointer = signal<Point | null>(null);
   private readonly previewPanning = signal(false);
+  private readonly straightBrushLine = signal<{ from: Point; to: Point } | null>(null);
+  private brushPoint: Point | null = null;
+  private brushScrollRemainder = 0;
+  private readonly symbolPreview = computed(() => {
+    const pointer = this.previewPointer();
+    if (!pointer || !this.ready() || this.previewPanning() || this.movingCompass() || this.store.modalDialogOpen()) return null;
+    return this.store.previewPlacedSymbol(screenToMap(this.store.view(), pointer));
+  });
   readonly brushPreview = computed(() => {
     const pointer = this.previewPointer();
     if (!pointer || !this.ready() ||
@@ -307,6 +315,13 @@ export class MapCanvas {
       this.stage.scale({ x: view.scale, y: view.scale });
       this.stage.batchDraw();
     });
+    effect(() => {
+      this.symbolPreview();
+      this.straightBrushLine();
+      this.store.strokeActive();
+      this.store.theme();
+      this.overlayLayer?.batchDraw();
+    });
 
     // Subscribed here, not in init(), so a replacement also resets interaction under jsdom.
     this.replacedSubscription = this.store.projectReplaced.subscribe(() => this.onProjectReplaced());
@@ -346,7 +361,10 @@ export class MapCanvas {
     });
     // Also here, so a finished icon decode is a safe no-op under jsdom.
     this.iconSubscription = this.images.changed.subscribe(() => {
-      if (!this.destroyed) this.redraw('icons');
+      if (!this.destroyed) {
+        this.redraw('icons');
+        if (this.symbolPreview()) this.overlayLayer?.batchDraw();
+      }
     });
     // Also here, so texture patterns are kept in step under jsdom, where no layers exist (A2).
     this.texturesSubscription = this.store.texturesChanged.subscribe(() => {
@@ -924,6 +942,32 @@ export class MapCanvas {
   }
 
   private drawOverlayLayer(ctx: CanvasRenderingContext2D): void {
+    const preview = this.symbolPreview();
+    if (preview) {
+      const lookup = isCustomSymbol(preview) ? this.images.lookup(this.store.project) : null;
+      if (!lookup || lookup(preview.asset as string)) {
+        ctx.save();
+        try {
+          ctx.globalAlpha = 0.45;
+          drawSymbol(ctx, preview, this.store.theme(), lookup);
+        } finally {
+          ctx.restore();
+        }
+      }
+    }
+    const straight = this.store.strokeActive() ? this.straightBrushLine() : null;
+    if (straight) {
+      ctx.save();
+      ctx.lineWidth = this.store.effectiveBrushFootprint().radius * 2;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.moveTo(straight.from.x, straight.from.y);
+      ctx.lineTo(straight.to.x, straight.to.y);
+      ctx.stroke();
+      ctx.restore();
+    }
     this.drawLegendHandles(ctx);
     const selected = this.store.project.paths[this.store.selectedPathIndex()];
     const band = selected?.kind === 'river' ? buildRiverBand(selected) : null;
@@ -1292,8 +1336,13 @@ export class MapCanvas {
   /** The on-screen-only outline around the selected symbol. */
   private drawSymbolOutline(ctx: CanvasRenderingContext2D): void {
     const symbols = this.store.project.symbols;
-    const selected = symbols[this.store.selectedSymbolIndex()];
-    if (!selected) return;
+    for (const index of this.store.selectedSymbolIndices()) {
+      const selected = symbols[index];
+      if (selected) this.drawSelectedSymbolOutline(ctx, selected);
+    }
+  }
+
+  private drawSelectedSymbolOutline(ctx: CanvasRenderingContext2D, selected: PlacedSymbol): void {
     const s = this.store.view().scale || 1;
     // A resource badge gets a box around its round token and a crest one around its shield, not the
     // whole design box.
@@ -1364,6 +1413,7 @@ export class MapCanvas {
   }
 
   onKeyup(e: KeyboardEvent): void {
+    if (e.key === 'Shift' && !e.shiftKey) this.finishStraightBrushLine();
     // After a Space-pan, cancelling the keyup keeps a focused button from being pressed.
     if (this.spacePan.keyup(e)) e.preventDefault();
     this.previewPanning.set(this.panning);
@@ -1547,6 +1597,10 @@ export class MapCanvas {
     this.listen(host, 'pointerup', (e) => this.onPointerEnd(e as PointerEvent));
     this.listen(host, 'pointercancel', (e) => this.onPointerEnd(e as PointerEvent));
     this.listen(host, 'dblclick', (e) => this.onDoubleClick(e as MouseEvent));
+    this.listen(host, 'contextmenu', (e) => {
+      const { ctrlKey, metaKey } = e as MouseEvent;
+      if ((ctrlKey || metaKey) && this.store.activeToolId() === 'select-symbol') e.preventDefault();
+    });
     this.listen(host, 'pointerleave', (e) => {
       this.previewPointer.set(null);
       this.hoverName.set(null);
@@ -1589,6 +1643,25 @@ export class MapCanvas {
     // Defence in depth: the dialog backdrop already covers the canvas while the dialog is open.
     if (this.store.modalDialogOpen()) return;
     e.preventDefault();
+    // Trackpad pinches use the same wheel path with Ctrl set. Command gives brush sizing priority.
+    if (e.metaKey && !this.movingCompass()) {
+      const brush = !!this.store.activeTool().brush && !this.store.bucketFillActive();
+      const scatter = this.store.activeToolId() === 'place-symbol' && this.store.symbolPlacementMode() === 'scatter';
+      if (brush || scatter) {
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 80 : 1;
+        if (Number.isFinite(e.deltaY)) {
+          const amount = this.brushScrollRemainder - e.deltaY * unit / 8;
+          const steps = Math.trunc(amount);
+          this.brushScrollRemainder = amount - steps;
+          if (steps) {
+            if (scatter) this.store.setScatterRadius(this.store.scatterRadius() + steps);
+            else this.store.setBrushRadius(this.store.brushRadius() + steps);
+          }
+        }
+        return;
+      }
+    }
+    this.brushScrollRemainder = 0;
     if (this.navigation.touchpadNavigation() && !e.ctrlKey) {
       const mode = e.deltaMode;
       const dx = e.deltaX;
@@ -1627,7 +1700,10 @@ export class MapCanvas {
     if (this.freehandDrawing) return;
     const p = this.localPoint(e);
     if (!p) return;
-    const decision = this.spacePan.pointerDown(e.button, this.movingCompass() ? 'land' : this.store.activeToolId());
+    const activeTool = this.store.activeToolId();
+    // macOS may report a Control-click as a secondary button.
+    const button = activeTool === 'select-symbol' && e.ctrlKey && e.button === 2 ? 0 : e.button;
+    const decision = this.spacePan.pointerDown(button, this.movingCompass() ? 'land' : activeTool);
     if (decision === 'ignore') return;
     // Ends a pending text edit first, so its blur commit runs before any routing or drag start.
     this.blurTypingFocus();
@@ -1662,8 +1738,13 @@ export class MapCanvas {
         } else this.store.placeSymbol(mapPoint);
         return;
       case 'select-symbol':
-        this.store.selectSymbolAt(mapPoint);
-        this.symbolDragging = true;
+        if (e.metaKey || e.ctrlKey) {
+          e.preventDefault();
+          this.store.selectSymbolAt(mapPoint, true);
+        } else {
+          this.store.selectSymbolAt(mapPoint);
+          this.symbolDragging = true;
+        }
         return;
       case 'erase-symbol':
         this.store.eraseSymbolAt(mapPoint);
@@ -1713,6 +1794,7 @@ export class MapCanvas {
     }
     this.stroking = true;
     this.store.beginStroke(mapPoint);
+    this.brushPoint = this.store.strokeActive() ? mapPoint : null;
   }
 
   /** A primary double-click under Draw path finishes the draft; Space-held or other-button ones pan. */
@@ -1754,6 +1836,14 @@ export class MapCanvas {
 
   private onPointerEnd(e: PointerEvent): void {
     if (!this.isOtherPointer(e)) {
+      if (this.brushPoint && e.type === 'pointerup' && e.button === 0 && e.isPrimary !== false) {
+        const point = this.localPoint(e);
+        if (point && (e.shiftKey || this.straightBrushLine())) {
+          this.straightBrushLine.set({ from: this.brushPoint, to: screenToMap(this.store.view(), point) });
+        }
+        this.finishStraightBrushLine();
+      }
+      if (e.type === 'pointerleave') this.finishStraightBrushLine();
       if (this.compassDrag) {
         const drag = this.compassDrag;
         if (e.type === 'pointerup' && e.button === 0 && e.isPrimary !== false &&
@@ -1833,7 +1923,14 @@ export class MapCanvas {
       return;
     }
     this.store.setPointer(mapPoint);
-    if (this.stroking) this.store.extendStroke(mapPoint);
+    if (this.brushPoint && this.store.strokeActive()) {
+      if (e.shiftKey) this.straightBrushLine.set({ from: this.brushPoint, to: mapPoint });
+      else {
+        this.finishStraightBrushLine();
+        this.store.extendStroke(mapPoint);
+        this.brushPoint = mapPoint;
+      }
+    }
     if (this.scattering) this.store.extendScatterStroke(mapPoint);
     if (this.freehandDrawing) this.store.extendFreehandPath(mapPoint, p);
     if (this.symbolDragging) this.store.dragSymbol(mapPoint);
@@ -1909,6 +2006,8 @@ export class MapCanvas {
   }
 
   private stopInteraction(): void {
+    this.brushPoint = null;
+    this.straightBrushLine.set(null);
     if (this.compassDrag) {
       this.compassDrag = undefined;
       this.itemLayer?.batchDraw();
@@ -1950,6 +2049,14 @@ export class MapCanvas {
       this.labelDragging = false;
       this.store.endLabelDrag();
     }
+  }
+
+  private finishStraightBrushLine(): void {
+    const line = this.straightBrushLine();
+    if (!line) return;
+    this.store.extendStroke(line.to);
+    this.brushPoint = line.to;
+    this.straightBrushLine.set(null);
   }
 
   private teardown(): void {

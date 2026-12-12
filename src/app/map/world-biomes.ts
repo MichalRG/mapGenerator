@@ -41,8 +41,9 @@ export function assignWorldClimateBiomes(
     climateFields ?? buildWorldClimateFields(seed, grid, coldNorth);
   const ridgeSnow =
     (options.climatePreset ?? 'temperate') === 'temperate' && !coldNorth;
-  const grow = new ClimatePatchGrowth(grid, eligible, fields);
-  grow.assign(BiomeCode.Snow, targets.snow, 3, ridgeSnow);
+  const zoned = options.climatePreset === 'zoned';
+  const grow = new ClimatePatchGrowth(grid, eligible, fields, zoned);
+  grow.assign(BiomeCode.Snow, targets.snow, zoned ? 2 : 3, ridgeSnow);
   grow.assign(
     BiomeCode.Swamp,
     targets.swamp,
@@ -81,6 +82,7 @@ class ClimatePatchGrowth {
     private readonly grid: WorldClimateGrid,
     private readonly eligible: Uint8Array,
     private readonly fields: WorldClimateFields,
+    private readonly zoned: boolean,
   ) {
     this.region = new Uint8Array(eligible.length);
     this.queued = new Uint8Array(eligible.length);
@@ -288,8 +290,12 @@ class ClimatePatchGrowth {
       seaDistance[i] / Math.max(4, this.shorter / 8),
     );
     const rough = variation[i] * 4;
+    const latitude = this.zoned ? Math.floor(i / this.grid.columns) / Math.max(1, this.grid.rows - 1) : 0;
+    const north = this.zoned ? (1 - latitude) * 12500 : 0;
+    const south = latitude * 12500;
+    const middle = this.zoned ? Math.max(0, 1 - Math.abs(latitude - 0.44) * 2.5) * 9700 : 0;
     if (code === BiomeCode.Snow)
-      return Math.floor(height * 1800 + (1023 - temperature[i]) * 3 + rough);
+      return Math.floor(height * 1800 + (1023 - temperature[i]) * 3 + rough + north);
     if (code === BiomeCode.Sand)
       return Math.floor(
         (1023 - wetness[i]) * 2 +
@@ -297,7 +303,7 @@ class ClimatePatchGrowth {
           interior * 1100 +
           rough -
           height * 1000 +
-          rainShadow[i] * 3,
+          rainShadow[i] * 3 + south,
       );
     if (code === BiomeCode.Swamp)
       return Math.floor(wetness[i] * 2 + inland * 1600 - height * 1600 + rough);
@@ -305,6 +311,6 @@ class ClimatePatchGrowth {
       0,
       1 - waterDistance[i] / Math.max(4, this.shorter / 2),
     );
-    return Math.floor(wetness[i] * 2 + forestWater * 6000 + rough);
+    return Math.floor(wetness[i] * 2 + forestWater * 6000 + rough + middle);
   }
 }

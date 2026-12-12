@@ -58,11 +58,11 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     properties().querySelector<HTMLElement>('[role="group"][aria-label="Symbol palette"]');
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
   const categories = [
-    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'] },
+    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'] },
     { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'fruit-tree', 'fruit-trees', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
-    { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town', 'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'] },
+    { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town', 'stone-cottages', 'round-walled-town', 'city-monochrome', 'village-monochrome', 'camp-monochrome', 'port-monochrome', 'hamlet-monochrome', 'town-monochrome', 'walled-town-monochrome', 'castle-town-monochrome', 'cathedral-city-monochrome', 'market-town-monochrome', 'manor-monochrome', 'harbour-town-monochrome', 'stone-cottages-monochrome', 'round-walled-town-monochrome', 'iso-hamlet-monochrome', 'iso-village-monochrome', 'iso-town-monochrome', 'iso-city-monochrome', 'iso-castle-monochrome', 'iso-port-monochrome', 'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'] },
     { label: 'Markers', kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot', 'marker-battle', 'marker-skull', 'marker-pickaxe', 'marker-axe', 'marker-scythe', 'marker-hammer', 'marker-bow', 'marker-shield', 'marker-flag', 'marker-treasure', 'marker-x', 'marker-campfire', 'marker-quest', 'marker-unknown'] },
-    { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower', 'iso-tower', 'iso-bastion'] },
+    { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower', 'stone-watchtower', 'castle-monochrome', 'bastion-monochrome', 'tower-monochrome', 'stone-watchtower-monochrome', 'iso-tower-monochrome', 'iso-bastion-monochrome', 'iso-tower', 'iso-bastion'] },
     { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'crater', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'] },
     { label: 'Sea', kinds: ['ship', 'sailing-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'] },
     { label: 'Weather', kinds: ['fog', 'cloud', 'storm-cloud', 'tornado', 'sea-waves', 'iso-cloud'] },
@@ -157,7 +157,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     });
 
     it('starts the aria-pressed buttons with the TOOLS then SYMBOL_TOOLS labels, all in the Tools strip', () => {
-      const pressed = all<HTMLButtonElement>('button[aria-pressed]');
+      const pressed = all<HTMLButtonElement>('button[aria-pressed]', toolsStrip());
       const leading = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS].map((t) => t.label);
       expect(pressed.map(text).slice(0, leading.length)).toEqual(leading);
       const strip = toolsStrip();

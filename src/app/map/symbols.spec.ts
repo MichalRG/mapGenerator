@@ -1,4 +1,5 @@
 import { createMapProject } from './map-project';
+import { isMonochromeSymbolKind, MONOCHROME_SYMBOL_SOURCES } from './symbol-categories';
 import { INK } from './symbol-art';
 import {
   DEFAULT_SYMBOL_KIND,
@@ -37,6 +38,8 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['bridge', 'Bridge'],
   ['mountain-trio', 'Mountain trio'],
   ['snowy-peak', 'Snowy peak'],
+  ['ice-mountains', 'Ice Mountains'],
+  ['rock-mountains', 'Rock Mountains'],
   ['hill', 'Hill'],
   ['conifer-group', 'Conifer group'],
   ['deciduous-group', 'Deciduous group'],
@@ -130,6 +133,9 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['cow', 'Cow'],
   ['sea-waves', 'Sea waves'],
   ['crater', 'Crater'],
+  ['stone-cottages', 'Stone cottages'],
+  ['round-walled-town', 'Round walled town'],
+  ['stone-watchtower', 'Stone watchtower'],
   ['hill-pair', 'Hill pair'],
   ['hill-range', 'Hill range'],
   ['desert-hill', 'Desert hill'],
@@ -233,8 +239,8 @@ describe('symbol constants', () => {
 
 describe('symbol catalog', () => {
   it('lists the shipped kinds and labels in the documented order including S2', () => {
-    const additions = new Set(['sea-waves', 'crater']);
-    const actual = SYMBOL_CATALOG.map((e) => [e.kind, e.label]);
+    const additions = new Set(['sea-waves', 'crater', 'stone-cottages', 'round-walled-town', 'stone-watchtower']);
+    const actual = SYMBOL_CATALOG.filter((e) => !isMonochromeSymbolKind(e.kind)).map((e) => [e.kind, e.label]);
     // The palette fixes the new entries' positions; the catalog preserves legacy relative ordering.
     expect(actual.filter(([kind]) => !additions.has(kind))).toEqual(
       EXPECTED_CATALOG.filter(([kind]) => !additions.has(kind)),
@@ -242,6 +248,13 @@ describe('symbol catalog', () => {
     expect(actual.filter(([kind]) => additions.has(kind)).sort()).toEqual(
       EXPECTED_CATALOG.filter(([kind]) => additions.has(kind)).map(pair => [...pair]).sort(),
     );
+  });
+
+  it('adds a black-and-white catalog entry beside every settlement and fortification design', () => {
+    const variants = SYMBOL_CATALOG.filter((entry) => isMonochromeSymbolKind(entry.kind));
+    expect(variants.map(({ kind, label }) => [kind, label])).toEqual(MONOCHROME_SYMBOL_SOURCES.map((kind) => [
+      `${kind}-monochrome`, `${symbolEntry(kind)!.label} (black and white)`,
+    ]));
   });
 
   it('has unique, non-empty kinds and labels', () => {
@@ -363,7 +376,8 @@ describe('symbol art invariants', () => {
         expect(art.every((s) => s.fill !== null && s.stroke === null), 'Fog is filled mist without ink outlines').toBe(true);
       } else {
         expect(art.some((s) => s.fill !== null), `${entry.kind} has a filled shape`).toBe(true);
-        expect(art.some((s) => s.stroke === INK), `${entry.kind} has an INK stroke`).toBe(true);
+        const ink = isMonochromeSymbolKind(entry.kind) ? '#000000' : INK;
+        expect(art.some((s) => s.stroke === ink), `${entry.kind} has an ink stroke`).toBe(true);
       }
       for (const shape of art) {
         expect(shape.path.length, `${entry.kind} path`).toBeGreaterThan(0);

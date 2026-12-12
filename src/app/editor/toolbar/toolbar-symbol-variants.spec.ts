@@ -13,6 +13,8 @@ const categories = [
     variants: [
       ['mountain-trio', 'Mountain trio'],
       ['snowy-peak', 'Snowy peak'],
+      ['ice-mountains', 'Ice Mountains'],
+      ['rock-mountains', 'Rock Mountains'],
       ['hill', 'Hill'],
     ],
   },
@@ -136,7 +138,7 @@ describe('S2 expanded symbol palette public behavior', () => {
       ...category.variants.map(([, label]) => label),
       ...additions.map(([, label]) => label),
       ...(category.label === 'Trees' ? ['Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Fruit tree', 'Orchard', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers'] : []),
-      ...(category.label === 'Settlements' ? ['Walled town', 'Castle town', 'Cathedral city', 'Market town', 'Manor', 'Harbour town', '3D hamlet', '3D village', '3D town', '3D city', '3D castle', '3D port'] : []),
+      ...(category.label === 'Settlements' ? ['Walled town', 'Castle town', 'Cathedral city', 'Market town', 'Manor', 'Harbour town', 'Stone cottages', 'Round walled town', 'City (black and white)', 'Village (black and white)', 'Camp (black and white)', 'Port (black and white)', 'Hamlet (black and white)', 'Town (black and white)', 'Walled town (black and white)', 'Castle town (black and white)', 'Cathedral city (black and white)', 'Market town (black and white)', 'Manor (black and white)', 'Harbour town (black and white)', 'Stone cottages (black and white)', 'Round walled town (black and white)', '3D hamlet (black and white)', '3D village (black and white)', '3D town (black and white)', '3D city (black and white)', '3D castle (black and white)', '3D port (black and white)', '3D hamlet', '3D village', '3D town', '3D city', '3D castle', '3D port'] : []),
     ]);
     for (const [id, label] of [...category.variants, ...additions]) {
       const radio = button(label);
@@ -166,7 +168,7 @@ describe('S2 expanded symbol palette public behavior', () => {
     expect(store.canUndo()).toBe(false);
   }
 
-  it('S2 Mountains exposes selectable labeled previews for all three new variants', async () => {
+  it('S2 Mountains exposes selectable labeled previews for each mountain variant', async () => {
     await previewCategory(0);
   });
 
@@ -199,7 +201,7 @@ describe('S2 expanded symbol palette public behavior', () => {
     expect(labels()).toContain('Dune field');
     expect(button('Dune field').getAttribute('aria-checked')).toBe('true');
   });
-  it('S2 Trees exposes selectable labeled previews for all three new variants', async () => {
+  it('S2 Trees exposes selectable labeled previews for each mountain variant', async () => {
     await previewCategory(1);
   });
   it('S2 Settlements exposes selectable labeled previews for both new variants', async () => {

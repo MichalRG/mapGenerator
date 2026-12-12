@@ -90,6 +90,7 @@ export class GenerateDialog {
     { id: 'lush', label: 'Lush' },
     { id: 'cold', label: 'Cold' },
     { id: 'swampy', label: 'Swampy' },
+    { id: 'zoned', label: 'Climate zones' },
     { id: 'custom', label: 'Custom' },
   ] as const;
   readonly climateAreas = [
@@ -249,6 +250,16 @@ export class GenerateDialog {
   onLakes(event: Event): void {
     if (this.locked()) return;
     this.store.setGenerationLakes((event.target as HTMLSelectElement).value);
+  }
+
+  onSeaCoverage(event: Event): void {
+    if (this.locked()) return;
+    this.store.setGenerationSeaCoverage((event.target as HTMLSelectElement).value);
+  }
+
+  onCoastBrush(event: Event): void {
+    if (this.locked() || this.store.generationSeaCoverage() === 'none') return;
+    this.store.setGenerationCoastBrush((event.target as HTMLSelectElement).value);
   }
 
   onSettlements(event: Event): void {
@@ -534,8 +545,13 @@ export class GenerateDialog {
         options.coldNorth = this.store.generationColdNorth();
     }
     const mountainStyle = this.store.generationMountainStyle();
+    const seaCoverage = this.store.generationSeaCoverage();
+    if (seaCoverage !== 'standard') options.seaCoverage = seaCoverage;
+    const coastBrush = this.store.generationCoastBrush();
+    if (seaCoverage !== 'none' && coastBrush !== 'original') options.coastBrushShape = coastBrush;
     if (mountainStyle !== 'classic') options.mountainStyle = mountainStyle;
     if (this.store.generationTerrainRelief()) options.terrainRelief = true;
+    if (options.decorate && this.store.generationMirrorDecorations()) options.mirrorDecorations = true;
     const lakes = this.store.generationLakes();
     if (lakes !== DEFAULT_LAKES) options.lakes = lakes;
     // Like mountainStyle, an extra is sent only when it differs from the absent behaviour.

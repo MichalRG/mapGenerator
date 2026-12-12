@@ -168,6 +168,19 @@ describe('GN2 Generate dialog acceptance', () => {
     }
   }
 
+  it('uses the entire frame as the starting layout for Climate zones and allows a central sea', async () => {
+    await mount();
+    await choose('Climate preset', 'zoned');
+    expect(select('Sea coverage').value).toBe('none');
+    expect(input('Land amount').disabled).toBe(true);
+    expect(select('Brush shape').disabled).toBe(true);
+    await choose('Sea coverage', 'central');
+    await choose('Brush shape', 'mixed');
+    await click('Generate');
+    expect(requestOptions(0)).toMatchObject({ climatePreset: 'zoned', seaCoverage: 'central', coastBrushShape: 'mixed' });
+    await finish(0);
+  });
+
   it('GN2 fresh World native defaults retain Style focus and Classic hides and omits climate options', async () => {
     await mount();
     expect(document.activeElement).toBe(select('Style'));
@@ -183,6 +196,7 @@ describe('GN2 Generate dialog acceptance', () => {
         ['lush', 'Lush'],
         ['cold', 'Cold'],
         ['swampy', 'Swampy'],
+        ['zoned', 'Climate zones'],
         ['custom', 'Custom'],
       ].sort(),
     );
@@ -214,6 +228,7 @@ describe('GN2 Generate dialog acceptance', () => {
       decorate: true,
       mountainStyle: 'blended',
       terrainRelief: true,
+      mirrorDecorations: true,
       generator: 'world',
       mountains: 'normal',
       mountainPasses: 'some',
@@ -241,6 +256,7 @@ describe('GN2 Generate dialog acceptance', () => {
       decorate: true,
       mountainStyle: 'blended',
       terrainRelief: true,
+      mirrorDecorations: true,
       cliffs: 'some',
       wilds: 'light',
       seaCreatures: true,
@@ -417,6 +433,7 @@ describe('GN2 Generate dialog acceptance', () => {
           decorate: true,
           mountainStyle: 'blended',
           terrainRelief: true,
+          mirrorDecorations: true,
           generator: 'world',
           mountains: 'normal',
           mountainPasses: 'some',

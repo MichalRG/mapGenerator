@@ -32,6 +32,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - **Generate…** creates land automatically: choose a **Style** (Continents, Islands, Archipelago or
   Pangaea), the **Land amount** and a **Seed**. **Decorations** (on by default) adds biome-specific
   symbols and a sparse sprinkling in open seas; turn it off to suppress decorations, not World settlements.
+  **Mirror decorations** starts on and flips some generated decorations horizontally, including
+  hills and dunes. The same seed and options reproduce the same orientations.
   Its size picker has the same presets, units and bounds as New, but starts at the active
   map's exact dimensions every time.
 - **Generator** offers **World** (the new default) and **Classic**. Classic reproduces the previous
@@ -53,9 +55,20 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   Passes cut low crossings through ridges where there is room, without creating rivers or roads;
   they have no effect with Mountains None. Neither relief control changes the coastline.
   Mixed creates broad curves and adds irregular detail in patches, so one shoreline can have both
-  soft bays and rough headlands. Choose Normal to regenerate a previous Normal coastline.
+  soft bays and rough headlands. This applies to Standard and Narrow coastal sea layouts.
+  Choose Smooth for softer curves throughout or Rugged for more jagged edges.
   The separate Soft coast setting controls how the shoreline is drawn.
-  Land amount targets Land plus enclosed Water; the nearest attainable threshold can differ from
+  **Sea coverage** offers Standard, Narrow coastal sea along one seeded edge, Central sea, Varied,
+  and No sea. **Central sea** winds between landmasses that reach the map frame, with bays and
+  islands. **Varied** chooses Central sea for roughly one in four seeds and Standard for the others.
+  Regional layouts extend land to the map frame and let **Lakes** control inland water.
+  **Brush shape** applies the editor's Hard circle, Soft or Rough terrain brush along the generated sea
+  shoreline. **Soft and rough** mixes them in patches. **Original** keeps the standard generator output.
+  The brush can add a small amount of land at the shoreline.
+  **Climate zones** under World’s **Climate preset** places snowy regions in the north,
+  forests across the middle, and warmer deserts farther south. Selecting it from Standard
+  switches Sea coverage to No sea so the zones fill the map.
+  In Standard, Land amount targets Land plus enclosed Water; the nearest attainable threshold can differ from
   the requested share when a bay closes into a lake.
   Classic hides all World-only controls. Switching back to World restores their choices.
   Generator and World choices survive reopening, New and Open for this editor session, but are
@@ -384,7 +397,10 @@ final confirmation. These candidate measurements are not guarantees for other ha
   survives New, Open and Generate for this editor session; it is not saved in project files.
   Filled rasters appear in canvas and exports through the same existing coastline and biome-border
   rendering, including Soft coast and the large-grid coastline limits.
-- **Brush size** (4–256 map units) is in the Properties panel.
+- **Brush size** (4–256 map units) is in the Properties panel. Hold **Command** while pinching on the
+  trackpad or scrolling the mouse wheel over the map to resize the brush or Scatter radius.
+  Hold **Shift** during a brush drag to preview a straight
+  segment from the last painted point. Release Shift or the pointer to paint the segment.
 - **Brush shape** beside size offers **Hard circle** (default), **Soft** and **Rough**.
   Soft feathers coverage with fewer whole cells toward the rim, not translucent paint.
   Rough makes a spatially irregular edge. Both keep a solid center and stay within the selected radius.
@@ -432,12 +448,14 @@ final confirmation. These candidate measurements are not guarantees for other ha
   the four Flat trees use the simple style of the README banner, followed by 3D deciduous tree, 3D
   deciduous trees, 3D conifer and 3D conifers),
   **Settlements** (City, Village, Camp, Port, Hamlet, Town, Walled town, Castle town, Cathedral city,
-  Market town, Manor, Harbour town, 3D hamlet, 3D village, 3D town, 3D city, 3D castle, 3D port; the
+  Market town, Manor, Harbour town, Stone cottages, Round walled town, 3D hamlet, 3D village,
+  3D town, 3D city, 3D castle, 3D port, and black-and-white variants; the
   **3D** symbols are small isometric models lit from the upper left, with lit and shaded walls and
   roofs and a soft ground shadow, and the 3D trees have sculpted, rounded crowns and two-tone cones),
   **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot, Battle, Skull, Pickaxe,
   Axe, Scythe, Hammer, Bow, Shield, Flag, Treasure, X marks the spot, Campfire, Quest, Unknown),
-  **Fortifications** (castle, bastion, tower, 3D tower, 3D bastion),
+  **Fortifications** (castle, bastion, tower, Stone watchtower, 3D tower, 3D bastion, and
+  black-and-white variants),
   **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Volcano, Bridge, Oasis, Crater, 3D ruins, 3D temple, 3D
   cave, 3D cave (outlined), 3D mine, 3D mine (outlined), 3D bridge, 3D oasis),
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool, 3D ship, 3D sailing ship), **Weather** (Fog, Cloud,
@@ -452,6 +470,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Custom**, when imported icons are present, stays last after these eleven built-in categories.
   **Symbol scale** goes from 0.25 to 4.
 - Open **Mountains** and choose **Peaks**, **Hills**, **Dunes**, or **Mixed** to narrow the previews.
+  **Ice Mountains** and **Rock Mountains** under **Peaks** draw layered ridges with fading bases.
   **All** shows the full category. Use **Hill pair** or **Hill range** across green terrain,
   **Desert hill** for low, rounded sandy ground, and **Dune**, **Dune pair**, or **Dune field**
   for wind-shaped sand ridges. **Mountains and hills** and **Mountains and dunes** layer taller
@@ -559,7 +578,9 @@ final confirmation. These candidate measurements are not guarantees for other ha
   small tower; **Manor** has a dominant house, outbuildings and a fence; **Harbour town** has quay
   houses, a lighthouse and a moored boat. They support Single, Scatter, all four independent
   randomisation controls, Shade and Random shade, undoable shade edits, depth and Places.
-  Random variant includes all twelve Settlements, even when you browse another category.
+  The **black and white** variants in Settlements and Fortifications use the same artwork in
+  grayscale across all map themes.
+  Random variant includes the full Settlements palette, even when you browse another category.
   Canvas, PNG, tiled PNG and vector SVG share their theme colours, shade and artwork.
   World Generate can use these kinds for Illustrated settlements. Same-size **Keep existing** preserves
   manual placements unchanged; replacement and resized generation do not retain them.
@@ -572,11 +593,14 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Single, Scatter, all four randomisation controls, depth, Undo/Redo, names, notes and Places work
   as for other symbols; Random variant stays within Markers. World Generate can create markers:
   Keep existing retains manual markers, while replacement removes them.
+- **Mirror horizontally** flips the next symbol left to right across its vertical axis. Press **M**
+  to toggle it while placing, or to flip a symbol you have selected as an undoable edit.
+  The translucent cursor preview shows the chosen design, scale and orientation before placement.
 - **Random size**, **Random rotation**, **Random mirror** and **Random variant** are independent
   checkboxes, all unchecked by default, for both Single and Scatter.
   Random size varies **Symbol scale** by up to 15% (limited to 0.25–4, without rounding to the control step).
   Random rotation varies the angle by up to 8 degrees. Random mirror gives each symbol a 50% chance
-  of a horizontal flip. Random variant picks artwork from the selected symbol's category, including
+  of a horizontal flip. Choosing manual mirroring turns Random mirror off. Random variant picks artwork from the selected symbol's category, including
   the selected kind. Browsing another category does not change this pool.
   Only Random variant is disabled for custom icons: they have no variants. Its checked state is
   remembered when you return to built-in artwork. R2 keeps custom icons' asset and colours;
@@ -640,11 +664,13 @@ final confirmation. These candidate measurements are not guarantees for other ha
   and SVG exports use this same order. Saved project files keep the original placement order.
 - **Select symbol**: click to select the depth-front symbol whose design box contains the pointer,
   including its edges. The square box and screen-only selection outline rotate with the symbol,
-  rather than using a larger axis-aligned box. Drag to move, Delete or Backspace to remove.
+  rather than using a larger axis-aligned box. Drag to move the symbol.
   Markers instead use only their painted footprint, including stroke edges: empty corners, ring
   gaps and the Double ring centre let selection, erasure and hover names reach symbols behind.
   Their screen-only selection outline still shows the full design box and does not expand hits.
-  Empty space clears selection.
+  Empty space clears selection. Hold **Command** or **Ctrl** and click to add or remove a symbol
+  from the selection. **Scale** in Properties resizes the full selection in one Undo step.
+  **Delete** or **Backspace** removes the full selection in one Undo step.
 - **Erase symbol**: click to remove only that depth-front matching symbol. Undo restores its original
   saved position in the symbol array and its automatic depth.
 - **S2 file compatibility**: pre-S2 editors reject files containing Mountain trio, Snowy peak, Hill,
@@ -686,7 +712,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   Open accepts finite rotation angles from -180 to 180 degrees and boolean mirror values;
   invalid values leave the active map untouched. Ordinary files still save as v3 and detail files
   as v4. Pre-R1 editors reject records containing either new key (even 0 or false).
-  Placements with Random rotation and Random mirror unchecked add neither field;
+  Placements with Random rotation, Random mirror and Mirror horizontally unchecked add neither field;
   preferences and placement seed are never saved. These controls do not change the file format.
 - **Your own icons**: **Custom** appears last only when this project has imported icons, in import
   order. **Import icons…** is available in every category and on the category list. Accepted PNG or SVG
@@ -1065,6 +1091,10 @@ Land, Water, Sea and other tools do not show biome looks or Randomise texture. T
 retain their ordinary controls: new Land gets Grass/Plains, and painting existing Land keeps its biome.
 Manual colour updates every area of that biome, including areas painted later, and works even with
 Biome textures off. Each biome keeps its own choice.
+
+With a Built-in or PNG look selected, **Texture colour** changes the biome's main colour while
+keeping the texture detail. **Reset** restores the original texture colours. With Biome textures
+off, the chosen colour is shown as a flat fill. The colour saves with the map and applies to exports.
 
 Use **+** to import a PNG up to 256 KiB and 1–1024 pixels wide and high. The PNG repeats from the
 map origin at its natural size, keeping transparency. Turn on **Biome textures** to see it; turning

@@ -68,7 +68,8 @@ function tablesFor(theme: MapTheme | undefined, project?: ColorSettingsHolder): 
   if (cached) return cached;
   const biome = base.biome.slice();
   for (const [code, look] of Object.entries(looks ?? {})) {
-    if (look.mode === 'manual') biome[Number(code)] = parseHex(theme === 'monochrome' ? greyscaleColor(look.color) : look.color);
+    const color = look.mode === 'manual' ? look.color : look.textureColor;
+    if (color) biome[Number(code)] = parseHex(theme === 'monochrome' ? greyscaleColor(color) : color);
     const shade = builtInShade(Number(code), look);
     const rgb = biome[Number(code)];
     if (shade && rgb) biome[Number(code)] = [shadeChannel(rgb[0], shade), shadeChannel(rgb[1], shade), shadeChannel(rgb[2], shade)];

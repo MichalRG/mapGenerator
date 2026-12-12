@@ -49,6 +49,10 @@ import {
   DEFAULT_LAKES,
   isLakes,
   type Lakes,
+  isSeaCoverage,
+  type SeaCoverage,
+  isCoastBrushChoice,
+  type CoastBrushChoice,
   isGenerationGenerator,
   isMountains,
   isMountainPasses,
@@ -259,6 +263,7 @@ import {
 import {
   CUSTOM_SYMBOL_KIND,
   DEFAULT_SYMBOL_KIND,
+  copyPlacedSymbol,
   DEFAULT_SYMBOL_SCALE,
   MAX_SYMBOLS,
   clampToMap,
@@ -497,6 +502,7 @@ export interface GenerateDialogState {
   readonly generationCustomShares: Signal<ClimateShares>;
   readonly generationLandAmount: Signal<number>;
   readonly generationDecorate: Signal<boolean>;
+  readonly generationMirrorDecorations: Signal<boolean>;
   readonly generationTerrainRelief: Signal<boolean>;
   /** The Extras controls (Cliffs, Wilds, Tree style, Sea creatures). */
   readonly generationCliffs: Signal<Cliffs>;
@@ -1318,6 +1324,7 @@ export class EditorStore
       ...(before.randomiseTexture ? { randomiseTexture: true } : {}),
       ...(before.overrideLandTexture ? { overrideLandTexture: true as const } : {}),
       ...(before.shade ? { shade: before.shade } : {}),
+      ...(before.textureColor ? { textureColor: before.textureColor } : {}),
     };
     let after: BiomeLook;
     switch (edit.type) {
@@ -1333,7 +1340,7 @@ export class EditorStore
         if (edit.mode === before.mode) return false;
         if (edit.mode === 'manual' && isPaintableBiome(biome)) {
           // A shaded Built-in look starts Manual at the shaded colour, so the map does not jump.
-          const shade = builtInShade(biome, before), color = mapThemePalette(this.theme()).biomeColors[biome];
+          const shade = builtInShade(biome, before), color = before.textureColor ?? mapThemePalette(this.theme()).biomeColors[biome];
           after = { mode: 'manual', color: shade ? shadeColor(color, shade) : color, ...retained, ...preferences };
         }
         else if (edit.mode === 'png' && isPaintableBiome(biome) && before.png) after = { mode: 'png', png: before.png, ...preferences };
@@ -1344,6 +1351,13 @@ export class EditorStore
         if (before.mode !== 'manual' || !isBiomeColor(edit.color)) return false;
         after = { ...before, color: edit.color };
         break;
+      case 'texture-color': {
+        if (!isPaintableBiome(biome) || before.mode === 'manual' ||
+            (edit.color !== null && !isBiomeColor(edit.color))) return false;
+        const { textureColor: _previous, ...rest } = before;
+        after = edit.color === null ? rest : { ...rest, textureColor: edit.color.toLowerCase() };
+        break;
+      }
       case 'install-png':
         if (!isPaintableBiome(biome) || !isMapTexture(edit.png)) return false;
         after = { mode: 'png', png: { ...edit.png }, ...preferences };
@@ -1861,6 +1875,8 @@ export class EditorStore
   readonly texturesChanged: Observable<TextureArea> = this.texturesSubject.asObservable();
   private readonly symbolScaleState = signal(DEFAULT_SYMBOL_SCALE);
   readonly symbolScale = this.symbolScaleState.asReadonly();
+  private readonly symbolMirroredState = signal(false);
+  readonly symbolMirrored = this.symbolMirroredState.asReadonly();
   // The attributes (skin tone, species, roof, sail, fruit) of the next symbol placed (Place symbol, also by scatter), remembered.
   private readonly symbolAttributesState = signal<Readonly<SymbolAttributeValues>>(DEFAULT_SYMBOL_ATTRIBUTES);
   readonly symbolAttributes = this.symbolAttributesState.asReadonly();
@@ -1893,9 +1909,27 @@ export class EditorStore
   } | null = null;
   readonly effectiveScatterRadius = computed(() => this.scatterStrokeActive()
     ? this.scatterStroke!.radius : this.scatterRadius());
-  /** Index into project.symbols of the selected symbol, or -1 for none. */
-  private readonly selectedSymbolIndexState = signal(-1);
-  readonly selectedSymbolIndex = this.selectedSymbolIndexState.asReadonly();
+  private readonly selectedSymbolIndicesState = signal<readonly number[]>([]);
+  readonly selectedSymbolIndices = this.selectedSymbolIndicesState.asReadonly();
+  /** Single-symbol properties apply only when exactly one item is selected. */
+  readonly selectedSymbolIndex = computed(() => {
+    const indices = this.selectedSymbolIndices();
+    return indices.length === 1 ? indices[0] : -1;
+  });
+  readonly selectedSymbolSize = computed(() => {
+    this.documentRevision();
+    if (this.activeToolId() !== 'select-symbol') return null;
+    const selected = this.selectedSymbolIndices().map((index) => this.project.symbols[index]);
+    const first = selected[0];
+    if (!first || selected.some((symbol) => !symbol || !this.isSymbolEditable(symbol))) return null;
+    return { scale: first.scale, mixed: selected.some((symbol) => symbol.scale !== first.scale) };
+  });
+  readonly selectedSymbolMirrored = computed(() => {
+    this.documentRevision();
+    if (this.activeToolId() !== 'select-symbol') return null;
+    const symbol = this.project.symbols[this.selectedSymbolIndex()];
+    return symbol && this.isSymbolEditable(symbol) ? symbol.mirror === true : null;
+  });
   readonly selectedSymbolShade = computed(() => {
     this.documentRevision();
     if (this.activeToolId() !== 'select-symbol') return null;
@@ -2072,6 +2106,10 @@ export class EditorStore
   readonly exportStatus = this.exportStatusState.asReadonly();
   private readonly generationStyleState = signal<LandmassStyle>(DEFAULT_LANDMASS_STYLE);
   readonly generationStyle = this.generationStyleState.asReadonly();
+  private readonly generationSeaCoverageState = signal<SeaCoverage>('standard');
+  readonly generationSeaCoverage = this.generationSeaCoverageState.asReadonly();
+  private readonly generationCoastBrushState = signal<CoastBrushChoice>('original');
+  readonly generationCoastBrush = this.generationCoastBrushState.asReadonly();
   private readonly generationMountainStyleState = signal<MountainStyle>('blended');
   readonly generationMountainStyle = this.generationMountainStyleState.asReadonly();
   private readonly generationGeneratorState = signal<GenerationGenerator>('world');
@@ -2113,6 +2151,8 @@ export class EditorStore
   readonly generationLandAmount = this.generationLandAmountState.asReadonly();
   private readonly generationDecorateState = signal(DEFAULT_DECORATE);
   readonly generationDecorate = this.generationDecorateState.asReadonly();
+  private readonly generationMirrorDecorationsState = signal(true);
+  readonly generationMirrorDecorations = this.generationMirrorDecorationsState.asReadonly();
   private readonly generationTerrainReliefState = signal(true);
   readonly generationTerrainRelief = this.generationTerrainReliefState.asReadonly();
   private readonly generationCliffsState = signal<Cliffs>(DEFAULT_DIALOG_CLIFFS);
@@ -3264,7 +3304,42 @@ export class EditorStore
   }
 
   setSymbolRandomisation(effect: keyof SymbolRandomisation, enabled: boolean): void {
+    if (effect === 'mirror' && enabled) this.symbolMirroredState.set(false);
     this.symbolRandomisationState.update((options) => ({ ...options, [effect]: enabled }));
+  }
+
+  setSymbolMirrored(enabled: boolean): void {
+    this.symbolMirroredState.set(enabled);
+    if (enabled && this.symbolRandomisation().mirror) this.setSymbolRandomisation('mirror', false);
+  }
+
+  setSelectedSymbolMirrored(enabled: boolean): boolean {
+    const current = this.selectedSymbolMirrored();
+    if (current === null || current === enabled || this.modalDialogOpen()) return false;
+    const index = this.selectedSymbolIndex();
+    const symbol = this.project.symbols[index];
+    this.endSymbolDrag();
+    const after = enabled ? true : undefined;
+    if (after) this.project.symbols[index] = { ...symbol, mirror: after };
+    else {
+      const { mirror: _mirror, ...unmirrored } = symbol;
+      this.project.symbols[index] = unmirrored;
+    }
+    this.pushHistory({ type: 'symbol-mirror', index, before: symbol.mirror, after });
+    this.syncHistory();
+    this.symbolsSubject.next();
+    return true;
+  }
+
+  toggleSymbolMirror(): boolean {
+    if (this.modalDialogOpen()) return false;
+    const tool = this.activeToolId();
+    if (tool === 'place-symbol' || tool === 'resource' || tool === 'crest') {
+      this.setSymbolMirrored(!this.symbolMirrored());
+      return true;
+    }
+    const selected = this.selectedSymbolMirrored();
+    return selected !== null && this.setSelectedSymbolMirrored(!selected);
   }
 
   setRandomSymbolShade(enabled: boolean): void {
@@ -3389,6 +3464,7 @@ export class EditorStore
       kind: asset ? CUSTOM_SYMBOL_KIND : this.activeSymbolKind(),
       ...(asset ? { asset } : {}),
       scale: this.symbolScale(),
+      mirrored: this.symbolMirrored(),
       ...this.symbolRandomisation(),
       placementShade: this.placementShade(),
       attributes: this.symbolAttributes(),
@@ -3463,11 +3539,7 @@ export class EditorStore
     if (this.activeToolId() !== 'place-symbol' || !p || this.isLayerLocked('symbols')) return;
     const symbols = this.project.symbols;
     if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
-    const iconId = this.activeIconId();
-    const base: PlacedSymbol =
-      iconId !== null && findProjectAsset(this.project, iconId)
-        ? { kind: CUSTOM_SYMBOL_KIND, asset: iconId, x: p.x, y: p.y, scale: this.symbolScale() }
-        : { kind: this.activeSymbolKind(), x: p.x, y: p.y, scale: this.symbolScale() };
+    const base = this.placementSymbol(p, 'place-symbol');
     const symbol = randomisePlacedSymbol(base, this.symbolRandomisation(), this.placementPrng.next, this.placementShade(), this.symbolAttributes());
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
@@ -3483,7 +3555,7 @@ export class EditorStore
     if (this.activeToolId() !== 'resource' || !p || !this.isSymbolLayerEditable('resources')) return;
     const symbols = this.project.symbols;
     if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
-    const symbol: PlacedSymbol = { kind: this.activeResourceKind(), x: p.x, y: p.y, scale: this.resourceScale() };
+    const symbol = this.placementSymbol(p, 'resource');
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();
@@ -3499,11 +3571,7 @@ export class EditorStore
     if (this.activeToolId() !== 'crest' || !p || !this.isSymbolLayerEditable('crests')) return;
     const symbols = this.project.symbols;
     if (!isInsideMap(this.project, p) || symbols.length >= MAX_SYMBOLS) return;
-    const icon = findProjectAsset(this.project, this.activeCrestIconId());
-    const symbol: PlacedSymbol = icon
-      ? { kind: CUSTOM_SYMBOL_KIND, asset: icon.id, x: p.x, y: p.y, scale: this.crestScale(), crest: true }
-      : { kind: this.activeCrestKind(), x: p.x, y: p.y, scale: this.crestScale() };
-    if (this.crestOpacity() !== 1) symbol.opacity = this.crestOpacity();
+    const symbol = this.placementSymbol(p, 'crest');
     symbols.push(symbol);
     this.pushHistory({ type: 'symbol-add', index: symbols.length - 1, symbol });
     this.syncHistory();
@@ -3512,6 +3580,32 @@ export class EditorStore
 
   private isSymbolLayerEditable(layer: SymbolItemLayer): boolean {
     return !this.isLayerHidden(layer) && !this.isLayerLocked(layer);
+  }
+
+  private placementSymbol({ x, y }: Point, tool: 'place-symbol' | 'resource' | 'crest'): PlacedSymbol {
+    const mirror = this.symbolMirrored() ? { mirror: true } : {};
+    if (tool === 'resource') return { x, y, ...mirror, kind: this.activeResourceKind(), scale: this.resourceScale() };
+    if (tool === 'crest') {
+      const asset = findProjectAsset(this.project, this.activeCrestIconId());
+      const opacity = this.crestOpacity();
+      return { x, y, ...mirror, scale: this.crestScale(), ...(opacity !== 1 ? { opacity } : {}),
+        ...(asset ? { kind: CUSTOM_SYMBOL_KIND, asset: asset.id, crest: true } : { kind: this.activeCrestKind() }) };
+    }
+    const asset = findProjectAsset(this.project, this.activeIconId());
+    return { x, y, ...mirror, scale: this.symbolScale(),
+      ...(asset ? { kind: CUSTOM_SYMBOL_KIND, asset: asset.id } : { kind: this.activeSymbolKind() }) };
+  }
+
+  previewPlacedSymbol(p: Point): PlacedSymbol | null {
+    const tool = this.activeToolId();
+    if (tool !== 'place-symbol' && tool !== 'resource' && tool !== 'crest') return null;
+    if (!isInsideMap(this.project, p) || this.project.symbols.length >= MAX_SYMBOLS) return null;
+    const base = this.placementSymbol(p, tool);
+    if (!this.isSymbolEditable(base)) return null;
+    if (tool !== 'place-symbol') return base;
+    // Use the chosen design and fixed settings without consuming the placement random sequence.
+    return randomisePlacedSymbol(base, { size: false, mirror: false, rotation: false, variant: false },
+      () => 0.5, { mode: 'fixed', value: this.symbolShadePreferences().fixed }, this.symbolAttributes());
   }
 
   private isSymbolEditable(symbol: PlacedSymbol): boolean {
@@ -3541,17 +3635,44 @@ export class EditorStore
   }
 
   /** Select symbol: selects the topmost symbol or resource under the point (or none) and starts a drag on a hit. */
-  selectSymbolAt(p: Point): void {
+  selectSymbolAt(p: Point, extend = false): void {
     if (this.activeToolId() !== 'select-symbol' || !isFinitePoint(p)) return;
     // Items of a hidden (L1) or locked (L2) layer are not hit-tested.
     if (!this.isSymbolLayerEditable('symbols') && !this.isSymbolLayerEditable('resources') && !this.isSymbolLayerEditable('crests')) return;
     this.endSymbolDrag();
     const index = this.symbolIndexAt(p);
+    if (extend) {
+      if (index < 0) return;
+      const current = this.selectedSymbolIndices();
+      this.selectedSymbolIndicesState.set(current.includes(index)
+        ? current.filter((selected) => selected !== index)
+        : [...current, index]);
+      this.symbolsSubject.next();
+      return;
+    }
     this.setSelection(index);
     if (index >= 0) {
       const s = this.project.symbols[index];
       this.symbolDrag = { index, start: { x: p.x, y: p.y }, origin: { x: s.x, y: s.y } };
     }
+  }
+
+  setSelectedSymbolScale(input: unknown): boolean {
+    const size = this.selectedSymbolSize();
+    const value = parseNumericInput(input);
+    if (!size || value === null || this.generating() || this.modalDialogOpen()) return false;
+    const scale = normalizeSymbolScale(value, size.scale);
+    const items = this.selectedSymbolIndices().flatMap((index) => {
+      const before = this.project.symbols[index].scale;
+      return before === scale ? [] : [{ index, before }];
+    });
+    if (!items.length) return false;
+    this.endSymbolDrag();
+    for (const { index } of items) this.project.symbols[index].scale = scale;
+    this.pushHistory({ type: 'symbol-scale', scale, items });
+    this.syncHistory();
+    this.symbolsSubject.next();
+    return true;
   }
 
   /** Moves the dragged symbol to its press-time centre plus the pointer delta, clamped to the map. */
@@ -3595,20 +3716,25 @@ export class EditorStore
     this.removeSymbol(index);
   }
 
-  /** Deletes the selected symbol while Select symbol is active. Returns whether it deleted one. */
+  /** Deletes the editable selection as one history entry while Select symbol is active. */
   deleteSelectedSymbol(): boolean {
-    if (
-      this.activeToolId() !== 'select-symbol' ||
-      this.selectedSymbolIndex() < 0 ||
-      !this.project.symbols[this.selectedSymbolIndex()] ||
-      !this.isSymbolEditable(this.project.symbols[this.selectedSymbolIndex()])
-    ) {
-      return false;
-    }
+    if (this.activeToolId() !== 'select-symbol') return false;
+    const indices = this.selectedSymbolIndices()
+      .filter((index) => this.project.symbols[index] && this.isSymbolEditable(this.project.symbols[index]))
+      .sort((a, b) => a - b);
+    if (!indices.length) return false;
     this.endSymbolDrag();
-    const index = this.selectedSymbolIndex();
-    this.selectedSymbolIndexState.set(-1);
-    this.removeSymbol(index);
+    this.selectedSymbolIndicesState.set([]);
+    if (indices.length === 1) {
+      this.removeSymbol(indices[0]);
+    } else {
+      const symbols = this.project.symbols;
+      const items = indices.map((index) => ({ index, symbol: symbols[index] }));
+      for (let i = indices.length - 1; i >= 0; i--) symbols.splice(indices[i], 1);
+      this.pushHistory({ type: 'symbol-delete-many', items });
+      this.syncHistory();
+      this.symbolsSubject.next();
+    }
     return true;
   }
 
@@ -3867,6 +3993,14 @@ export class EditorStore
     if (isLandmassStyle(input)) this.generationStyleState.set(input);
   }
 
+  setGenerationSeaCoverage(input: unknown): void {
+    if (isSeaCoverage(input)) this.generationSeaCoverageState.set(input);
+  }
+
+  setGenerationCoastBrush(input: unknown): void {
+    if (isCoastBrushChoice(input)) this.generationCoastBrushState.set(input);
+  }
+
   setGenerationMountainStyle(input: unknown): void {
     if (isMountainStyle(input)) this.generationMountainStyleState.set(input);
   }
@@ -3915,6 +4049,7 @@ export class EditorStore
     if (!isClimatePreset(input)) return;
     this.generationClimatePresetState.set(input);
     this.generationColdNorthState.set(input === 'cold');
+    if (input === 'zoned' && this.generationSeaCoverage() === 'standard') this.setGenerationSeaCoverage('none');
   }
 
   setGenerationDesertAreas(input: unknown): void {
@@ -3947,6 +4082,10 @@ export class EditorStore
 
   setGenerationDecorate(input: unknown): void {
     if (typeof input === 'boolean') this.generationDecorateState.set(input);
+  }
+
+  setGenerationMirrorDecorations(input: boolean): void {
+    this.generationMirrorDecorationsState.set(input);
   }
 
   setGenerationTerrainRelief(input: unknown): void {
@@ -3991,8 +4130,11 @@ export class EditorStore
     if (!validated.ok) return false;
     const options = validated.options;
     this.generationStyleState.set(options.style);
+    this.generationSeaCoverageState.set(options.seaCoverage ?? 'standard');
+    this.generationCoastBrushState.set(options.coastBrushShape ?? 'original');
     this.generationLandAmountState.set(options.landAmount);
     this.generationDecorateState.set(options.decorate);
+    this.generationMirrorDecorationsState.set(options.mirrorDecorations === true);
     this.generationTerrainReliefState.set(options.terrainRelief === true);
     this.generationLakesState.set(options.lakes ?? DEFAULT_LAKES);
     this.generationMountainStyleState.set(options.mountainStyle ?? 'classic');
@@ -4248,7 +4390,7 @@ export class EditorStore
       const labelInsertIndex = project.labels.length;
       for (const path of paths) project.paths.push(copyPlacedPath(path));
       for (const label of labels) project.labels.push(copyPlacedLabel(label));
-      for (const s of accepted) project.symbols.push({ kind: s.kind, x: s.x, y: s.y, scale: s.scale });
+      for (const s of accepted) project.symbols.push(copyPlacedSymbol(s));
       this.pushHistory({ type: 'generate', before, after, insertIndex, symbols: accepted,
         ...(cracksBefore || cracksAfter ? { cracks: { before: cracksBefore, after: cracksAfter } } : {}),
         ...(paths.length ? { paths, pathInsertIndex } : {}),
@@ -4327,7 +4469,7 @@ export class EditorStore
     this.strokeActiveState.set(false);
     // Likewise drop a symbol drag and the selection silently; projectReplaced tells the canvas.
     this.symbolDrag = null;
-    this.selectedSymbolIndexState.set(-1);
+    this.selectedSymbolIndicesState.set([]);
     // The path draft, drag and selection too, without pathsChanged.
     this.draftPathState.set(null);
     this.draftContinuation = null;
@@ -4524,8 +4666,9 @@ export class EditorStore
 
   /** Sets the selection, emitting symbolsChanged only if it changed. */
   private setSelection(index: number): void {
-    if (this.selectedSymbolIndex() === index) return;
-    this.selectedSymbolIndexState.set(index);
+    const current = this.selectedSymbolIndices();
+    if (index < 0 ? !current.length : current.length === 1 && current[0] === index) return;
+    this.selectedSymbolIndicesState.set(index < 0 ? [] : [index]);
     this.symbolsSubject.next();
   }
 

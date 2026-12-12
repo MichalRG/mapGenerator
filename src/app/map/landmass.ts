@@ -1,5 +1,6 @@
 import { BiomeCode, TerrainCode } from './catalog';
-import { DEFAULT_LAKES, crestsModeOf, validateGenerationOptions, type Coastline, type GenerationOptions, type LandmassStyle, type MountainStyle } from './generation-options';
+import { rasterizeSegment } from './brush';
+import { DEFAULT_LAKES, crestsModeOf, validateGenerationOptions, type CoastBrushShape, type Coastline, type GenerationOptions, type LandmassStyle, type MountainStyle, type SeaCoverage } from './generation-options';
 import { hasOpenSeaClearance, qualifiesForOasis, selectLandDecorationKind } from './landmass-decoration-policy';
 import { CELL_SIZE, MAX_MAP_DIMENSION } from './map-project';
 import { createNoise2D, fractalNoise2D, type Noise2D } from './noise';
@@ -23,6 +24,7 @@ import { placeResources, placeSettlementResources, type ResourceSettlement } fro
 import { placeCrests, placeRegionCrests, type RegionAnchor } from './generated-crests';
 import { placeTerrainRelief } from './generated-terrain-relief';
 import { generateLakes } from './generated-lakes';
+import { carveCentralSea } from './regional-sea';
 import { lakeDecorationClearance, riverDecorationClearance, type DecorationClearance } from './land-decoration-clearance';
 import type { Point } from './coordinates';
 import type { GeneratedCliff } from './paths';
@@ -262,6 +264,10 @@ function generate2dLandmass(
   const checked = validateGenerationOptions(options);
   if (!checked.ok) throw new RangeError('Invalid generation options: ' + checked.reason);
   const { seed, style, landAmount, decorate, treeStyle } = checked.options;
+  const requestedSea = checked.options.seaCoverage ?? 'standard';
+  const seaCoverage = requestedSea === 'varied'
+    ? (hash2(seed, 55, 2) % 4 === 0 ? 'central' : 'standard')
+    : requestedSea;
   // The Symbols 3D switch uses the blended 3D kinds, so a stored 3D outlined style counts as 3D there.
   const mountainStyle = checked.options.symbols3d === true && checked.options.mountainStyle === '3d-outlined' ? '3d' : checked.options.mountainStyle;
   const { width, height } = checkSize(size);
@@ -271,11 +277,24 @@ function generate2dLandmass(
   const cells = columns * rows;
   const terrain = new Uint8Array(cells).fill(TerrainCode.Sea);
   const biome = new Uint8Array(cells).fill(BiomeCode.None);
-  if (columns < 3 || rows < 3) return { columns, rows, terrain, biome, symbols: [] };
+  if (columns < 3 || rows < 3) {
+    if (seaCoverage !== 'standard') {
+      fillEdgeToEdgeTerrain(seed, terrain, columns, rows, seaCoverage);
+      biome.forEach((_, i) => { if (terrain[i] === TerrainCode.Land) biome[i] = BiomeCode.Grass; });
+    }
+    return { columns, rows, terrain, biome, symbols: [] };
+  }
 
   const world = checked.options.generator === 'world' ? checked.options : null;
-  const coast = elevationField(seed, style, columns, rows, world?.coastline);
-  const threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
+  const edgeToEdge = seaCoverage !== 'standard';
+  const coast = elevationField(seed, style, columns, rows, world?.coastline, edgeToEdge);
+  let threshold = 0;
+  if (edgeToEdge) fillEdgeToEdgeTerrain(seed, terrain, columns, rows, seaCoverage, world?.coastline);
+  else threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
+  const coastBrush = checked.options.coastBrushShape;
+  if (seaCoverage !== 'none' && coastBrush) {
+    paintCoastFringe(seed, terrain, columns, rows, coastBrush);
+  }
   const lakes = checked.options.lakes ?? DEFAULT_LAKES;
   generateLakes(seed, terrain, coast, columns, rows, lakes);
   const passCells: number[] = [];
@@ -325,6 +344,13 @@ function generate2dLandmass(
     }
   }
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height, rivers.riverCells) : [];
+  const mirrorDecorations = (decorations: PlacedSymbol[]): void => {
+    if (!checked.options.mirrorDecorations) return;
+    for (const symbol of decorations) {
+      const cell = Math.floor(symbol.y / CELL_SIZE) * columns + Math.floor(symbol.x / CELL_SIZE);
+      if (hash2(seed, 56, cell) < 0x80000000) symbol.mirror = true;
+    }
+  };
   for (const remap of [mountainStyle ? MOUNTAIN_STYLE_KINDS[mountainStyle] : undefined, treeStyle === 'flat' ? FLAT_TREE_KINDS : treeStyle === '3d' ? ISO_TREE_KINDS : undefined]) {
     if (!remap) continue;
     for (const symbol of symbols) {
@@ -336,6 +362,7 @@ function generate2dLandmass(
     const room = Math.max(0, MAX_DECORATIONS - symbols.length);
     symbols.push(...placeSeaCreatures(seed, { columns, rows, terrain }, symbols).slice(0, room));
   }
+  mirrorDecorations(symbols);
   // The extras come last, each from its own seed salt, so the outputs above never depend on them.
   const wilds = generateWilds(seed, { columns, rows, terrain, biome }, checked.options.wilds ?? 'none');
   const extras = (paths: readonly GeneratedPath[], sites: readonly Point[]): Pick<GeneratedLandmass, 'cliffs' | 'wilds'> => {
@@ -373,6 +400,7 @@ function generate2dLandmass(
     if (!decorate || !checked.options.terrainRelief) return result;
     const relief = placeTerrainRelief(seed, { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells },
       symbols, sites, MAX_DECORATIONS - symbols.length, DECORATION_MIN_SPACING, SETTLEMENT_CLEARANCE, clearsWater);
+    mirrorDecorations(relief);
     return relief.length ? { ...result, symbols: [...result.symbols, ...relief] } : result;
   };
   if (!sites.length || !settlementGrid || !world) {
@@ -436,7 +464,7 @@ function makeBlobs(prng: Prng, shape: StyleShape, spanX: number, spanY: number):
 }
 
 /** Quantized elevation 0..65535 per cell. The outer ring is 0. */
-function elevationField(seed: number, style: LandmassStyle, columns: number, rows: number, coastline?: Coastline): Uint16Array {
+function elevationField(seed: number, style: LandmassStyle, columns: number, rows: number, coastline?: Coastline, edgeToEdge = false): Uint16Array {
   const shape = SHAPES[style];
   const noise: Noise2D = createNoise2D(hash2(seed, 1, STYLE_INDEX[style]));
   const layout = createPrng(hash2(seed, 4, STYLE_INDEX[style]));
@@ -449,9 +477,10 @@ function elevationField(seed: number, style: LandmassStyle, columns: number, row
   const frequency = shape.frequency * (coastline === 'smooth' ? 0.65 : coastline === 'normal' ? 1.25 : coastline === 'rugged' ? 3 : 1);
   const persistence = mixed ? 0.7 * shape.persistence : shape.persistence;
   const out = new Uint16Array(columns * rows);
-  for (let r = 1; r < rows - 1; r++) {
+  const margin = edgeToEdge ? 0 : 1;
+  for (let r = margin; r < rows - margin; r++) {
     const v = (r + 0.5) / longer;
-    for (let c = 1; c < columns - 1; c++) {
+    for (let c = margin; c < columns - margin; c++) {
       const u = (c + 0.5) / longer;
       let e =
         noiseWeight *
@@ -465,10 +494,11 @@ function elevationField(seed: number, style: LandmassStyle, columns: number, row
         // along one shore, with gradual changes between sheltered and craggy stretches.
         x += (noise(nx + 23, ny) - 0.5) * 0.85 / frequency;
         y += (noise(nx, ny + 37) - 0.5) * 0.85 / frequency;
-        const roughness = noise(nx * 2 + 11, ny * 2 + 29);
-        const fringe = Math.min(1, Math.max(0, (roughness - 0.3) / 0.4));
-        e += 0.16 * fringe * fringe * (3 - 2 * fringe) *
-          (noise(nx * 10 + 3, ny * 10 + 5) - 0.5);
+        const fringe = coastlineRoughness(noise, nx, ny);
+        e += fringe * (
+          0.13 * (noise(nx * 8 + 3, ny * 8 + 5) - 0.5) +
+          0.07 * (noise(nx * 19 + 59, ny * 19 + 41) - 0.5)
+        );
       }
       let mask = 0;
       for (const b of blobs) {
@@ -481,11 +511,101 @@ function elevationField(seed: number, style: LandmassStyle, columns: number, row
       if (mixed) mask = mask * mask * (3 - 2 * mask);
       e += shape.maskWeight * mask;
       const edge = Math.min(u, v, spanX - u, spanY - v) / EDGE_FADE;
-      if (edge < 1) e *= edge;
+      if (!edgeToEdge && edge < 1) e *= edge;
       out[r * columns + c] = Math.min(ELEVATION_LEVELS - 1, Math.max(0, Math.floor(e * (ELEVATION_LEVELS - 1))));
     }
   }
   return out;
+}
+
+/** Patches of the same coast share a smooth or rough profile, with a gradual blend between them. */
+function coastlineRoughness(noise: Noise2D, x: number, y: number): number {
+  const patch = noise(x * 2 + 11, y * 2 + 29);
+  const weight = Math.min(1, Math.max(0, (patch - 0.35) / 0.3));
+  return weight * weight * (3 - 2 * weight);
+}
+
+/** A regional map fills the frame with land around the selected sea layout. */
+function fillEdgeToEdgeTerrain(
+  seed: number, terrain: Uint8Array, columns: number, rows: number,
+  coverage: Exclude<SeaCoverage, 'standard' | 'varied'>, coastline?: Coastline,
+): void {
+  if (coverage === 'central') {
+    carveCentralSea(seed, terrain, columns, rows, coastline);
+    floodSea(terrain, columns, rows, new Int32Array(terrain.length));
+    return;
+  }
+  terrain.fill(TerrainCode.Land);
+  if (coverage === 'none') return;
+  const edge = hash2(seed, 52, 0) % 4;
+  const horizontal = edge < 2;
+  const length = horizontal ? columns : rows;
+  const depth = horizontal ? rows : columns;
+  const shorter = Math.min(rows, columns);
+  if (depth < 2) return;
+  const noise = createNoise2D(hash2(seed, 52, 1));
+  for (let along = 0; along < length; along++) {
+    const position = along / shorter;
+    const shape = coastline === 'normal' || coastline === undefined
+      ? fractalNoise2D(noise, along * 7 / shorter, 0.6, 3, 0.5)
+      : narrowCoastProfile(noise, position, coastline);
+    const width = Math.min(depth - 1, Math.max(1, Math.round(shorter * (0.015 + shape * 0.075))));
+    for (let offset = 0; offset < width; offset++) {
+      const across = edge % 2 ? depth - 1 - offset : offset;
+      terrain[horizontal ? across * columns + along : along * columns + across] = TerrainCode.Sea;
+    }
+  }
+}
+
+function narrowCoastProfile(noise: Noise2D, position: number, coastline: 'smooth' | 'mixed' | 'rugged'): number {
+  const curve = noise(position * 4, 0.6);
+  if (coastline === 'smooth') return curve;
+  const roughness = coastline === 'rugged' ? 1 : coastlineRoughness(noise, position * 2.5, 0.6);
+  const detail = 0.6 * (noise(position * 24 + 11, 0.6) - 0.5) +
+    0.3 * (noise(position * 62 + 79, 0.6) - 0.5);
+  return Math.min(1, Math.max(0, curve + roughness * detail));
+}
+
+/** Stamps the editor's land brush along the original shore, before lakes and river routing. */
+function paintCoastFringe(
+  seed: number, terrain: Uint8Array, columns: number, rows: number,
+  brush: CoastBrushShape,
+): void {
+  const original = terrain.slice();
+  const grid = { columns, rows, cellSize: CELL_SIZE };
+  const radius = 2.25 * CELL_SIZE;
+  const patches = createNoise2D(hash2(seed, 53, 0));
+  const patchSize = Math.max(12, Math.min(columns, rows) / 8);
+  const dabs: number[] = [];
+  for (let r = 1; r < rows - 1; r++) {
+    for (let c = 1; c < columns - 1; c++) {
+      const i = r * columns + c;
+      if (original[i] === TerrainCode.Land && hash2(seed, 53, i) % 4 === 0 &&
+          touchesSea(original, i, columns, original.length)) dabs.push(i);
+    }
+  }
+  if (!dabs.length) return;
+  // Reduce the dab density on maps with many small islands to keep the gain in land area modest.
+  const density = Math.min(1, terrain.length * 0.015 / (dabs.length * 4));
+  for (const i of dabs) {
+    if (hash2(seed, 54, i) / 4294967296 >= density) continue;
+    const c = i % columns;
+    const r = Math.floor(i / columns);
+    const at = { x: (c + 0.5) * CELL_SIZE, y: (r + 0.5) * CELL_SIZE };
+    const shape = brush === 'mixed' ? (patches(c / patchSize, r / patchSize) < 0.5 ? 'soft' : 'rough') : brush;
+    for (const cell of rasterizeSegment(grid, at, at, radius, shape)) {
+      const col = cell % columns;
+      const row = Math.floor(cell / columns);
+      if (original[cell] === TerrainCode.Sea && col > 0 && col < columns - 1 && row > 0 && row < rows - 1) {
+        terrain[cell] = TerrainCode.Land;
+      }
+    }
+  }
+  // A dab can close a narrow inlet. Reclassify enclosed water before routing rivers.
+  for (let i = 0; i < terrain.length; i++) {
+    if (terrain[i] === TerrainCode.Sea) terrain[i] = TerrainCode.Water;
+  }
+  floodSea(terrain, columns, rows, new Int32Array(terrain.length));
 }
 
 /**
@@ -593,7 +713,12 @@ function markTerrain(
       if (elevation[i] >= threshold) terrain[i] = TerrainCode.Land;
     }
   }
-  // Flood Sea from the outer ring through non-Land cells (iterative, no recursion).
+  return floodSea(terrain, columns, rows, queue);
+}
+
+/** Reclassifies Water connected to the map frame as Sea and returns the non-Sea count. */
+function floodSea(terrain: Uint8Array, columns: number, rows: number, queue: Int32Array): number {
+  const cells = terrain.length;
   let head = 0;
   let tail = 0;
   const visit = (i: number): void => {

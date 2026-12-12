@@ -10,12 +10,12 @@ export interface SymbolCategory {
 export const FLAT_TREE_KINDS: readonly SymbolKind[] = ['flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group'];
 
 /** The 3D (isometric, lit from the upper left) kinds by category; iso-symbols.spec.ts tests their art. */
-export const ISO_SETTLEMENT_KINDS: readonly SymbolKind[] = ['iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'];
+export const ISO_SETTLEMENT_KINDS = ['iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'] as const;
 export const ISO_TREE_KINDS: readonly SymbolKind[] = ['iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'];
 export const ISO_MOUNTAIN_KINDS: readonly SymbolKind[] = [
   'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined',
 ];
-export const ISO_FORTIFICATION_KINDS: readonly SymbolKind[] = ['iso-tower', 'iso-bastion'];
+export const ISO_FORTIFICATION_KINDS = ['iso-tower', 'iso-bastion'] as const;
 export const ISO_LANDMARK_KINDS: readonly SymbolKind[] = ['iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'];
 export const ISO_SEA_KINDS: readonly SymbolKind[] = ['iso-ship', 'iso-sailing-ship'];
 export const ISO_WEATHER_KINDS: readonly SymbolKind[] = ['iso-cloud'];
@@ -29,6 +29,25 @@ export const ISO_KINDS: readonly SymbolKind[] = [
   ...ISO_SEA_KINDS,
   ...ISO_WEATHER_KINDS,
 ];
+
+const SETTLEMENT_KINDS = [
+  'city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town',
+  'cathedral-city', 'market-town', 'manor', 'harbour-town', 'stone-cottages', 'round-walled-town',
+] as const;
+const FORTIFICATION_KINDS = ['castle', 'bastion', 'tower', 'stone-watchtower'] as const;
+const MONOCHROME_SETTLEMENT_SOURCES = [...SETTLEMENT_KINDS, ...ISO_SETTLEMENT_KINDS] as const;
+const MONOCHROME_FORTIFICATION_SOURCES = [...FORTIFICATION_KINDS, ...ISO_FORTIFICATION_KINDS] as const;
+export const MONOCHROME_SYMBOL_SOURCES = [...MONOCHROME_SETTLEMENT_SOURCES, ...MONOCHROME_FORTIFICATION_SOURCES] as const;
+type MonochromeSymbolSource = (typeof MONOCHROME_SYMBOL_SOURCES)[number];
+export type MonochromeSymbolKind = `${MonochromeSymbolSource}-monochrome`;
+
+export function monochromeSymbolKind<K extends MonochromeSymbolSource>(source: K): `${K}-monochrome` {
+  return `${source}-monochrome`;
+}
+
+export function isMonochromeSymbolKind(kind: SymbolKind): kind is MonochromeSymbolKind {
+  return kind.endsWith('-monochrome');
+}
 
 /**
  * The 3D kind standing for each 2D kind that has one: the single map the Generate Symbols 3D switch
@@ -207,7 +226,7 @@ export const TERRAIN_RELIEF_KIND_IDS = [
 /** Filters within the Mountains palette. The full category remains the random-variant pool. */
 export const MOUNTAIN_SYMBOL_GROUPS = [
   { id: 'peaks', label: 'Peaks', kinds: [
-    'mountain', 'mountain-range', 'mountain-trio', 'snowy-peak',
+    'mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains',
     'blended-peak', 'blended-range', 'shaded-peak', 'sketched-peak', 'sketched-range',
     'sketched-ridge', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak',
     'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined',
@@ -226,13 +245,13 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',
     label: 'Mountains',
-    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', ...TERRAIN_RELIEF_KIND_IDS, 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
+    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', ...TERRAIN_RELIEF_KIND_IDS, 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
   },
   { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', ...FRUIT_TREE_KIND_IDS, 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
   {
     id: 'settlements',
     label: 'Settlements',
-    kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town', 'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'],
+    kinds: [...SETTLEMENT_KINDS, ...MONOCHROME_SETTLEMENT_SOURCES.map(monochromeSymbolKind), ...ISO_SETTLEMENT_KINDS],
   },
   {
     id: 'markers',
@@ -242,7 +261,7 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'fortifications',
     label: 'Fortifications',
-    kinds: ['castle', 'bastion', 'tower', 'iso-tower', 'iso-bastion'],
+    kinds: [...FORTIFICATION_KINDS, ...MONOCHROME_FORTIFICATION_SOURCES.map(monochromeSymbolKind), ...ISO_FORTIFICATION_KINDS],
   },
   {
     id: 'landmarks',

@@ -239,7 +239,9 @@ function checkSymbol(
     scale > MAX_SYMBOL_SCALE
   )
     return null;
-  return { kind, x, y, scale };
+  const mirror = entry['mirror'];
+  if (mirror !== undefined && typeof mirror !== 'boolean') return null;
+  return { kind, x, y, scale, ...(mirror ? { mirror } : {}) };
 }
 
 /**

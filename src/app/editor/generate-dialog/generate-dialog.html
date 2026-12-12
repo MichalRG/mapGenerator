@@ -160,6 +160,27 @@
   }
 
   <div class="field">
+    <label for="generate-sea-coverage">Sea coverage</label>
+    <select id="generate-sea-coverage" [disabled]="locked()" (change)="onSeaCoverage($event)">
+      <option value="standard" [selected]="store.generationSeaCoverage() === 'standard'">Standard</option>
+      <option value="narrow" [selected]="store.generationSeaCoverage() === 'narrow'">Narrow coastal sea</option>
+      <option value="central" [selected]="store.generationSeaCoverage() === 'central'">Central sea</option>
+      <option value="varied" [selected]="store.generationSeaCoverage() === 'varied'">Varied</option>
+      <option value="none" [selected]="store.generationSeaCoverage() === 'none'">No sea</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="generate-coast-brush" title="Apply the terrain brush to the generated shoreline.">Brush shape</label>
+    <select id="generate-coast-brush" [disabled]="locked() || store.generationSeaCoverage() === 'none'"
+      (change)="onCoastBrush($event)">
+      <option value="original" [selected]="store.generationCoastBrush() === 'original'">Original</option>
+      <option value="hard" [selected]="store.generationCoastBrush() === 'hard'">Hard circle</option>
+      <option value="soft" [selected]="store.generationCoastBrush() === 'soft'">Soft</option>
+      <option value="rough" [selected]="store.generationCoastBrush() === 'rough'">Rough</option>
+      <option value="mixed" [selected]="store.generationCoastBrush() === 'mixed'">Soft and rough</option>
+    </select>
+  </div>
+  <div class="field">
     <label for="generate-land-amount">Land amount</label>
     <span class="pair">
       <input
@@ -170,7 +191,7 @@
         [max]="maxLandAmount"
         [step]="landAmountStep"
         [value]="store.generationLandAmount()"
-        [disabled]="locked()"
+        [disabled]="locked() || (store.generationSeaCoverage() !== 'standard' && store.generationSeaCoverage() !== 'varied')"
         (input)="onLandAmount($event)"
       />
       <input
@@ -182,7 +203,7 @@
         [max]="maxLandAmount"
         [step]="landAmountStep"
         [value]="store.generationLandAmount()"
-        [disabled]="locked()"
+        [disabled]="locked() || (store.generationSeaCoverage() !== 'standard' && store.generationSeaCoverage() !== 'varied')"
         (change)="onLandAmount($event)"
       />
     </span>
@@ -238,6 +259,12 @@
       (change)="onTerrainRelief($event)" />
   </div>
   <p id="generate-terrain-relief-hint" class="hint">Green hills on Grass, Forest and Hills; dunes on Sand</p>
+  <div class="field">
+    <label for="generate-mirror-decorations">Mirror decorations</label>
+    <input id="generate-mirror-decorations" type="checkbox" #mirrorDecorations
+      [checked]="store.generationMirrorDecorations()" [disabled]="locked() || !store.generationDecorate()"
+      (change)="store.setGenerationMirrorDecorations(mirrorDecorations.checked)" />
+  </div>
 
   <fieldset class="extras" aria-labelledby="generate-extras-title">
     <legend id="generate-extras-title">Extras</legend>

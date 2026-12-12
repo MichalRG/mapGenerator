@@ -26,8 +26,9 @@ export function buildShadedBiomeTextureTile(
   theme: MapTheme,
   variant: BiomeTextureVariant,
   shade: number,
+  textureColor?: string,
 ): BiomeTextureTile {
-  return buildTile(code, theme, variant, shade);
+  return buildTile(code, theme, variant, shade, textureColor);
 }
 
 const SIZE = 96;
@@ -46,13 +47,14 @@ function buildTile(
   theme: MapTheme,
   variant: BiomeTextureVariant,
   biomeShade = 0,
+  textureColor?: string,
 ): BiomeTextureTile {
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
   const palette = mapThemePalette(theme);
-  const color =
-    code === BiomeCode.None
+  const color = textureColor ??
+    (code === BiomeCode.None
       ? palette.terrainColors[TerrainCode.Land]
-      : palette.biomeColors[code];
+      : palette.biomeColors[code]);
   const base = [1, 3, 5].map((start) =>
     parseInt(color.slice(start, start + 2), 16),
   );
@@ -112,7 +114,7 @@ function buildTile(
       if (variant !== 1) shade = alternativeShade(code, variant, x, y, grain);
       for (let c = 0; c < 3; c++) {
         const blue =
-          code === BiomeCode.Snow && theme === 'coloured'
+          !textureColor && code === BiomeCode.Snow && theme === 'coloured'
             ? c === 2
               ? 3
               : c === 0

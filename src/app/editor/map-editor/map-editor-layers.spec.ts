@@ -99,7 +99,7 @@ describe('Layers list in the editor', () => {
       expect(layersList()).toBeTruthy();
       const bar = one('[aria-label="Menu bar"]');
       const labelsInBar = all<HTMLButtonElement>('button', bar).map(text);
-      expect(labelsInBar.slice(-5)).toEqual(['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view']);
+      expect(labelsInBar.slice(-6)).toEqual(['Undo', 'Redo', 'Move compass', 'Zoom out', 'Zoom in', 'Reset view']);
       expect(all('button[aria-label^="Hide"], button[aria-label^="Show"]', bar)).toEqual([]);
       for (const b of all<HTMLButtonElement>('button', one('[aria-label="Tools"]'))) {
         expect(b.hasAttribute('aria-pressed'), text(b)).toBe(true);

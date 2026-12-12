@@ -134,8 +134,8 @@ describe('M3 Places panel in the editor', () => {
     await waitFor(() => !!root.querySelector('[role="alert"]')?.textContent?.includes('M3 test canvas notice'));
     const menu = root.querySelector('[aria-label="Menu bar"]');
     expect(menu).not.toBeNull();
-    expect(Array.from(menu!.querySelectorAll<HTMLButtonElement>('button')).map((element) => element.textContent?.trim()).slice(-5))
-      .toEqual(['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view']);
+    expect(Array.from(menu!.querySelectorAll<HTMLButtonElement>('button')).map((element) => element.textContent?.trim()).slice(-6))
+      .toEqual(['Undo', 'Redo', 'Move compass', 'Zoom out', 'Zoom in', 'Reset view']);
     expect(button(root, 'Places…').hasAttribute('aria-pressed')).toBe(false);
   });
 

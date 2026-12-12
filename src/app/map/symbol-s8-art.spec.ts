@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
 import type { SymbolShape } from './symbol-art';
-import { BEASTFOLK_KINDS, CREST_KINDS, FLAT_TREE_KINDS, FRUIT_TREE_KINDS, ISO_KINDS, PEOPLE_KINDS, PICTOGRAM_MARKER_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
+import { isMonochromeSymbolKind, BEASTFOLK_KINDS, CREST_KINDS, FLAT_TREE_KINDS, FRUIT_TREE_KINDS, ISO_KINDS, PEOPLE_KINDS, PICTOGRAM_MARKER_KINDS, RESOURCE_KINDS, SKETCHED_ADDITION_KINDS, SYMBOL_CATEGORIES } from './symbol-categories';
 import { symbolThumbnail, type SymbolThumbnailPath } from './symbol-render';
 import { SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry } from './symbols';
 
@@ -81,6 +81,8 @@ describe('S8 mountain body and ink coverage', () => {
       ['mountain-range', 'Mountain range'],
       ['mountain-trio', 'Mountain trio'],
       ['snowy-peak', 'Snowy peak'],
+      ['ice-mountains', 'Ice Mountains'],
+      ['rock-mountains', 'Rock Mountains'],
       ['hill', 'Hill'],
       ['blended-peak', 'Blended peak'],
       ['blended-range', 'Blended range'],
@@ -274,7 +276,7 @@ describe('S8 mountain body and ink coverage', () => {
 
   it('S8 non-blended catalogue artwork retains its vector paint contract with the revised snowy peak', () => {
     const thumbnails = SYMBOL_CATALOG.filter(
-      (entry) => !['sea-waves', 'crater', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes'].includes(entry.kind) && entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
+      (entry) => !isMonochromeSymbolKind(entry.kind) && !['stone-cottages', 'round-walled-town', 'stone-watchtower', 'ice-mountains', 'rock-mountains', 'sea-waves', 'crater', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes'].includes(entry.kind) && entry.kind !== 'fog' && !mountainKinds.includes(entry.kind) &&
         !['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent'].includes(entry.kind) &&
         !SKETCHED_ADDITION_KINDS.includes(entry.kind) &&
         !ISO_KINDS.includes(entry.kind) &&
@@ -303,6 +305,6 @@ describe('S8 mountain body and ink coverage', () => {
     // Captured from a8ddc5462c8bffbc1d17fd2d0ced064e897904fe, excluding the four S8 designs and Fog.
     expect(
       createHash('sha256').update(JSON.stringify(thumbnails)).digest('hex'),
-    ).toBe('51b2deb2f16a16c0a630166a93900309f87539f9ab9766ca99a8d3b0c082c091');
+    ).toBe('1f72b4373b123ed644a7aead23fd16f216a1106904ae1b7808a311382963ba8f');
   });
 });

@@ -160,7 +160,7 @@ describe('DK1 native menus title and close coordination', () => {
     const bar = root.querySelector('[aria-label="Menu bar"]');
     expect(bar).not.toBeNull();
     const names = Array.from(bar!.querySelectorAll('button')).map((button) => button.textContent?.trim());
-    expect(names.slice(-5)).toEqual(['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view']);
+    expect(names.slice(-6)).toEqual(['Undo', 'Redo', 'Move compass', 'Zoom out', 'Zoom in', 'Reset view']);
     fixture.destroy();
     destroyed = true;
     expect(menuListeners.size).toBe(0);

@@ -30,7 +30,7 @@
       class="swatch built-in"
       [class.variant-two]="variant === 2"
       [class.variant-three]="variant === 3"
-      [style.--color]="builtinColor()"
+      [style.--color]="textureColor()"
       [title]="'Built-in ' + variant"
     >
       <span class="preview">
@@ -89,6 +89,15 @@
     </button>
     }
   </div>
+  @if (paintable() && look().mode !== 'manual') {
+  <div class="texture-colour">
+    <label for="biome-texture-color" title="Change the main colour and keep the texture detail">Texture colour</label>
+    <input id="biome-texture-color" type="color" [value]="textureColor()"
+      (change)="commitTextureColor($event)" (blur)="commitTextureColor($event)" />
+    <button type="button" aria-label="Reset texture colour" [disabled]="!look().textureColor"
+      (click)="setTextureColor(null)">Reset</button>
+  </div>
+  }
   @if (paintable() && look().mode === 'built-in') {
   <div class="shade">
     <label for="biome-shade">Shade</label>
@@ -137,6 +146,7 @@
     type="color"
     [value]="color()"
     (change)="commitColor($event)"
+    (blur)="commitColor($event)"
   />
   } @if (look().png) {
   <button type="button" (click)="remove()">Remove imported PNG</button>

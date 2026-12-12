@@ -11,7 +11,7 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   await fixture.whenStable();
 }
 
-const MENU_LABELS = ['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view'];
+const MENU_LABELS = ['Undo', 'Redo', 'Move compass', 'Zoom out', 'Zoom in', 'Reset view'];
 
 describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
   let fixture: ComponentFixture<App>;
@@ -53,7 +53,7 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
   const menuBar = (): HTMLElement => one('[aria-label="Menu bar"]');
   const tools = (): HTMLElement => one('[aria-label="Tools"]');
   const properties = (): HTMLElement => one('[aria-label="Properties"]');
-  const toolButtons = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]');
+  const toolButtons = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]', tools());
   const group = (label: string): HTMLElement =>
     one(`[role="group"][aria-label="${label}"]`);
   const labelsIn = (scope: ParentNode): string[] =>
@@ -86,15 +86,15 @@ describe('Reference layout: menu bar, Tools strip and Properties panel', () => {
       }
     });
 
-    it('ends with Undo, Redo, Zoom out, Zoom in, Reset view in this DOM order', () => {
+    it('ends with Undo, Redo, Move compass, Zoom out, Zoom in, Reset view in this DOM order', () => {
       const labels = all<HTMLButtonElement>('button', menuBar()).map(text);
       expect(labels.slice(-MENU_LABELS.length)).toEqual(MENU_LABELS);
     });
 
-    it('uses plain type=button buttons without aria-pressed', () => {
+    it('uses native buttons and exposes the compass toggle state', () => {
       for (const b of all<HTMLButtonElement>('button', menuBar())) {
         expect(b.getAttribute('type')).toBe('button');
-        expect(b.hasAttribute('aria-pressed')).toBe(false);
+        expect(b.hasAttribute('aria-pressed')).toBe(b.classList.contains('compass-move'));
       }
     });
 

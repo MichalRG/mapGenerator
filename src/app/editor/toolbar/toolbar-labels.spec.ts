@@ -166,7 +166,7 @@ describe('Toolbar Labels group and label controls (Toolbar mounted alone)', () =
     });
 
     it('lists the aria-pressed buttons as TOOLS, SYMBOL_TOOLS, PATH_TOOLS, REGION_TOOLS and then LABEL_TOOLS, all in the Tools strip', () => {
-      const pressed = all<HTMLButtonElement>('button[aria-pressed]');
+      const pressed = all<HTMLButtonElement>('button[aria-pressed]', toolsStrip());
       const expected = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS, ...RESOURCE_TOOLS, ...PATH_TOOLS, ...REGION_TOOLS, ...LABEL_TOOLS].map((t) => t.label);
       expect(pressed.map(text).slice(0, expected.length)).toEqual(expected);
       const strip = toolsStrip();

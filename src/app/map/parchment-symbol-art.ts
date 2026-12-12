@@ -1,13 +1,15 @@
-import { INK, type PathCommand, type SymbolArt, type SymbolShape } from './symbol-art';
+import { HARBOUR_SURFACES, INK, type PathCommand, type SymbolArt, type SymbolShape } from './symbol-art';
 import { MARKER_KINDS } from './settlement-markers';
 import type { SymbolKind } from './symbols';
-import { SYMBOL_CATEGORIES } from './symbol-categories';
+import { isMonochromeSymbolKind, SYMBOL_CATEGORIES } from './symbol-categories';
 import { mutedColor } from './themes';
 import { isCrestKind } from './crests';
 
 /** Prepared placed-symbol art; the source catalogue and palette previews stay untouched. */
 export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: 'parchment' | 'parchment-tinted' = 'parchment'): SymbolArt {
-  const tinted = theme === 'parchment-tinted' && !mountains.has(kind);
+  if (isMonochromeSymbolKind(kind)) return source;
+  const tinted = theme === 'parchment-tinted' &&
+    (kind === 'ice-mountains' || kind === 'rock-mountains' || !mountains.has(kind));
   const artCache = tinted ? tintedCache : cache;
   let prepared = artCache.get(source);
   if (!prepared) artCache.set(source, (prepared = new Map()));
@@ -30,9 +32,13 @@ export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: '
   const art: SymbolShape[] = [];
   source.forEach((shape, index) => {
     const strokes = hatches[kind]?.[index];
+    const harbourSurface = (kind === 'harbour-town' || kind === 'port') &&
+      HARBOUR_SURFACES.some((color) => color === shape.fill);
     art.push({
       ...shape,
       fill: shape.fill === null ? null
+        : harbourSurface ? mutedColor(shape.fill)
+        : tinted && shape.tintInParchment ? mutedColor(shape.fill)
         : neutral ? neutralFill(shape.fill)
         : tinted ? tintedFill(shape.fill, foliageFill)
         : marker && shape.fill !== INK ? shape.fill
@@ -147,6 +153,12 @@ const hatches: Partial<Record<SymbolKind, Readonly<Record<number, readonly Hatch
   'snowy-peak': {
     3: [[40, 35, 44, 40], [39, 41, 43, 46], [46, 44, 50, 49],
       [38, 49, 42, 54], [47, 51, 51, 55]],
+  },
+  'ice-mountains': {
+    7: [[42, 33, 45, 37], [42, 40, 46, 44], [46, 48, 50, 51]],
+  },
+  'rock-mountains': {
+    7: [[41, 30, 44, 34], [41, 38, 45, 41], [47, 46, 51, 49]],
   },
   hill: {
     2: [[38, 32, 42, 36], [41, 38, 45, 42], [40, 44, 44, 48], [46, 48, 50, 52]],

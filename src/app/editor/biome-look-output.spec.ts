@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BiomeCode, TerrainCode } from '../map/catalog';
+import { buildShadedBiomeTextureTile } from '../map/biome-textures';
 import { buildCoastline } from '../map/coastline';
 import { countCoastalCells, MAX_COASTAL_CELLS } from '../map/coastline-cap';
 import { EXPORT_TILE_SIZES } from '../map/export-tile-choices';
@@ -680,6 +681,37 @@ describe('T2 observable biome drawing and output contracts', () => {
       true,
     );
   }
+
+  it('keeps built-in texture detail when recoloured and round-trips the colour in exports', async () => {
+    const project = land(128, 128, true);
+    const textureColor = '#a86c46';
+    looks(project, { [BiomeCode.Forest]: { mode: 'built-in', textureColor, builtInVariant: 2 } }, true);
+    const parsed = parseProjectFile(serializeProject(project));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.project.settings.biomeLooks?.[BiomeCode.Forest]?.textureColor).toBe(textureColor);
+    const tile = buildShadedBiomeTextureTile(BiomeCode.Forest, 'coloured', 2, 0, textureColor);
+    const expected = (x: number, y: number) =>
+      [...tile.data.subarray(4 * (y * tile.width + x), 4 * (y * tile.width + x + 1))] as unknown as Rgba;
+    const points = [32, 33, 34, 35, 36, 37] as const;
+    expect(new Set(points.map((x) => expected(x, 32).join(','))).size).toBeGreaterThan(1);
+    for (const kind of ['png', 'tile', 'svg'] as const) {
+      const sample = await output(parsed.project, kind);
+      for (const x of points) closeColor(sample([x + 0.5, 32.5]), expected(x, 32));
+    }
+  });
+
+  it('retints imported PNGs while retaining their alpha and phase', async () => {
+    const project = land(128, 128, true);
+    const textureColor = '#3377aa';
+    looks(project, { [BiomeCode.Forest]: { mode: 'png', png, textureColor } }, true);
+    for (const kind of ['png', 'tile', 'svg'] as const) {
+      const sample = await output(project, kind);
+      closeColor(sample([33.5, 32.5]), blend(rgba(textureColor), [38, 106, 157, 128]));
+      closeColor(sample([34.5, 32.5]), blend(rgba(textureColor), [77, 145, 196, 128]));
+    }
+    expect(project.settings.biomeLooks?.[BiomeCode.Forest]?.png).toEqual(png);
+  });
 
   it('T2 Manual overrides old and newly painted cells in both toggle states while off PNG and Built-in use theme flats', async () => {
     const project = land(128, 128, true);

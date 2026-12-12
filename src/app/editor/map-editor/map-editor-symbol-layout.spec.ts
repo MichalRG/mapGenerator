@@ -37,7 +37,7 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
   };
   const tools = (): HTMLElement => one('[aria-label="Tools"]');
   const properties = (): HTMLElement => one('[aria-label="Properties"]');
-  const pressed = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]');
+  const pressed = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]', tools());
   const palettes = (): HTMLElement[] => all('[role="group"][aria-label="Symbol palette"]');
   async function openFortifications(): Promise<void> {
     const category = all<HTMLButtonElement>('button', palettes()[0]).find(
@@ -54,12 +54,12 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
   }
 
   describe('Tools strip', () => {
-    it('starts the app-wide aria-pressed buttons with the TOOLS then SYMBOL_TOOLS labels', () => {
+    it('starts the Tools strip buttons with the TOOLS then SYMBOL_TOOLS labels', () => {
       const leading = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS].map((t) => t.label);
       expect(pressed().map(text).slice(0, leading.length)).toEqual(leading);
     });
 
-    it('keeps every aria-pressed button inside the Tools strip', () => {
+    it('keeps the tool buttons inside the Tools strip', () => {
       const strip = tools();
       for (const b of pressed()) {
         expect(b.closest('[aria-label="Tools"]'), text(b)).toBe(strip);
@@ -137,7 +137,11 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
       expect(palettes().length).toBe(1);
       expect(all('[role="radio"]')).toEqual([]);
       await openFortifications();
-      expect(all('[role="radio"]').map((radio) => radio.getAttribute('aria-label'))).toEqual(['Castle', 'Bastion', 'Tower', '3D tower', '3D bastion']);
+      expect(all('[role="radio"]').map((radio) => radio.getAttribute('aria-label'))).toEqual([
+        'Castle', 'Bastion', 'Tower', 'Stone watchtower',
+        'Castle (black and white)', 'Bastion (black and white)', 'Tower (black and white)', 'Stone watchtower (black and white)',
+        '3D tower (black and white)', '3D bastion (black and white)', '3D tower', '3D bastion',
+      ]);
       expect(pressed().length).toBeGreaterThanOrEqual(TOOLS.length + SYMBOL_TOOLS.length);
       for (const radio of all('[role="radio"]')) {
         expect(radio.hasAttribute('aria-pressed')).toBe(false);

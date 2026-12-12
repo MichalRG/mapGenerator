@@ -188,7 +188,7 @@
         <app-scatter-properties />
       }
     }
-    <div class="scale">
+    <div class="scale" title="Change the size of the next symbol. 1 is its original size.">
       <label for="symbol-scale">Symbol scale</label>
       <input
         id="symbol-scale"
@@ -209,6 +209,10 @@
         (change)="onSymbolScale($event)"
       />
     </div>
+    <label class="scale" title="Flip the symbol left to right across its vertical axis (M).">
+      <input #mirror type="checkbox" [checked]="store.symbolMirrored()" (change)="store.setSymbolMirrored(mirror.checked)" />
+      Mirror horizontally
+    </label>
     <div class="scale">
       <label>
         <input type="checkbox" [checked]="store.symbolRandomisation().size" (change)="onSymbolRandomisation('size', $event)" />
@@ -218,7 +222,7 @@
         <input type="checkbox" [checked]="store.symbolRandomisation().rotation" (change)="onSymbolRandomisation('rotation', $event)" />
         Random rotation
       </label>
-      <label>
+      <label title="Randomly flip each symbol left to right.">
         <input type="checkbox" [checked]="store.symbolRandomisation().mirror" (change)="onSymbolRandomisation('mirror', $event)" />
         Random mirror
       </label>
@@ -373,6 +377,26 @@
         <span id="remove-icon-reason" class="remove-reason">{{ removeReason() }}</span>
       }
     }
+  }
+  @if (store.selectedSymbolSize(); as size) {
+    <div class="scale" title="Set the size of the selected symbols. A scale of 1 is the original size.">
+      <label for="selected-symbol-scale">Scale</label>
+      @if (store.selectedSymbolIndices().length > 1) {
+        <span>{{ store.selectedSymbolIndices().length }} selected</span>
+      }
+      <input id="selected-symbol-scale" type="range" min="0.25" max="4" step="0.05"
+        [value]="size.scale" (change)="onSelectedSymbolScale($event)" />
+      <input type="number" aria-label="Selected symbol scale value" placeholder="Mixed"
+        min="0.25" max="4" step="0.05" [value]="size.mixed ? '' : size.scale"
+        (change)="onSelectedSymbolScale($event)" />
+    </div>
+  }
+  @if (store.selectedSymbolMirrored() !== null) {
+    <label class="scale" title="Flip the selected symbol left to right (M).">
+      <input #selectedMirror type="checkbox" [checked]="store.selectedSymbolMirrored() === true"
+        (change)="store.setSelectedSymbolMirrored(selectedMirror.checked)" />
+      Mirror horizontally
+    </label>
   }
   @if (store.selectedSymbolShade() !== null) {
     <div class="scale">

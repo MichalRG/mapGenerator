@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TerrainCode } from '../../map/catalog';
 import { screenToMap } from '../../map/coordinates';
 import type { PlacedSymbol } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
@@ -69,6 +70,28 @@ describe('MapCanvas symbol tool routing (jsdom, no 2D context)', () => {
   function listed(): PlacedSymbol[] {
     return store.project.symbols.map((s) => ({ ...s }));
   }
+
+  it('paints a single straight segment from the last freehand point when Shift is held', () => {
+    store.selectTool('land');
+    store.setBrushRadius(4);
+    const press = pointer(0, 100, 100);
+    handlers.onPointerDown(press);
+    handlers.onPointerMove(pointer(0, 120, 100));
+    handlers.onPointerMove({ ...pointer(0, 180, 130), shiftKey: true });
+    handlers.onPointerMove({ ...pointer(0, 160, 200), shiftKey: true });
+    handlers.onPointerEnd({ ...pointer(0, 120, 220), shiftKey: true, type: 'pointerup' });
+    const project = store.project;
+    const cell = (x: number, y: number) => project.terrain[
+      Math.floor(y / project.cellSize) * project.columns + Math.floor(x / project.cellSize)
+    ];
+    expect(cell(120, 160)).toBe(TerrainCode.Land);
+    expect(cell(180, 130)).toBe(TerrainCode.Sea);
+    expect(cell(160, 200)).toBe(TerrainCode.Sea);
+    store.undo();
+    expect(cell(100, 100)).toBe(TerrainCode.Sea);
+    expect(cell(120, 160)).toBe(TerrainCode.Sea);
+    expect(store.canUndo()).toBe(false);
+  });
 
   describe('unsupported canvas', () => {
     it('reports the canvas as unsupported when no 2D context exists and keeps working', () => {
@@ -158,6 +181,23 @@ describe('MapCanvas symbol tool routing (jsdom, no 2D context)', () => {
   });
 
   describe('Select symbol', () => {
+    it('toggles additional selections with Command and Control without starting a drag', () => {
+      seed(A, B, { ...B, x: 900, y: 200 });
+      store.selectTool('select-symbol');
+      handlers.onPointerDown(pointer(0, A.x, A.y));
+      handlers.onPointerEnd(pointer(0, A.x, A.y));
+      handlers.onPointerDown({ ...pointer(0, B.x, B.y), metaKey: true });
+      handlers.onPointerMove(pointer(0, B.x + 30, B.y));
+      handlers.onPointerEnd(pointer(0, B.x, B.y));
+      handlers.onPointerDown({ ...pointer(2, 900, 200), ctrlKey: true });
+      handlers.onPointerEnd(pointer(2, 900, 200));
+      expect(store.selectedSymbolIndices()).toEqual([0, 1, 2]);
+      expect(listed()[1]).toEqual(B);
+      handlers.onPointerDown({ ...pointer(0, B.x, B.y), ctrlKey: true });
+      expect(store.selectedSymbolIndices()).toEqual([0, 2]);
+      expect(store.canUndo()).toBe(false);
+    });
+
     it('selects on press, drags on move and ends the drag on release as one undo step', () => {
       seed(A, B);
       store.selectTool('select-symbol');

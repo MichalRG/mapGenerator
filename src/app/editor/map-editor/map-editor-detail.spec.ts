@@ -181,13 +181,13 @@ describe('DT1 regional detail dialog in MapEditor', () => {
     });
   }
 
-  it('DT1 launches before the five menu suffix buttons and traps focus ignores backdrop and restores the launcher', async () => {
+  it('DT1 launches before the menu suffix buttons and traps focus ignores backdrop and restores the launcher', async () => {
     const launcher = button(root, 'Detail map…');
     const menu = root.querySelector<HTMLElement>('[aria-label="Menu bar"]');
     if (!menu) throw new Error('DT1 menu landmark missing');
     const names = Array.from(menu.querySelectorAll('button')).map((entry) => entry.textContent?.trim());
     expect(names.indexOf('Detail map…')).toBeLessThan(names.indexOf('Undo'));
-    expect(names.slice(-5)).toEqual(['Undo', 'Redo', 'Zoom out', 'Zoom in', 'Reset view']);
+    expect(names.slice(-6)).toEqual(['Undo', 'Redo', 'Move compass', 'Zoom out', 'Zoom in', 'Reset view']);
     await open();
     expect(dialog().getAttribute('aria-modal')).toBe('true');
     const controls = Array.from(dialog().querySelectorAll<HTMLElement>('input, select, button, [tabindex]'))

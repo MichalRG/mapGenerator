@@ -1,8 +1,8 @@
-import type { SymbolKind } from './symbols';
+import type { BaseSymbolKind } from './symbols';
 import { createSettlementMarkerArt } from './settlement-markers';
 import { createResourceArt } from './resource-art';
 import { createCrestArt } from './crest-art';
-import { createIsoArt } from './iso-symbol-art';
+import { createIsoArt, ISO_SLATE } from './iso-symbol-art';
 import { createIsoTerrainArt } from './iso-terrain-art';
 import { createIsoLandmarkArt } from './iso-landmark-art';
 import { createIsoSeaArt } from './iso-sea-art';
@@ -10,7 +10,6 @@ import { createPictogramMarkerArt } from './marker-art';
 import { createPeopleArt } from './people-art';
 import { createBeastfolkArt } from './beastfolk-art';
 import { createFruitTreeArt } from './fruit-tree-art';
-import { withRoofedArt } from './settlement-roof';
 import { createWeatherVolcanoLivestockArt } from './weather-volcano-livestock-art';
 import { CRATER_ART, SEA_WAVES_ART } from './terrain-accent-art';
 import { TERRAIN_RELIEF_ART } from './terrain-relief-art';
@@ -40,6 +39,8 @@ export interface SymbolShape {
   readonly width?: number;
   /** Multiplier for each fill and stroke, including fog and fading mountain bases. */
   readonly opacity?: number;
+  /** Retain a muted version of this fill in the tinted parchment theme. */
+  readonly tintInParchment?: true;
   /** Fill alpha fades from full to zero along the local design-space Y axis. */
   readonly fade?: { readonly from: number; readonly to: number };
   /** Maps a unit-box path and its radial feather into the design box. */
@@ -101,6 +102,63 @@ const mountainRange: SymbolArt = [
   shape([M(32, 12), L(50, 58), L(36, 58), Q(36, 34, 32, 12), Z], ROCK_SHADOW, null),
   shape([M(27, 24), L(32, 12), L(37, 24), Q(34, 22, 32, 26), Q(30, 22, 27, 24), Z], SNOW, INK, 1.4),
   shape([M(40, 44), L(45, 48), M(42, 52), L(47, 55), M(48, 34), L(52, 40), M(14, 58), L(32, 12), L(50, 58)], null, INK, 1.2),
+];
+
+const iceMountains: SymbolArt = [
+  // The two lower ridges sit behind the main summit. Each face fades into the snowfield.
+  { ...shape([M(1, 53), L(9, 41), L(13, 30), L(20, 20), L(24, 29), L(34, 50), L(39, 57), L(4, 57), Z],
+    '#abbfcd', null), fade: { from: 44, to: 59 } },
+  { ...shape([M(20, 20), L(24, 29), L(35, 54), L(22, 56), L(19, 42), L(22, 35), L(18, 30), Z],
+    '#698ba5', null), fade: { from: 43, to: 57 } },
+  shape([M(2, 52), L(9, 41), L(13, 30), L(20, 20), L(24, 29), L(29, 38)], null, INK, 1.15),
+  { ...shape([M(30, 55), L(43, 35), L(51, 22), L(56, 31), L(59, 43), L(63, 54), L(61, 58), L(32, 58), Z],
+    '#b2c7d4', null), fade: { from: 43, to: 59 } },
+  { ...shape([M(51, 22), L(56, 31), L(59, 43), L(63, 54), L(61, 58), L(51, 55), L(53, 44), L(48, 37), Z],
+    '#7191a9', null), fade: { from: 45, to: 59 } },
+  shape([M(38, 43), L(43, 35), L(51, 22), L(56, 31), L(59, 43), L(62, 51)], null, INK, 1.15),
+  { ...shape([M(10, 58), L(18, 46), L(24, 28), L(29, 20), L(35, 5), L(44, 21), L(48, 35), L(57, 48),
+    L(61, 57), Q(40, 62, 10, 58), Z], '#c0d5df', null), fade: { from: 46, to: 61 } },
+  { ...shape([M(35, 5), L(44, 21), L(48, 35), L(57, 48), L(61, 57), L(38, 58), L(40, 47), L(36, 39),
+    L(39, 30), L(34, 20), L(37, 16), Z], '#6589a3', null), fade: { from: 43, to: 60 } },
+  { ...shape([M(35, 6), L(34, 21), L(38, 30), L(32, 37), L(34, 43), L(25, 55), L(13, 56), L(20, 45),
+    L(25, 29), L(30, 20), Z], '#f3f8f6', null), fade: { from: 46, to: 59 } },
+  shape([M(14, 52), L(18, 46), L(24, 28), L(29, 20), L(35, 5), L(44, 21), L(48, 35), L(57, 48),
+    L(59, 52)], null, INK, 1.45),
+  shape([M(35, 8), L(34, 20), L(39, 30), L(36, 38), M(29, 29), L(27, 38), L(22, 44), M(47, 38),
+    L(51, 44), L(54, 46), M(44, 45), L(48, 51), M(9, 46), L(15, 41)], null, '#6d8fa8', 0.85),
+  shape([M(26, 47), L(29, 48), L(32, 47), M(36, 50), L(39, 52), L(43, 50), M(49, 49), L(52, 50)],
+    null, '#8aabc2', 0.75),
+];
+
+const rockMountains: SymbolArt = [
+  // Overlapping faces give the range depth. The talus fades without a base outline.
+  { ...shape([M(1, 55), L(7, 45), L(12, 31), L(18, 24), L(22, 29), L(28, 42), L(38, 55),
+    Q(21, 60, 1, 55), Z], '#b4a18c', null), fade: { from: 44, to: 59 } },
+  { ...shape([M(18, 24), L(22, 29), L(28, 42), L(38, 55), L(20, 58), L(23, 45),
+    L(17, 39), L(20, 33), Z], '#76675c', null), fade: { from: 43, to: 57 } },
+  shape([M(3, 51), L(7, 45), L(12, 31), L(18, 24), L(22, 29), L(26, 38)], null, INK, 1.15),
+  { ...shape([M(29, 55), L(41, 38), L(44, 27), L(47, 28), L(51, 18), L(55, 24), L(58, 38),
+    L(63, 53), L(60, 58), L(34, 58), Z], '#bca58b', null), fade: { from: 42, to: 59 } },
+  { ...shape([M(51, 18), L(55, 24), L(58, 38), L(63, 53), L(60, 58), L(49, 56), L(53, 47),
+    L(51, 40), L(54, 35), L(50, 29), Z], '#736052', null), fade: { from: 43, to: 58 } },
+  shape([M(38, 42), L(41, 38), L(44, 27), L(47, 28), L(51, 18), L(55, 24), L(58, 38), L(62, 50)],
+    null, INK, 1.15),
+  { ...shape([M(9, 57), L(16, 48), L(23, 34), L(24, 25), L(29, 21), L(32, 10), L(37, 7),
+    L(39, 20), L(44, 25), L(47, 38), L(56, 49), L(60, 57), Q(36, 61, 9, 57), Z],
+    '#bba48d', null), fade: { from: 45, to: 61 } },
+  { ...shape([M(37, 7), L(39, 20), L(44, 25), L(47, 38), L(56, 49), L(60, 57), L(37, 59),
+    L(41, 51), L(35, 44), L(39, 35), L(35, 31), L(38, 23), L(34, 19), Z],
+    '#705d50', null), fade: { from: 43, to: 60 } },
+  { ...shape([M(36, 9), L(33, 20), L(35, 27), L(31, 31), L(29, 42), L(24, 46), L(22, 55),
+    L(13, 56), L(18, 47), L(23, 34), L(25, 27), L(30, 21), L(32, 12), Z],
+    '#dbc3a7', null), fade: { from: 45, to: 59 } },
+  shape([M(12, 52), L(16, 48), L(23, 34), L(24, 25), L(29, 21), L(32, 10), L(37, 7), L(39, 20),
+    L(44, 25), L(47, 38), L(56, 49), L(58, 52)], null, INK, 1.45),
+  shape([M(36, 11), L(34, 19), L(38, 23), L(35, 31), L(39, 35), M(26, 38), L(24, 43), L(20, 46),
+    M(43, 42), L(47, 45), L(48, 48), M(52, 33), L(55, 39), M(9, 43), L(13, 40)],
+    null, '#8a7563', 0.85),
+  shape([M(26, 49), L(30, 47), M(32, 51), L(36, 50), M(45, 50), L(49, 52), M(51, 49), L(53, 50)],
+    null, '#9d866d', 0.75),
 ];
 
 const conifer: SymbolArt = [
@@ -205,36 +263,120 @@ const camp: SymbolArt = [
   shape([M(4, 57), L(44, 57)], null, INK, 1.2),
 ];
 
+const RUIN_STONE = '#dec096';
 const ruins: SymbolArt = [
-  shape(
-    [M(12, 56), L(12, 30), Q(12, 16, 26, 16), Q(40, 16, 40, 30), L(40, 56), L(34, 56), L(34, 31), Q(34, 23, 26, 23), Q(18, 23, 18, 31), L(18, 56), Z],
-    STONE,
-    INK,
-    2,
-  ),
-  shape([M(46, 56), L(46, 36), L(49, 33), L(51, 37), L(54, 34), L(54, 56), Z], WALL, INK, 1.8),
-  shape([M(2, 58), Q(1, 54, 4, 53), L(10, 53), Q(12, 55.5, 10, 58), Z], STONE, INK, 1.5),
-  shape([M(20, 58), Q(22, 54, 26, 55), Q(29, 56, 28, 58), Z], ROCK_SHADOW, INK, 1.2),
-  shape([M(24, 16), L(27, 21), L(25, 23), M(48, 40), L(48, 54), M(52, 40), L(52, 54), M(14, 40), L(16, 42)], null, INK, 1.2),
-  shape([M(2, 58), L(62, 58)], null, INK, 1.4),
+  // The fragmentary walls sit behind the surviving gate.
+  shape([M(2, 55), L(3, 47), L(6, 44), L(11, 45), L(15, 41), L(19, 42), L(23, 55), Z,
+    M(43, 55), L(46, 39), L(52, 38), L(55, 40), L(55, 45), L(60, 46), L(62, 54), Z],
+    STONE_LIGHT, INK, 1.05),
+  shape([M(3, 49), L(18, 49), M(7, 45), L(7, 49), M(12, 49), L(12, 55),
+    M(46, 45), L(54, 45), M(45, 50), L(61, 50), M(49, 39), L(49, 45),
+    M(52, 46), L(52, 50), M(56, 50), L(56, 55)], null, INK, 0.72),
+  // A darker inner return gives the arch depth while leaving the passage transparent.
+  shape([M(18, 55), L(18, 29), Q(18, 18, 25, 12), Q(30, 8, 36, 8),
+    Q(47, 8, 52, 20), L(53, 26), L(53, 55), L(44, 55), L(44, 30),
+    Q(44, 20, 36, 19), Q(26, 19, 26, 30), L(26, 55), Z], ROCK_SHADOW, INK, 1.25),
+  shape([M(17, 54), L(17, 30), Q(17, 22, 21, 16), Q(26, 9, 33, 8),
+    Q(39, 6, 45, 12), L(48, 15), L(48, 18), L(50, 20), Q(52, 25, 52, 30),
+    L(52, 54), L(45, 54), L(45, 29), Q(45, 18, 35, 17), Q(24, 17, 24, 29), L(24, 54), Z],
+    RUIN_STONE, INK, 1.12),
+  shape([M(18, 53), L(18, 31), L(21, 31), L(21, 52), Z, M(46, 31), L(49, 31),
+    L(49, 53), L(46, 53), Z], WALL_SHADE, null),
+  // Wedge joints, pillar caps and stress cracks.
+  shape([M(19, 24), L(25, 25), M(21, 18), L(28, 21), M(27, 12), L(31, 18),
+    M(42, 12), L(39, 18), M(46, 16), L(43, 21), M(50, 23), L(45, 25),
+    M(18, 42), L(23, 42), M(45, 42), L(52, 42),
+    M(23, 33), L(20, 38), L(22, 40), L(19, 43), M(49, 36), L(47, 39),
+    L(50, 43), L(48, 47), M(19, 47), L(21, 50)], null, INK, 0.74),
+  shape([M(16.5, 28), L(24.5, 28), L(24.5, 31), L(16.5, 31), Z,
+    M(44.5, 28), L(52.5, 28), L(52.5, 31), L(44.5, 31), Z,
+    M(17, 52), L(24, 52), L(26, 56), L(16, 56), Z,
+    M(45, 52), L(52, 52), L(54, 56), L(44, 56), Z], WALL_SHADE, INK, 0.9),
+  shape([M(30, 9), Q(35, 5, 41, 9), L(38.5, 17), L(33, 17.5), Z], WALL, INK, 0.88),
+  shape([M(37.8, 12), Q(37.8, 14, 35.8, 14), Q(33.8, 14, 33.8, 12),
+    Q(33.8, 10, 35.8, 10), Q(37.8, 10, 37.8, 12), Z, M(35.8, 8), L(35.8, 9),
+    M(35.8, 15), L(35.8, 16), M(32.4, 12), L(33.3, 12), M(38.6, 12), L(39.5, 12)],
+    null, INK, 0.61),
+  // The detached column is lower and chipped, with a remnant of cloth.
+  shape([M(7, 56), L(7, 31), L(9, 29), L(9, 25), L(14, 27), L(13.5, 32),
+    L(13.5, 55), L(15, 58), L(6, 58), Z], WALL_SHADE, INK, 1.05),
+  shape([M(7, 33), L(13.5, 33), M(7, 50), L(13.5, 50), M(7, 54), L(13.5, 54),
+    M(12.5, 27), L(11.5, 30)], null, INK, 0.78),
+  { ...shape([M(8.7, 34), L(12.2, 34), L(12, 48), L(10.7, 46.5),
+    L(10.2, 49), L(9.5, 45.5), L(8.6, 47), Z], ROOF, INK, 0.56), tintInParchment: true },
+  // Foreground stones interrupt the base, with only a few dry tufts for readability.
+  shape([M(1, 58), L(4, 55), L(8, 56), L(9, 59), Z, M(13, 61), L(16, 57),
+    L(22, 58), L(25, 61), Z, M(43, 60), L(47, 56), L(53, 57), L(56, 61), Z,
+    M(56, 56), L(59, 53), L(62, 54), L(63, 57), Z], RUIN_STONE, INK, 0.83),
+  shape([M(17, 58), L(20, 60), M(48, 57), L(51, 60), M(59, 54), L(61, 56)], null, ROCK_SHADOW, 0.75),
+  shape([M(5, 55), Q(4, 51, 2, 50), M(5, 55), Q(5, 51, 6, 50),
+    M(29, 57), Q(29, 53, 27, 51), M(29, 57), Q(30, 52, 32, 52),
+    M(56, 59), Q(58, 55, 60, 55)], null, THATCH, 0.74),
 ];
+
+export const HARBOUR_SURFACES = ['#b2a388', '#857865', '#b28c5f', '#73563e'] as const;
+const [QUAY_STONE, QUAY_FACE, PIER_DECK, PIER_BEAM] = HARBOUR_SURFACES;
+const HARBOUR_BLUE = '#57768e';
+const LANTERN_GOLD = '#ecc477';
 
 const port: SymbolArt = [
-  shape([M(2, 52), Q(10, 49, 18, 52), Q(26, 55, 34, 52), Q(42, 49, 50, 52), Q(58, 55, 62, 52), L(62, 60), L(2, 60), Z], WATER, null),
-  shape([M(6, 40), L(6, 28), L(13, 21), L(20, 28), L(20, 40), Z], WALL, INK, 1.5),
-  shape([M(4, 40), L(34, 40), L(34, 44), L(4, 44), Z], HULL, INK, 1.6),
-  shape([M(8, 44), L(8, 56), M(18, 44), L(18, 56), M(28, 44), L(28, 56)], null, INK, 2),
-  shape([M(38, 46), L(62, 46), Q(58, 54, 50, 54), Q(42, 54, 38, 46), Z], HULL, INK, 1.6),
-  shape([M(50, 44), L(50, 22), L(60, 42), Z], SAIL, INK, 1.4),
-  shape([M(50, 46), L(50, 20), M(11, 32), L(15, 32)], null, INK, 1.5),
-  shape([M(6, 57), Q(9, 55, 12, 57), M(40, 58), Q(43, 56, 46, 58)], null, INK, 1),
-];
-
-// The port's warehouse has no roof of its own; a chosen roof colour draws one over its gable.
-const roofedPort: SymbolArt = [
-  ...port.slice(0, 2),
-  shape([M(4.5, 29), L(13, 20.5), L(21.5, 29), Q(13, 27.5, 4.5, 29), Z], ROOF, INK, 1.4),
-  ...port.slice(2),
+  // Water ripples sit around feet and hull without a painted water tile.
+  shape([M(2, 50), Q(8, 53, 14, 51), M(14, 60), Q(22, 64, 28, 61),
+    M(38, 58), Q(42, 61, 47, 58), M(54, 54), Q(58, 57, 63, 54)], null, WATER, 0.9),
+  // Timber deck and its supporting piles.
+  shape([M(17, 52), L(18, 60), Q(19.5, 62, 21, 60), L(21, 52), Z,
+    M(29, 55), L(29, 62), Q(31, 64, 33, 62), L(33, 54), Z,
+    M(41, 46), L(41, 56), Q(43, 58, 45, 56), L(45, 45), Z,
+    M(54, 44), L(54, 54), Q(56, 56, 58, 54), L(58, 43), Z], PIER_BEAM, INK, 0.86),
+  shape([M(16, 51), L(29, 56), L(43, 46), L(50, 47), L(61, 42), L(61, 46), L(50, 51),
+    L(44, 50), L(30, 60), L(16, 55), Z], PIER_BEAM, INK, 0.92),
+  shape([M(16, 51), L(27, 40), L(25, 37), L(48, 30), L(61, 42), L(50, 47), L(43, 46), L(29, 56), Z],
+    PIER_DECK, INK, 1),
+  shape([M(19, 48), L(33, 53), M(22, 45), L(37, 50), M(25, 42), L(40, 47),
+    M(30, 38), L(43, 46), M(35, 36), L(49, 45), M(41, 34), L(55, 43),
+    M(46, 32), L(59, 41)], null, PIER_BEAM, 0.7),
+  // A slate-roofed boathouse with boarded walls, a life ring, and a lit side window.
+  shape([M(35, 36), L(35, 26), L(44, 16), L(53, 28), L(53, 43), Z], WALL, INK, 1),
+  shape([M(53, 43), L(61, 39), L(61, 25), L(53, 28), Z], WALL_SHADE, INK, 0.9),
+  shape([M(37, 27), L(37, 36.5), M(40, 25), L(40, 38), M(43, 22), L(43, 39),
+    M(50, 29), L(50, 41), M(57, 27), L(57, 41)], null, PIER_BEAM, 0.58),
+  shape([M(39, 38), L(39, 29), L(45, 31), L(45, 40), Z], PIER_BEAM, INK, 0.75),
+  shape([M(40, 30), L(40, 37.5), M(43, 32), L(43, 39), M(39, 34), L(45, 36)], null, PIER_DECK, 0.6),
+  { ...shape([M(55, 30), L(59, 28.5), L(59, 33.5), L(55, 35), Z], LANTERN_GOLD, INK, 0.66), tintInParchment: true },
+  shape([M(57, 29.5), L(57, 34), M(55, 32.5), L(59, 31)], null, INK, 0.52),
+  { ...shape([M(46, 31), Q(48.5, 29, 50.5, 32), Q(51.5, 35.5, 49.5, 36),
+    Q(47, 36.5, 46, 34), Q(45.4, 33, 46, 31), Z], '#a75841', INK, 0.65), tintInParchment: true },
+  shape([M(47.7, 32.5), Q(48.5, 31.7, 49.3, 33), Q(49.8, 34.6, 48.8, 34.7),
+    Q(47.8, 34.4, 47.7, 32.5), Z], WALL, null),
+  { ...shape([M(33, 27), L(43.5, 14), L(53, 10.5), L(63, 24), L(52, 29), L(43.5, 17), L(35, 28), Z],
+    ISO_SLATE.shade, INK, 1.15), tintInParchment: true },
+  { ...shape([M(43.5, 14), L(53, 10.5), L(54.5, 12.5), L(45, 16), Z],
+    ISO_SLATE.lit, INK, 0.6), tintInParchment: true },
+  shape([M(46, 18), L(56, 14.5), M(48, 21), L(58, 17.5), M(50, 24), L(60, 20.5),
+    M(52, 27), L(62, 23), M(49, 17), L(56, 25.5), M(52, 16), L(59, 24)], null, INK, 0.58),
+  // Hanging lantern, cargo, and rope along the landing.
+  shape([M(26, 43), L(26, 25), L(36, 21), L(36, 23.5), L(29, 27), L(29, 43), Z],
+    PIER_BEAM, INK, 0.85),
+  shape([M(29, 31), L(34, 24), M(35, 23.5), L(35, 27)], null, INK, 0.72),
+  { ...shape([M(33.4, 27), L(35, 26.4), L(36.8, 27.5), L(36.8, 31.5), L(34.8, 32.3),
+    L(33.4, 31.2), Z], LANTERN_GOLD, INK, 0.62), tintInParchment: true },
+  shape([M(29, 38), L(33, 36.5), L(36, 39), L(36, 43), L(32, 45), L(29, 42), Z], PIER_DECK, INK, 0.72),
+  shape([M(29, 38), L(32, 40.5), L(36, 39), M(32, 40.5), L(32, 45)], null, PIER_BEAM, 0.62),
+  shape([M(16, 53), L(16, 46), Q(18, 44, 20, 46), L(20, 54), Q(18, 56, 16, 53), Z,
+    M(28, 56), L(28, 49), Q(30, 47, 32, 49), L(32, 57), Q(30, 59, 28, 56), Z,
+    M(57, 44), L(57, 37), Q(59, 35, 61, 37), L(61, 45), Q(59, 47, 57, 44), Z], PIER_DECK, INK, 0.86),
+  shape([M(17, 50), Q(21, 52, 27, 42), M(17, 48), L(20, 48.5), M(28, 53), L(32, 54),
+    M(57, 41), L(61, 42)], null, INK, 0.72),
+  // The sailboat is on the water-facing side of the jetty.
+  shape([M(1.5, 39), Q(11, 42, 24, 35), L(21, 44), Q(15, 50, 6, 47), Z], PIER_DECK, INK, 1.05),
+  shape([M(4, 42), Q(14, 44, 23, 38), M(5, 45), Q(14, 47, 21, 42), M(13, 43), L(16, 38)],
+    null, PIER_BEAM, 0.72),
+  shape([M(16, 40), L(16, 7)], null, INK, 1.25),
+  shape([M(15.7, 9), Q(10, 23, 2, 34), Q(8, 33, 15.7, 38), Z], SAIL, INK, 0.95),
+  { ...shape([M(6, 28), Q(10, 28.5, 15.7, 31.5), L(15.7, 34), Q(9, 30.6, 4.2, 31), Z],
+    HARBOUR_BLUE, null), tintInParchment: true },
+  { ...shape([M(16, 7), Q(20, 6, 24, 9), L(26, 8.5), Q(24, 12, 21, 11), Q(18, 9.5, 16, 10), Z],
+    HARBOUR_BLUE, INK, 0.62), tintInParchment: true },
 ];
 
 const temple: SymbolArt = [
@@ -546,20 +688,184 @@ const manor: SymbolArt = [
   shape([M(4, 49), L(23, 58), M(4, 53), L(23, 62), M(37, 60), L(60, 49), M(37, 56), L(60, 45), M(5, 48), L(5, 55), M(13, 52), L(13, 59), M(22, 56), L(22, 63), M(38, 55), L(38, 62), M(49, 50), L(49, 57), M(59, 45), L(59, 52)], null, INK, 1),
 ];
 
+function timberHouse(x: number, y: number, walls: number, roof: number, roofColor = ROOF): SymbolArt {
+  const eave = y - walls;
+  const ridge = eave - roof;
+  return [
+    shape([M(x, y), L(x, eave), L(x + 6, ridge), L(x + 12, eave), L(x + 12, y), Z], WALL, INK, 0.9),
+    shape([M(x + 12, y), L(x + 20, y - 4), L(x + 20, eave - 4), L(x + 12, eave), Z], WALL_SHADE, INK, 0.9),
+    { ...shape([M(x - 1, eave + 1), L(x + 6, ridge), L(x + 14, ridge - 4), L(x + 21, eave - 4),
+      L(x + 12, eave + 1), L(x + 6, ridge + 2), Z], roofColor, INK, 1), tintInParchment: true },
+    shape([M(x + 9, ridge + 4), L(x + 17, ridge), M(x + 11, eave - 1), L(x + 19, eave - 5),
+      M(x + 13, ridge - 1), L(x + 18, eave - 4)], null, INK, 0.48),
+    shape([M(x, eave + 1), L(x + 12, eave + 1), M(x + 6, ridge + 3), L(x + 6, eave + 1),
+      M(x + 1, eave + 6), L(x + 5, eave + 1), M(x + 11, eave + 6), L(x + 8, eave + 1)],
+      null, INK, 0.76),
+    shape([M(x + 4, y), L(x + 4, y - 4), Q(x + 6, y - 7, x + 8, y - 4), L(x + 8, y), Z],
+      PIER_BEAM, INK, 0.55),
+    { ...shape([M(x + 14, eave + 2), L(x + 16, eave + 1), L(x + 16, eave + 4),
+      L(x + 14, eave + 5), Z], LANTERN_GOLD, INK, 0.48), tintInParchment: true },
+  ];
+}
+
 const harbourTown: SymbolArt = [
-  shape([M(3, 43), L(36, 29), L(60, 39), L(27, 55), Z], STONE, INK, 1),
-  shape([M(3, 43), L(27, 53), L(60, 38), L(60, 43), L(27, 59), L(3, 48), Z], STONE_LIGHT, INK, 1),
-  ...settlementBuilding(5, 38, 14),
-  ...settlementBuilding(20, 34, 14, 10),
-  ...settlementBuilding(32, 41, 14),
-  shape([M(48, 39), L(50, 16), L(56, 16), L(58, 39), Z], WALL, INK, 1.2),
-  shape([M(54, 18), L(56, 17), L(58, 39), L(54, 40), Z], WALL_SHADE, INK, 0.8),
-  shape([M(48, 18), L(48, 12), L(57, 12), L(57, 18), Z], CANVAS, INK, 1),
-  shape([M(47, 12), L(52, 5), L(59, 12), Z], ROOF, INK, 1),
-  shape([M(50, 14), L(55, 14), M(53, 13), L(53, 17), M(51, 24), L(54, 24), M(50, 31), L(55, 31), M(42, 47), L(46, 53)], null, INK, 1),
-  shape([M(34, 53), Q(45, 57, 59, 49), L(55, 57), Q(43, 63, 37, 58), Z], HULL, INK, 1),
-  shape([M(45, 55), L(45, 43), L(53, 51), Z], SAIL, INK, 0.9),
-  shape([M(5, 57), Q(13, 53, 22, 58), M(28, 62), Q(34, 59, 39, 62), M(51, 62), L(60, 59)], null, WATER, 1),
+  // The waterfront steps down from the houses through a broken stone wall into the docks.
+  shape([M(1, 49), L(7, 42), L(16, 43), L(22, 50), L(35, 54), L(32, 60), L(15, 58),
+    L(11, 55), L(4, 55), Z], QUAY_FACE, INK, 0.8),
+  shape([M(5, 53), L(10, 46), M(13, 57), L(17, 49), M(24, 58), L(27, 54)], null, INK, 0.65),
+  shape([M(4, 40), L(12, 35), L(24, 34), L(41, 28), L(53, 28), L(61, 34), L(59, 41),
+    L(46, 45), L(37, 46), L(30, 52), L(19, 50), L(11, 45), L(5, 44), Z], QUAY_STONE, INK, 0.9),
+  shape([M(5, 44), L(11, 45), L(19, 50), L(30, 52), L(37, 46), L(46, 45), L(59, 41),
+    L(61, 34), L(61, 41), L(59, 46), L(47, 51), L(38, 51), L(31, 57), L(18, 55), L(10, 50),
+    L(5, 49), Z], QUAY_FACE, INK, 0.95),
+  shape([M(6, 46), L(11, 47), L(19, 52), L(30, 54), M(10, 46), L(9, 49), M(15, 49),
+    L(14, 52), M(24, 51), L(23, 55), M(28, 54), L(28, 56), M(38, 49), L(46, 48), L(58, 44),
+    M(43, 46), L(43, 49), M(52, 45), L(52, 48), M(56, 42), L(56, 44)], null, INK, 0.55),
+  shape([M(28, 47), L(33, 48), L(40, 54), L(35, 57), L(29, 51), Z], PIER_DECK, INK, 0.8),
+  shape([M(29, 50), L(35, 51), M(31, 52), L(37, 53), M(33, 54), L(39, 55)], null, INK, 0.65),
+  shape([M(37, 53), L(44, 49), L(53, 55), L(44, 61), Z, M(48, 48), L(59, 44),
+    L(63, 47), L(52, 52), Z], PIER_DECK, INK, 1),
+  shape([M(37, 53), L(44, 61), L(53, 55), L(53, 58), L(44, 63), L(37, 56), Z,
+    M(52, 52), L(63, 47), L(63, 50), L(52, 55), Z], PIER_BEAM, INK, 0.75),
+  shape([M(39, 55), L(47, 51), M(41, 57), L(49, 53), M(43, 59), L(51, 54),
+    M(51, 49), L(61, 45), M(38, 54), L(38, 60), M(44, 60), L(44, 64),
+    M(52, 55), L(52, 61), M(54, 51), L(54, 56), M(61, 48), L(61, 54)], null, INK, 0.78),
+  ...timberHouse(19, 33, 12, 9),
+  ...timberHouse(5, 42, 10, 8),
+  // Tapered lighthouse, lantern cage, balcony and pennant.
+  shape([M(43, 41), L(46, 23), L(53, 22), L(57, 39), Q(53, 45, 43, 41), Z], WALL, INK, 1),
+  shape([M(52, 23), L(53, 22), L(57, 39), Q(56, 42, 52, 43), Z], WALL_SHADE, INK, 0.6),
+  shape([M(46, 29), L(54, 28), M(45, 34), L(55, 33), M(44, 38), L(56, 37),
+    M(49, 29), L(49, 32), M(50, 34), L(50, 37)], null, INK, 0.52),
+  shape([M(43, 20), L(55, 18), L(56, 21), Q(53, 25, 44, 24), Z], QUAY_FACE, INK, 0.85),
+  { ...shape([M(45, 20), L(45, 13), L(53, 12), L(54, 19), Q(49, 21, 45, 20), Z],
+    LANTERN_GOLD, INK, 0.85), tintInParchment: true },
+  shape([M(48, 14), L(48, 20), M(51, 13), L(51, 19), M(44, 21), L(55, 20)], null, INK, 0.65),
+  { ...shape([M(43, 14), L(49, 6), L(56, 12), Q(50, 15, 43, 14), Z], HARBOUR_BLUE, INK, 1),
+    tintInParchment: true },
+  shape([M(49, 6), L(49, 1)], null, INK, 0.85),
+  { ...shape([M(49, 1), Q(53, 1, 56, 4), L(59, 3), Q(57, 7, 53, 5), L(49, 4), Z],
+    HARBOUR_BLUE, INK, 0.65), tintInParchment: true },
+  ...timberHouse(25, 46, 10, 8),
+  // Pennant on the market house, cargo by the steps and a moored skiff.
+  { ...shape([M(30, 39), L(35, 38), L(35, 44), L(32, 47), L(30, 45), Z], HARBOUR_BLUE, INK, 0.58),
+    tintInParchment: true },
+  shape([M(32.4, 39.9), L(33, 41.2), L(34, 41), L(33, 42.5), L(33, 44), L(31.9, 44.2),
+    L(31.9, 42.7), L(31, 41.5), L(32, 41.6), Z], SAIL, null),
+  shape([M(50, 46), L(53, 44), L(56, 45), L(56, 48), L(53, 50), L(50, 49), Z,
+    M(18, 45), Q(20, 43, 22, 45), L(22, 48), Q(20, 50, 18, 48), Z], PIER_DECK, INK, 0.66),
+  shape([M(52, 59), Q(58, 60, 63, 55), L(62, 60), Q(57, 64, 54, 62), Z], PIER_BEAM, INK, 0.85),
+  shape([M(55, 60), Q(58, 61, 62, 57), M(57, 59), L(58, 61)], null, PIER_DECK, 0.65),
+  shape([M(2, 57), Q(6, 55, 10, 57), M(14, 61), Q(19, 59, 24, 61),
+    M(29, 62), Q(32, 61, 35, 62), M(53, 64), Q(58, 64, 62, 62)], null, WATER, 0.8),
+];
+
+const stoneCottages: SymbolArt = [
+  shape([M(13, 30), L(13, 22), L(16.5, 21), L(17, 29), Z,
+    M(43, 18), L(43, 7), L(47, 6), L(47, 17), Z], STONE, INK, .9),
+  shape([M(12, 22), L(13, 20.5), L(17, 20), L(17, 22), Z,
+    M(42, 7), L(43, 5), L(47, 4.5), L(48, 6.5), Z], WALL_SHADE, INK, .76),
+  ...timberHouse(7, 51, 11, 9, ISO_SLATE.shade),
+  ...timberHouse(32, 49, 17, 14, ISO_SLATE.shade),
+  { ...shape([M(9, 44), L(12, 44), L(12, 48), L(9, 48), Z,
+    M(33, 42), L(36, 42), L(36, 46), L(33, 46), Z], LANTERN_GOLD, INK, .55), tintInParchment: true },
+  shape([M(8, 41), L(12, 41), M(9, 49), L(12, 49), M(35, 38), L(38, 38),
+    M(33, 47.5), L(36, 47.5), M(44, 44), L(48, 42)], null, STONE_LIGHT, .65),
+  shape([M(2, 45), L(9, 42), L(12, 44), L(5, 47), Z], PIER_DECK, INK, .7),
+  shape([M(4, 47), L(4, 53), M(10, 45.5), L(10, 50.5), M(5, 50), L(8, 49), M(5, 51.5), L(8, 50.5)],
+    null, PIER_BEAM, .8),
+  shape([M(45, 50), L(49, 48), L(53, 50), L(53, 54), L(49, 56), L(45, 54), Z,
+    M(54, 46), Q(57, 43, 59, 46), L(59, 51), Q(57, 53, 54, 51), Z], PIER_DECK, INK, .75),
+  shape([M(46, 50.5), L(49, 52), L(53, 50), M(49, 52), L(49, 56), M(54, 48), L(59, 48)], null, PIER_BEAM, .68),
+  shape([M(23, 55), Q(25, 53, 29, 55), Q(27, 57, 23, 55), Z,
+    M(28, 59), Q(31, 57, 34, 59), Q(31, 61, 28, 59), Z,
+    M(38, 54), Q(40, 52, 43, 54), Q(41, 56, 38, 54), Z,
+    M(37, 58), Q(40, 56, 44, 58), Q(42, 60, 37, 58), Z], STONE, null),
+  shape([M(4, 55), L(6, 52), L(9, 53), L(10, 56), Z, M(54, 55), L(56, 52), L(60, 53), L(61, 56), Z],
+    STONE_LIGHT, INK, .65),
+  shape([M(14, 55), Q(13, 52, 12, 52), M(14, 55), L(15, 52), M(50, 56), L(52, 53),
+    M(59, 57), L(61, 54)], null, CONIFER, .7),
+];
+
+function townTurret(x: number, y: number): SymbolArt {
+  return [
+    shape([M(x - 4, y - 10), L(x + 4, y - 10), L(x + 4.5, y), Q(x, y + 2, x - 4.5, y), Z], WALL, INK, .93),
+    shape([M(x - 4.5, y - 10), L(x - 4.5, y - 13), L(x - 2.5, y - 13), L(x - 2.5, y - 11.5),
+      L(x - .5, y - 11.5), L(x - .5, y - 13), L(x + 1.5, y - 13), L(x + 1.5, y - 11.5),
+      L(x + 3, y - 11.5), L(x + 3, y - 13), L(x + 4.5, y - 13), L(x + 4.5, y - 10),
+      Q(x, y - 8.5, x - 4.5, y - 10), Z], STONE, INK, .7),
+    shape([M(x, y - 7), L(x, y - 5), M(x - 3.5, y - 3), Q(x, y - 2, x + 3.5, y - 3)], null, INK, .61),
+  ];
+}
+
+const roundWalledTown: SymbolArt = [
+  shape([M(4, 40), Q(3, 18, 30, 13), Q(56, 15, 60, 35), Q(62, 53, 32, 57),
+    Q(7, 54, 4, 40), Z], QUAY_STONE, INK, 1.1),
+  shape([M(5, 36), Q(5, 17, 30, 12), Q(55, 14, 59, 33), L(55, 35),
+    Q(51, 18, 30, 17), Q(11, 20, 9, 38), Z], STONE_LIGHT, INK, .9),
+  ...townTurret(9, 35),
+  ...townTurret(54, 34),
+  ...townTurret(31, 24),
+  { ...shape([M(26.5, 11), L(31, 4.5), L(35.5, 11), Z], ISO_SLATE.shade, INK, .82), tintInParchment: true },
+  shape([M(31, 5), L(31, 1.5)], null, INK, .8),
+  { ...shape([M(31, 2), Q(34, 1, 38, 4), Q(35, 5, 31, 4.5), Z], HARBOUR_BLUE, INK, .66),
+    tintInParchment: true },
+  ...settlementBuilding(12, 33, 9, 6, 4),
+  ...settlementBuilding(22, 30, 8, 6, 4),
+  ...settlementBuilding(36, 31, 10, 7, 4),
+  ...settlementBuilding(45, 37, 9, 7, 5),
+  ...settlementBuilding(11, 44, 10, 7, 4),
+  ...settlementBuilding(41, 44, 10, 6, 3.5),
+  shape([M(23, 37), Q(28, 33, 34, 36), Q(37, 38, 32, 41), Q(26, 42, 23, 39), Z],
+    STONE, INK, .75),
+  shape([M(26, 37), Q(30, 35, 34, 37), Q(33, 40, 27, 39), Z], WATER, INK, .58),
+  shape([M(30, 38), L(30, 33)], null, INK, .82),
+  shape([M(32, 59), L(36, 59), L(44, 63), L(38, 63), Z], QUAY_STONE, null),
+  // Two curved wall sections leave the arched gate as the lowest entrance.
+  shape([M(4, 35), Q(6, 46, 24, 49), L(24, 56), Q(7, 54, 4, 43), Z,
+    M(42, 48), Q(56, 45, 60, 35), L(60, 42), Q(57, 52, 42, 55), Z], WALL_SHADE, INK, 1.05),
+  shape([M(4, 35), L(7, 38), L(7, 40), L(11, 43), L(11, 41), L(14, 43), L(14, 45),
+    L(18, 47), L(18, 45), L(21, 46), L(21, 48), L(24, 49),
+    M(42, 48), L(46, 46), L(46, 44), L(49, 43), L(49, 45), L(53, 42),
+    L(53, 40), L(56, 38), L(56, 40), L(60, 35)], null, INK, .91),
+  shape([M(5, 42), Q(8, 49, 24, 53), M(9, 44), L(9, 49), M(15, 48), L(15, 53),
+    M(42, 52), Q(55, 49, 59, 41), M(49, 49), L(49, 53), M(55, 45), L(55, 49)], null, INK, .58),
+  shape([M(25, 57), L(25, 46), L(41, 45), L(41, 56), L(36, 58), L(36, 53),
+    Q(34, 48, 31, 53), L(31, 58), Z], WALL, INK, .95),
+  ...townTurret(23, 57),
+  ...townTurret(43, 56),
+  { ...shape([M(21, 48), L(25, 48), L(25, 52), L(23, 54), L(21, 52), Z,
+    M(41, 47), L(45, 47), L(45, 51), L(43, 53), L(41, 51), Z], HARBOUR_BLUE, INK, .55),
+    tintInParchment: true },
+];
+
+const stoneWatchtower: SymbolArt = [
+  shape([M(12, 59), L(17, 53), L(22, 55), L(25, 60), Z,
+    M(41, 59), L(45, 54), L(51, 55), L(54, 60), Z], STONE_LIGHT, INK, .9),
+  shape([M(20, 58), L(23.5, 33), L(24, 25), L(40, 25), L(40.5, 34), L(45, 57),
+    Q(33, 62, 20, 58), Z], WALL, INK, 1.25),
+  shape([M(36, 26), L(40, 25), L(40.5, 34), L(45, 57), L(38, 59), Z], WALL_SHADE, null),
+  shape([M(24, 34), Q(32, 36, 40, 33.5), M(23, 40), Q(32, 42, 41.5, 39.5),
+    M(22, 46), Q(32, 48, 42.5, 45), M(21.5, 52), L(27, 53), M(37, 53), L(44, 51),
+    M(27, 35), L(27, 40.5), M(36, 41), L(36, 46.5),
+    M(25, 46.5), L(25, 52.5), M(40.5, 46), L(40.5, 52)], null, STONE_LIGHT, .64),
+  shape([M(27, 59), L(27, 53), Q(31.5, 46.5, 36, 52.5), L(36, 59), Z], PIER_BEAM, INK, .85),
+  shape([M(31, 53), L(31, 59), M(33.5, 52.5), L(33.5, 59)], null, PIER_DECK, .58),
+  shape([M(30.5, 39), L(30.5, 35), Q(32, 32, 33.5, 35), L(33.5, 39), Z,
+    M(28, 46), L(28, 43), Q(29, 41, 30, 43), L(30, 46), Z], DARK, INK, .67),
+  shape([M(17.5, 24), L(45, 24), L(43, 29), L(39, 28), L(38, 33), L(35, 33),
+    L(34, 28), L(29.5, 28), L(28.5, 32), L(25.5, 31), L(24, 27), L(21, 29), Z],
+    PIER_DECK, INK, .9),
+  { ...shape([M(16.5, 24), L(29.5, 8), L(33, 8), L(46.5, 24),
+    Q(33, 27, 16.5, 24), Z], ISO_SLATE.shade, INK, 1.15), tintInParchment: true },
+  shape([M(22, 18), Q(32, 20, 41, 18), M(19, 22), Q(32, 24, 44, 22),
+    M(27, 13), Q(32, 14, 37, 13), M(30.5, 9), L(24.5, 23),
+    M(32.5, 9), L(33.5, 24), M(35, 12), L(40, 23)], null, INK, .62),
+  shape([M(31.5, 8), L(31.5, 1.5)], null, INK, 1),
+  { ...shape([M(31.5, 2), Q(35, 1, 38, 3.5), Q(40, 5, 44, 4.5), Q(41, 8, 38, 7),
+    Q(35, 5, 31.5, 5.5), Z], HARBOUR_BLUE, INK, .78), tintInParchment: true },
+  shape([M(17, 59), L(19, 56), M(46, 60), L(49, 57), M(12, 61), L(9, 57),
+    M(50, 60), L(53, 57)], null, CONIFER, .85),
 ];
 
 const blendedPeak: SymbolArt = [
@@ -898,7 +1204,7 @@ const mine: SymbolArt = [
 ];
 
 /** Artwork per shipped kind; symbols.ts attaches it to SYMBOL_CATALOG. */
-export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
+export const SYMBOL_ART: Readonly<Record<BaseSymbolKind, SymbolArt>> = {
   'sea-waves': SEA_WAVES_ART,
   crater: CRATER_ART,
   ...TERRAIN_RELIEF_ART,
@@ -913,13 +1219,15 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   village,
   camp,
   ruins,
-  port: withRoofedArt(port, roofedPort),
+  port,
   temple,
   cave,
   ship,
   bridge,
   'mountain-trio': mountainTrio,
   'snowy-peak': snowyPeak,
+  'ice-mountains': iceMountains,
+  'rock-mountains': rockMountains,
   hill,
   'conifer-group': coniferGroup,
   'deciduous-group': deciduousGroup,
@@ -943,6 +1251,9 @@ export const SYMBOL_ART: Readonly<Record<SymbolKind, SymbolArt>> = {
   'market-town': marketTown,
   manor,
   'harbour-town': harbourTown,
+  'stone-cottages': stoneCottages,
+  'round-walled-town': roundWalledTown,
+  'stone-watchtower': stoneWatchtower,
   'blended-peak': blendedPeak,
   'blended-range': blendedRange,
   foothills,

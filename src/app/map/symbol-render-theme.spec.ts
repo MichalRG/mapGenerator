@@ -1,3 +1,4 @@
+import { isMonochromeSymbolKind } from './symbol-categories';
 import { INK, type SymbolShape } from './symbol-art';
 import { drawSymbol, drawSymbols, type SymbolContext } from './symbol-render';
 import { SYMBOL_CATALOG, type PlacedSymbol } from './symbols';
@@ -122,7 +123,11 @@ describe('symbol colours per theme', () => {
         if (call[0] === 'set:strokeStyle') {
           const value = String(call[1]).toLowerCase();
           const [r, g, b] = rgb(value);
-          expect(r >= g && g > b, `${entry.kind}: sepia stroke`).toBe(true);
+          if (isMonochromeSymbolKind(entry.kind)) {
+            expect(r === g && g === b, `${entry.kind}: grayscale stroke`).toBe(true);
+          } else {
+            expect(r >= g && g > b, `${entry.kind}: sepia stroke`).toBe(true);
+          }
           if (value === themeSymbolColor('parchment', INK).toLowerCase()) inks.add(value);
           replaced++;
         }
@@ -152,6 +157,10 @@ describe('symbol colours per theme', () => {
           ? [paint] : (paint as GradientPaint).stops.map((stop) => stop.color);
         for (const color of colors) {
           const [r, g, b] = rgb(color);
+          if (isMonochromeSymbolKind(entry.kind)) {
+            expect(r === g && g === b, `${entry.kind}: ${color} is grayscale`).toBe(true);
+            continue;
+          }
           expect(r >= g && g > b, `${entry.kind}: ${color} is sepia`).toBe(true);
           expect(r - b, `${entry.kind}: no saturated orange`).toBeLessThan(112);
           expect(r - g, `${entry.kind}: no saturated red`).toBeLessThanOrEqual(2 * (g - b) + 12);

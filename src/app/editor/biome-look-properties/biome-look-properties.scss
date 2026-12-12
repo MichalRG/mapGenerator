@@ -130,6 +130,17 @@ input:checked ~ .check {
   font-size: 0.75rem;
   min-width: 0;
 }
+.texture-colour {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+}
+.texture-colour input {
+  width: 2rem;
+}
 .shade output {
   text-align: right;
   font-variant-numeric: tabular-nums;

@@ -100,7 +100,7 @@ describe('Toolbar Paths group and path controls (Toolbar mounted alone)', () => 
     });
 
     it('starts the aria-pressed buttons with the TOOLS, SYMBOL_TOOLS and PATH_TOOLS labels, all in the Tools strip', () => {
-      const pressed = all<HTMLButtonElement>('button[aria-pressed]');
+      const pressed = all<HTMLButtonElement>('button[aria-pressed]', toolsStrip());
       const leading = [...TOOLS, ...WILDS_TOOLS, ...SYMBOL_TOOLS, ...RESOURCE_TOOLS, ...PATH_TOOLS].map((t) => t.label);
       expect(pressed.map(text).slice(0, leading.length)).toEqual(leading);
       const strip = toolsStrip();

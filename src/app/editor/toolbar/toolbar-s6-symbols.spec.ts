@@ -14,21 +14,18 @@ const additions = [
   ['market-town', 'Market town'],
   ['manor', 'Manor'],
   ['harbour-town', 'Harbour town'],
+  ['stone-cottages', 'Stone cottages'],
+  ['round-walled-town', 'Round walled town'],
+  ['harbour-town-monochrome', 'Harbour town (black and white)'],
 ] as const;
+const settlementLabels = [
+  'City', 'Village', 'Camp', 'Port', 'Hamlet', 'Town', ...additions.slice(0, -1).map(([, label]) => label),
+];
+const isoLabels = ['3D hamlet', '3D village', '3D town', '3D city', '3D castle', '3D port'];
 const labels = [
-  'City',
-  'Village',
-  'Camp',
-  'Port',
-  'Hamlet',
-  'Town',
-  ...additions.map(([, label]) => label),
-  '3D hamlet',
-  '3D village',
-  '3D town',
-  '3D city',
-  '3D castle',
-  '3D port',
+  ...settlementLabels,
+  ...[...settlementLabels, ...isoLabels].map((label) => `${label} (black and white)`),
+  ...isoLabels,
 ];
 
 describe('S6 visible settlement palette and rejected Open', () => {
@@ -104,7 +101,7 @@ describe('S6 visible settlement palette and rejected Open', () => {
             path.getAttribute('stroke') !== 'none',
         ),
       ).toBe(true);
-      previews.add(paths.map((path) => path.getAttribute('d')).join(' '));
+      previews.add(paths.map((path) => ['d', 'fill', 'stroke'].map((key) => path.getAttribute(key)).join(':')).join(' '));
       radio.click();
       await settle();
       expect(store.activeSymbolKind()).toBe(kind);

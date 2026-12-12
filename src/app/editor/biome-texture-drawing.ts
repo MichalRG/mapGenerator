@@ -9,6 +9,7 @@ import {
   builtInShade,
   hasExplicitBiomeLooks,
   projectBiomeLook,
+  shadeColor,
   type BiomeTextureVariant,
 } from '../map/biome-looks';
 import { greyscaleColor, type MapTheme } from '../map/themes';
@@ -56,23 +57,25 @@ export async function loadBiomeLooks(
     BiomeTextureVariant,
     Awaited<ReturnType<typeof loadBiomeTextureTiles>>
   >();
+  const themeColor = (color: string) => theme === 'monochrome' ? greyscaleColor(color) : color;
   for (const { code } of BIOME_TYPES) {
     const biome = code as BiomeCode;
     const choice = projectBiomeLook(project, biome);
     if (choice.mode === 'manual') {
-      colors.set(
-        biome,
-        theme === 'monochrome' ? greyscaleColor(choice.color) : choice.color,
-      );
+      colors.set(biome, themeColor(choice.color));
       continue;
     }
-    if (!enabled) continue;
+    const textureColor = choice.textureColor ? themeColor(choice.textureColor) : undefined;
+    const shade = builtInShade(biome, choice);
+    if (!enabled) {
+      if (textureColor) colors.set(biome, shade ? shadeColor(textureColor, shade) : textureColor);
+      continue;
+    }
     let canvas: HTMLCanvasElement;
     if (choice.mode === 'built-in') {
       const variant = choice.builtInVariant ?? 1;
-      const shade = builtInShade(biome, choice);
-      if (shade) {
-        canvas = await loadShadedBiomeTextureTile(theme, variant, biome, shade);
+      if (shade || textureColor) {
+        canvas = await loadShadedBiomeTextureTile(theme, variant, biome, shade, textureColor);
       } else {
         let family = families.get(variant);
         if (!family) {
@@ -97,6 +100,11 @@ export async function loadBiomeLooks(
       if (!ctx)
         throw new Error('the biome texture image could not be prepared');
       ctx.drawImage(drawable.image, 0, 0);
+      if (textureColor) {
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        tintBiomePixels(pixels.data, textureColor);
+        ctx.putImageData(pixels, 0, 0);
+      }
     }
     if (choice.randomiseTexture) {
       const ctx = canvas.getContext('2d');
@@ -123,10 +131,31 @@ export async function loadBiomeLooks(
       );
     }
     tiles.set(biome, canvas);
-    if (choice.mode === 'png' || choice.overrideLandTexture)
+    if (choice.mode === 'png' || choice.overrideLandTexture || textureColor)
       explicit.set(biome, canvas);
   }
   return { tiles, explicit, colors };
+}
+
+/** Give the copied PNG a new average colour while keeping its light/dark detail and alpha. */
+export function tintBiomePixels(data: Uint8ClampedArray, color: string): void {
+  const luminance = (i: number) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  let total = 0;
+  let opacity = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    total += luminance(i) * data[i + 3];
+    opacity += data[i + 3];
+  }
+  if (!opacity) return;
+  const center = total / opacity;
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const difference = luminance(i) - center;
+    data[i] = red + difference;
+    data[i + 1] = green + difference;
+    data[i + 2] = blue + difference;
+  }
 }
 
 export function biomeLookDrawing(

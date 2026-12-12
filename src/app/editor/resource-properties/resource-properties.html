@@ -28,7 +28,7 @@
       </button>
     }
   </div>
-  <div class="size">
+  <div class="size" title="Change the size of the next resource. 1 is its original size.">
     <label for="resource-scale">Size</label>
     <input
       id="resource-scale"
@@ -49,4 +49,8 @@
       (change)="onScale($event)"
     />
   </div>
+  <label title="Flip the resource left to right across its vertical axis (M).">
+    <input #mirror type="checkbox" [checked]="store.symbolMirrored()" (change)="store.setSymbolMirrored(mirror.checked)" />
+    Mirror horizontally
+  </label>
 </fieldset>

@@ -605,10 +605,19 @@ describe('GenerateDialog', () => {
       await press(generateButton());
       expect(client.generate).toHaveBeenCalledTimes(1);
       expect(client.calls[0].request).toEqual({
-        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, mountainStyle: 'blended', terrainRelief: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'mixed', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' },
+        options: { seed: 5001, style: 'continents', landAmount: 0.4, decorate: true, mountainStyle: 'blended', terrainRelief: true, mirrorDecorations: true, generator: 'world', mountains: 'normal', mountainPasses: 'some', coastline: 'mixed', cliffs: 'some', wilds: 'light', seaCreatures: true, resources: 'some', crests: 'cities' },
         width: 64,
         height: 48,
       });
+    });
+
+    it('can turn off horizontal mirroring while keeping decorations on', async () => {
+      const mirror = controlFor('Mirror decorations') as HTMLInputElement;
+      expect(mirror.checked).toBe(true);
+      await press(mirror);
+      await press(generateButton());
+      expect(client.calls[0].request.options.decorate).toBe(true);
+      expect(client.calls[0].request.options.mirrorDecorations).toBeUndefined();
     });
 
     it('sends the changed style, land amount, seed and decorations', async () => {
@@ -736,6 +745,7 @@ describe('GenerateDialog', () => {
         decorate: true,
         mountainStyle: 'blended',
         terrainRelief: true,
+        mirrorDecorations: true,
         generator: 'world',
         mountains: 'normal',
         mountainPasses: 'some',

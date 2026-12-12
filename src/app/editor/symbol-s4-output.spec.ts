@@ -5,7 +5,7 @@ import type { SymbolShape } from '../map/symbol-art';
 import { drawSymbol, drawSymbols } from '../map/symbol-render';
 import { isSymbolKind, SYMBOL_CATALOG, SYMBOL_DESIGN_SIZE, symbolEntry, type PlacedSymbol } from '../map/symbols';
 import { MAP_THEMES, themeSymbolColor, type MapTheme } from '../map/themes';
-import { ISO_KINDS } from '../map/symbol-categories';
+import { isMonochromeSymbolKind, ISO_KINDS } from '../map/symbol-categories';
 import { skinnedArt } from '../map/person-skin';
 import { formatSvgNumber } from '../map/svg-writer';
 import { EditorStore } from './editor-store';
@@ -159,8 +159,8 @@ function expected(symbols: readonly PlacedSymbol[], theme: MapTheme, scale = 1, 
         const fade = mode === 'fill' ? (shape as SymbolShape & { fade?: { from: number; to: number } }).fade : undefined;
         return shape[mode] === null ? [] : [{
         path: world(shape.path.flat(), matrix), mode,
-        sepia: theme === 'parchment',
-        hatches: theme === 'parchment' && ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'conifer', 'conifer-group', 'deciduous', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'oasis'].includes(symbol.kind),
+        sepia: theme === 'parchment' && !isMonochromeSymbolKind(entry.kind),
+        hatches: theme === 'parchment' && ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'conifer', 'conifer-group', 'deciduous', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'oasis'].includes(symbol.kind),
         color: themeSymbolColor(theme, shape[mode]!),
         width: mode === 'fill' ? 0 : (shape.width ?? 2) * s,
         alpha: alpha * opacity,
@@ -484,7 +484,7 @@ describe('S4 opacity depth and output contracts', () => {
           expect(actual.every((paint) => paint.alpha > 0 && paint.alpha < incoming)).toBe(true);
           expect(actual.every((paint) => paint.mode === 'fill' && paint.gradient?.type === 'radial'),
             'Fog uses outline-free, all-edge feathered paint').toBe(true);
-        } else if (['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'flying-dragon', ...ISO_KINDS].includes(entry.kind)) {
+        } else if (['blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'flying-dragon', ...ISO_KINDS].includes(entry.kind) || isMonochromeSymbolKind(entry.kind)) {
           expect((theme === 'parchment' ? sourcePaints(actual, expected([placed(entry.kind)], theme, 1, { x: 0, y: 0 }, incoming)) : actual).map((paint) => paint.alpha)).toEqual(entry.art.flatMap((shape) =>
             [shape.fill, shape.stroke].filter((color) => color !== null).map(() => incoming * (shape.opacity ?? 1)),
           ));

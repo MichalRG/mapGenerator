@@ -30,11 +30,14 @@ const sharedLabels = [
   'Mountain style',
   'Width',
   'Height',
+  'Sea coverage',
+  'Brush shape',
   'Land amount',
   'Lakes',
   'Seed',
   'Decorations',
   'Hills and dunes',
+  'Mirror decorations',
   'Symbols',
   'Cliffs',
   'Wilds',
@@ -146,12 +149,14 @@ describe('S9 Generate regression', () => {
                 style: 'continents',
                 landAmount: 0.4,
                 decorate: true,
+                mirrorDecorations: true,
               }
             : {
                 seed: 42,
                 style: 'continents',
                 landAmount: 0.4,
                 decorate: true,
+                mirrorDecorations: true,
                 generator: 'world',
                 mountains: 'normal',
                 mountainPasses: 'some',
@@ -171,6 +176,10 @@ describe('S9 Generate regression', () => {
         expect(store.project.paths).toEqual(expected.paths ?? []);
         expect(store.project.labels).toEqual(expected.labels ?? []);
         expect(expected.symbols.length).toBeGreaterThan(0);
+        expect(store.project.symbols.some((symbol) => symbol.mirror)).toBe(true);
+        expect(store.project.symbols.some((symbol) => !symbol.mirror)).toBe(true);
+        const unmirrored = generateLandmass({ ...expectedOptions, mirrorDecorations: false }, size);
+        expect(unmirrored.symbols).toEqual(expected.symbols.map(({ mirror, ...symbol }) => symbol));
         expect(
           store.project.symbols.some((symbol) => creatures.has(symbol.kind)),
         ).toBe(false);

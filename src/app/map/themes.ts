@@ -1,7 +1,7 @@
 import { BIOME_TYPES, TERRAIN_TYPES } from './catalog';
 import type { MapProject, MapSettings } from './map-project';
 import { CLIFF_FACE_COLOR, RIVER_COLOR, ROAD_COLOR, SEA_ROUTE_COLOR } from './path-colors';
-import { INK } from './symbol-art';
+import { INK } from './symbol-ink';
 import type { PathKind } from './paths';
 
 /**
