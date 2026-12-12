@@ -14,7 +14,7 @@ Generate the foundations, shape every detail, and export a map worth exploring.
 [Quick start](#quick-start) | [Gallery](#gallery) | [Features](#features) | [Desktop app](#desktop-app-macos) |
 [Development](#development) | [License](#license)
 
-![Six generated maps: The Sundered Realms in Coloured with cliffs and crests, Kingdom of Aurelmark with 3D symbols, Isles of the Amber Sea in Parchment, Realms of Iron and Grain with resources, crests and markers, Marches of Varn in tinted parchment with a hex grid, and Pangaea Obscura in Monochrome](docs/images/mosaic.jpg)
+![The Crescent Reach beside six generated maps in Coloured, Parchment, Tinted Parchment, and Monochrome](docs/images/mosaic.jpg)
 
 </div>
 
@@ -48,19 +48,29 @@ net: keep your maps in saved project files. Image exports are not editable proje
 
 ## Gallery
 
-Every map below was generated in the editor from a seed, then given a theme, a title banner and
-decorations. Only the markers on Realms of Iron and Grain were placed by hand.
+### The Crescent Reach
 
-![The editor: tool palette on the left, the map with a legend and compass in the centre, legend properties on the right](docs/images/editor-screenshot.jpg)
+![The Crescent Reach, with rivers feeding forest lakes in the west and an eastern continent enclosing the sea around Lark Isle](docs/images/map-crescent-reach.jpg)
+
+The Crescent Reach is an editable example with a hand-shaped eastern continent that encloses
+the Lark Sea. It showcases the new quays, cottages, watchtower, walled town, and ruins alongside
+ice and rock mountains, dunes, craters, ground cracks, and the lava flow into Cinderfen.
+Load the [editable project](crescentReach.json) with **Open** in the editor.
+
+### Generated examples
+
+These six examples start from World generator seeds and use additional styling and symbols.
 
 | | |
 | --- | --- |
-| ![The Sundered Realms: a coloured continent map with rivers, forests, mountains, coastal cliffs, crests, a legend and a compass rose](docs/images/map-coloured-continents.jpg) | ![Kingdom of Aurelmark: a coloured map where every mountain, hill, tree and settlement is a 3D symbol](docs/images/map-3d-kingdom.jpg) |
-| **The Sundered Realms**: Coloured theme, biome and sea textures, cliffs, Wilds, crests, legend | **Kingdom of Aurelmark**: Symbols 3D, soft coast, crests by the cities |
-| ![Isles of the Amber Sea: a parchment-style island map with flat banner trees, mountains, cliffs and harbour towns](docs/images/map-parchment-islands.jpg) | ![Realms of Iron and Grain: a strategy map with resource badges on matching terrain, city crests and pictogram markers](docs/images/map-strategy-resources.jpg) |
-| **Isles of the Amber Sea**: Parchment theme, flat trees, sea creatures | **Realms of Iron and Grain**: resources, crests and pictogram markers |
-| ![Marches of Varn: a tinted parchment map with a hex grid, scale bar, roads and marker settlements](docs/images/map-tinted-hex-campaign.jpg) | ![Pangaea Obscura: a monochrome supercontinent with rivers, sketched mountain ranges, cliffs and heavy Wilds](docs/images/map-monochrome-pangaea.jpg) |
-| **Marches of Varn**: Tinted parchment, hex grid, scale bar | **Pangaea Obscura**: Monochrome theme, sketched mountains |
+| ![The Sundered Realms: a central sea between a snowy north and a desert south with lakes and rivers](docs/images/map-coloured-continents.jpg) | ![Kingdom of Aurelmark: a cold kingdom with 3D mountain ranges, highland passes, and blue lakes](docs/images/map-3d-kingdom.jpg) |
+| **The Sundered Realms** · Zoned climate, rough coasts, mirrored waves, ice and rock mountains, and desert cracks | **Kingdom of Aurelmark** · 3D relief and settlements, mountain passes, inland lakes, and grayscale watchtowers |
+| ![Isles of the Amber Sea: a parchment archipelago with sailing ships and harbour symbols](docs/images/map-parchment-islands.jpg) | ![Realms of Iron and Grain: a land-only strategy map with freshwater lakes, roads, and resource badges](docs/images/map-strategy-resources.jpg) |
+| **Isles of the Amber Sea** · Mixed coastline brushes, parchment seas, and the rebuilt grayscale port and harbour symbols | **Realms of Iron and Grain** · Land-only generation with lakes, trade resources, crests, and a round walled town |
+| ![Marches of Varn: a tinted parchment map with winding rivers, marshes, and a hex grid](docs/images/map-tinted-hex-campaign.jpg) | ![Pangaea Obscura: a monochrome continent with sketch mountains, craters, and ruins](docs/images/map-monochrome-pangaea.jpg) |
+| **Marches of Varn** · Narrow seas, marshes, a hex grid, and grayscale cottages and watchtowers | **Pangaea Obscura** · Sketched mountains, dunes, fissures, ancient ruins, and craters |
+
+![The editor: tool palette on the left, the map with a legend and compass in the centre, legend properties on the right](docs/images/editor-screenshot.jpg)
 
 ## Features
 
