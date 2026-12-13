@@ -180,6 +180,12 @@ The unsigned Apple silicon app and a zip are written to `release/` (`release/mac
 Generator.app`). Because the app is unsigned, open it the first time with right-click Open, or through
 **System Settings > Privacy & Security > Open Anyway**.
 
+## Support the project
+
+If you find this project useful, you can support its development by buying me a coffee.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/michalrg)
+
 ## Development
 
 Built with **Angular 21**, standalone components, strict TypeScript, SCSS and **Konva**. The macOS
