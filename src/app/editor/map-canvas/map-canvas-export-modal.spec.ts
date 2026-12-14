@@ -34,7 +34,7 @@ function space(type: 'keydown' | 'keyup'): KeyboardEvent {
   return new KeyboardEvent(type, { key: ' ', code: 'Space', bubbles: true, cancelable: true });
 }
 
-describe('MapCanvas while the Export dialog is open', () => {
+describe('MapCanvas with editor panels open', () => {
   let fixture: ComponentFixture<MapCanvas>;
   let store: EditorStore;
   let ex: ExportDialogState;
@@ -94,4 +94,18 @@ describe('MapCanvas while the Export dialog is open', () => {
     handlers.onWheel(wheel(-100, 100, 100));
     expect(store.view().scale).toBeGreaterThan(before);
   });
+  it('pans and zooms without painting while reviewing a generated map', () => {
+    store.openGenerateDialog();
+    const before = store.view();
+    handlers.onPointerDown(pointer(0, 100, 100));
+    handlers.onPointerMove(pointer(0, 130, 120));
+    handlers.onPointerEnd(pointer(0, 130, 120));
+    expect(store.view().x).toBe(before.x + 30);
+    expect(store.view().y).toBe(before.y + 20);
+    expect(anyPainted()).toBe(false);
+    expect(store.canUndo()).toBe(false);
+    handlers.onWheel(wheel(-100, 100, 100));
+    expect(store.view().scale).toBeGreaterThan(before.scale);
+  });
+
 });

@@ -118,6 +118,7 @@ export class MapCanvas {
   private legendFontRequest: { project: MapProject; font: string } | undefined;
   private readonly fontRequests = new WeakMap<MapProject, Set<string>>();
   private readonly store = inject(EditorStore);
+  readonly inspectingGeneration = this.store.generateDialogOpen;
   private readonly navigation = inject(NavigationPreferences);
   private readonly desktop = inject(DesktopBridge);
   // Decoded imported icons (A1), keyed by data URL; the symbol layer redraws when one becomes ready.
@@ -1653,11 +1654,11 @@ export class MapCanvas {
   }
 
   private onWheel(e: WheelEvent): void {
-    // Defence in depth: the dialog backdrop already covers the canvas while the dialog is open.
-    if (this.store.modalDialogOpen()) return;
+    const inspecting = this.inspectingGeneration();
+    if (this.store.modalDialogOpen() && !inspecting) return;
     e.preventDefault();
     // Trackpad pinches use the same wheel path with Ctrl set. Command gives brush sizing priority.
-    if (e.metaKey && !this.movingCompass()) {
+    if (e.metaKey && !inspecting && !this.movingCompass()) {
       const brush = !!this.store.activeTool().brush && !this.store.bucketFillActive();
       const scatter = this.store.activeToolId() === 'place-symbol' && this.store.symbolPlacementMode() === 'scatter';
       if (brush || scatter) {
@@ -1705,8 +1706,8 @@ export class MapCanvas {
 
   private onPointerDown(e: PointerEvent): void {
     this.hoverName.set(null);
-    // Defence in depth: nothing is painted or placed while the Generate or Export dialog is open.
-    if (this.store.modalDialogOpen()) return;
+    const inspecting = this.inspectingGeneration();
+    if (this.store.modalDialogOpen() && !inspecting) return;
     if (e.isPrimary === false) return;
     if (e.button === 1) e.preventDefault();
     if (this.isOtherPointer(e)) return;
@@ -1716,7 +1717,10 @@ export class MapCanvas {
     const activeTool = this.store.activeToolId();
     // macOS may report a Control-click as a secondary button.
     const button = activeTool === 'select-symbol' && e.ctrlKey && e.button === 2 ? 0 : e.button;
-    const decision = this.spacePan.pointerDown(button, this.movingCompass() ? 'land' : activeTool);
+    // During generation review, drag to pan regardless of the active tool.
+    const decision = inspecting && button === 0
+      ? 'pan' : this.spacePan.pointerDown(button, this.movingCompass() ? 'land' : activeTool);
+    if (inspecting && decision !== 'pan') return;
     if (decision === 'ignore') return;
     // Ends a pending text edit first, so its blur commit runs before any routing or drag start.
     this.blurTypingFocus();
@@ -1896,7 +1900,8 @@ export class MapCanvas {
   }
 
   private onPointerMove(e: PointerEvent): void {
-    if (this.store.modalDialogOpen()) {
+    const inspecting = this.inspectingGeneration();
+    if (this.store.modalDialogOpen() && (!inspecting || !this.panning)) {
       this.stopInteraction();
       return;
     }
@@ -1924,6 +1929,7 @@ export class MapCanvas {
       this.store.panBy(p.x - this.lastScreen.x, p.y - this.lastScreen.y);
       this.lastScreen = p;
     }
+    if (inspecting) return;
     const mapPoint = screenToMap(this.store.view(), p);
     if (this.movingCompass() && !this.panning) {
       if (this.compassDrag && !(e.buttons & 1)) this.stopInteraction();

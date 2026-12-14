@@ -1,22 +1,23 @@
-// Shared modal-dialog styles (Generate and Export dialogs). Emulated encapsulation scopes each
+// Shared styles for editor dialogs. Emulated encapsulation scopes each
 // component's rules, so both dialog stylesheets include these mixins instead of copying them.
 
 // The overlay host, the backdrop, the dialog box and its title row.
-@mixin dialog-shell {
-  // The whole viewport, above the canvas: the backdrop takes every press, drag and wheel over the map.
-  :host {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
+@mixin dialog-shell($overlay: true) {
+  @if $overlay {
+    :host {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.55);
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+    }
   }
 
   .dialog {

@@ -12,6 +12,14 @@
   inset: 0;
   touch-action: none;
 
+  &.inspecting {
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
   &.moving-compass {
     cursor: move;
   }

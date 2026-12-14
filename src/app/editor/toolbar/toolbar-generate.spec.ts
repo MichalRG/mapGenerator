@@ -22,7 +22,7 @@ import type { ToolId } from '../tools';
  * The Generate… menu button and the dialog it opens, through the whole App. The dialog is opened by
  * clicking the menu button. Generation runs through a fake client whose requests stay pending until
  * the spec settles them; the seed comes from a SeedSource double. New and Open are driven through the
- * store, because the backdrop makes the menu bar unreachable by pointer while the dialog is open.
+ * store.
  * Nothing here calls undo or redo to inspect state while a draft, drag or request is open.
  */
 
@@ -309,10 +309,10 @@ describe('Generate… menu button and dialog', () => {
   });
 
   describe('opening', () => {
-    it('renders exactly one modal dialog', async () => {
+    it('renders one floating panel', async () => {
       await open();
       expect(dialogs().length).toBe(1);
-      expect(dialog().getAttribute('aria-modal')).toBe('true');
+      expect(dialog().hasAttribute('aria-modal')).toBe(false);
     });
 
     it('labels the dialog by a heading whose text is Generate map', async () => {
@@ -329,26 +329,16 @@ describe('Generate… menu button and dialog', () => {
       }
     });
 
-    it('renders a backdrop outside app-map-canvas', async () => {
+    it('leaves the backdrop out of the editor', async () => {
       await open();
-      expect(backdrops().length).toBe(1);
-      const backdrop = backdrops()[0];
-      expect(backdrop.closest('app-map-canvas')).toBeNull();
-      expect(root.querySelector('app-map-canvas')?.contains(backdrop)).toBe(false);
-    });
-
-    it('does not close when the backdrop is clicked', async () => {
-      await open();
-      await press(backdrops()[0]);
-      expect(dialogs().length).toBe(1);
-      expect(dlg.generateDialogOpen()).toBe(true);
+      expect(backdrops().length).toBe(0);
     });
 
     it('does not create a second dialog when Generate… is clicked again', async () => {
       await open();
       await press(generateMenuButton());
       expect(dialogs().length).toBe(1);
-      expect(backdrops().length).toBe(1);
+      expect(backdrops().length).toBe(0);
     });
 
     it('moves focus into the dialog', async () => {

@@ -1,7 +1,7 @@
 @use '../properties-fields' as fields;
 @use '../modal-dialog' as modal;
 
-@include modal.dialog-shell;
+@include modal.dialog-shell($overlay: false);
 @include fields.field-layout;
 @include fields.field-controls;
 @include modal.dialog-slider;
@@ -29,9 +29,73 @@ input[type='checkbox'] {
 
 @include modal.dialog-actions;
 
+:host {
+  display: contents;
+}
+
 .dialog {
-  max-height: calc(100vh - 4rem);
-  overflow-y: auto;
+  position: fixed;
+  top: 3rem;
+  right: 0.75rem;
+  z-index: 90;
+  box-sizing: border-box;
+  width: min(23rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 4rem);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-color: #5e5140;
+}
+
+.moved {
+  right: auto;
+}
+
+.title {
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  background: #37312a;
+  border-bottom: 1px solid #5e5140;
+
+  h2 {
+    flex: 1;
+    padding: 0.35rem 0.5rem 0.35rem 0.8rem;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  &.dragging h2 {
+    cursor: grabbing;
+  }
+}
+
+.controls:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.settings {
+  min-height: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+footer {
+  padding: 0.6rem 0.75rem 0.5rem;
+  border-top: 1px solid #504639;
+  background: #302b25;
+}
+
+.seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .generation-mode {

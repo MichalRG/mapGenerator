@@ -236,9 +236,9 @@ describe('GenerateDialog', () => {
       await mount();
     });
 
-    it('renders one dialog with aria-modal true', () => {
+    it('renders a non-modal Generate panel', () => {
       expect(root().querySelectorAll('[role="dialog"]').length).toBe(1);
-      expect(dialog().getAttribute('aria-modal')).toBe('true');
+      expect(dialog().hasAttribute('aria-modal')).toBe(false);
     });
 
     it('labels the dialog through aria-labelledby with the heading Generate map', () => {
@@ -249,18 +249,31 @@ describe('GenerateDialog', () => {
       expect((heading?.textContent ?? '').trim()).toBe('Generate map');
     });
 
-    it('renders a backdrop element', () => {
-      const backdrop = root().querySelector('[data-testid="generate-backdrop"]');
-      expect(backdrop).not.toBeNull();
-      expect(backdrop?.closest('app-map-canvas')).toBeNull();
+    it('leaves the canvas exposed without a backdrop', () => {
+      expect(root().querySelector('[data-testid="generate-backdrop"]')).toBeNull();
     });
 
-    it('keeps the dialog open when the backdrop is clicked', async () => {
-      const backdrop = root().querySelector<HTMLElement>('[data-testid="generate-backdrop"]');
-      backdrop?.click();
+    it('collapses and expands while keeping the entered seed', async () => {
+      seedInput().value = '12345';
+      seedInput().dispatchEvent(new Event('change'));
+      const toggle = dialog().querySelector<HTMLButtonElement>('[aria-controls="generate-controls"]')!;
+      await press(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(seedInput().closest('[hidden]')).not.toBeNull();
+      await press(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(seedInput().value).toBe('12345');
+    });
+
+    it('moves the panel with the title arrow keys and keeps it within the viewport', async () => {
+      vi.spyOn(dialog(), 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 4, 360, 500));
+      const title = dialog().querySelector<HTMLElement>('#generate-title')!;
+      expect(keydown(title, { key: 'ArrowRight' }).defaultPrevented).toBe(true);
       await settle(fixture);
-      expect(dlg.generateDialogOpen()).toBe(true);
-      expect(root().querySelectorAll('[role="dialog"]').length).toBe(1);
+      expect(dialog().style.left).toBe('34px');
+      keydown(title, { key: 'ArrowUp' });
+      await settle(fixture);
+      expect(dialog().style.top).toBe('0px');
     });
 
     it('has a Style select with the visible label Style', () => {
@@ -987,6 +1000,8 @@ describe('GenerateDialog', () => {
     it('does not show the success note in a dialog that is opened again', async () => {
       await press(generateButton());
       await finish(0, resultOf([0]));
+      await press(button('Close'));
+      fixture.destroy();
       await mount();
       expect(statusText()).toBe('');
     });
@@ -1109,69 +1124,24 @@ describe('GenerateDialog', () => {
       expect((active as HTMLButtonElement).disabled).toBeFalsy();
     });
 
-    it('wraps Tab on the last focusable element to the first and prevents the default', () => {
+    it('lets Tab and Shift+Tab move between the panel and the editor', () => {
       const items = enabledFocusables();
-      expect(items.length).toBeGreaterThan(2);
       const last = items[items.length - 1];
       last.focus();
-      const event = keydown(last, { key: 'Tab' });
-      expect(event.defaultPrevented).toBe(true);
-      expect(document.activeElement).toBe(items[0]);
-    });
-
-    it('wraps Shift+Tab on the first focusable element to the last and prevents the default', () => {
-      const items = enabledFocusables();
+      expect(keydown(last, { key: 'Tab' }).defaultPrevented).toBe(false);
       const first = items[0];
       first.focus();
-      const event = keydown(first, { key: 'Tab', shiftKey: true });
-      expect(event.defaultPrevented).toBe(true);
-      expect(document.activeElement).toBe(items[items.length - 1]);
+      expect(keydown(first, { key: 'Tab', shiftKey: true }).defaultPrevented).toBe(false);
     });
 
-    it('moves focus into the dialog on Tab while focus is outside it', () => {
-      const stray = document.createElement('button');
-      document.body.appendChild(stray);
-      outside.push(stray);
-      stray.focus();
-      expect(dialog().contains(document.activeElement)).toBe(false);
-      keydown(stray, { key: 'Tab' });
-      expect(dialog().contains(document.activeElement)).toBe(true);
-    });
-
-    it('moves focus into the dialog on Shift+Tab while focus is outside it', () => {
-      const stray = document.createElement('button');
-      document.body.appendChild(stray);
-      outside.push(stray);
-      stray.focus();
-      keydown(stray, { key: 'Tab', shiftKey: true });
-      expect(dialog().contains(document.activeElement)).toBe(true);
-    });
-
-    it('skips disabled controls while generating and keeps focus on Close', async () => {
+    it('does not pull focus away from an editor control when a request finishes', async () => {
       await press(generateButton());
-      const items = enabledFocusables();
-      expect(items).toContain(button('Close'));
-      for (const item of items) expect((item as HTMLButtonElement).disabled).toBeFalsy();
-      const last = items[items.length - 1];
-      last.focus();
-      const event = keydown(last, { key: 'Tab' });
-      expect(event.defaultPrevented).toBe(true);
-      expect(document.activeElement).toBe(items[0]);
-      expect(dialog().contains(document.activeElement)).toBe(true);
-    });
-
-    it('wraps between enabled elements only while the confirmation is shown', async () => {
-      paintTerrain();
-      await press(generateButton());
-      const items = enabledFocusables();
-      expect(items).toContain(button('Back'));
-      expect(items).toContain(button('Replace terrain'));
-      const last = items[items.length - 1];
-      last.focus();
-      keydown(last, { key: 'Tab' });
-      expect(document.activeElement).toBe(items[0]);
-      keydown(items[0], { key: 'Tab', shiftKey: true });
-      expect(document.activeElement).toBe(last);
+      const editorControl = document.createElement('button');
+      document.body.appendChild(editorControl);
+      outside.push(editorControl);
+      editorControl.focus();
+      await finish(0, resultOf([0]));
+      expect(document.activeElement).toBe(editorControl);
     });
 
     it('keeps focus inside the dialog when a request ends', async () => {

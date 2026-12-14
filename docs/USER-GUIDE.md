@@ -35,7 +35,10 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   **Mirror decorations** starts on and flips some generated decorations horizontally, including
   hills and dunes. The same seed and options reproduce the same orientations.
   Its size picker has the same presets, units and bounds as New, but starts at the active
-  map's exact dimensions every time.
+  map's exact dimensions every time. Drag the **Generate map** title to move the panel, or focus the
+  title and use the arrow keys. The panel stays open after generation. Drag the exposed map to pan
+  and use the editor's zoom controls, or collapse the panel for more room. **New seed** picks a seed.
+  Press **Generate** or **Generate atlas** to see it on the map.
 - Choose **Themed atlases** in **Generate…** to create an editable **1600 × 1120** map. The **Atlas
   style** sets the type of geography, climate, symbols, and decorations. **New seed** creates new
   terrain and settlements in the same style. Use **Map palette** to change the colours. The same

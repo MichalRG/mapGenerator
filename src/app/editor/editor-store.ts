@@ -3975,7 +3975,8 @@ export class EditorStore
   }
 
   openGenerateDialog(): void {
-    // Only one modal dialog at a time (X1).
+    if (this.generateDialogOpenState()) return;
+    // Keep generation controls and document dialogs mutually exclusive.
     if (this.newDialogOpenState() || this.exportDialogOpenState() || this.mapDetailsOpenState() || this.detailDialogOpenState() || this.recoveryDialogOpenState()) return;
     this.cancelFreehandPath();
     this.endScatterStroke();

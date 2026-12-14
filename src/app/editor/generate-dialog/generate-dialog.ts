@@ -26,6 +26,7 @@ import {
 } from '../../map/generation-options';
 import { MAP_GENERATOR_VERSION, type GenerationProvenance } from '../../map/generation-provenance';
 import { hasPaintedTerrain, hasPlacedItems } from '../../map/map-content';
+import type { Point } from '../../map/coordinates';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
 import { isMapTheme, MAP_THEME_CATALOG, type MapTheme } from '../../map/themes';
@@ -57,7 +58,7 @@ type PendingGenerate = {
 );
 
 /**
- * The modal Generate map dialog (S5b). The Toolbar renders it only while the store's dialog-open flag
+ * The floating Generate map panel. The Toolbar renders it only while the store's dialog-open flag
  * is set, so every opening creates a fresh instance with a fresh seed and no leftover confirmation.
  * Style, land amount, decorations and the keep choice (S5d) live in the store and are remembered;
  * the seed is local.
@@ -69,6 +70,7 @@ type PendingGenerate = {
   styleUrl: './generate-dialog.scss',
   host: {
     '(document:keydown)': 'onKeydown($event)',
+    '(window:resize)': 'keepOnScreen()',
   },
 })
 export class GenerateDialog {
@@ -79,6 +81,10 @@ export class GenerateDialog {
 
   /** Emits after Close or Escape closed the dialog in the store, so the opener can take the focus back. */
   readonly closed = output<void>();
+  readonly position = signal<Point | null>(null);
+  readonly dragging = signal(false);
+  readonly collapsed = signal(false);
+  private moveOrigin: { pointerId: number; offset: Point } | null = null;
 
   readonly styles = LANDMASS_STYLE_CATALOG;
   readonly atlasThemes = ATLAS_THEMES;
@@ -192,10 +198,17 @@ export class GenerateDialog {
   private readonly saveAsButton = viewChild<ElementRef<HTMLButtonElement>>('saveAsButton');
 
   constructor() {
-    afterNextRender(() => this.focusInitial());
+    let panelResize: ResizeObserver | undefined;
+    afterNextRender(() => {
+      this.focusInitial();
+      if (typeof ResizeObserver !== 'undefined') {
+        panelResize = new ResizeObserver(() => this.keepOnScreen());
+        panelResize.observe(this.section().nativeElement);
+      }
+    });
 
     // A request disables the focused Generate button, so the focus moves to Close; when the request
-    // ends while the dialog is open, the focus comes back into the dialog if it was lost.
+    // ends, restore focus only if the browser dropped it.
     let wasGenerating = untracked(() => this.store.generating());
     effect(() => {
       const now = this.store.generating();
@@ -211,7 +224,10 @@ export class GenerateDialog {
       this.pendingConfirm.set(null);
       this.initialSize.set({ width: project.width, height: project.height });
     });
-    inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      subscription.unsubscribe();
+      panelResize?.disconnect();
+    });
   }
 
   onStyle(event: Event): void {
@@ -637,6 +653,59 @@ export class GenerateDialog {
     this.afterRender(() => this.generateButton().nativeElement.focus());
   }
 
+  startMove(event: PointerEvent): void {
+    if (event.button !== 0 || !event.isPrimary || this.moveOrigin) return;
+    const rect = this.section().nativeElement.getBoundingClientRect();
+    this.moveOrigin = { pointerId: event.pointerId, offset: { x: event.clientX - rect.left, y: event.clientY - rect.top } };
+    this.dragging.set(true);
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  move(event: PointerEvent): void {
+    const origin = this.moveOrigin;
+    if (origin?.pointerId !== event.pointerId) return;
+    this.moveTo(event.clientX - origin.offset.x, event.clientY - origin.offset.y);
+  }
+
+  stopMove(): void {
+    this.moveOrigin = null;
+    this.dragging.set(false);
+  }
+
+  moveWithKey(event: KeyboardEvent): void {
+    if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
+    const delta = {
+      ArrowLeft: [-24, 0],
+      ArrowRight: [24, 0],
+      ArrowUp: [0, -24],
+      ArrowDown: [0, 24],
+    }[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const rect = this.section().nativeElement.getBoundingClientRect();
+    this.moveTo(rect.left + delta[0], rect.top + delta[1]);
+  }
+
+  toggleCollapsed(): void {
+    this.collapsed.update((value) => !value);
+  }
+
+  keepOnScreen(): void {
+    const position = this.position();
+    if (position) this.moveTo(position.x, position.y);
+  }
+
+  private moveTo(x: number, y: number): void {
+    const rect = this.section().nativeElement.getBoundingClientRect();
+    const { innerWidth, innerHeight } = window;
+    const next = {
+      x: Math.round(Math.max(0, Math.min(x, innerWidth - rect.width))),
+      y: Math.round(Math.max(0, Math.min(y, innerHeight - rect.height))),
+    };
+    const previous = this.position();
+    if (previous?.x !== next.x || previous?.y !== next.y) this.position.set(next);
+  }
+
   close(): void {
     this.store.closeGenerateDialog();
     this.closed.emit();
@@ -649,36 +718,13 @@ export class GenerateDialog {
     if (e.key === 'Escape') {
       e.preventDefault();
       this.close();
-      return;
-    }
-    if (e.key === 'Tab') this.trapTab(e);
-  }
-
-  private trapTab(e: KeyboardEvent): void {
-    const items = this.focusables();
-    if (items.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    const first = items[0];
-    const last = items[items.length - 1];
-    const index = items.indexOf(document.activeElement as HTMLElement);
-    if (index === -1) {
-      e.preventDefault();
-      (e.shiftKey ? last : first).focus();
-    } else if (e.shiftKey && index === 0) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && index === items.length - 1) {
-      e.preventDefault();
-      first.focus();
     }
   }
 
   /** The enabled, keyboard-focusable elements of the dialog, in document order. */
   private focusables(): HTMLElement[] {
     return Array.from(this.section().nativeElement.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => !(el as HTMLButtonElement).disabled && el.getAttribute('tabindex') !== '-1',
+      (el) => !(el as HTMLButtonElement).disabled && el.getAttribute('tabindex') !== '-1' && !el.closest('[hidden]'),
     );
   }
 
@@ -694,13 +740,14 @@ export class GenerateDialog {
 
   private keepFocusWhileRunning(): void {
     const active = document.activeElement as HTMLElement | null;
-    if (active && this.focusables().includes(active)) return;
-    this.closeButton().nativeElement.focus();
+    if (this.collapsed() || (active && active !== document.body &&
+      (!this.section().nativeElement.contains(active) || this.focusables().includes(active)))) return;
+    this.closeButton().nativeElement.focus({ preventScroll: true });
   }
 
   private restoreFocus(): void {
     const active = document.activeElement as HTMLElement | null;
-    if (active && this.focusables().includes(active)) return;
+    if (this.collapsed() || (active && active !== document.body)) return;
     const generate = this.generateButton().nativeElement;
     if (!generate.disabled) {
       generate.focus();

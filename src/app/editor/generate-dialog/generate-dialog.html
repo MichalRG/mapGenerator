@@ -1,10 +1,18 @@
-<div class="backdrop" data-testid="generate-backdrop"></div>
-<section #section class="dialog" role="dialog" aria-modal="true" aria-labelledby="generate-title">
-  <header class="title">
-    <h2 id="generate-title">Generate map</h2>
-    <button type="button" class="dismiss" tabindex="-1" aria-label="Close dialog" title="Close" (click)="close()">×</button>
+<section #section id="generate-panel" class="dialog" role="dialog" aria-labelledby="generate-title"
+  [class.moved]="position() !== null" [style.left.px]="position()?.x" [style.top.px]="position()?.y">
+  <header class="title" [class.dragging]="dragging()">
+    <h2 id="generate-title" tabindex="0" title="Drag to move, or use the arrow keys"
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+      (pointerdown)="startMove($event)" (pointermove)="move($event)"
+      (lostpointercapture)="stopMove()" (keydown)="moveWithKey($event)">Generate map</h2>
+    <button type="button" class="dismiss" [attr.aria-expanded]="!collapsed()" aria-controls="generate-controls"
+      [attr.aria-label]="collapsed() ? 'Expand Generate panel' : 'Collapse Generate panel'"
+      [title]="collapsed() ? 'Expand' : 'Collapse'" (click)="toggleCollapsed()">{{ collapsed() ? '+' : '−' }}</button>
+    <button type="button" class="dismiss" aria-label="Close dialog" title="Close" (click)="close()">×</button>
   </header>
 
+  <div id="generate-controls" class="controls" [hidden]="collapsed()">
+    <div class="settings">
   <div class="generation-mode" role="group" aria-label="Generation mode">
     <button type="button" [attr.aria-pressed]="!atlasMode()" [disabled]="locked()"
       (click)="setAtlasMode(false)">Custom</button>
@@ -257,28 +265,7 @@
 
   }
 
-  <div class="field">
-    <label for="generate-seed">Seed</label>
-    <span class="pair">
-      <input
-        id="generate-seed"
-        #seedInput
-        class="seed"
-        type="number"
-        [min]="minSeed"
-        [max]="maxSeed"
-        step="1"
-        [value]="seed()"
-        [disabled]="locked()"
-        (change)="onSeed($event)"
-      />
-      <button type="button" [disabled]="locked()" (click)="newSeed()">New seed</button>
-    </span>
-  </div>
-
-  @if (atlasMode()) {
-    <p class="hint">Use New seed to generate new terrain and settlements in the same style.</p>
-  } @else {
+  @if (!atlasMode()) {
     <div class="field">
       <label for="generate-decorate">Decorations</label>
       <input
@@ -432,6 +419,28 @@
 
   }
 
+    </div>
+
+    <footer>
+  <div class="seed-row">
+    <label for="generate-seed">Seed</label>
+    <span class="pair">
+      <input
+        id="generate-seed"
+        #seedInput
+        class="seed"
+        type="number"
+        [min]="minSeed"
+        [max]="maxSeed"
+        step="1"
+        [value]="seed()"
+        [disabled]="locked()"
+        (change)="onSeed($event)"
+      />
+      <button type="button" [disabled]="locked()" (click)="newSeed()">New seed</button>
+    </span>
+  </div>
+
   @if (confirming()) {
     <div class="confirm">
       <p>{{ confirmText() }}</p>
@@ -449,4 +458,6 @@
     <button type="button" #closeButton (click)="close()">Close</button>
   </div>
   <p role="status" class="status">{{ statusText() }}</p>
+    </footer>
+  </div>
 </section>
