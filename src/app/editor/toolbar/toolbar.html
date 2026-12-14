@@ -341,6 +341,15 @@
           class="palette"
           (keydown)="onSymbolArrow($event)"
         >
+          @if (openSymbolCategory() === 'creatures') {
+            @for (creature of bundledCreatures; track creature.slug) {
+              <button type="button" role="radio" [attr.aria-label]="creature.name"
+                [attr.aria-checked]="selectedCreature() === creature.slug" [attr.title]="creature.name"
+                [tabIndex]="symbolTabStop() === creature.slug ? 0 : -1" (click)="selectCreature(creature)">
+                <img [src]="'atlas/' + creature.slug + '.png'" alt="" />
+              </button>
+            }
+          }
           @for (item of visibleSymbolVariants(); track item.kind) {
             <button
               type="button"
@@ -349,7 +358,7 @@
               [attr.aria-checked]="store.activeIconId() === null && store.activeSymbolKind() === item.kind"
               [attr.title]="item.label"
               [tabIndex]="symbolTabStop() === item.kind ? 0 : -1"
-              (click)="store.selectSymbolKind(item.kind)"
+              (click)="selectPaletteSymbol(item.kind)"
             >
               <svg viewBox="0 0 64 64" aria-hidden="true">
                 <title>{{ item.label }}</title>

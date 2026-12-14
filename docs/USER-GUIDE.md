@@ -471,7 +471,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   **Sea** (Ship, Sailing ship, Big fish, Whirlpool, 3D ship, 3D sailing ship), **Weather** (Fog, Cloud,
   Storm cloud, Tornado, Sea waves, 3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
   a darker reflection on the water and the cloud a faint shadow on the ground),
-  **Creatures** (Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Woolly sheep, Cow, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
+  **Creatures** (Kraken, Leviathan, Perched Dragon, Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Woolly sheep, Cow, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
   **People** (Farmer (man), Farmer (woman), Farmer (child), Warrior (man), Warrior (woman), Shield warrior
   (man), Shield warrior (woman), Bowman, Bowwoman, Lord, Lady, Siege engine),
   **Beastfolk** (Beast farmer (male), Beast farmer (female), Beast farmer (cub), Beast warrior (male),
@@ -525,9 +525,12 @@ final confirmation. These candidate measurements are not guarantees for other ha
   The terrestrial creatures and Griffin are side views, readable at scale 1 (64 map units).
   They support Single, Scatter, all four independent randomisation controls, Shade, Random shade,
   undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
-  layer. Random variant picks from all fifteen Creatures, including your chosen kind, even while
+  layer. Random variant for a vector creature picks from the fifteen vector creatures, including your chosen kind, even while
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
-  Generate places no land Creatures; only **Sea creatures** in its Extras adds Sea serpents and Sea snakes.
+  At the top of **Creatures**, select **Kraken**, **Leviathan**, or **Perched Dragon**, then click the map
+  to place it. These illustrated stamps are embedded in the project like imported icons and keep their original colours.
+  **Sea creatures** in Generate's Extras adds Sea serpents and Sea snakes. The **Lanternwake Isles**
+  atlas can also generate the three illustrated creatures as encounters.
   To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.
   Selecting a creature never changes that checkbox. With it on, every creature skips Sea and Water;
   with it off, Random variant still picks any of the fifteen kinds, without habitat filtering.

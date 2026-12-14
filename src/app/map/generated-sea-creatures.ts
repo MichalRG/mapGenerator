@@ -59,7 +59,9 @@ export function placeSeaWaves(seed: number, grid: SeaGrid, existing: readonly Pl
   });
 }
 
-export function findCoveEncounter(seed: number, grid: SeaGrid, harbour: Point, existing: readonly PlacedSymbol[]) {
+export function findCoveEncounter(
+  seed: number, grid: SeaGrid, harbour: Point, existing: readonly PlacedSymbol[],
+): (Point & { creature: 'kraken' | 'leviathan' }) | undefined {
   const rng = createPrng(hash2(seed, 155, 0));
   if (rng.next() >= 0.3) return undefined;
   const creature = rng.next() < 0.5 ? 'kraken' : 'leviathan';

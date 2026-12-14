@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
-import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
+import { findProjectAsset, iconLimitProblem, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import { isPaintableBiome } from '../../map/biome-looks';
 import { BiomeLookProperties } from '../biome-look-properties/biome-look-properties';
@@ -47,6 +47,7 @@ import { DesktopBridge, loadDesktopSession, type DesktopFileRef, type DesktopWri
 import type { DesktopFiles, DesktopSaveOutcome } from '../desktop-session';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
+import { BUNDLED_CREATURES, loadCreatureIcon, type BundledCreature, type BundledCreatureSlug } from '../bundled-creatures';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
 import { PngEncoder, snapshotProject } from '../png-export';
 import { layoutLegend } from '../../map/legend-layout';
@@ -160,6 +161,16 @@ export class Toolbar implements TextureMessageSink {
   readonly openSymbolCategory = signal<SymbolCategoryId | 'custom' | null>(null);
   readonly symbolCategory = computed(() =>
     this.symbolCategories.find((category) => category.id === this.openSymbolCategory()));
+  readonly bundledCreatures = BUNDLED_CREATURES;
+  private readonly creatureIcons = signal<Partial<Record<BundledCreatureSlug, MapAsset>>>({});
+  private creatureRequest = 0;
+  readonly selectedCreature = computed(() => {
+    const active = this.store.icons().find(({ id }) => id === this.store.activeIconId());
+    if (!active) return undefined;
+    const icons = this.creatureIcons();
+    return BUNDLED_CREATURES.find(({ slug }) =>
+      active.id === `atlas-${slug}` || active.data === icons[slug]?.data)?.slug;
+  });
   readonly mountainSymbolGroups = MOUNTAIN_SYMBOL_GROUPS;
   readonly mountainSymbolGroup = signal<MountainSymbolGroupId | null>(null);
   readonly visibleSymbolVariants = computed(() => {
@@ -176,6 +187,8 @@ export class Toolbar implements TextureMessageSink {
       const icons = this.store.icons();
       return icons.find((icon) => icon.id === this.store.activeIconId())?.id ?? icons[0]?.id;
     }
+    const creature = this.openSymbolCategory() === 'creatures' ? this.selectedCreature() : undefined;
+    if (creature) return creature;
     const variants = this.visibleSymbolVariants();
     return variants.find((item) =>
       this.store.activeIconId() === null && item.kind === this.store.activeSymbolKind())?.kind ?? variants[0]?.kind;
@@ -578,15 +591,45 @@ export class Toolbar implements TextureMessageSink {
   }
 
   openCategory(id: SymbolCategoryId | 'custom'): void {
+    this.creatureRequest++;
     this.mountainSymbolGroup.set(null);
     this.openSymbolCategory.set(id);
     this.focusPaletteControl('.palette-back');
   }
 
   backToCategories(): void {
+    this.creatureRequest++;
     const id = this.openSymbolCategory();
     this.openSymbolCategory.set(null);
     this.focusPaletteControl(`[data-symbol-category="${id}"]`);
+  }
+
+  selectPaletteSymbol(kind: SymbolKind): void {
+    this.creatureRequest++;
+    this.store.selectSymbolKind(kind);
+  }
+
+  async selectCreature(creature: BundledCreature): Promise<void> {
+    const request = ++this.creatureRequest;
+    const project = this.store.project;
+    const current = () => this.alive && project === this.store.project &&
+      request === this.creatureRequest && this.openSymbolCategory() === 'creatures' && this.placeToolActive();
+    try {
+      const icon = this.creatureIcons()[creature.slug] ?? await loadCreatureIcon(creature);
+      if (!current()) return;
+      this.creatureIcons.update((icons) => ({ ...icons, [creature.slug]: icon }));
+      const existing = projectAssets(project).find(({ data }) => data === icon.data);
+      if (existing) {
+        this.store.selectIcon(existing.id);
+      } else {
+        const limit = iconLimitProblem(projectAssets(project), icon.data);
+        if (limit) throw new Error(limit);
+        this.store.addIcons(project, [icon]);
+      }
+      this.message.set(null);
+    } catch (error) {
+      if (current()) this.message.set(`Could not select ${creature.name}: ${sentence(reason(error))}`);
+    }
   }
 
   onSymbolArrow(event: KeyboardEvent): void {

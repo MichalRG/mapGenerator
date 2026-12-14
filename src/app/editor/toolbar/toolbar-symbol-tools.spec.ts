@@ -1,4 +1,7 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
@@ -57,6 +60,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
   const palette = (): HTMLElement | null =>
     properties().querySelector<HTMLElement>('[role="group"][aria-label="Symbol palette"]');
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
+  const vectorRadios = () => radios().filter((button) => button.querySelector('svg'));
   const categories = [
     { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'] },
     { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'fruit-tree', 'fruit-trees', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
@@ -274,7 +278,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         expect(radioGroup[0].getAttribute('aria-label') || radioGroup[0].getAttribute('aria-labelledby')).toBeTruthy();
         const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
         expect(entries.every((entry) => entry !== undefined), 'every palette variant is registered').toBe(true);
-        expect(radios().map((b) => b.getAttribute('aria-label'))).toEqual(entries.map((entry) => entry.label));
+        expect(vectorRadios().map((b) => b.getAttribute('aria-label'))).toEqual(entries.map((entry) => entry.label));
         radios().forEach((b) => {
           expect(b.tagName).toBe('BUTTON');
           expect(b.getAttribute('type')).toBe('button');
@@ -303,11 +307,11 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       });
     });
 
-    it('holds an aria-hidden inline svg with viewBox 0 0 64 64 in every button', async () => {
+    it('holds an aria-hidden 64-unit SVG in every vector symbol button', async () => {
       for (const category of categories) {
         await openCategory(category.label);
-        expect(radios().length).toBe(category.kinds.length);
-        for (const b of radios()) {
+        expect(vectorRadios().length).toBe(category.kinds.length);
+        for (const b of vectorRadios()) {
           const svgs = all<SVGSVGElement>('svg', b);
           expect(svgs.length, b.getAttribute('aria-label') ?? '').toBe(1);
           expect(svgs[0].getAttribute('viewBox')).toBe('0 0 64 64');
@@ -321,8 +325,8 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       for (const category of categories) {
         await openCategory(category.label);
         const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
-        expect(radios().length).toBe(entries.length);
-        radios().forEach((b, i) => {
+        expect(vectorRadios().length).toBe(entries.length);
+        vectorRadios().forEach((b, i) => {
           const expected = symbolThumbnail(entries[i]);
           const paths = all<SVGPathElement>('svg path', b);
           expect(paths.length, entries[i].kind).toBe(expected.length);
@@ -398,15 +402,49 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       for (const category of categories) {
         await openCategory(category.label);
         const entries = category.kinds.map((kind) => SYMBOL_CATALOG.find((entry) => entry.kind === kind)!);
-        expect(radios().length).toBe(entries.length);
+        expect(vectorRadios().length).toBe(entries.length);
         for (let i = 0; i < entries.length; i++) {
-          radios()[i].click();
+          vectorRadios()[i].click();
           await settle(fixture);
           expect(store.activeSymbolKind()).toBe(entries[i].kind);
-          expect(radios()[i].getAttribute('aria-checked')).toBe('true');
+          expect(vectorRadios()[i].getAttribute('aria-checked')).toBe('true');
           expect(store.statusText()).toBe(`Place symbol: ${entries[i].label} · Scale 1`);
         }
         await back();
+      }
+    });
+
+    it('shows all three illustrated creatures on a blank map and embeds placed artwork for Save and Open', async () => {
+      const load = vi.fn(async (url: URL) => {
+        const bytes = Uint8Array.from(readFileSync(`public${url.pathname}`));
+        return new Response(bytes.buffer);
+      });
+      vi.stubGlobal('fetch', load);
+      try {
+        await openCategory('Creatures');
+        const creatures = radios().slice(0, 3);
+        expect(creatures.map((button) => button.getAttribute('aria-label'))).toEqual([
+          'Kraken', 'Leviathan', 'Perched Dragon',
+        ]);
+        for (const [index, control] of creatures.entries()) {
+          expect(control.querySelector('img')?.getAttribute('src')).toMatch(/^atlas\/.+\.png$/);
+          control.click();
+          await vi.waitFor(() => expect(store.icons()).toHaveLength(index + 1));
+          await settle(fixture);
+          expect(control.getAttribute('aria-checked')).toBe('true');
+          store.placeSymbol({ x: 80 + index * 64, y: 80 });
+          expect(store.project.symbols[index].asset).toBe(store.activeIconId());
+        }
+        creatures[0].click();
+        await settle(fixture);
+        expect(store.icons()).toHaveLength(3);
+        expect(load).toHaveBeenCalledTimes(3);
+        const saved = parseProjectFile(serializeProject(store.project));
+        expect(saved.ok && saved.project.assets?.map(({ name }) => name)).toEqual([
+          'Kraken', 'Leviathan', 'Perched Dragon',
+        ]);
+      } finally {
+        vi.unstubAllGlobals();
       }
     });
 

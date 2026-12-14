@@ -1,4 +1,4 @@
-import { iconDataUrl, isPngSignature, MAX_ICON_FILE_BYTES, projectAssets } from '../map/assets';
+import { projectAssets } from '../map/assets';
 import { ATLAS_THEMES, type AtlasGeneration, type AtlasThemeId } from '../map/atlas-themes';
 import { findCoveEncounter } from '../map/generated-sea-creatures';
 import type { WorldGenerationOptions } from '../map/generation-options';
@@ -8,6 +8,7 @@ import { hash2 } from '../map/prng';
 import { parseProjectFile } from '../map/project-file';
 import { MAX_SYMBOLS } from '../map/symbols';
 import { setProjectTheme } from '../map/themes';
+import { BUNDLED_CREATURES, loadCreatureIcon, type BundledCreatureSlug } from './bundled-creatures';
 import frostglassCrown from './atlas-projects/frostglass-crown.json';
 import lanternwakeIsles from './atlas-projects/lanternwake-isles.json';
 import saffronBasin from './atlas-projects/saffron-basin.json';
@@ -69,8 +70,8 @@ export async function finishAtlasDetails(project: MapProject): Promise<void> {
   if (dragonIndex >= 0) {
     const dragon = project.symbols[dragonIndex];
     if (hash2(atlas.seed, 156, 2) % 2 === 0) {
-      const asset = await loadAtlasIcon(project, 'perched-dragon', 'Perched Dragon');
-      project.symbols[dragonIndex] = { ...dragon, kind: 'custom', asset };
+      const { id } = await addCreatureToAtlas(project, 'perched-dragon');
+      project.symbols[dragonIndex] = { ...dragon, kind: 'custom', asset: id };
     }
     project.labels.push({
       text: DRAGON_ISLE_NAME, x: dragon.x, y: dragon.y + 57, size: 23, font: 'im-fell-dw-pica',
@@ -85,19 +86,12 @@ export async function finishAtlasDetails(project: MapProject): Promise<void> {
   if (!encounter) return;
 
   const { creature, x, y } = encounter;
-  const name = creature === 'kraken' ? 'Kraken' : 'Leviathan';
-  const asset = await loadAtlasIcon(project, creature, name);
-  project.symbols.push({ kind: 'custom', asset, name, x, y, scale: 1.65 });
+  const { id, name } = await addCreatureToAtlas(project, creature);
+  project.symbols.push({ kind: 'custom', asset: id, name, x, y, scale: 1.65 });
 }
 
-async function loadAtlasIcon(project: MapProject, slug: string, name: string): Promise<string> {
-  const response = await fetch(new URL(`atlas/${slug}.png`, document.baseURI));
-  if (!response.ok) throw new Error('The atlas creature artwork could not be loaded.');
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > MAX_ICON_FILE_BYTES || !isPngSignature(bytes)) {
-    throw new Error('The atlas creature artwork is not a supported PNG.');
-  }
-  const id = `atlas-${slug}`;
-  project.assets = [...projectAssets(project), { id, name, data: iconDataUrl('png', bytes) }];
-  return id;
+async function addCreatureToAtlas(project: MapProject, slug: BundledCreatureSlug) {
+  const icon = await loadCreatureIcon(BUNDLED_CREATURES.find((creature) => creature.slug === slug)!);
+  project.assets = [...projectAssets(project), icon];
+  return icon;
 }
