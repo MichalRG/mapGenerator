@@ -3,6 +3,8 @@ import { Subject, type Observable } from 'rxjs';
 import { findProjectAsset, type MapAsset } from '../map/assets';
 import type { MapProject } from '../map/map-project';
 import type { SymbolIcon, SymbolIconLookup } from '../map/symbol-render';
+import { projectTheme, type MapTheme } from '../map/themes';
+import { hasThemedCreatureArtwork, resolveCreatureArtwork } from './bundled-creatures';
 import { IconDecoder } from './icon-decoder';
 
 /** Loads the decoded image of an icon; rejects when it cannot be decoded. */
@@ -24,6 +26,7 @@ interface CacheEntry {
 export class IconImages implements IconSource {
   private readonly decoder = inject(IconDecoder);
   private readonly cache = new Map<string, CacheEntry>();
+  private readonly themed = new WeakMap<MapAsset, Map<MapTheme, { resolved?: MapAsset }>>();
   private readonly changedSubject = new Subject<void>();
   /** Emits once after each successful decode. */
   readonly changed: Observable<void> = this.changedSubject.asObservable();
@@ -66,10 +69,34 @@ export class IconImages implements IconSource {
 
   /** Resolves icon ids of the project to ready images; unknown or not-ready icons give null. */
   lookup(project: MapProject): SymbolIconLookup {
+    const theme = projectTheme(project);
     return (assetId) => {
       const asset = findProjectAsset(project, assetId);
-      return asset ? this.icon(asset) : null;
+      return asset ? this.iconForTheme(asset, theme) : null;
     };
+  }
+
+  private iconForTheme(asset: MapAsset, theme: MapTheme): SymbolIcon | null {
+    if (!hasThemedCreatureArtwork(asset, theme)) return this.icon(asset);
+    let variants = this.themed.get(asset);
+    if (!variants) {
+      variants = new Map();
+      this.themed.set(asset, variants);
+    }
+    let entry = variants.get(theme);
+    if (!entry) {
+      const request: { resolved?: MapAsset } = {};
+      variants.set(theme, request);
+      entry = request;
+      void resolveCreatureArtwork(asset, theme).then((resolved) => {
+        request.resolved = resolved;
+        this.changedSubject.next();
+      }, () => {
+        request.resolved = asset;
+      });
+    }
+    const resolved = entry.resolved ?? asset;
+    return this.icon(resolved) ?? (resolved !== asset ? this.icon(asset) : null);
   }
 
   /**

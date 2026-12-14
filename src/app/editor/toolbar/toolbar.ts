@@ -47,7 +47,11 @@ import { DesktopBridge, loadDesktopSession, type DesktopFileRef, type DesktopWri
 import type { DesktopFiles, DesktopSaveOutcome } from '../desktop-session';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
-import { BUNDLED_CREATURES, loadCreatureIcon, type BundledCreature, type BundledCreatureSlug } from '../bundled-creatures';
+import {
+  BUNDLED_CREATURES, DRAGON_COLOURS, DRAGON_POSES, creatureAppearance, creatureIconPath,
+  dragonColourFilter, dragonIconName, loadCreatureIcon,
+  type BundledCreature, type BundledCreatureSlug, type DragonColour,
+} from '../bundled-creatures';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
 import { PngEncoder, snapshotProject } from '../png-export';
 import { layoutLegend } from '../../map/legend-layout';
@@ -162,14 +166,23 @@ export class Toolbar implements TextureMessageSink {
   readonly symbolCategory = computed(() =>
     this.symbolCategories.find((category) => category.id === this.openSymbolCategory()));
   readonly bundledCreatures = BUNDLED_CREATURES;
+  readonly creatureIconPath = creatureIconPath;
+  readonly dragonPoses = DRAGON_POSES;
+  readonly dragonColours = DRAGON_COLOURS;
+  readonly dragonPose = signal<typeof DRAGON_POSES[number]>(DRAGON_POSES[0]);
+  readonly dragonColour = signal<DragonColour>('copper');
+  readonly dragonOptionsOpen = signal(false);
+  readonly dragonFilter = computed(() => dragonColourFilter(this.dragonColour(), this.store.theme()));
   private readonly creatureIcons = signal<Partial<Record<BundledCreatureSlug, MapAsset>>>({});
   private creatureRequest = 0;
   readonly selectedCreature = computed(() => {
     const active = this.store.icons().find(({ id }) => id === this.store.activeIconId());
     if (!active) return undefined;
-    const icons = this.creatureIcons();
-    return BUNDLED_CREATURES.find(({ slug }) =>
-      active.id === `atlas-${slug}` || active.data === icons[slug]?.data)?.slug;
+    const appearance = creatureAppearance(active);
+    if (!appearance) return undefined;
+    const { slug } = appearance.creature;
+    if (active.id !== `atlas-${slug}` && active.data !== this.creatureIcons()[slug]?.data) return undefined;
+    return slug === 'kraken' || slug === 'leviathan' ? slug : 'perched-dragon';
   });
   readonly mountainSymbolGroups = MOUNTAIN_SYMBOL_GROUPS;
   readonly mountainSymbolGroup = signal<MountainSymbolGroupId | null>(null);
@@ -592,6 +605,7 @@ export class Toolbar implements TextureMessageSink {
 
   openCategory(id: SymbolCategoryId | 'custom'): void {
     this.creatureRequest++;
+    this.dragonOptionsOpen.set(id === 'creatures' && this.selectedCreature() === 'perched-dragon');
     this.mountainSymbolGroup.set(null);
     this.openSymbolCategory.set(id);
     this.focusPaletteControl('.palette-back');
@@ -599,6 +613,7 @@ export class Toolbar implements TextureMessageSink {
 
   backToCategories(): void {
     this.creatureRequest++;
+    this.dragonOptionsOpen.set(false);
     const id = this.openSymbolCategory();
     this.openSymbolCategory.set(null);
     this.focusPaletteControl(`[data-symbol-category="${id}"]`);
@@ -606,10 +621,36 @@ export class Toolbar implements TextureMessageSink {
 
   selectPaletteSymbol(kind: SymbolKind): void {
     this.creatureRequest++;
+    this.dragonOptionsOpen.set(false);
     this.store.selectSymbolKind(kind);
   }
 
-  async selectCreature(creature: BundledCreature): Promise<void> {
+  selectCreature(creature: BundledCreature): Promise<void> {
+    const isDragon = creature.slug === 'perched-dragon';
+    this.dragonOptionsOpen.set(isDragon);
+    return isDragon ? this.selectDragonArtwork() : this.selectCreatureArtwork(creature);
+  }
+
+  onDragonPose(event: Event): void {
+    const pose = DRAGON_POSES.find(({ slug }) => slug === (event.target as HTMLSelectElement).value);
+    if (!pose) return;
+    this.dragonPose.set(pose);
+    void this.selectDragonArtwork();
+  }
+
+  onDragonColour(event: Event): void {
+    const colour = DRAGON_COLOURS.find(({ id }) => id === (event.target as HTMLSelectElement).value);
+    if (!colour) return;
+    this.dragonColour.set(colour.id);
+    void this.selectDragonArtwork();
+  }
+
+  private selectDragonArtwork(): Promise<void> {
+    const pose = this.dragonPose();
+    return this.selectCreatureArtwork(pose, dragonIconName(pose, this.dragonColour()));
+  }
+
+  private async selectCreatureArtwork(creature: BundledCreature, name: string = creature.name): Promise<void> {
     const request = ++this.creatureRequest;
     const project = this.store.project;
     const current = () => this.alive && project === this.store.project &&
@@ -618,13 +659,13 @@ export class Toolbar implements TextureMessageSink {
       const icon = this.creatureIcons()[creature.slug] ?? await loadCreatureIcon(creature);
       if (!current()) return;
       this.creatureIcons.update((icons) => ({ ...icons, [creature.slug]: icon }));
-      const existing = projectAssets(project).find(({ data }) => data === icon.data);
+      const existing = projectAssets(project).find((asset) => asset.name === name && asset.data === icon.data);
       if (existing) {
         this.store.selectIcon(existing.id);
       } else {
         const limit = iconLimitProblem(projectAssets(project), icon.data);
         if (limit) throw new Error(limit);
-        this.store.addIcons(project, [icon]);
+        this.store.addIcons(project, [{ ...icon, name }]);
       }
       this.message.set(null);
     } catch (error) {

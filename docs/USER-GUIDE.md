@@ -527,8 +527,11 @@ final confirmation. These candidate measurements are not guarantees for other ha
   undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
   layer. Random variant for a vector creature picks from the fifteen vector creatures, including your chosen kind, even while
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
-  At the top of **Creatures**, select **Kraken**, **Leviathan**, or **Perched Dragon**, then click the map
-  to place it. These illustrated stamps are embedded in the project like imported icons and keep their original colours.
+  At the top of **Creatures**, select **Kraken**, **Leviathan**, or **Dragon**, then click the map
+  to place it. Their Coloured, Parchment, and Monochrome artwork follows the map theme in the picker,
+  on the canvas, and in exports. **Dragon** opens **Pose** and **Colour** controls. Pick perched,
+  flying, or fire-breathing, then choose Copper, Forest Green, or Ice Blue. The colour shows in
+  Coloured and Parchment (tinted). The project embeds the original stamp like an imported icon.
   **Sea creatures** in Generate's Extras adds Sea serpents and Sea snakes. The **Lanternwake Isles**
   atlas can also generate the three illustrated creatures as encounters.
   To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.

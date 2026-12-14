@@ -424,7 +424,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         await openCategory('Creatures');
         const creatures = radios().slice(0, 3);
         expect(creatures.map((button) => button.getAttribute('aria-label'))).toEqual([
-          'Kraken', 'Leviathan', 'Perched Dragon',
+          'Kraken', 'Leviathan', 'Dragon',
         ]);
         for (const [index, control] of creatures.entries()) {
           expect(control.querySelector('img')?.getAttribute('src')).toMatch(/^atlas\/.+\.png$/);
@@ -443,6 +443,41 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         expect(saved.ok && saved.project.assets?.map(({ name }) => name)).toEqual([
           'Kraken', 'Leviathan', 'Perched Dragon',
         ]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('opens the dragon controls and saves the chosen pose and colour on the next stamp', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
+        const bytes = Uint8Array.from(readFileSync(`public${url.pathname}`));
+        return new Response(bytes.buffer);
+      }));
+      try {
+        await openCategory('Creatures');
+        const dragon = radios().find((button) => button.getAttribute('aria-label') === 'Dragon')!;
+        dragon.click();
+        await settle(fixture);
+        const pose = root.querySelector<HTMLSelectElement>('#dragon-pose')!;
+        const colour = root.querySelector<HTMLSelectElement>('#dragon-colour')!;
+        expect([...pose.options].map((option) => option.value)).toEqual([
+          'perched-dragon', 'flying-dragon', 'fire-dragon',
+        ]);
+        pose.value = 'fire-dragon';
+        pose.dispatchEvent(new Event('change'));
+        colour.value = 'ice-blue';
+        colour.dispatchEvent(new Event('change'));
+        await vi.waitFor(() => expect(store.icons().find((icon) => icon.id === store.activeIconId())?.name)
+          .toBe('Fire-breathing Dragon (Ice Blue)'));
+        await settle(fixture);
+        expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon.png');
+        store.placeSymbol({ x: 80, y: 80 });
+        const saved = parseProjectFile(serializeProject(store.project));
+        expect(saved.ok && saved.project.assets?.find(({ id }) =>
+          id === saved.project.symbols[0].asset)?.name).toBe('Fire-breathing Dragon (Ice Blue)');
+        store.setTheme('monochrome');
+        await settle(fixture);
+        expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon-monochrome.png');
       } finally {
         vi.unstubAllGlobals();
       }

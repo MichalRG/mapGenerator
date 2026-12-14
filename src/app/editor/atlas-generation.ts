@@ -8,7 +8,7 @@ import { hash2 } from '../map/prng';
 import { parseProjectFile } from '../map/project-file';
 import { MAX_SYMBOLS } from '../map/symbols';
 import { setProjectTheme } from '../map/themes';
-import { BUNDLED_CREATURES, loadCreatureIcon, type BundledCreatureSlug } from './bundled-creatures';
+import { BUNDLED_CREATURES, loadCreatureIcon } from './bundled-creatures';
 import frostglassCrown from './atlas-projects/frostglass-crown.json';
 import lanternwakeIsles from './atlas-projects/lanternwake-isles.json';
 import saffronBasin from './atlas-projects/saffron-basin.json';
@@ -90,7 +90,7 @@ export async function finishAtlasDetails(project: MapProject): Promise<void> {
   project.symbols.push({ kind: 'custom', asset: id, name, x, y, scale: 1.65 });
 }
 
-async function addCreatureToAtlas(project: MapProject, slug: BundledCreatureSlug) {
+async function addCreatureToAtlas(project: MapProject, slug: typeof BUNDLED_CREATURES[number]['slug']) {
   const icon = await loadCreatureIcon(BUNDLED_CREATURES.find((creature) => creature.slug === slug)!);
   project.assets = [...projectAssets(project), icon];
   return icon;

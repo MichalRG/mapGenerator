@@ -335,6 +335,23 @@
             }
           </div>
         }
+        @if (openSymbolCategory() === 'creatures' && dragonOptionsOpen()) {
+          <fieldset class="dragon-options">
+            <legend>Dragon</legend>
+            <label for="dragon-pose">Pose</label>
+            <select id="dragon-pose" (change)="onDragonPose($event)">
+              @for (pose of dragonPoses; track pose.slug) {
+                <option [value]="pose.slug" [selected]="dragonPose().slug === pose.slug">{{ pose.name }}</option>
+              }
+            </select>
+            <label for="dragon-colour">Colour</label>
+            <select id="dragon-colour" (change)="onDragonColour($event)">
+              @for (colour of dragonColours; track colour.id) {
+                <option [value]="colour.id" [selected]="dragonColour() === colour.id">{{ colour.label }}</option>
+              }
+            </select>
+          </fieldset>
+        }
         <div
           role="radiogroup"
           [attr.aria-label]="openSymbolCategory() === 'custom' ? 'Custom' : symbolCategory()?.label"
@@ -343,10 +360,12 @@
         >
           @if (openSymbolCategory() === 'creatures') {
             @for (creature of bundledCreatures; track creature.slug) {
-              <button type="button" role="radio" [attr.aria-label]="creature.name"
-                [attr.aria-checked]="selectedCreature() === creature.slug" [attr.title]="creature.name"
+              <button type="button" role="radio" [attr.aria-label]="creature.slug === 'perched-dragon' ? 'Dragon' : creature.name"
+                [attr.aria-checked]="selectedCreature() === creature.slug"
+                [attr.title]="creature.slug === 'perched-dragon' ? 'Dragon' : creature.name"
                 [tabIndex]="symbolTabStop() === creature.slug ? 0 : -1" (click)="selectCreature(creature)">
-                <img [src]="'atlas/' + creature.slug + '.png'" alt="" />
+                <img [src]="creatureIconPath(creature.slug === 'perched-dragon' ? dragonPose() : creature, store.theme())"
+                  [style.filter]="creature.slug === 'perched-dragon' ? dragonFilter() : null" alt="" />
               </button>
             }
           }

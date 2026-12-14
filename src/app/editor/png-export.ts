@@ -41,6 +41,7 @@ import type { TextureFill, TextureFills, WaterTextureFills } from '../map/textur
 import { TEXTURE_AREAS, projectTexture, type TextureArea, type TextureDrawable } from '../map/textures';
 import { projectTheme, type MapTheme } from '../map/themes';
 import type { IconSource } from './icon-images';
+import { hasThemedCreatureArtwork, resolveCreatureArtwork } from './bundled-creatures';
 import type { TextureSource } from './texture-images';
 import { texturePatternFill } from './texture-patterns';
 import { prepareWaterDrawing, WATER_TEXTURES_FAILED, waterTextureFills, type WaterTextureDrawing } from './water-texture-tiles';
@@ -72,14 +73,13 @@ export async function loadUsedIcons(project: MapProject, icons: IconSource | und
     const asset = findProjectAsset(project, id);
     return new Error(`the icon "${asset ? asset.name : id}" could not be drawn`);
   };
-  const loads = used.map((id) => {
+  const theme = projectTheme(project);
+  const loads = used.map(async (id) => {
     const asset = findProjectAsset(project, id);
-    if (!asset || !icons) return Promise.reject(failed(id));
-    try {
-      return Promise.resolve(icons.load(asset));
-    } catch (error) {
-      return Promise.reject(error);
-    }
+    if (!asset || !icons) throw failed(id);
+    const artwork = hasThemedCreatureArtwork(asset, theme)
+      ? await resolveCreatureArtwork(asset, theme) : asset;
+    return icons.load(artwork);
   });
   // Settled together, so a later failure is never left as an unhandled rejection.
   const results = await Promise.allSettled(loads);
