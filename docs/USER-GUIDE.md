@@ -450,39 +450,15 @@ final confirmation. These candidate measurements are not guarantees for other ha
 
 ### Symbols
 
-- **Place symbol**: open a category in the **Symbol palette**, choose an artwork preview, then click
-  the map in the default **Single** placement mode. Categories appear in order: **Mountains** (Mountain, Mountain range, Mountain trio,
-  Snowy peak, Hill, Blended peak, Blended range, Foothills, Shaded peak, Sketched peak, Sketched range,
-  Sketched ridge, 3D peak, 3D peak (outlined), 3D snowy peak, 3D snowy peak (outlined), 3D mountain
-  range, 3D mountain range (outlined), 3D hill, 3D hill (outlined), 3D foothills, 3D foothills
-  (outlined); the plain 3D mountains and hills blend into the ground, the outlined ones are inked all
-  round on a crisp shadow),
-  **Trees** (Conifer tree, Deciduous tree, Conifer group, Deciduous group, Dead tree, Jungle tree, Palm
-  tree, Bush, Desert bush, Fruit tree, Orchard, Flat conifer, Flat conifer group, Flat deciduous tree, Flat deciduous group;
-  the four Flat trees use the simple style of the README banner, followed by 3D deciduous tree, 3D
-  deciduous trees, 3D conifer and 3D conifers),
-  **Settlements** (City, Village, Camp, Port, Hamlet, Town, Walled town, Castle town, Cathedral city,
-  Market town, Manor, Harbour town, Stone cottages, Round walled town, 3D hamlet, 3D village,
-  3D town, 3D city, 3D castle, 3D port, and black-and-white variants; the
-  **3D** symbols are small isometric models lit from the upper left, with lit and shaded walls and
-  roofs and a soft ground shadow, and the 3D trees have sculpted, rounded crowns and two-tone cones),
-  **Markers** (Dot, Big dot, Ringed dot, Double ring, Star circle, Square dot, Battle, Skull, Pickaxe,
-  Axe, Scythe, Hammer, Bow, Shield, Flag, Treasure, X marks the spot, Campfire, Quest, Unknown),
-  **Fortifications** (castle, bastion, tower, Stone watchtower, 3D tower, 3D bastion, and
-  black-and-white variants),
-  **Landmarks** (Ancient ruins, Temple, Cave entrance, Mine, Volcano, Bridge, Oasis, Crater, 3D ruins, 3D temple, 3D
-  cave, 3D cave (outlined), 3D mine, 3D mine (outlined), 3D bridge, 3D oasis),
-  **Sea** (Ship, Sailing ship, Big fish, Whirlpool, 3D ship, 3D sailing ship), **Weather** (Fog, Cloud,
-  Storm cloud, Tornado, Sea waves, 3D cloud; the 3D mountains are faceted rock lit on the left and shaded on the right, the ships cast
-  a darker reflection on the water and the cloud a faint shadow on the ground),
-  **Creatures** (Kraken, Leviathan, Perched Dragon, Deer, Wolf, Brown bear, Polar bear, Camel, Horse, Wild horses, Woolly sheep, Cow, Beaver, Flying dragon, Griffin, Eagle, Sea serpent, Sea snake),
-  **People** (Farmer (man), Farmer (woman), Farmer (child), Warrior (man), Warrior (woman), Shield warrior
-  (man), Shield warrior (woman), Bowman, Bowwoman, Lord, Lady, Siege engine),
-  **Beastfolk** (Beast farmer (male), Beast farmer (female), Beast farmer (cub), Beast warrior (male),
-  Beast warrior (female), Beast shield warrior (male), Beast shield warrior (female), Beast archer (male),
-  Beast archer (female), Beast chieftain, Beast chieftess).
-  **Custom**, when imported icons are present, stays last after these eleven built-in categories.
-  **Symbol scale** goes from 0.25 to 4.
+- With **Place symbol** active, expand a branch in the **Symbol palette** and choose a preview.
+  Click the map to place the symbol in **Single** mode. **Symbol scale** ranges from 0.25 to 4.
+  - **Terrain & plants** groups Mountains, Trees, and Natural features such as caves and volcanoes.
+  - **Buildings & landmarks** groups Settlements, Fortifications, and Landmarks such as bridges and ruins.
+  - **Water & weather** groups Ships, Water features such as waves and whirlpools, and Weather.
+  - **Creatures** groups Wildlife, Mythical creatures, and Sea creatures.
+  - **People & beastfolk** groups People and Beastfolk. **Markers** and imported **Custom** icons have their own entries.
+  - **Search symbols** finds names across every branch and in imported icons. Try `3D ship`, `sea serpent`,
+    or `ice dragon`. Clear the search to return to the branch you were browsing.
 - Open **Mountains** and choose **Peaks**, **Hills**, **Dunes**, or **Mixed** to narrow the previews.
   **Ice Mountains** and **Rock Mountains** under **Peaks** draw layered ridges with fading bases.
   **All** shows the full category. Use **Hill pair** or **Hill range** across green terrain,
@@ -531,8 +507,8 @@ final confirmation. These candidate measurements are not guarantees for other ha
   undoable shade edits, depth and Places. Flying creatures use ordinary symbol depth, not another
   layer. Random variant for a vector creature picks from the fifteen vector creatures, including your chosen kind, even while
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
-  At the top of **Creatures**, select **Kraken**, **Leviathan**, or **Dragon**, then click the map
-  to place it. Their Coloured, Parchment, and Monochrome artwork follows the map theme in the picker,
+  Open **Creatures → Sea creatures** for **Kraken** and **Leviathan**, or
+  **Creatures → Mythical creatures** for **Dragon**. Their Coloured, Parchment, and Monochrome artwork follows the map theme in the picker,
   on the canvas, and in exports. Kraken and Leviathan use warm ink on Parchment and keep their
   original colours on Parchment (tinted). **Dragon** opens three pose thumbnails and colour swatches. Choose
   Copper, Forest Green, or Ice Blue to browse each dragon's own artwork. Choose a resting, flying, or
@@ -567,7 +543,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   every export draws the same species; in Parchment and Monochrome the species stay apart by their heads
   and tails. Random variant picks from all eleven Beastfolk. Generate never places them, and they are
   not settlements.
-- **Attribute rows**: each row in Properties shows only while its category is the open picker category
+- **Attribute rows**: each row in Properties appears when the chosen symbol carries that attribute and is visible in the open category or search results
   with **Place symbol** (People, Beastfolk, Settlements, Sea, Trees), or while the item selected with
   **Select symbol** has the attribute. A choice applies to the next items you place, by click or scatter,
   and is remembered; editing a selected item is one undo step. Every export draws the same colours, and
@@ -576,7 +552,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   red and blue roofs), Red, Blue, Slate, Green, Brown, Ochre, Purple and Black. A colour repaints every
   roof of the settlement, classic or 3D, keeping lit and shaded roof planes apart; the Port's warehouse
   gets a roof in the chosen colour. The Camp's tents have no roof colour.
-- **Sail colour**: with a ship chosen in the Sea category, a **Sail colour** row offers White (default), Cream, Red,
+- **Sail colour**: with a ship chosen in the Ships category, a **Sail colour** row offers White (default), Cream, Red,
   Black, Blue, Green and Striped (red and white vertical stripes) for the Ship, Sailing ship, 3D ship and
   3D sailing ship; the 3D sails keep their highlights and folds. Boats inside ports keep white sails.
 - **Fruit tree** and **Orchard** (three fruit trees) are round-crowned trees in the deciduous trees'
@@ -661,7 +637,7 @@ final confirmation. These candidate measurements are not guarantees for other ha
   adjust as you extend it, while release and Redo keep its exact records.
   Size-aware minimum spacing applies against all symbols, while allowing dense artwork overlap.
   **Only on land** is checked by default: it skips Sea and Water regardless of biome or visibility.
-  Uncheck **Only on land** to scatter Sea, Weather or Creatures symbols over Sea or Water; selecting that artwork does not
+  Uncheck **Only on land** to scatter ships, weather, or creature symbols over Sea or Water; selecting that artwork does not
   change this checkbox. On a blank Sea map, paint land first or uncheck it. Symbol anchors stay
   inside the map, but artwork may cross its edges. The four randomisation checkboxes apply
   independently using the rules above.

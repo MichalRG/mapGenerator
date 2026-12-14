@@ -7,6 +7,7 @@ import { PICTOGRAM_MARKER_KINDS } from '../../map/symbol-categories';
 import { MAP_THEMES, themeSymbolColor } from '../../map/themes';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory, rootSymbolCategoryNames, SYMBOL_LIBRARY_ROOT_LABELS } from './symbol-picker-test-helpers';
 
 const kinds = ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot'];
 const labels = ['Dot', 'Big dot', 'Ringed dot', 'Double ring', 'Star circle', 'Square dot'];
@@ -34,6 +35,7 @@ describe('S5 mounted marker palette', () => {
   }
 
   function button(label: string): HTMLButtonElement {
+    revealSymbolCategory(fixture, label);
     const element = Array.from(palette().querySelectorAll<HTMLButtonElement>('button'))
       .find((item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === label);
     expect(element, `palette control ${label}`).toBeDefined();
@@ -71,8 +73,7 @@ describe('S5 mounted marker palette', () => {
   });
 
   it('S5 Markers palette preserves edits supports wrapping keyboard focus and retains its variant pool while browsing', async () => {
-    expect(Array.from(palette().querySelectorAll('button')).map((element) => element.textContent?.trim()))
-      .toEqual(['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather', 'Creatures', 'People', 'Beastfolk']);
+    expect(rootSymbolCategoryNames(palette())).toEqual(SYMBOL_LIBRARY_ROOT_LABELS);
     const before = serializeProject(store.project);
     const history = [store.canUndo(), store.canRedo(), store.documentRevision()];
     const active = store.activeSymbolKind();

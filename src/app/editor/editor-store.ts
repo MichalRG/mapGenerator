@@ -109,6 +109,7 @@ import {
 import {
   findProjectAsset,
   iconLimitProblem,
+  isAssetId,
   nextIconId,
   projectAssets,
   removeProjectAsset,
@@ -722,7 +723,7 @@ export interface IconChoice {
    * or nothing: returns [] and changes nothing when the project was replaced or the icons would pass the
    * count or total-size limit.
    */
-  addIcons(project: MapProject, icons: readonly IconData[], target?: 'symbol' | 'crest'): readonly MapAsset[];
+  addIcons(project: MapProject, icons: readonly (IconData & { readonly id?: string })[], target?: 'symbol' | 'crest'): readonly MapAsset[];
 }
 
 /** Whether the active palette choice can be removed: no icon is active, it is in use, or it is removable. */
@@ -3292,7 +3293,7 @@ export class EditorStore
    * Adds imported icons to the project; the first becomes the active choice of the Symbols palette, or
    * of the Crests picker for an Import crest… (`target` 'crest').
    */
-  addIcons(project: MapProject, icons: readonly IconData[], target: 'symbol' | 'crest' = 'symbol'): readonly MapAsset[] {
+  addIcons(project: MapProject, icons: readonly (IconData & { readonly id?: string })[], target: 'symbol' | 'crest' = 'symbol'): readonly MapAsset[] {
     if (project !== this.project || !Array.isArray(icons) || icons.length === 0) return [];
     // All or nothing: check every limit before touching the project.
     const pending: { data: string }[] = [...projectAssets(project)];
@@ -3303,7 +3304,8 @@ export class EditorStore
     const list = project.assets ?? [];
     const added: MapAsset[] = [];
     for (const icon of icons) {
-      const asset: MapAsset = { id: nextIconId(list), name: icon.name, data: icon.data };
+      const id = isAssetId(icon.id) && !list.some((asset) => asset.id === icon.id) ? icon.id : nextIconId(list);
+      const asset: MapAsset = { id, name: icon.name, data: icon.data };
       list.push(asset);
       added.push(asset);
     }

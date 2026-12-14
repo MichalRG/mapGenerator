@@ -4,6 +4,7 @@ import type { SymbolShape } from '../../map/symbol-art';
 import { symbolEntry } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 type FadingShape = SymbolShape & {
   readonly fade?: { readonly from: number; readonly to: number };
@@ -52,6 +53,7 @@ describe('S8 simultaneous mountain palette previews', () => {
     label: string,
   ): Promise<void> {
     const root: HTMLElement = fixture.nativeElement;
+    revealSymbolCategory(fixture, label);
     const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
       (item) =>
         (item.getAttribute('aria-label') ?? item.textContent?.trim()) === label,

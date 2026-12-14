@@ -2,11 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { parseProjectFile, serializeProject } from '../../map/project-file';
+import { LIBRARY_CATEGORIES } from '../symbol-library';
+import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
 import { SYMBOL_CATALOG } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
 import { SYMBOL_TOOLS, TOOLS, WILDS_TOOLS } from '../tools';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory, rootSymbolCategoryNames, SYMBOL_LIBRARY_ROOT_LABELS } from './symbol-picker-test-helpers';
 
 /**
  * Toolbar-only fixture. TestBed mounts Toolbar on a plain div host, so nothing here asserts an
@@ -61,20 +64,9 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     properties().querySelector<HTMLElement>('[role="group"][aria-label="Symbol palette"]');
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette() ?? properties());
   const vectorRadios = () => radios().filter((button) => button.querySelector('svg'));
-  const categories = [
-    { label: 'Mountains', kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', 'hill-pair', 'hill-range', 'desert-hill', 'dune', 'dune-pair', 'dune-field', 'mountain-hills', 'mountain-dunes', 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'] },
-    { label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', 'fruit-tree', 'fruit-trees', 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
-    { label: 'Settlements', kinds: ['city', 'village', 'camp', 'port', 'hamlet', 'town', 'walled-town', 'castle-town', 'cathedral-city', 'market-town', 'manor', 'harbour-town', 'stone-cottages', 'round-walled-town', 'city-monochrome', 'village-monochrome', 'camp-monochrome', 'port-monochrome', 'hamlet-monochrome', 'town-monochrome', 'walled-town-monochrome', 'castle-town-monochrome', 'cathedral-city-monochrome', 'market-town-monochrome', 'manor-monochrome', 'harbour-town-monochrome', 'stone-cottages-monochrome', 'round-walled-town-monochrome', 'iso-hamlet-monochrome', 'iso-village-monochrome', 'iso-town-monochrome', 'iso-city-monochrome', 'iso-castle-monochrome', 'iso-port-monochrome', 'iso-hamlet', 'iso-village', 'iso-town', 'iso-city', 'iso-castle', 'iso-port'] },
-    { label: 'Markers', kinds: ['dot', 'big-dot', 'ringed-dot', 'double-ring', 'star-circle', 'square-dot', 'marker-battle', 'marker-skull', 'marker-pickaxe', 'marker-axe', 'marker-scythe', 'marker-hammer', 'marker-bow', 'marker-shield', 'marker-flag', 'marker-treasure', 'marker-x', 'marker-campfire', 'marker-quest', 'marker-unknown'] },
-    { label: 'Fortifications', kinds: ['castle', 'bastion', 'tower', 'stone-watchtower', 'castle-monochrome', 'bastion-monochrome', 'tower-monochrome', 'stone-watchtower-monochrome', 'iso-tower-monochrome', 'iso-bastion-monochrome', 'iso-tower', 'iso-bastion'] },
-    { label: 'Landmarks', kinds: ['ruins', 'temple', 'cave', 'mine', 'volcano', 'bridge', 'oasis', 'crater', 'iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'] },
-    { label: 'Sea', kinds: ['ship', 'sailing-ship', 'pirate-ship', 'big-fish', 'whirlpool', 'iso-ship', 'iso-sailing-ship'] },
-    { label: 'Weather', kinds: ['fog', 'cloud', 'storm-cloud', 'tornado', 'sea-waves', 'iso-cloud'] },
-    { label: 'Creatures', kinds: ['deer', 'wolf', 'brown-bear', 'polar-bear', 'camel', 'horse', 'horse-herd', 'sheep', 'cow', 'beaver', 'flying-dragon', 'griffin', 'eagle', 'sea-serpent', 'sea-snake'] },
-    { label: 'People', kinds: ['person-farmer-man', 'person-farmer-woman', 'person-farmer-child', 'person-warrior-man', 'person-warrior-woman', 'person-shield-warrior-man', 'person-shield-warrior-woman', 'person-archer-man', 'person-archer-woman', 'person-lord', 'person-lady', 'siege-engine'] },
-    { label: 'Beastfolk', kinds: ['beast-farmer-man', 'beast-farmer-woman', 'beast-farmer-child', 'beast-warrior-man', 'beast-warrior-woman', 'beast-shield-warrior-man', 'beast-shield-warrior-woman', 'beast-archer-man', 'beast-archer-woman', 'beast-chief', 'beast-chieftess'] },
-  ];
+  const categories = LIBRARY_CATEGORIES;
   async function openCategory(label: string): Promise<void> {
+    revealSymbolCategory(fixture, label);
     const group = palette();
     expect(group, 'named category-first Symbol palette').not.toBeNull();
     const button = all<HTMLButtonElement>('button', group!).find(
@@ -268,8 +260,9 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
     it('S1 replaces the flat palette with ordered category buttons and named variant radiogroups', async () => {
       const group = palette();
       expect(group).not.toBeNull();
-      expect(all<HTMLButtonElement>('button', group!).map((b) => b.getAttribute('aria-label') ?? text(b)))
-        .toEqual(categories.map((category) => category.label));
+      expect(rootSymbolCategoryNames(group!)).toEqual(SYMBOL_LIBRARY_ROOT_LABELS);
+      const allKinds = categories.flatMap(({ kinds }) => kinds).sort();
+      expect(allKinds).toEqual(SYMBOL_CATEGORIES.flatMap(({ kinds }) => [...kinds]).sort());
       expect(radios()).toEqual([]);
       for (const category of categories) {
         await openCategory(category.label);
@@ -301,7 +294,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       store.selectSymbolKind('port');
       await settle(fixture);
       await openCategory('Settlements');
-      const entries = categories[2].kinds;
+      const entries = categories.find(({ id }) => id === 'settlements')!.kinds;
       radios().forEach((b, i) => {
         expect(b.getAttribute('aria-checked'), entries[i]).toBe(String(entries[i] === 'port'));
       });
@@ -421,12 +414,15 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       });
       vi.stubGlobal('fetch', load);
       try {
-        await openCategory('Creatures');
-        const creatures = radios().slice(0, 3);
-        expect(creatures.map((button) => button.getAttribute('aria-label'))).toEqual([
-          'Kraken', 'Leviathan', 'Dragon',
-        ]);
-        for (const [index, control] of creatures.entries()) {
+        await openCategory('Sea creatures');
+        expect(radios().filter((button) => button.querySelector('img')).map((button) => button.getAttribute('aria-label')))
+          .toEqual(['Kraken', 'Leviathan']);
+        for (const [index, label] of ['Kraken', 'Leviathan', 'Dragon'].entries()) {
+          if (label === 'Dragon') {
+            await back();
+            await openCategory('Mythical creatures');
+          }
+          const control = radios().find((button) => button.getAttribute('aria-label') === label)!;
           expect(control.querySelector('img')?.getAttribute('src')).toMatch(/^atlas\/.+\.png$/);
           control.click();
           await vi.waitFor(() => expect(store.icons()).toHaveLength(index + 1));
@@ -435,10 +431,13 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
           store.placeSymbol({ x: 80 + index * 64, y: 80 });
           expect(store.project.symbols[index].asset).toBe(store.activeIconId());
         }
-        creatures[0].click();
+        await back();
+        await openCategory('Sea creatures');
+        radios().find((button) => button.getAttribute('aria-label') === 'Kraken')!.click();
         await settle(fixture);
         expect(store.icons()).toHaveLength(3);
         expect(load).toHaveBeenCalledTimes(3);
+        expect(store.icons().map(({ id }) => id)).toEqual(['atlas-kraken', 'atlas-leviathan', 'atlas-perched-dragon']);
         const saved = parseProjectFile(serializeProject(store.project));
         expect(saved.ok && saved.project.assets?.map(({ name }) => name)).toEqual([
           'Kraken', 'Leviathan', 'Perched Dragon',
@@ -454,7 +453,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         return new Response(bytes.buffer);
       }));
       try {
-        await openCategory('Creatures');
+        await openCategory('Mythical creatures');
         const dragon = radios().find((button) => button.getAttribute('aria-label') === 'Dragon')!;
         dragon.click();
         await settle(fixture);

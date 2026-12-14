@@ -10,6 +10,7 @@ import {
 import { EditorStore } from '../editor-store';
 import { FileDownload } from '../file-download';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 function blobText(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -30,6 +31,7 @@ describe('S10 Fog palette selection and file boundary', () => {
     fixture.detectChanges();
   }
   function button(label: string): HTMLButtonElement {
+    revealSymbolCategory(fixture, label);
     const palette = root.querySelector('[aria-label="Symbol palette"]');
     expect(palette, 'Symbol palette exists').not.toBeNull();
     const found = [
@@ -77,7 +79,7 @@ describe('S10 Fog palette selection and file boundary', () => {
       [...category!.querySelectorAll('[role="radio"]')].map((element) =>
         element.getAttribute('aria-label'),
       ),
-    ).toEqual(['Fog', 'Cloud', 'Storm cloud', 'Tornado', 'Sea waves', '3D cloud']);
+    ).toEqual(['Fog', 'Cloud', 'Storm cloud', 'Tornado', '3D cloud']);
     const preview = button('Fog').querySelector('svg');
     expect(preview).not.toBeNull();
     const paths = [...preview!.querySelectorAll('path')];

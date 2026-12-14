@@ -5,6 +5,7 @@ import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
 import * as storeModule from '../editor-store';
 import { EditorStore } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 describe('R1 placement properties controls', () => {
   let fixture: ComponentFixture<Toolbar>;
@@ -65,6 +66,7 @@ describe('R1 placement properties controls', () => {
   }
 
   async function click(name: string): Promise<void> {
+    revealSymbolCategory(fixture, name);
     const button = Array.from(
       root.querySelectorAll<HTMLButtonElement>('[aria-label="Properties"] button'),
     ).find((item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === name);

@@ -16,18 +16,9 @@ import { PngEncoder } from '../png-export';
 import { SvgEncoder } from '../svg-encoder';
 import { ALL_TOOLS } from '../tools';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory, rootSymbolCategoryNames, SYMBOL_LIBRARY_ROOT_LABELS } from './symbol-picker-test-helpers';
 
-const labels = [
-  'Mountains',
-  'Trees',
-  'Settlements',
-  'Markers',
-  'Fortifications',
-  'Landmarks',
-  'Sea',
-  'Weather',
-  'Creatures',
-];
+const labels = SYMBOL_LIBRARY_ROOT_LABELS;
 const ready: SymbolIcon = {
   image: document.createElement('img'),
   width: 8,
@@ -107,6 +98,7 @@ describe('S1 category-first symbol palette public contracts', () => {
     label: string | RegExp,
     scope: ParentNode = panel(),
   ): HTMLButtonElement {
+    revealSymbolCategory(fixture, label);
     const found = Array.from(
       scope.querySelectorAll<HTMLButtonElement>('button'),
     ).filter((element) =>
@@ -123,10 +115,7 @@ describe('S1 category-first symbol palette public contracts', () => {
     radios()
       .filter((element) => element.getAttribute('aria-checked') === 'true')
       .map(name);
-  const categoryNames = (): string[] =>
-    Array.from(palette().querySelectorAll('button'))
-      .map(name)
-      .filter((label) => [...labels, 'Custom'].includes(label));
+  const categoryNames = () => rootSymbolCategoryNames(palette());
   async function click(label: string | RegExp): Promise<void> {
     button(label).click();
     await settle(fixture);
@@ -199,6 +188,43 @@ describe('S1 category-first symbol palette public contracts', () => {
     await tool('place-symbol');
     expect(categoryNames()).toEqual([...labels, 'Custom']);
     expect(radios()).toEqual([]);
+  });
+
+  it('searches built-in and custom symbols and keeps the open branch on clear', async () => {
+    await seedIcons('Éowyn’s Blue Ship');
+    await click('Trees');
+    const before = state();
+    const search = palette().querySelector<HTMLInputElement>('input[type="search"]')!;
+    const query = async (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle(fixture);
+    };
+
+    await query('SHiP 3d');
+    expect(radios().map(name)).toEqual(['3D ship', '3D sailing ship']);
+    expect(state()).toEqual(before);
+    search.focus();
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(radios()[0]);
+    await click('3D ship');
+    expect(store.activeSymbolKind()).toBe('iso-ship');
+
+    await query('eowyn blue');
+    expect(radios().map(name)).toEqual(['Éowyn’s Blue Ship']);
+    await click('Éowyn’s Blue Ship');
+    expect(store.activeIconId()).toBe(store.icons()[0].id);
+
+    await query('sea serpent');
+    expect(radios().map(name)).toEqual(['Sea serpent']);
+    await query('ice dragon');
+    expect(radios().map(name)).toEqual(['Dragon']);
+    await query('no matching symbol');
+    expect(radios()).toEqual([]);
+    expect(palette().querySelector('[role="status"]')?.textContent).toBe('No symbols found.');
+    await click('Clear symbol search');
+    expect(document.activeElement).toBe(search);
+    expect(palette().querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('Trees');
   });
 
   it('S1 category browsing preserves saved checkpoint placement preferences and both history stacks', async () => {
@@ -399,11 +425,11 @@ describe('S1 category-first symbol palette public contracts', () => {
     try {
       store.newProject({ width: 128, height: 128 });
       await settle(fixture);
-      await click('Sea');
+      await click('Ships');
       const before = state();
       release(ready);
       await pending;
-      expect(radios().map(name)).toEqual(['Ship', 'Sailing ship', 'Big fish', 'Whirlpool', '3D ship', '3D sailing ship']);
+      expect(radios().map(name)).toEqual(['Ship', 'Sailing ship', 'Pirate ship', '3D ship', '3D sailing ship']);
       expect(state()).toEqual(before);
       expect(store.icons()).toEqual([]);
     } finally {
@@ -706,7 +732,7 @@ describe('S1 category-first symbol palette public contracts', () => {
     await back();
     await click('Mountains');
     await back();
-    await click('Sea');
+    await click('Ships');
     expect(state()).toEqual(beforeState);
     const after = await exported();
     expect(after.pngOps).toEqual(before.pngOps);

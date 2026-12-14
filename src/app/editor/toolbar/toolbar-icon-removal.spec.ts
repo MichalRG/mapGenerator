@@ -6,6 +6,7 @@ import { IconDecoder } from '../icon-decoder';
 import { PngEncoder } from '../png-export';
 import { ALL_TOOLS } from '../tools';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory, rootSymbolCategoryNames, SYMBOL_LIBRARY_ROOT_LABELS } from './symbol-picker-test-helpers';
 
 /**
  * A1 T14 (AC29, AC30, AC35): the Remove icon button under the Symbol palette. Every absence check is
@@ -80,10 +81,10 @@ describe('Toolbar Remove icon button (Toolbar mounted alone)', () => {
   };
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette());
   const customRadios = (): HTMLButtonElement[] => radios().filter((radio) => radio.querySelector('img') !== null);
-  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather', 'Creatures', 'People', 'Beastfolk'];
-  const categoryNames = (): string[] =>
-    all<HTMLButtonElement>('button', palette()).map((b) => b.getAttribute('aria-label') ?? text(b));
+  const builtInCategories = SYMBOL_LIBRARY_ROOT_LABELS;
+  const categoryNames = () => rootSymbolCategoryNames(palette());
   async function openCategory(label: string | RegExp): Promise<void> {
+    revealSymbolCategory(fixture, label);
     const button = all<HTMLButtonElement>('button', palette()).find((b) => {
       const name = b.getAttribute('aria-label') ?? text(b);
       return typeof label === 'string' ? name === label : label.test(name);

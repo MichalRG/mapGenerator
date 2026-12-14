@@ -3,6 +3,7 @@ import { TerrainCode } from '../../map/catalog';
 import { createMapProject } from '../../map/map-project';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory, rootSymbolCategoryNames, SYMBOL_LIBRARY_ROOT_LABELS } from './symbol-picker-test-helpers';
 
 const names = [
   'Deer',
@@ -38,19 +39,8 @@ const kinds = [
   'sea-serpent',
   'sea-snake',
 ];
-const categories = [
-  'Mountains',
-  'Trees',
-  'Settlements',
-  'Markers',
-  'Fortifications',
-  'Landmarks',
-  'Sea',
-  'Weather',
-  'Creatures',
-  'People',
-  'Beastfolk',
-];
+const wildlife = kinds.filter((kind) => !['flying-dragon', 'griffin', 'sea-serpent', 'sea-snake'].includes(kind));
+const wildlifeNames = wildlife.map((kind) => names[kinds.indexOf(kind)]);
 
 describe('S9 creature palette', () => {
   let fixture: ComponentFixture<Toolbar>;
@@ -71,6 +61,7 @@ describe('S9 creature palette', () => {
   const name = (element: Element) =>
     element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '';
   function button(label: string | RegExp) {
+    revealSymbolCategory(fixture, label);
     const result = [
       ...palette().querySelectorAll<HTMLButtonElement>('button'),
     ].find((element) =>
@@ -103,9 +94,9 @@ describe('S9 creature palette', () => {
     TestBed.resetTestingModule();
   });
 
-  it('S9 Creatures follows Weather keeps Custom last and exposes ordered keyboard selectable named previews', async () => {
-    expect([...palette().querySelectorAll('button')].map(name)).toEqual(
-      categories,
+  it('S9 Wildlife exposes ordered keyboard selectable previews and Custom stays last', async () => {
+    expect(rootSymbolCategoryNames(palette())).toEqual(
+      SYMBOL_LIBRARY_ROOT_LABELS,
     );
     store.addIcons(store.project, [
       {
@@ -118,16 +109,16 @@ describe('S9 creature palette', () => {
       },
     ]);
     await settle();
-    expect([...palette().querySelectorAll('button')].map(name)).toEqual([
-      ...categories,
+    expect(rootSymbolCategoryNames(palette())).toEqual([
+      ...SYMBOL_LIBRARY_ROOT_LABELS,
       'Custom',
     ]);
-    button('Creatures').click();
+    button('Wildlife').click();
     await settle();
     const radios = () => [
       ...palette().querySelectorAll<HTMLButtonElement>('[role="radio"]'),
     ];
-    expect(radios().map(name)).toEqual(names);
+    expect(radios().map(name)).toEqual(wildlifeNames);
     for (const radio of radios()) {
       expect(radio.querySelector('svg')?.getAttribute('viewBox')).toBe(
         '0 0 64 64',
@@ -137,7 +128,7 @@ describe('S9 creature palette', () => {
     button('Deer').click();
     await settle();
     button('Deer').focus();
-    for (let i = 1; i <= names.length; i++) {
+    for (let i = 1; i <= wildlifeNames.length; i++) {
       document.activeElement!.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'ArrowRight',
@@ -146,14 +137,14 @@ describe('S9 creature palette', () => {
         }),
       );
       await settle();
-      const index = i % names.length;
+      const index = i % wildlifeNames.length;
       expect(document.activeElement).toBe(radios()[index]);
-      expect(store.activeSymbolKind()).toBe(kinds[index]);
+      expect(store.activeSymbolKind()).toBe(wildlife[index]);
       expect(
         radios()
           .filter((radio) => radio.getAttribute('aria-checked') === 'true')
           .map(name),
-      ).toEqual([names[index]]);
+      ).toEqual([wildlifeNames[index]]);
     }
     expect(store.project.symbols).toEqual([]);
     expect(store.canUndo()).toBe(false);
@@ -165,7 +156,7 @@ describe('S9 creature palette', () => {
       store.project.terrain.fill(TerrainCode.Sea);
       store.selectTool('place-symbol');
       await settle();
-      button('Creatures').click();
+      button('Wildlife').click();
       await settle();
       button('Deer').click();
       await settle();

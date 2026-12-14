@@ -7,6 +7,7 @@ import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
 import type { ToolId } from '../tools';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 /**
  * The Theme control in the menu bar: a labelled native select with the three themes. The Toolbar is
@@ -163,6 +164,7 @@ describe('Toolbar Theme control', () => {
     it('leaves the Symbol palette thumbnails in their Coloured art in every theme', async () => {
       store.selectTool('place-symbol' as unknown as ToolId);
       await settle(fixture);
+      revealSymbolCategory(fixture, 'Mountains');
       const category = Array.from(root.querySelectorAll<HTMLButtonElement>('aside.properties button'))
         .find((button) => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === 'Mountains');
       expect(category, 'Mountains category').toBeDefined();

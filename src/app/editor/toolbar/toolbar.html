@@ -236,6 +236,9 @@
         <option value="scatter">Scatter</option>
       </select>
     </div>
+    @defer (on immediate) {
+      <app-symbol-picker #symbolPicker (message)="message.set($event)" />
+    }
     @if (store.symbolPlacementMode() === 'scatter') {
       @defer (when store.symbolPlacementMode() === 'scatter') {
         <app-scatter-properties />
@@ -314,140 +317,7 @@
           [value]="store.symbolShadePreferences().fixed" (change)="onSymbolShadePreference('fixed', $event)" />
       </div>
     }
-    <div role="group" aria-label="Symbol palette">
-      @if (openSymbolCategory() === null) {
-        <div class="symbol-categories">
-          @for (category of symbolCategories; track category.id) {
-            <button type="button" [attr.data-symbol-category]="category.id" (click)="openCategory(category.id)">{{ category.label }}</button>
-          }
-          @if (store.icons().length > 0) {
-            <button type="button" data-symbol-category="custom" (click)="openCategory('custom')">Custom</button>
-          }
-        </div>
-      } @else {
-        <button type="button" class="palette-back" (click)="backToCategories()">Back to categories</button>
-        @if (openSymbolCategory() === 'mountains') {
-          <div class="terrain-symbol-groups" role="group" aria-label="Mountain symbol types">
-            <button type="button" [attr.aria-pressed]="mountainSymbolGroup() === null"
-              (click)="mountainSymbolGroup.set(null)">All</button>
-            @for (group of mountainSymbolGroups; track group.id) {
-              <button type="button" [attr.aria-pressed]="mountainSymbolGroup() === group.id"
-                (click)="mountainSymbolGroup.set(group.id)">{{ group.label }}</button>
-            }
-          </div>
-        }
-        @if (openSymbolCategory() === 'creatures' && dragonOptionsOpen()) {
-          <fieldset class="dragon-options">
-            <legend>Dragon</legend>
-            <div class="dragon-choices dragon-poses" role="radiogroup" aria-label="Dragon pose"
-              (keydown)="onSymbolArrow($event)">
-              @for (pose of dragonPoses; track pose.slug) {
-                <button type="button" role="radio" [attr.aria-label]="dragonIconName(pose, dragonColour())"
-                  [attr.aria-checked]="dragonPose().slug === pose.slug"
-                  [tabIndex]="dragonPose().slug === pose.slug ? 0 : -1" (click)="selectDragonPose(pose)">
-                  <img [src]="creatureIconPath(pose, dragonPreviewTheme(), dragonColour())" alt="" />
-                  <span>{{ dragonPoseLabel(pose, dragonColour()) }}</span>
-                </button>
-              }
-            </div>
-            <div class="dragon-choices dragon-colours" role="radiogroup" aria-label="Dragon colour"
-              (keydown)="onSymbolArrow($event)">
-              @for (colour of dragonColours; track colour.id) {
-                <button type="button" role="radio" [attr.aria-checked]="dragonColour() === colour.id"
-                  [tabIndex]="dragonColour() === colour.id ? 0 : -1" (click)="selectDragonColour(colour.id)">
-                  <span class="dragon-swatch" [style.background-color]="colour.swatch" aria-hidden="true"></span>
-                  <span>{{ colour.label }}</span>
-                </button>
-              }
-            </div>
-            @if (dragonPreviewTheme() !== store.theme()) {
-              <p class="dragon-ink-note">The map uses {{ store.theme() === 'monochrome' ? 'Monochrome' : 'Parchment' }} artwork.</p>
-            }
-          </fieldset>
-        }
-        <div
-          role="radiogroup"
-          [attr.aria-label]="openSymbolCategory() === 'custom' ? 'Custom' : symbolCategory()?.label"
-          class="palette"
-          (keydown)="onSymbolArrow($event)"
-        >
-          @if (openSymbolCategory() === 'creatures') {
-            @for (creature of bundledCreatures; track creature.slug) {
-              <button type="button" role="radio" [attr.aria-label]="creature.slug === 'perched-dragon' ? 'Dragon' : creature.name"
-                [attr.aria-checked]="selectedCreature() === creature.slug"
-                [attr.title]="creature.slug === 'perched-dragon' ? 'Dragon' : creature.name"
-                [tabIndex]="symbolTabStop() === creature.slug ? 0 : -1" (click)="selectCreature(creature)">
-                <img [src]="creature.slug === 'perched-dragon' ? creatureIconPath(dragonPose(), store.theme(), dragonColour()) : creatureIconPath(creature, store.theme())" alt="" />
-              </button>
-            }
-          }
-          @for (item of visibleSymbolVariants(); track item.kind) {
-            <button
-              type="button"
-              role="radio"
-              [attr.aria-label]="item.label"
-              [attr.aria-checked]="store.activeIconId() === null && store.activeSymbolKind() === item.kind"
-              [attr.title]="item.label"
-              [tabIndex]="symbolTabStop() === item.kind ? 0 : -1"
-              (click)="selectPaletteSymbol(item.kind)"
-            >
-              <svg viewBox="0 0 64 64" aria-hidden="true">
-                <title>{{ item.label }}</title>
-                <defs>
-                  @for (path of item.paths; track $index) {
-                    @if (path.feather) {
-                      <radialGradient [attr.id]="path.gradientId" gradientUnits="userSpaceOnUse"
-                        cx="0.5" cy="0.5" r="0.5">
-                        @for (stop of symbolFeatherStops; track stop.offset) {
-                          <stop [attr.offset]="stop.offset" [attr.stop-color]="path.fill" [attr.stop-opacity]="stop.alpha" />
-                        }
-                      </radialGradient>
-                    }
-                    @if (path.fade) {
-                      <linearGradient [attr.id]="path.gradientId" gradientUnits="userSpaceOnUse"
-                        x1="0" [attr.y1]="path.fade.from" x2="0" [attr.y2]="path.fade.to">
-                        <stop offset="0" [attr.stop-color]="path.fill" stop-opacity="1" />
-                        <stop offset="1" [attr.stop-color]="path.fill" stop-opacity="0" />
-                      </linearGradient>
-                    }
-                  }
-                </defs>
-                @for (path of item.paths; track $index) {
-                  <path
-                    [attr.d]="path.d"
-                    [attr.transform]="path.feather ? 'translate(' + path.feather.x + ' ' + path.feather.y + ') scale(' + path.feather.width + ' ' + path.feather.height + ')' : openSymbolCategory() === 'markers' ? 'translate(32 32) scale(2.25) translate(-32 -32)' : null"
-                    [attr.fill]="path.gradientId ? 'url(#' + path.gradientId + ')' : markerPreviewColor(path.fill)"
-                    [attr.stroke]="markerPreviewColor(path.stroke)"
-                    [attr.stroke-width]="path.width"
-                    [attr.fill-opacity]="path.opacity"
-                    [attr.stroke-opacity]="path.opacity"
-                  />
-                }
-              </svg>
-            </button>
-          }
-          @if (openSymbolCategory() === 'custom') {
-            @for (icon of store.icons(); track icon.id) {
-              <button
-                type="button"
-                role="radio"
-                [attr.aria-label]="icon.name"
-                [attr.aria-checked]="store.activeIconId() === icon.id"
-                [attr.title]="icon.name"
-                [tabIndex]="symbolTabStop() === icon.id ? 0 : -1"
-                (click)="store.selectIcon(icon.id)"
-              >
-                <img [src]="icon.data" alt="" aria-hidden="true" />
-              </button>
-            }
-          }
-        </div>
-      }
-    </div>
-    @for (key of placeAttributeKeys(); track key) {
-      <app-symbol-attribute-properties [key]="key" />
-    }
-    <button type="button" class="import-icons" (click)="openIconPicker()">Import icons…</button>
+    <button #importIconsButton type="button" class="import-icons" (click)="openIconPicker()">Import icons…</button>
     <input
       #iconInput
       type="file"

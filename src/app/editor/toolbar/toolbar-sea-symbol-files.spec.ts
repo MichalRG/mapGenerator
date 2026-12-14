@@ -4,15 +4,19 @@ import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE } from '../../map/symbols';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 const sea = [
   ['ship', 'Ship'],
   ['sailing-ship', 'Sailing ship'],
+  ['pirate-ship', 'Pirate ship'],
   ['big-fish', 'Big fish'],
   ['whirlpool', 'Whirlpool'],
   ['iso-ship', '3D ship'],
   ['iso-sailing-ship', '3D sailing ship'],
 ];
+
+const ships = sea.filter(([kind]) => kind.includes('ship'));
 
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   await fixture.whenStable();
@@ -49,6 +53,7 @@ describe('S3 Sea palette and project files', () => {
   });
 
   function button(label: string): HTMLButtonElement {
+    revealSymbolCategory(fixture, label);
     const palette = root.querySelector(
       '[role="group"][aria-label="Symbol palette"]',
     );
@@ -83,15 +88,15 @@ describe('S3 Sea palette and project files', () => {
     store.setSymbolScale(1.75);
     for (const effect of ['size', 'rotation', 'mirror', 'variant'] as const)
       store.setSymbolRandomisation(effect, false);
-    await click('Sea');
+    await click('Ships');
     const radios = Array.from(
       root.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
     );
     expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual(
-      sea.map(([, label]) => label),
+      ships.map(([, label]) => label),
     );
     const drawings: string[] = [];
-    for (const [index, [kind, label]] of sea.entries()) {
+    for (const [index, [kind, label]] of ships.entries()) {
       const radio = button(label);
       const preview = radio.querySelector('svg');
       expect(preview, `${kind} preview`).not.toBeNull();
@@ -115,10 +120,10 @@ describe('S3 Sea palette and project files', () => {
         scale: 1.75,
       });
     }
-    expect(new Set(drawings).size).toBe(sea.length);
+    expect(new Set(drawings).size).toBe(ships.length);
     const before = serializeProject(store.project);
     button('Ship').focus();
-    for (const label of ['Sailing ship', 'Big fish', 'Whirlpool', '3D ship', '3D sailing ship', 'Ship']) {
+    for (const label of ['Sailing ship', 'Pirate ship', '3D ship', '3D sailing ship', 'Ship']) {
       document.activeElement!.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'ArrowRight',
@@ -143,7 +148,7 @@ describe('S3 Sea palette and project files', () => {
       store.setScatterOnlyOnLand(false);
       store.selectSymbolKind('ship');
       store.setSymbolRandomisation('variant', true);
-      if (fixture.componentInstance.openSymbolCategory() !== null)
+      if (fixture.componentInstance.symbolPicker()?.openSymbolCategory() !== null)
         await click('Back to categories');
       const before = serializeProject(store.project);
       await click('Trees');
@@ -176,8 +181,8 @@ describe('S3 Sea palette and project files', () => {
       expect([...kinds].sort()).toEqual(sea.map(([kind]) => kind).sort());
       store.setSymbolRandomisation('variant', false);
       await click('Back to categories');
-      await click('Sea');
-      for (const [kind, label] of sea.slice(1)) {
+      await click('Ships');
+      for (const [kind, label] of ships.slice(1)) {
         await click(label);
         if (mode === 'single') store.placeSymbol({ x: 256, y: 256 });
         else {
@@ -287,7 +292,7 @@ describe('S3 Sea palette and project files', () => {
       [{ mirror: 'true' }, '.mirror'],
       [{ unexpected: true }, 'unexpected'],
     ];
-    for (const [kind] of sea.slice(1)) {
+    for (const [kind] of ships.slice(1)) {
       for (const [patch, diagnostic] of invalid) {
         const file = JSON.parse(before);
         file.symbols = [

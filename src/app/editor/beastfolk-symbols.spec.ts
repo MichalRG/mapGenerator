@@ -161,7 +161,7 @@ describe('Beastfolk symbols: the Species row', () => {
   });
 
   it('shows six named head swatches for a beast to place, sets the remembered species, and hides for other kinds', async () => {
-    fixture.componentInstance.openCategory('beastfolk');
+    fixture.componentInstance.symbolPicker()!.openCategory('beastfolk');
     store.selectSymbolKind('beast-warrior-woman');
     await settle();
     expect(root.querySelector('app-symbol-attribute-properties[data-attribute="species"] legend')?.textContent?.trim()).toBe('Species');
@@ -183,17 +183,17 @@ describe('Beastfolk symbols: the Species row', () => {
   });
 
   it('shows only while Beastfolk is the open picker category, though the chosen kind stays a beast', async () => {
-    fixture.componentInstance.openCategory('beastfolk');
+    fixture.componentInstance.symbolPicker()!.openCategory('beastfolk');
     store.selectSymbolKind('beast-chief');
     await settle();
     expect(swatches().length).toBe(6);
     for (const category of ['people', 'settlements', 'trees'] as const) {
-      fixture.componentInstance.openCategory(category);
+      fixture.componentInstance.symbolPicker()!.openCategory(category);
       await settle();
       expect(store.activeSymbolKind()).toBe('beast-chief');
       expect(swatches()).toEqual([]);
     }
-    fixture.componentInstance.backToCategories();
+    fixture.componentInstance.symbolPicker()!.backToCategories();
     await settle();
     expect(swatches()).toEqual([]);
   });

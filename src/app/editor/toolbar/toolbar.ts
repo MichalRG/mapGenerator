@@ -1,5 +1,5 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
-import { findProjectAsset, iconLimitProblem, projectAssets, type MapAsset } from '../../map/assets';
+import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, forwardRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import { isPaintableBiome } from '../../map/biome-looks';
 import { BiomeLookProperties } from '../biome-look-properties/biome-look-properties';
@@ -20,13 +20,9 @@ import {
   projectFileName,
   serializeProject,
 } from '../../map/project-file';
-import { symbolEntry, type SymbolKind } from '../../map/symbols';
-import { MOUNTAIN_SYMBOL_GROUPS, SYMBOL_CATEGORIES, type MountainSymbolGroupId, type SymbolCategoryId } from '../../map/symbol-categories';
 import type { SymbolRandomisation } from '../../map/symbol-placement';
-import { symbolThumbnail } from '../../map/symbol-render';
-import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
-import { MAP_THEME_CATALOG, mapThemePalette, themeSymbolColor } from '../../map/themes';
+import { MAP_THEME_CATALOG, mapThemePalette } from '../../map/themes';
 import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE, isGridShape } from '../../map/map-grid';
 import type { WaterTextureTerrain } from '../../map/water-textures';
 import { EditorStore } from '../editor-store';
@@ -47,11 +43,7 @@ import { DesktopBridge, loadDesktopSession, type DesktopFileRef, type DesktopWri
 import type { DesktopFiles, DesktopSaveOutcome } from '../desktop-session';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
-import {
-  BUNDLED_CREATURES, DRAGON_COLOURS, DRAGON_POSES, creatureAppearance, creatureArtworkId, creatureIconPath,
-  dragonIconName, dragonPoseLabel, loadCreatureIcon,
-  type BundledCreature, type DragonColour, type DragonPose,
-} from '../bundled-creatures';
+import { SymbolPicker } from '../symbol-picker/symbol-picker';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
 import { PngEncoder, snapshotProject } from '../png-export';
 import { layoutLegend } from '../../map/legend-layout';
@@ -68,7 +60,7 @@ import { LegendProperties } from '../legend-properties/legend-properties';
 import { ResourceProperties } from '../resource-properties/resource-properties';
 import { CrestProperties } from '../crest-properties/crest-properties';
 import { SymbolAttributeProperties } from '../symbol-attribute-properties/symbol-attribute-properties';
-import { SYMBOL_ATTRIBUTES, type SymbolAttributeKey } from '../../map/symbol-attributes';
+import type { SymbolAttributeKey } from '../../map/symbol-attributes';
 
 interface ToolButton extends ToolDef {
   color: string | null;
@@ -87,7 +79,6 @@ function swatch(brush: Brush | null): string | null {
 const OPEN_PREFIX = 'Could not open file: ';
 const NEW_PREFIX = 'Could not start a new map: ';
 const OVERSIZED_MESSAGE = `${OPEN_PREFIX}${PROJECT_FILE_TOO_LARGE_REASON}.`;
-let nextSymbolPreviewId = 0;
 
 function group(label: string, kind: ToolDef['group']): { label: string; tools: ToolButton[] } {
   return {
@@ -99,7 +90,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
 @Component({
   selector: 'app-toolbar',
   // TextureProperties (A2) and ExportDialog (X1) are used only inside @defer, so they are lazy chunks.
-  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties, CrestProperties, SymbolAttributeProperties],
+  imports: [LabelProperties, GenerateDialog, NewMapDialog, TextureProperties, LayerList, ExportDialog, MessageBanner, MapDetailsDialog, ItemNotes, RegionProperties, PlacesPanel, DetailMapDialog, ScatterProperties, PathProperties, BiomeLookProperties, LegendProperties, WaterTextureProperties, CoastProperties, WildsProperties, ResourceProperties, CrestProperties, SymbolAttributeProperties, SymbolPicker],
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
@@ -147,75 +138,6 @@ export class Toolbar implements TextureMessageSink {
   ];
   /** Path kind and Path width show for all three path tools. */
   readonly pathToolActive = computed(() => this.store.activeTool().group === 'path');
-  readonly symbolPreviewId = `symbol-preview-${nextSymbolPreviewId++}`;
-  readonly symbolFeatherStops = SYMBOL_FEATHER_STOPS;
-  readonly symbolCategories = SYMBOL_CATEGORIES.map((category) => ({
-    ...category,
-    variants: category.kinds.map((kind) => {
-      const entry = symbolEntry(kind)!;
-      return {
-        kind, label: entry.label,
-        paths: symbolThumbnail(entry).map((path, index) => ({
-          ...path,
-          gradientId: path.fade || path.feather ? `${this.symbolPreviewId}-${kind}-${index}` : null,
-        })),
-      };
-    }),
-  }));
-  readonly openSymbolCategory = signal<SymbolCategoryId | 'custom' | null>(null);
-  readonly symbolCategory = computed(() =>
-    this.symbolCategories.find((category) => category.id === this.openSymbolCategory()));
-  readonly bundledCreatures = BUNDLED_CREATURES;
-  readonly creatureIconPath = creatureIconPath;
-  readonly dragonIconName = dragonIconName;
-  readonly dragonPoseLabel = dragonPoseLabel;
-  readonly dragonPoses = DRAGON_POSES;
-  readonly dragonColours = DRAGON_COLOURS;
-  readonly dragonPose = signal<DragonPose>(DRAGON_POSES[0]);
-  readonly dragonColour = signal<DragonColour>('copper');
-  readonly dragonOptionsOpen = signal(false);
-  readonly dragonPreviewTheme = computed(() => {
-    const theme = this.store.theme();
-    return theme === 'monochrome' || theme === 'parchment' ? 'coloured' : theme;
-  });
-  private readonly creatureIcons = signal<Partial<Record<string, MapAsset>>>({});
-  private creatureRequest = 0;
-  readonly selectedCreature = computed(() => {
-    const active = this.store.icons().find(({ id }) => id === this.store.activeIconId());
-    if (!active) return undefined;
-    const appearance = creatureAppearance(active);
-    if (!appearance) return undefined;
-    const { creature, colour } = appearance;
-    const { slug } = creature;
-    const artworkId = creatureArtworkId(creature, colour);
-    if (active.id !== `atlas-${artworkId}` && active.id !== `atlas-${slug}` &&
-      active.data !== this.creatureIcons()[artworkId]?.data) return undefined;
-    return slug === 'kraken' || slug === 'leviathan' ? slug : 'perched-dragon';
-  });
-  readonly mountainSymbolGroups = MOUNTAIN_SYMBOL_GROUPS;
-  readonly mountainSymbolGroup = signal<MountainSymbolGroupId | null>(null);
-  readonly visibleSymbolVariants = computed(() => {
-    const category = this.symbolCategory();
-    const variants = category?.variants ?? [];
-    if (category?.id !== 'mountains') return variants;
-    const group = this.mountainSymbolGroups.find(({ id }) => id === this.mountainSymbolGroup());
-    if (!group) return variants;
-    const kinds: readonly SymbolKind[] = group.kinds;
-    return variants.filter(({ kind }) => kinds.includes(kind));
-  });
-  readonly symbolTabStop = computed(() => {
-    if (this.openSymbolCategory() === 'custom') {
-      const icons = this.store.icons();
-      return icons.find((icon) => icon.id === this.store.activeIconId())?.id ?? icons[0]?.id;
-    }
-    const creature = this.openSymbolCategory() === 'creatures' ? this.selectedCreature() : undefined;
-    if (creature) return creature;
-    const variants = this.visibleSymbolVariants();
-    return variants.find((item) =>
-      this.store.activeIconId() === null && item.kind === this.store.activeSymbolKind())?.kind ?? variants[0]?.kind;
-  });
-  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
-  private readonly injector = inject(Injector);
   /** Brush size shows only for terrain and biome brushes. */
   readonly brushToolActive = computed(() => {
     const group = this.store.activeTool().group;
@@ -247,25 +169,10 @@ export class Toolbar implements TextureMessageSink {
   readonly labelToolActive = computed(() => this.store.activeTool().group === 'label');
   /** Symbol scale and the palette show only for Place symbol. */
   readonly placeToolActive = computed(() => this.store.activeToolId() === 'place-symbol');
-  /**
-   * Place symbol: the attribute rows (Skin tone, Species, Roof colour, Sail colour, Fruit) of the open
-   * picker category, each only while its category is open (and, for some, a kind carrying it is chosen).
-   */
-  readonly placeAttributeKeys = computed((): SymbolAttributeKey[] => {
-    if (!this.placeToolActive() || this.store.activeIconId() !== null) return [];
-    const category = this.openSymbolCategory(), kind = this.store.activeSymbolKind();
-    return SYMBOL_ATTRIBUTES.filter((attribute) => attribute.category === category && (!attribute.needsKind || attribute.supports(kind)))
-      .map((attribute) => attribute.key);
-  });
   /** Select symbol: the attribute rows the selected symbol carries. */
   readonly selectedAttributeKeys = computed(() => Object.keys(this.store.selectedSymbolAttributes()) as SymbolAttributeKey[]);
   /** Theme select options, in MAP_THEMES order. */
   readonly themes = MAP_THEME_CATALOG;
-  markerPreviewColor(color: string): string {
-    return this.openSymbolCategory() === 'markers' && color !== 'none'
-      ? themeSymbolColor(this.store.theme(), color) : color;
-  }
-  /** The Textures section shows only where the paper look is drawn (A2). */
   readonly paperTheme = computed(() => this.store.theme() !== 'coloured');
   /** Whether the Textures section is open; for the editor session only. */
   readonly texturesOpen = signal(false);
@@ -423,6 +330,8 @@ export class Toolbar implements TextureMessageSink {
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
   // Rendered only under Place symbol, after the menu-bar Open input (A1).
   private readonly iconInput = viewChild<ElementRef<HTMLInputElement>>('iconInput');
+  private readonly importIconsButton = viewChild<ElementRef<HTMLButtonElement>>('importIconsButton');
+  readonly symbolPicker = viewChild<SymbolPicker>('symbolPicker');
 
   /** The removal state of the active palette choice (A1 T14). */
   readonly removal = computed(() => this.store.activeIconRemoval());
@@ -477,17 +386,7 @@ export class Toolbar implements TextureMessageSink {
     if (this.navigation.storageReadFailed()) {
       this.message.set('Could not read navigation preferences from local storage. Unreadable settings use their defaults.');
     }
-    effect(() => {
-      this.store.activeToolId();
-      untracked(() => this.openSymbolCategory.set(null));
-    });
-    effect(() => {
-      if (this.store.icons().length === 0 && untracked(this.openSymbolCategory) === 'custom') {
-        this.openSymbolCategory.set(null);
-      }
-    });
     const paletteReplacement = this.store.projectReplaced.subscribe(() => {
-      this.openSymbolCategory.set(null);
       this.documentEpoch++;
       this.readToken++;
     });
@@ -611,104 +510,6 @@ export class Toolbar implements TextureMessageSink {
     this.iconInput()?.nativeElement.click();
   }
 
-  openCategory(id: SymbolCategoryId | 'custom'): void {
-    this.creatureRequest++;
-    this.dragonOptionsOpen.set(id === 'creatures' && this.selectedCreature() === 'perched-dragon');
-    this.mountainSymbolGroup.set(null);
-    this.openSymbolCategory.set(id);
-    this.focusPaletteControl('.palette-back');
-  }
-
-  backToCategories(): void {
-    this.creatureRequest++;
-    this.dragonOptionsOpen.set(false);
-    const id = this.openSymbolCategory();
-    this.openSymbolCategory.set(null);
-    this.focusPaletteControl(`[data-symbol-category="${id}"]`);
-  }
-
-  selectPaletteSymbol(kind: SymbolKind): void {
-    this.creatureRequest++;
-    this.dragonOptionsOpen.set(false);
-    this.store.selectSymbolKind(kind);
-  }
-
-  selectCreature(creature: BundledCreature): Promise<void> {
-    const isDragon = creature.slug === 'perched-dragon';
-    this.dragonOptionsOpen.set(isDragon);
-    return isDragon ? this.selectDragonArtwork() : this.selectCreatureArtwork(creature);
-  }
-
-  selectDragonPose(pose: DragonPose): void {
-    this.dragonPose.set(pose);
-    void this.selectDragonArtwork();
-  }
-
-  selectDragonColour(colour: DragonColour): void {
-    this.dragonColour.set(colour);
-    void this.selectDragonArtwork();
-  }
-
-  private selectDragonArtwork(): Promise<void> {
-    const pose = this.dragonPose();
-    const colour = this.dragonColour();
-    return this.selectCreatureArtwork(pose, colour, dragonIconName(pose, colour));
-  }
-
-  private async selectCreatureArtwork(
-    creature: BundledCreature,
-    colour: DragonColour = 'copper',
-    name: string = creature.name,
-  ): Promise<void> {
-    const request = ++this.creatureRequest;
-    const project = this.store.project;
-    const current = () => this.alive && project === this.store.project &&
-      request === this.creatureRequest && this.openSymbolCategory() === 'creatures' && this.placeToolActive();
-    try {
-      const artworkId = creatureArtworkId(creature, colour);
-      const icon = this.creatureIcons()[artworkId] ?? await loadCreatureIcon(creature, 'coloured', colour);
-      if (!current()) return;
-      this.creatureIcons.update((icons) => ({ ...icons, [artworkId]: icon }));
-      const existing = projectAssets(project).find((asset) => asset.name === name && asset.data === icon.data);
-      if (existing) {
-        this.store.selectIcon(existing.id);
-      } else {
-        const limit = iconLimitProblem(projectAssets(project), icon.data);
-        if (limit) throw new Error(limit);
-        this.store.addIcons(project, [{ ...icon, name }]);
-      }
-      this.message.set(null);
-    } catch (error) {
-      if (current()) this.message.set(`Could not select ${creature.name}: ${sentence(reason(error))}`);
-    }
-  }
-
-  onSymbolArrow(event: KeyboardEvent): void {
-    const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-    if (direction === undefined) return;
-    const current = event.target;
-    if (!(current instanceof HTMLButtonElement) || current.getAttribute('role') !== 'radio') return;
-    const group = current.closest('[role="radiogroup"]');
-    const radios = Array.from(group?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []);
-    const next = radios[(radios.indexOf(current) + direction + radios.length) % radios.length];
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
-    next.click();
-  }
-
-  private focusPaletteControl(selector: string): void {
-    const project = this.store.project;
-    const category = this.openSymbolCategory();
-    const previous = document.activeElement;
-    afterNextRender(() => {
-      if (!this.placeToolActive() || this.store.project !== project ||
-        this.openSymbolCategory() !== category || this.store.modalDialogOpen()) return;
-      if (document.activeElement !== previous && document.activeElement !== document.body) return;
-      this.host.nativeElement.querySelector<HTMLButtonElement>(selector)?.focus();
-    }, { injector: this.injector });
-  }
-
   /** Imports the chosen icon files; the menu-bar message shows rejected files. Never rejects. */
   async onIconsChosen(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -721,13 +522,7 @@ export class Toolbar implements TextureMessageSink {
     if (this.destroyRef.destroyed || this.store.project !== project) return;
     if (report.message !== null) this.message.set(report.message);
     else if (report.added.length > 0) this.message.set(null);
-    if (report.added.length > 0 && this.placeToolActive()) {
-      const focused = document.activeElement;
-      const replacingFocusedVariant = this.openSymbolCategory() !== 'custom' && focused instanceof Element &&
-        this.host.nativeElement.querySelector('[aria-label="Symbol palette"]')?.contains(focused);
-      this.openSymbolCategory.set('custom');
-      if (replacingFocusedVariant) this.focusPaletteControl('.palette-back');
-    }
+    if (report.added.length > 0) this.symbolPicker()?.showImportedSymbols();
   }
 
   /** Removes the active imported icon when it is not in use; not an undo step (A1 T14). */
@@ -739,10 +534,9 @@ export class Toolbar implements TextureMessageSink {
     if (!this.store.removeIcon(this.store.activeIconId())) return;
     this.message.set(null);
     this.images.retain(projectAssets(this.store.project));
-    if (this.openSymbolCategory() === 'custom' && this.store.icons().length === 0) {
-      this.openSymbolCategory.set(null);
+    if (recoverFocus && !this.symbolPicker()?.recoverAfterRemoval()) {
+      this.importIconsButton()?.nativeElement.focus();
     }
-    if (recoverFocus) this.focusPaletteControl(this.openSymbolCategory() ? '.palette-back' : '.import-icons');
   }
 
   /** Reads, validates and loads a project file. Never rejects; failures become the message. */

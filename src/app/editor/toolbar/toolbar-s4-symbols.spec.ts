@@ -5,11 +5,14 @@ import { ISO_KINDS } from '../../map/symbol-categories';
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, symbolEntry } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 const additions = [
   ['Trees', ['Conifer tree', 'Deciduous tree', 'Conifer group', 'Deciduous group', 'Dead tree', 'Jungle tree', 'Palm tree', 'Bush', 'Desert bush', 'Fruit tree', 'Orchard', 'Flat conifer', 'Flat conifer group', 'Flat deciduous tree', 'Flat deciduous group', '3D deciduous tree', '3D deciduous trees', '3D conifer', '3D conifers']],
-  ['Landmarks', ['Ancient ruins', 'Temple', 'Cave entrance', 'Mine', 'Volcano', 'Bridge', 'Oasis', 'Crater', '3D ruins', '3D temple', '3D cave', '3D cave (outlined)', '3D mine', '3D mine (outlined)', '3D bridge', '3D oasis']],
-  ['Weather', ['Fog', 'Cloud', 'Storm cloud', 'Tornado', 'Sea waves', '3D cloud']],
+  ['Landmarks', ['Ancient ruins', 'Temple', 'Mine', 'Bridge', '3D ruins', '3D temple', '3D mine', '3D mine (outlined)', '3D bridge']],
+  ['Natural features', ['Cave entrance', 'Volcano', 'Oasis', 'Crater', '3D cave', '3D cave (outlined)', '3D oasis']],
+  ['Weather', ['Fog', 'Cloud', 'Storm cloud', 'Tornado', '3D cloud']],
+  ['Water features', ['Sea waves', 'Whirlpool']],
 ] as const;
 
 describe('S4 visible palette and rejected Open', () => {
@@ -22,6 +25,7 @@ describe('S4 visible palette and rejected Open', () => {
     await fixture.whenStable();
   };
   const button = (label: string): HTMLButtonElement => {
+    revealSymbolCategory(fixture, label);
     const palette = root.querySelector('[role="group"][aria-label="Symbol palette"]');
     expect(palette, 'visible symbol palette').not.toBeNull();
     const found = Array.from(palette!.querySelectorAll<HTMLButtonElement>('button'))
@@ -77,9 +81,6 @@ describe('S4 visible palette and rejected Open', () => {
   it('S4 palette supports pointer and keyboard selection while invalid nature files leave the active document intact', async () => {
     const palette = root.querySelector('[aria-label="Symbol palette"]');
     expect(palette).not.toBeNull();
-    const categoryNames = Array.from(palette!.querySelectorAll('button'))
-      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim());
-    expect(categoryNames.indexOf('Weather')).toBe(categoryNames.indexOf('Sea') + 1);
     for (const [category, labels] of additions) {
       const selectedBefore = store.activeSymbolKind();
       const before = serializeProject(store.project);

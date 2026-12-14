@@ -3,6 +3,7 @@ import { createMapProject } from '../../map/map-project';
 import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
 import { EditorStore, SYMBOL_PLACEMENT_SEED_SOURCE } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 describe('R2 Place symbol Properties', () => {
   let fixture: ComponentFixture<Toolbar>;
@@ -74,6 +75,7 @@ describe('R2 Place symbol Properties', () => {
   }
 
   async function clickButton(name: string): Promise<HTMLButtonElement> {
+    revealSymbolCategory(fixture, name);
     const button = Array.from(
       panel().querySelectorAll<HTMLButtonElement>('button'),
     ).find(

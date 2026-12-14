@@ -2,10 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TerrainCode } from '../../map/catalog';
 import { createMapProject } from '../../map/map-project';
 import { serializeProject } from '../../map/project-file';
+import { LIBRARY_CATEGORIES } from '../symbol-library';
 import { SYMBOL_CATEGORIES } from '../../map/symbol-categories';
 import { MIN_SYMBOL_SCALE } from '../../map/symbols';
 import { EditorStore } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 const additions = [
   ['walled-town', 'Walled town'],
@@ -39,6 +41,7 @@ describe('S6 visible settlement palette and rejected Open', () => {
     await fixture.whenStable();
   }
   function button(label: string): HTMLButtonElement {
+    revealSymbolCategory(fixture, label);
     const palette = root.querySelector(
       '[role="group"][aria-label="Symbol palette"]',
     );
@@ -131,7 +134,7 @@ describe('S6 visible settlement palette and rejected Open', () => {
     }
     button('Back to categories').click();
     await settle();
-    for (const category of SYMBOL_CATEGORIES.filter(
+    for (const category of LIBRARY_CATEGORIES.filter(
       (entry) => entry.id !== 'settlements',
     )) {
       button(category.label).click();

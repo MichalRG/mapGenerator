@@ -200,7 +200,7 @@ describe('Symbol attributes: the Roof colour, Sail colour and Fruit rows', () =>
 
   it('shows each row only while its category is open and a kind carrying it is chosen', async () => {
     const open = async (category: 'settlements' | 'sea' | 'trees' | 'creatures', kind?: Parameters<EditorStore['selectSymbolKind']>[0]) => {
-      fixture.componentInstance.openCategory(category);
+      fixture.componentInstance.symbolPicker()!.openCategory(category);
       if (kind) store.selectSymbolKind(kind);
       await settle();
       return rows();
@@ -232,7 +232,7 @@ describe('Symbol attributes: the Roof colour, Sail colour and Fruit rows', () =>
     await settle();
     expect(store.symbolAttributes().fruit).toBe('citrus');
     expect(await open('creatures')).toEqual([]);
-    fixture.componentInstance.backToCategories();
+    fixture.componentInstance.symbolPicker()!.backToCategories();
     await settle();
     expect(rows()).toEqual([]);
   });

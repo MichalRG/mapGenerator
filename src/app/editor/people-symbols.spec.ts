@@ -165,7 +165,7 @@ describe('People symbols: the Skin tone row', () => {
   });
 
   it('shows six named swatches for a person to place, sets the remembered tone, and hides for other kinds', async () => {
-    fixture.componentInstance.openCategory('people');
+    fixture.componentInstance.symbolPicker()!.openCategory('people');
     store.selectSymbolKind('person-warrior-woman');
     await settle();
     expect(root.querySelector('app-symbol-attribute-properties[data-attribute="skin"] legend')?.textContent?.trim()).toBe('Skin tone');
@@ -183,18 +183,18 @@ describe('People symbols: the Skin tone row', () => {
   });
 
   it('shows only while People is the open picker category, though the chosen kind stays a person', async () => {
-    fixture.componentInstance.openCategory('people');
+    fixture.componentInstance.symbolPicker()!.openCategory('people');
     store.selectSymbolKind('person-lady');
     await settle();
     expect(swatches().length).toBe(6);
-    fixture.componentInstance.openCategory('creatures');
+    fixture.componentInstance.symbolPicker()!.openCategory('creatures');
     await settle();
     expect(store.activeSymbolKind()).toBe('person-lady');
     expect(swatches()).toEqual([]);
-    fixture.componentInstance.backToCategories();
+    fixture.componentInstance.symbolPicker()!.backToCategories();
     await settle();
     expect(swatches()).toEqual([]);
-    fixture.componentInstance.openCategory('people');
+    fixture.componentInstance.symbolPicker()!.openCategory('people');
     await settle();
     expect(swatches().length).toBe(6);
   });

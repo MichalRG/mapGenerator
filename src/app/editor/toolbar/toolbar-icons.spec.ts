@@ -7,6 +7,7 @@ import { ALL_TOOLS } from '../tools';
 import { FileDownload } from '../file-download';
 import { PngEncoder } from '../png-export';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory, rootSymbolCategoryNames, SYMBOL_LIBRARY_ROOT_LABELS } from './symbol-picker-test-helpers';
 
 /**
  * A1 T12 (AC1, AC2, AC5, AC7, AC9, AC11, AC12): the Import icons… control and the Custom section of
@@ -119,6 +120,7 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
   const radios = (): HTMLButtonElement[] => all<HTMLButtonElement>('[role="radio"]', palette());
   const customRadios = (): HTMLButtonElement[] => radios().filter((radio) => radio.querySelector('img') !== null);
   async function openCategory(label: string | RegExp): Promise<void> {
+    revealSymbolCategory(fixture, label);
     const button = all<HTMLButtonElement>('button', palette()).find((b) => {
       const name = b.getAttribute('aria-label') ?? text(b);
       return typeof label === 'string' ? name === label : label.test(name);
@@ -127,9 +129,8 @@ describe('Toolbar icon import and the Custom palette section (Toolbar mounted al
     button!.click();
     await settle(fixture);
   }
-  const categoryNames = (): string[] =>
-    all<HTMLButtonElement>('button', palette()).map((b) => b.getAttribute('aria-label') ?? text(b));
-  const builtInCategories = ['Mountains', 'Trees', 'Settlements', 'Markers', 'Fortifications', 'Landmarks', 'Sea', 'Weather', 'Creatures', 'People', 'Beastfolk'];
+  const categoryNames = () => rootSymbolCategoryNames(palette());
+  const builtInCategories = SYMBOL_LIBRARY_ROOT_LABELS;
   const importButtons = (): HTMLButtonElement[] =>
     all<HTMLButtonElement>('button', properties()).filter((b) => text(b) === 'Import icons…');
   const importButton = (): HTMLButtonElement => {

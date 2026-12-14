@@ -5,6 +5,7 @@ import { symbolEntry } from '../../map/symbols';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { EditorStore } from '../editor-store';
 import { Toolbar } from './toolbar';
+import { revealSymbolCategory } from './symbol-picker-test-helpers';
 
 const categories = [
   {
@@ -96,6 +97,7 @@ describe('S2 expanded symbol palette public behavior', () => {
   });
 
   function button(label: string): HTMLButtonElement {
+    revealSymbolCategory(fixture, label);
     const found = Array.from(
       root.querySelectorAll<HTMLButtonElement>('button'),
     ).filter(
