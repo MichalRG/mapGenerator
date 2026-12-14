@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { iconDataUrl, isPngSignature, MAX_ICON_FILE_BYTES, type MapAsset } from '../map/assets';
 import { createMapProject } from '../map/map-project';
 import { setProjectTheme, type MapTheme } from '../map/themes';
-import { BUNDLED_CREATURES, DRAGON_POSES, creatureIconPath, dragonColourFilter } from './bundled-creatures';
+import { BUNDLED_CREATURES, DRAGON_COLOURS, DRAGON_POSES, creatureIconPath, dragonIconName, resolveCreatureArtwork } from './bundled-creatures';
 import { loadUsedIcons } from './png-export';
 
 function artwork(path: string) {
@@ -48,10 +48,39 @@ describe('bundled creature appearance', () => {
     }
   });
 
-  it('keeps strict ink palettes and applies distinct dragon colours in the coloured themes', () => {
-    expect(dragonColourFilter('forest-green', 'coloured')).not.toBe(dragonColourFilter('ice-blue', 'coloured'));
-    expect(dragonColourFilter('ice-blue', 'parchment-tinted')).not.toBe('none');
-    expect(dragonColourFilter('ice-blue', 'parchment')).toBe('none');
-    expect(dragonColourFilter('forest-green', 'monochrome')).toBe('none');
+  it('ships each elemental dragon pose as separate artwork in every theme', () => {
+    const themes = ['coloured', 'parchment', 'parchment-tinted', 'monochrome'] as const;
+    for (const pose of DRAGON_POSES) {
+      const images = new Set([iconDataUrl('png', artwork(creatureIconPath(pose)))]);
+      for (const { id } of DRAGON_COLOURS.slice(1)) {
+        for (const theme of themes) {
+          const bytes = artwork(creatureIconPath(pose, theme, id));
+          expect(isPngSignature(bytes)).toBe(true);
+          expect(bytes.length).toBeLessThanOrEqual(MAX_ICON_FILE_BYTES);
+          images.add(iconDataUrl('png', bytes));
+        }
+      }
+      expect(images.size).toBe(9);
+    }
+  });
+
+  it('resolves new and legacy dragon stamps to their own artwork and preserves same-name imports', async () => {
+    const pose = DRAGON_POSES[2];
+    const colour = 'ice-blue';
+    const dataFor = (theme: MapTheme, variant: 'ice-blue' | 'copper' = colour) =>
+      iconDataUrl('png', artwork(creatureIconPath(pose, theme, variant)));
+    vi.stubGlobal('fetch', vi.fn(async (url: URL) => new Response(artwork(url.pathname.slice(1)).buffer)));
+    try {
+      const current = { id: 'ice', name: dragonIconName(pose, colour), data: dataFor('coloured') };
+      const legacy = { id: 'old', name: 'Fire-breathing Dragon (Ice Blue)', data: dataFor('coloured', 'copper') };
+      const unrelated = { ...current, id: 'import', data: dataFor('monochrome', 'copper') };
+      for (const theme of ['coloured', 'parchment', 'parchment-tinted', 'monochrome'] as const) {
+        expect((await resolveCreatureArtwork(current, theme)).data === dataFor(theme)).toBe(true);
+        expect((await resolveCreatureArtwork(legacy, theme)).data === dataFor(theme)).toBe(true);
+        expect(await resolveCreatureArtwork(unrelated, theme)).toBe(unrelated);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

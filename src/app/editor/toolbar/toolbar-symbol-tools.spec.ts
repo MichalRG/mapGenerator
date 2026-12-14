@@ -448,7 +448,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       }
     });
 
-    it('recolours all dragon thumbnails and saves the chosen pose and colour on the next stamp', async () => {
+    it('swaps all dragon thumbnails and embeds the chosen artwork on the next stamp', async () => {
       vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
         const bytes = Uint8Array.from(readFileSync(`public${url.pathname}`));
         return new Response(bytes.buffer);
@@ -459,32 +459,39 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         dragon.click();
         await settle(fixture);
         const poses = all<HTMLButtonElement>('[aria-label="Dragon pose"] [role="radio"]');
-        const previews = () => poses.map((pose) => pose.querySelector('img')!);
+        const previews = () => poses.map((pose) => pose.querySelector('img')?.getAttribute('src'));
         const colours = all<HTMLButtonElement>('[aria-label="Dragon colour"] [role="radio"]');
-        expect(previews().map((preview) => preview.getAttribute('src'))).toEqual([
+        expect(previews()).toEqual([
           'atlas/perched-dragon.png', 'atlas/flying-dragon.png', 'atlas/fire-dragon.png',
         ]);
-        expect(previews().every((preview) => preview.style.filter === 'none')).toBe(true);
         colours[1].click();
         await settle(fixture);
-        expect(previews().every((preview) => preview.style.filter.includes('hue-rotate(77deg)'))).toBe(true);
+        expect(previews()).toEqual([
+          'atlas/perched-dragon-forest-green.png', 'atlas/flying-dragon-forest-green.png', 'atlas/fire-dragon-forest-green.png',
+        ]);
+        expect(poses[2].textContent).toContain('Acid breath');
         poses[2].click();
         colours[2].click();
         await vi.waitFor(() => expect(store.icons().find((icon) => icon.id === store.activeIconId())?.name)
-          .toBe('Fire-breathing Dragon (Ice Blue)'));
+          .toBe('Frost-breathing Dragon (Ice Blue)'));
         await settle(fixture);
-        expect(previews().every((preview) => preview.style.filter.includes('hue-rotate(171deg)'))).toBe(true);
+        expect(previews()).toEqual([
+          'atlas/perched-dragon-ice-blue.png', 'atlas/flying-dragon-ice-blue.png', 'atlas/fire-dragon-ice-blue.png',
+        ]);
         expect(poses[2].getAttribute('aria-checked')).toBe('true');
         expect(colours[2].getAttribute('aria-checked')).toBe('true');
-        expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon.png');
+        expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon-ice-blue.png');
         store.placeSymbol({ x: 80, y: 80 });
         const saved = parseProjectFile(serializeProject(store.project));
-        expect(saved.ok && saved.project.assets?.find(({ id }) =>
-          id === saved.project.symbols[0].asset)?.name).toBe('Fire-breathing Dragon (Ice Blue)');
+        const asset = saved.ok && saved.project.assets?.find(({ id }) => id === saved.project.symbols[0].asset);
+        expect(asset && asset.name).toBe('Frost-breathing Dragon (Ice Blue)');
+        expect(asset && asset.data === `data:image/png;base64,${readFileSync('public/atlas/fire-dragon-ice-blue.png').toString('base64')}`).toBe(true);
         store.setTheme('monochrome');
         await settle(fixture);
-        expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon-monochrome.png');
-        expect(previews().every((preview) => preview.style.filter.includes('hue-rotate(171deg)'))).toBe(true);
+        expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon-ice-blue-monochrome.png');
+        expect(previews()).toEqual([
+          'atlas/perched-dragon-ice-blue.png', 'atlas/flying-dragon-ice-blue.png', 'atlas/fire-dragon-ice-blue.png',
+        ]);
         expect(root.querySelector('.dragon-ink-note')?.textContent).toContain('Monochrome artwork');
       } finally {
         vi.unstubAllGlobals();

@@ -341,11 +341,11 @@
             <div class="dragon-choices dragon-poses" role="radiogroup" aria-label="Dragon pose"
               (keydown)="onSymbolArrow($event)">
               @for (pose of dragonPoses; track pose.slug) {
-                <button type="button" role="radio" [attr.aria-label]="pose.name"
+                <button type="button" role="radio" [attr.aria-label]="dragonIconName(pose, dragonColour())"
                   [attr.aria-checked]="dragonPose().slug === pose.slug"
                   [tabIndex]="dragonPose().slug === pose.slug ? 0 : -1" (click)="selectDragonPose(pose)">
-                  <img [src]="creatureIconPath(pose, dragonPreviewTheme())" [style.filter]="dragonPreviewFilter()" alt="" />
-                  <span>{{ pose.label }}</span>
+                  <img [src]="creatureIconPath(pose, dragonPreviewTheme(), dragonColour())" alt="" />
+                  <span>{{ dragonPoseLabel(pose, dragonColour()) }}</span>
                 </button>
               }
             </div>
@@ -376,8 +376,7 @@
                 [attr.aria-checked]="selectedCreature() === creature.slug"
                 [attr.title]="creature.slug === 'perched-dragon' ? 'Dragon' : creature.name"
                 [tabIndex]="symbolTabStop() === creature.slug ? 0 : -1" (click)="selectCreature(creature)">
-                <img [src]="creatureIconPath(creature.slug === 'perched-dragon' ? dragonPose() : creature, store.theme())"
-                  [style.filter]="creature.slug === 'perched-dragon' ? dragonFilter() : null" alt="" />
+                <img [src]="creature.slug === 'perched-dragon' ? creatureIconPath(dragonPose(), store.theme(), dragonColour()) : creatureIconPath(creature, store.theme())" alt="" />
               </button>
             }
           }

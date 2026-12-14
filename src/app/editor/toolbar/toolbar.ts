@@ -48,9 +48,9 @@ import type { DesktopFiles, DesktopSaveOutcome } from '../desktop-session';
 import { IconImages } from '../icon-images';
 import { IconImporter, type IconFile } from '../icon-import';
 import {
-  BUNDLED_CREATURES, DRAGON_COLOURS, DRAGON_POSES, creatureAppearance, creatureIconPath,
-  dragonColourFilter, dragonIconName, loadCreatureIcon,
-  type BundledCreature, type BundledCreatureSlug, type DragonColour, type DragonPose,
+  BUNDLED_CREATURES, DRAGON_COLOURS, DRAGON_POSES, creatureAppearance, creatureArtworkId, creatureIconPath,
+  dragonIconName, dragonPoseLabel, loadCreatureIcon,
+  type BundledCreature, type DragonColour, type DragonPose,
 } from '../bundled-creatures';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
 import { PngEncoder, snapshotProject } from '../png-export';
@@ -167,26 +167,29 @@ export class Toolbar implements TextureMessageSink {
     this.symbolCategories.find((category) => category.id === this.openSymbolCategory()));
   readonly bundledCreatures = BUNDLED_CREATURES;
   readonly creatureIconPath = creatureIconPath;
+  readonly dragonIconName = dragonIconName;
+  readonly dragonPoseLabel = dragonPoseLabel;
   readonly dragonPoses = DRAGON_POSES;
   readonly dragonColours = DRAGON_COLOURS;
   readonly dragonPose = signal<DragonPose>(DRAGON_POSES[0]);
   readonly dragonColour = signal<DragonColour>('copper');
   readonly dragonOptionsOpen = signal(false);
-  readonly dragonFilter = computed(() => dragonColourFilter(this.dragonColour(), this.store.theme()));
   readonly dragonPreviewTheme = computed(() => {
     const theme = this.store.theme();
     return theme === 'monochrome' || theme === 'parchment' ? 'coloured' : theme;
   });
-  readonly dragonPreviewFilter = computed(() => dragonColourFilter(this.dragonColour(), this.dragonPreviewTheme()));
-  private readonly creatureIcons = signal<Partial<Record<BundledCreatureSlug, MapAsset>>>({});
+  private readonly creatureIcons = signal<Partial<Record<string, MapAsset>>>({});
   private creatureRequest = 0;
   readonly selectedCreature = computed(() => {
     const active = this.store.icons().find(({ id }) => id === this.store.activeIconId());
     if (!active) return undefined;
     const appearance = creatureAppearance(active);
     if (!appearance) return undefined;
-    const { slug } = appearance.creature;
-    if (active.id !== `atlas-${slug}` && active.data !== this.creatureIcons()[slug]?.data) return undefined;
+    const { creature, colour } = appearance;
+    const { slug } = creature;
+    const artworkId = creatureArtworkId(creature, colour);
+    if (active.id !== `atlas-${artworkId}` && active.id !== `atlas-${slug}` &&
+      active.data !== this.creatureIcons()[artworkId]?.data) return undefined;
     return slug === 'kraken' || slug === 'leviathan' ? slug : 'perched-dragon';
   });
   readonly mountainSymbolGroups = MOUNTAIN_SYMBOL_GROUPS;
@@ -648,18 +651,24 @@ export class Toolbar implements TextureMessageSink {
 
   private selectDragonArtwork(): Promise<void> {
     const pose = this.dragonPose();
-    return this.selectCreatureArtwork(pose, dragonIconName(pose, this.dragonColour()));
+    const colour = this.dragonColour();
+    return this.selectCreatureArtwork(pose, colour, dragonIconName(pose, colour));
   }
 
-  private async selectCreatureArtwork(creature: BundledCreature, name: string = creature.name): Promise<void> {
+  private async selectCreatureArtwork(
+    creature: BundledCreature,
+    colour: DragonColour = 'copper',
+    name: string = creature.name,
+  ): Promise<void> {
     const request = ++this.creatureRequest;
     const project = this.store.project;
     const current = () => this.alive && project === this.store.project &&
       request === this.creatureRequest && this.openSymbolCategory() === 'creatures' && this.placeToolActive();
     try {
-      const icon = this.creatureIcons()[creature.slug] ?? await loadCreatureIcon(creature);
+      const artworkId = creatureArtworkId(creature, colour);
+      const icon = this.creatureIcons()[artworkId] ?? await loadCreatureIcon(creature, 'coloured', colour);
       if (!current()) return;
-      this.creatureIcons.update((icons) => ({ ...icons, [creature.slug]: icon }));
+      this.creatureIcons.update((icons) => ({ ...icons, [artworkId]: icon }));
       const existing = projectAssets(project).find((asset) => asset.name === name && asset.data === icon.data);
       if (existing) {
         this.store.selectIcon(existing.id);
