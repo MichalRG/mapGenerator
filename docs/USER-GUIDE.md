@@ -47,6 +47,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   replaces the current map.
   **Frostglass Crown** uses snowy hills and foothills near snowfields, green hills in forest and
   grassland, and dunes on sandy ground. Find the snowy symbols under **Terrain & plants → Mountains → Hills**.
+  Each seed has a 20% roll for an **Ice Dragon’s Cave**. When the generator finds room beside a snowy
+  peak, it adds a labelled cave with an Ice Blue dragon nearby.
   **Lanternwake Isles** charts curved, dashed sea routes between public harbours on different islands.
   Some seeds scatter wave symbols over open sea. About two in three seeds
   have a foggy pirate bay whose harbour is the island's only settlement. When the bay appears,

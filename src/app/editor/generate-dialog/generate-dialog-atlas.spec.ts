@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ATLAS_THEMES } from '../../map/atlas-themes';
 import { TerrainCode, BiomeCode } from '../../map/catalog';
 import { mapToCellIndex } from '../../map/coordinates';
+import { findIceDragonCave, ICE_DRAGON_CAVE_NAME } from '../../map/ice-dragon-cave';
 import { connectedIslandCells, DRAGON_ISLE_NAME, PIRATE_HARBOUR_NAME } from '../../map/island-chain';
 import { generateLandmass } from '../../map/landmass';
 import { createMapProject } from '../../map/map-project';
@@ -128,6 +129,56 @@ describe('themed atlas generation', () => {
     expect(map.symbols.some((symbol) => duneKinds.has(symbol.kind) && biomeAt(symbol) === BiomeCode.Sand)).toBe(true);
     expect(map.terrain).toEqual(result.terrain);
     expect(map.biome).toEqual(result.biome);
+  });
+
+  it('rolls for an ice dragon cave on about one in five seeds and requires a snowy peak', () => {
+    const snowfield = createMapProject({ width: 320, height: 260 });
+    snowfield.terrain.fill(TerrainCode.Land);
+    snowfield.biome.fill(BiomeCode.Snow);
+    expect(findIceDragonCave(2, snowfield)).toBeUndefined();
+    snowfield.symbols = [{ kind: 'iso-snowy-peak', x: 160, y: 120, scale: 1 }];
+    const sites = Array.from({ length: 1000 }, (_, seed) => findIceDragonCave(seed, snowfield)).filter(Boolean);
+    expect(sites.length).toBeGreaterThan(170);
+    expect(sites.length).toBeLessThan(230);
+    expect(findIceDragonCave(2, snowfield)).toEqual(findIceDragonCave(2, snowfield));
+    snowfield.biome.fill(BiomeCode.Forest);
+    expect(findIceDragonCave(2, snowfield)).toBeUndefined();
+  });
+
+  it('embeds a single labelled cave and Ice Blue dragon by a snowy peak in Frostglass Crown', async () => {
+    TestBed.configureTestingModule({ providers: [EditorStore] });
+    const store = TestBed.inject(EditorStore);
+    store.setGenerationClient({
+      generate: async ({ options, width, height }) => generateLandmass(options, { width, height }),
+      dispose() {},
+    });
+    const art = vi.fn(async (url: URL) =>
+      new Response(Uint8Array.from(readFileSync(`public${url.pathname}`)).buffer));
+    vi.stubGlobal('fetch', art);
+
+    expect(await store.generateAtlasFromDialog({ theme: 'frostglass-crown', seed: 0 })).toBe('applied');
+    expect(store.project.symbols.some(({ name }) => name === ICE_DRAGON_CAVE_NAME)).toBe(false);
+    expect(art).not.toHaveBeenCalled();
+
+    expect(await store.generateAtlasFromDialog({ theme: 'frostglass-crown', seed: 2 })).toBe('applied');
+    expect(art).toHaveBeenCalledOnce();
+    expect(art.mock.calls[0][0].pathname).toBe('/atlas/perched-dragon-ice-blue.png');
+    const map = parseMap(serializeProject(store.project));
+    const caves = map.symbols.filter(({ name }) => name === ICE_DRAGON_CAVE_NAME);
+    const dragons = map.symbols.filter(({ name }) => name === 'Ice Dragon');
+    expect(caves).toHaveLength(1);
+    expect(dragons).toHaveLength(1);
+    expect(caves[0].kind).toBe('iso-cave');
+    expect(dragons[0]).toMatchObject({ kind: 'custom', asset: 'atlas-perched-dragon-ice-blue' });
+    expect(map.assets?.find(({ id }) => id === 'atlas-perched-dragon-ice-blue')?.name).toBe('Perched Dragon (Ice Blue)');
+    for (const { x, y } of [...caves, ...dragons]) {
+      const cell = mapToCellIndex(map, x, y);
+      expect(map.terrain[cell]).toBe(TerrainCode.Land);
+      expect(map.biome[cell]).toBe(BiomeCode.Snow);
+    }
+    expect(map.symbols.some(({ kind, x, y }) =>
+      kind === 'iso-snowy-peak' && Math.hypot(x - caves[0].x, y - caves[0].y) <= 52)).toBe(true);
+    expect(map.labels.filter(({ text }) => text === ICE_DRAGON_CAVE_NAME)).toHaveLength(1);
   });
 
   it('generates editable curved routes through the sea and leaves the hidden harbour off the chart', async () => {
