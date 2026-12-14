@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { DEFAULT_EXPORT_QUALITY, isExportFormat, normalizeExportQuality, type ExportFormat } from '../map/export-options';
 import { tileGrid, type ExportTile, type TiledExportScale } from '../map/export-tiles';
 import type { MapProject } from '../map/map-project';
+import { projectFrameLayout } from '../map/map-decorations';
+import { finishFrameSilhouette } from '../map/map-decorations-render';
 import { projectTheme } from '../map/themes';
 import type { IconSource } from './icon-images';
 import {
@@ -93,6 +95,7 @@ export class TileEncoder {
     }
     const fullWidth = grid.width;
     const fullHeight = grid.height;
+    const frame = projectFrameLayout(project);
     const release = (): void => {
       if (scratch) releaseCanvas(scratch);
       scratch = null;
@@ -125,6 +128,7 @@ export class TileEncoder {
         }
         if (scale !== 1) ctx.scale(scale, scale);
         drawMapLayers(ctx, drawing);
+        finishFrameSilhouette(ctx, frame, jpeg ? JPEG_BACKGROUND : undefined);
         return await encodeCanvas(canvas, jpeg, quality);
       } finally {
         releaseCanvas(canvas);

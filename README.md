@@ -55,20 +55,23 @@ net: keep your maps in saved project files. Image exports are not editable proje
 The Crescent Reach is an editable example with a hand-shaped eastern continent that encloses
 the Lark Sea. It showcases the new quays, cottages, watchtower, walled town, and ruins alongside
 ice and rock mountains, dunes, craters, ground cracks, and the lava flow into Cinderfen.
+It uses an olive frame with a **Botanical vine** ornament. The gallery also shows **Knotwork**,
+**Nautical chart**, and **Diamond inlay** frames.
 Load the [editable project](crescentReach.json) with **Open** in the editor.
 
 ### Generated examples
 
-These six examples start from World generator seeds and use additional styling and symbols.
+These six examples start from World generator seeds. Named regions, landmarks, and map styling
+give each one its own character.
 
 | | |
 | --- | --- |
 | ![The Sundered Realms: a central sea between a snowy north and a desert south with lakes and rivers](docs/images/map-coloured-continents.jpg) | ![Kingdom of Aurelmark: a cold kingdom with 3D mountain ranges, highland passes, and blue lakes](docs/images/map-3d-kingdom.jpg) |
-| **The Sundered Realms** · Zoned climate, rough coasts, mirrored waves, ice and rock mountains, and desert cracks | **Kingdom of Aurelmark** · 3D relief and settlements, mountain passes, inland lakes, and grayscale watchtowers |
-| ![Isles of the Amber Sea: a parchment archipelago with sailing ships and harbour symbols](docs/images/map-parchment-islands.jpg) | ![Realms of Iron and Grain: a land-only strategy map with freshwater lakes, roads, and resource badges](docs/images/map-strategy-resources.jpg) |
-| **Isles of the Amber Sea** · Mixed coastline brushes, parchment seas, and the rebuilt grayscale port and harbour symbols | **Realms of Iron and Grain** · Land-only generation with lakes, trade resources, crests, and a round walled town |
+| **The Sundered Realms** · Zoned climate, rough coasts, ice and rock mountains, and a sea wyrm among the waves | **Kingdom of Aurelmark** · 3D relief and settlements, the Silver Alps, inland lakes, and Frostgate |
+| ![Isles of the Amber Sea: tinted parchment islands with sailing ships and harbour symbols](docs/images/map-parchment-islands.jpg) | ![Realms of Iron and Grain: a land-only strategy map with freshwater lakes, roads, and resource badges](docs/images/map-strategy-resources.jpg) |
+| **Isles of the Amber Sea** · Mixed coastline brushes, the Salt Abbey, and grayscale ports along the island shores | **Realms of Iron and Grain** · Land-only generation, trade routes, a resource legend, and the walled town of Ironbridge |
 | ![Marches of Varn: a tinted parchment map with winding rivers, marshes, and a hex grid](docs/images/map-tinted-hex-campaign.jpg) | ![Pangaea Obscura: a monochrome continent with sketch mountains, craters, and ruins](docs/images/map-monochrome-pangaea.jpg) |
-| **Marches of Varn** · Narrow seas, marshes, a hex grid, and grayscale cottages and watchtowers | **Pangaea Obscura** · Sketched mountains, dunes, fissures, ancient ruins, and craters |
+| **Marches of Varn** · Coastal marshes, the Salt Road, a hex grid, and the watchtower at Miregate | **Pangaea Obscura** · A monochrome survey of the Ash Basin, with dunes, fissures, and the Worn Gate |
 
 ![The editor: tool palette on the left, the map with a legend and compass in the centre, legend properties on the right](docs/images/editor-screenshot.jpg)
 

@@ -1,5 +1,5 @@
-import { frameLayout } from './map-decorations';
-import type { DecorationContext } from './map-decorations-render';
+import { frameLayout, type FrameLayout } from './map-decorations';
+import { traceFrameOutline, type DecorationContext } from './map-decorations-render';
 import type { MapProject } from './map-project';
 import { mapThemePalette } from './themes';
 
@@ -142,15 +142,17 @@ export function gridSegments(grid: MapGrid, width: number, height: number): Grid
  * The grid in the theme ink at GRID_OPACITY, 1 map unit wide, clipped to the map, or to the inside of
  * the border frame's margin when the frame is on. A null grid or an invalid size touches no context member.
  */
-export function drawGrid(ctx: DecorationContext, grid: MapGrid | null, width: number, height: number, theme: unknown, frameOn = false): void {
+export function drawGrid(ctx: DecorationContext, grid: MapGrid | null, width: number, height: number, theme: unknown,
+  frame: boolean | FrameLayout | null = false): void {
   if (!grid || !(width > 0) || !(height > 0)) return;
-  const margin = frameOn ? frameLayout({ width, height })?.margin ?? 0 : 0;
+  const outline = frame === true ? frameLayout({ width, height }) : frame || null;
   const segments = gridSegments(grid, width, height);
   const ink = mapThemePalette(theme).ink;
   ctx.save();
   try {
     ctx.beginPath();
-    ctx.rect(margin, margin, width - 2 * margin, height - 2 * margin);
+    if (outline) traceFrameOutline(ctx, outline, outline.margin);
+    else ctx.rect(0, 0, width, height);
     ctx.clip();
     ctx.setLineDash([]);
     ctx.globalAlpha = GRID_OPACITY;

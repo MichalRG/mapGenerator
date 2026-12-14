@@ -312,13 +312,13 @@ describe('GenerateDialog keep existing', () => {
       expect(keepBox().disabled).toBe(false);
     });
 
-    it('sits after the Decorations field and its hint while Style stays the first control', () => {
+    it('sits after the Decorations field and its hint while Style receives initial focus', () => {
       const hint = dialog().querySelector('#generate-decorate-hint');
       expect(hint).not.toBeNull();
       const following = Node.DOCUMENT_POSITION_FOLLOWING;
       expect(decorations().compareDocumentPosition(keepBox()) & following).toBeTruthy();
       expect((hint as Element).compareDocumentPosition(keepBox()) & following).toBeTruthy();
-      expect(enabledFocusables()[0]).toBe(styleSelect());
+      expect(document.activeElement).toBe(styleSelect());
     });
   });
 

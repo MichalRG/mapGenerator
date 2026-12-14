@@ -26,6 +26,8 @@ export interface WorldSettlementGrid {
   beachLevel: number;
   rivers: readonly GeneratedRiver[];
   riverCells?: Uint8Array;
+  settlementMargin?: number;
+  excludedSettlementCells?: Uint8Array;
 }
 
 export interface WorldSettlementSite extends Point {
@@ -167,9 +169,10 @@ function settlementSelector(
     const point = anchor(grid, i);
     if (
       grid.terrain[i] !== TerrainCode.Land ||
+      grid.excludedSettlementCells?.[i] ||
       grid.riverCells?.[i] ||
       riverAccess.water[i] ||
-      !marginFits(point, 0.04)
+      !marginFits(point, grid.settlementMargin ?? 0.04)
     )
       continue;
     const biome = grid.biome[i];
@@ -398,7 +401,7 @@ function isoSettlementKind(kind: SymbolKind): SymbolKind {
 
 export function clearSettlementDecorations(
   symbols: readonly PlacedSymbol[],
-  sites: readonly WorldSettlementSite[],
+  sites: readonly Point[],
 ): PlacedSymbol[] {
   return symbols.filter(
     (symbol) =>

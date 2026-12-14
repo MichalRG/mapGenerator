@@ -16,6 +16,7 @@ export const MAX_MAP_DIMENSION = 8192;
 export const CELL_SIZE = 4;
 
 export interface MapSettings {
+  atlasGeneration?: import('./atlas-themes').AtlasGeneration;
   detailOf?: import('./detail-provenance').DetailOf;
   detailSeed?: number;
   name: string;
@@ -24,6 +25,8 @@ export interface MapSettings {
   theme?: MapTheme;
   /** The border frame (P1 THEME T3). The key exists only while true (see setProjectBorderFrame in map-decorations.ts). */
   borderFrame?: true;
+  borderFrameStyle?: import('./map-decorations').BorderFrameStyle;
+  borderFrameOptions?: import('./map-decorations').BorderFrameOptions;
   /** The compass rose (P1 THEME T3). The key exists only while true (see setProjectCompassRose in map-decorations.ts). */
   compassRose?: true;
   compassStyle?: import('./map-decorations').CompassStyle;

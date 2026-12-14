@@ -22,8 +22,8 @@ import {
 import { drawLabels, type LabelContext } from '../map/label-render';
 import { itemDrawSteps, projectLayerOrder } from '../map/layer-order';
 import { projectHiddenLayers, terrainVisibility, type TerrainVisibility } from '../map/layers';
-import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../map/map-decorations';
-import { drawCompassRose, drawFrameLines, drawFrameMargin, type DecorationContext } from '../map/map-decorations-render';
+import { compassLayout, projectCompassRose, projectFrameLayout } from '../map/map-decorations';
+import { drawCompassRose, drawFrameLines, drawFrameMargin, finishFrameSilhouette, type DecorationContext } from '../map/map-decorations-render';
 import { drawGrid, projectGrid } from '../map/map-grid';
 import { drawScaleBar, projectMapScale, projectScaleBar, scaleBarLayout } from '../map/map-scale';
 import type { MapProject } from '../map/map-project';
@@ -148,6 +148,7 @@ export function snapshotProject(project: MapProject): MapProject {
   };
   const settings = copy.settings;
   if (settings.compassPosition) settings.compassPosition = { ...settings.compassPosition };
+  if (settings.borderFrameOptions) settings.borderFrameOptions = { ...settings.borderFrameOptions };
   if (project.wilds) copy.wilds = project.wilds.slice();
   if (project.cracks) copy.cracks = project.cracks.slice();
   if (project.legend) copy.legend = copyLegend(project.legend);
@@ -405,9 +406,8 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   }
   // Map decorations (P1 THEME T3): with both off, or on a map whose smaller side is under 128 units,
   // nothing is drawn for them. The layouts are pure and make no context calls.
-  const frameOn = projectBorderFrame(project);
-  const frame = frameOn ? frameLayout(project) : null;
-  const compass = projectCompassRose(project) ? compassLayout(project, frameOn, project.settings.compassPosition) : null;
+  const frame = projectFrameLayout(project);
+  const compass = projectCompassRose(project) ? compassLayout(project, frame, project.settings.compassPosition) : null;
   // P1 LAYERS L3: paths, symbols, labels, the compass and the margin paper in the shared drawing order
   // of the item layers (the default gives T3's paths, symbols, compass, margin, labels); the frame
   // lines follow on top. The compass and the margin never depend on the visibility of an item layer.
@@ -488,8 +488,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
         if (frame) {
           try {
             const marginGrain = look ? (grainFill ? { grain: look.grain, drawGrain: grainFill } : { grain: look.grain }) : null;
-            if (landTexture) drawFrameMargin(ctx, frame, theme, marginGrain, landTexture);
-            else drawFrameMargin(ctx, frame, theme, marginGrain);
+            drawFrameMargin(ctx, frame, theme, marginGrain, landTexture, project.settings.borderFrameOptions?.margin);
           } catch {
             if (failedArea) throw textureFailed(failedArea);
             throw new Error(FRAME_FAILED);
@@ -512,12 +511,12 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   const grid = projectGrid(project);
   if (grid) {
     try {
-      drawGrid(ctx, grid, width, height, theme, frameOn);
+      drawGrid(ctx, grid, width, height, theme, frame);
     } catch {
       throw new Error(GRID_FAILED);
     }
   }
-  const scaleBar = projectScaleBar(project) ? scaleBarLayout(project, projectMapScale(project), frameOn) : null;
+  const scaleBar = projectScaleBar(project) ? scaleBarLayout(project, projectMapScale(project), frame) : null;
   if (scaleBar) {
     try {
       drawScaleBar(ctx, scaleBar, theme);
@@ -530,7 +529,7 @@ export function drawMapLayers(ctx: MapLayersContext, drawing: MapDrawing): void 
   }
   if (frame) {
     try {
-      drawFrameLines(ctx, frame, theme);
+      drawFrameLines(ctx, frame, theme, project.settings.borderFrameStyle, project.settings.borderFrameOptions);
     } catch {
       throw new Error(FRAME_FAILED);
     }
@@ -650,6 +649,7 @@ export class PngEncoder {
     const biomes = await prepareBiomeDrawing(drawing, textures);
     const water = prepareWaterDrawing(project, theme, visibility);
     drawMapLayers(ctx, water ? { ...drawing, biomes, water } : { ...drawing, biomes });
+    finishFrameSilhouette(ctx, projectFrameLayout(project), jpeg ? JPEG_BACKGROUND : undefined);
     return encodeCanvas(canvas, jpeg, quality);
   }
 }

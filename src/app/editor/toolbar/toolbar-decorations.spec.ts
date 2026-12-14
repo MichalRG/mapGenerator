@@ -69,6 +69,10 @@ describe('Toolbar map decoration checkboxes', () => {
     return found as HTMLInputElement;
   };
   const frameBox = (): HTMLInputElement => box('map-frame');
+  const designButton = (): HTMLButtonElement => root.querySelector('.frame-options > button')!;
+  const design = (name: string): HTMLButtonElement =>
+    [...root.querySelectorAll<HTMLButtonElement>('.frame-designs button')]
+      .find((button) => button.textContent?.trim() === name)!;
   const compassBox = (): HTMLInputElement => box('map-compass');
   const labelFor = (id: string): HTMLLabelElement | null => root.querySelector<HTMLLabelElement>(`nav.menu-bar label[for="${id}"]`);
   const themeSelect = (): HTMLSelectElement => root.querySelector('nav.menu-bar select#map-theme') as HTMLSelectElement;
@@ -79,6 +83,88 @@ describe('Toolbar map decoration checkboxes', () => {
     target.click();
     await settle(fixture);
   }
+
+  it('saves a frame style and remembers it while the frame is hidden', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    expect(designButton().disabled).toBe(true);
+    await click(frameBox());
+    expect(designButton().disabled).toBe(false);
+    designButton().click();
+    await settle(fixture);
+    expect(root.querySelectorAll('.frame-designs canvas')).toHaveLength(7);
+    design('Floral scrollwork').click();
+    await settle(fixture);
+    expect(design('Floral scrollwork').getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('#frame-colour-inner')).toBeNull();
+    await click(frameBox());
+    expect(designButton().disabled).toBe(true);
+    expect(root.querySelector('#frame-design-panel')).toBeNull();
+    const parsed = parseProjectFile(serializeProject(store.project));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.project.settings.borderFrameStyle).toBe('floral');
+    await click(frameBox());
+    designButton().click();
+    await settle(fixture);
+    expect(design('Floral scrollwork').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps saved frames and colours until a new design is picked', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const project = createMapProject({ width: 256, height: 192 });
+    setProjectBorderFrame(project, true);
+    project.settings.borderFrameStyle = 'nautical';
+    project.settings.borderFrameOptions = { ornament: 'botanical', outer: '#495136', inner: '#796640' };
+    store.loadProject(project);
+    await settle(fixture);
+    designButton().click();
+    await settle(fixture);
+    expect(design('Saved design').getAttribute('aria-pressed')).toBe('true');
+    expect(store.project.settings.borderFrameOptions).toEqual({ ornament: 'botanical', outer: '#495136', inner: '#796640' });
+    design('Floral scrollwork').click();
+    await settle(fixture);
+    expect(store.project.settings.borderFrameOptions).toEqual({ outer: '#495136', inner: '#796640' });
+    const leaves = root.querySelector<HTMLInputElement>('#frame-colour-ornamentColor')!;
+    expect(leaves.value).toBe('#495136');
+    leaves.value = '#37332a';
+    leaves.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(fixture);
+    expect(store.project.settings.borderFrameOptions?.ornamentColor).toBe('#37332a');
+    root.querySelector<HTMLButtonElement>('[aria-label="Reset leaves and scrolls"]')!.click();
+    await settle(fixture);
+    expect(leaves.value).toBe('#495136');
+    expect(store.project.settings.borderFrameOptions).toEqual({ outer: '#495136', inner: '#796640' });
+  });
+
+  it('edits and restores the outline independently of the decoration', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    await click(frameBox());
+    designButton().click();
+    await settle(fixture);
+    const shape = (label: string) => [...root.querySelectorAll<HTMLButtonElement>('.frame-shapes button')]
+      .find(button => button.textContent?.trim() === label)!;
+    expect(root.querySelector('#frame-corner-depth')).toBeNull();
+    shape('Scalloped').click();
+    await settle(fixture);
+    const depth = root.querySelector<HTMLInputElement>('#frame-corner-depth')!;
+    depth.value = '8';
+    depth.dispatchEvent(new Event('change', { bubbles: true }));
+    design('Diamond inlay').click();
+    await settle(fixture);
+    const restored = parseProjectFile(serializeProject(store.project));
+    if (!restored.ok) throw new Error('shape could not be restored');
+    expect(restored.project.settings).toMatchObject({
+      borderFrameStyle: 'inlaid',
+      borderFrameOptions: { shape: 'scalloped', cornerDepth: 8 },
+    });
+    store.loadProject(restored.project);
+    await settle(fixture);
+    expect(shape('Scalloped').getAttribute('aria-pressed')).toBe('true');
+    expect(depth.value).toBe('8');
+    shape('Square').click();
+    await settle(fixture);
+    expect(root.querySelector('#frame-corner-depth')).toBeNull();
+    expect(store.borderFrameOptions().shape).toBeUndefined();
+  });
 
   it('keeps the compass controls in place when visibility changes', async () => {
     const select = root.querySelector<HTMLSelectElement>('[aria-label="Compass rose style"]')!;

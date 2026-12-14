@@ -3,7 +3,7 @@ import { BiomeCode, TerrainCode } from '../map/catalog';
 import { drawLabels, type LabelContext } from '../map/label-render';
 import type { PlacedLabel } from '../map/labels';
 import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose, setProjectBorderFrame, setProjectCompassRose } from '../map/map-decorations';
-import { drawCompassRose, drawFrameLines, drawFrameMargin, type DecorationContext } from '../map/map-decorations-render';
+import { drawCompassRose, drawFrameLines, drawFrameMargin, finishFrameSilhouette, type DecorationContext } from '../map/map-decorations-render';
 import { createMapProject, type MapProject } from '../map/map-project';
 import { buildPaperLook } from '../map/paper-look';
 import { drawPaths, type PathContext } from '../map/path-render';
@@ -221,6 +221,30 @@ describe('PngEncoder with the border frame and compass rose', () => {
   }
 
   describe('draw order and content', () => {
+    it('exports the floral frame with its saved rail and leaf colours', async () => {
+      const project = build({ theme: 'parchment', frame: true });
+      const options = { outer: '#344221', ornamentColor: '#776333' };
+      project.settings.borderFrameStyle = 'floral';
+      project.settings.borderFrameOptions = options;
+      const frame = opsOf((ctx) => drawFrameLines(ctx as unknown as DecorationContext,
+        frameLayout(project), 'parchment', 'floral', options));
+      expect(frame.some(([method]) => method === 'bezierCurveTo')).toBe(true);
+      expect((await drawnFor(project)).slice(-frame.length)).toEqual(frame);
+    });
+
+    it('draws the curved frame rails and removes the outside corners of a shaped PNG', async () => {
+      const project = build({ theme: 'parchment', frame: true });
+      const options = { shape: 'ogee', cornerDepth: 8 } as const;
+      project.settings.borderFrameOptions = options;
+      const layout = frameLayout(project, options);
+      const frame = opsOf((ctx) => {
+        drawFrameLines(ctx as unknown as DecorationContext, layout, 'parchment', 'classic', options);
+        finishFrameSilhouette(ctx as unknown as Parameters<typeof finishFrameSilhouette>[0], layout);
+      });
+      expect(frame.some(([method]) => method === 'bezierCurveTo')).toBe(true);
+      expect((await drawnFor(project)).slice(-frame.length)).toEqual(frame);
+    });
+
     it('draws the compass, then the margin, then the labels and the frame lines after the symbols in every theme', async () => {
       for (const theme of MAP_THEMES) {
         const project = build({ theme, frame: true, compass: true });

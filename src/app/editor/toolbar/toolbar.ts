@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, forwardRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, forwardRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { findProjectAsset, projectAssets, type MapAsset } from '../../map/assets';
 import type { Brush } from '../../map/brush';
 import { isPaintableBiome } from '../../map/biome-looks';
@@ -7,7 +7,10 @@ import { WaterTextureProperties } from '../water-texture-properties/water-textur
 import { CoastProperties } from '../coast-properties/coast-properties';
 import { WildsProperties } from '../wilds-properties/wilds-properties';
 import type { MapProject } from '../../map/map-project';
-import { compassLayout, COMPASS_STYLES } from '../../map/map-decorations';
+import { BORDER_FRAME_SHAPES, BORDER_FRAME_STYLES, compassLayout, COMPASS_STYLES, DEFAULT_FRAME_CORNER_DEPTH,
+  frameLayout, frameOrnament, MAX_FRAME_CORNER_DEPTH, MIN_FRAME_CORNER_DEPTH, projectFrameLayout, type BorderColorKey } from '../../map/map-decorations';
+import { drawFrameLines, drawFrameMargin, finishFrameSilhouette } from '../../map/map-decorations-render';
+import { TerrainCode } from '../../map/catalog';
 import type { MapSize } from '../../map/map-size';
 import {
   MAX_PROJECT_FILE_BYTES,
@@ -23,7 +26,7 @@ import type { SymbolRandomisation } from '../../map/symbol-placement';
 import { symbolThumbnail } from '../../map/symbol-render';
 import { SYMBOL_FEATHER_STOPS } from '../../map/symbol-art';
 import { importedTextureReferences, textureSizeOk, type MapTexture } from '../../map/textures';
-import { MAP_THEME_CATALOG, themeSymbolColor } from '../../map/themes';
+import { MAP_THEME_CATALOG, mapThemePalette, themeSymbolColor } from '../../map/themes';
 import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE, isGridShape } from '../../map/map-grid';
 import type { WaterTextureTerrain } from '../../map/water-textures';
 import { EditorStore } from '../editor-store';
@@ -67,6 +70,9 @@ interface ToolButton extends ToolDef {
 }
 
 const WILDS_SWATCH = '#8a7f55';
+const FRAME_PREVIEW_LAYOUT = {
+  width: 192, height: 128, margin: 10, outerWidth: 2, innerWidth: 1.5, outerInset: 1, innerInset: 9.25,
+};
 
 function swatch(brush: Brush | null): string | null {
   if (brush?.kind === 'wilds') return WILDS_SWATCH;
@@ -92,6 +98,7 @@ function group(label: string, kind: ToolDef['group']): { label: string; tools: T
   // EditorStore is scoped to the map editor, so the importer that uses it is provided here (A1).
   // The Textures controls report late import results here once their section is gone (A2).
   providers: [IconImporter, { provide: TEXTURE_MESSAGE_SINK, useExisting: forwardRef(() => Toolbar) }],
+  host: { '(document:pointerdown)': 'onFrameDesignPointerDown($event)' },
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss'
 })
@@ -257,6 +264,7 @@ export class Toolbar implements TextureMessageSink {
   onBorderFrameChange(event: Event): void {
     const box = event.target as HTMLInputElement;
     if (!this.store.setBorderFrame(box.checked)) box.checked = this.store.borderFrame();
+    if (!box.checked) this.frameOptionsOpen.set(false);
   }
 
   /** Switches the compass rose; a rejected change puts the box back on the store's value. */
@@ -265,7 +273,64 @@ export class Toolbar implements TextureMessageSink {
     if (!this.store.setCompassRose(box.checked)) box.checked = this.store.compassRose();
   }
 
+  readonly frameOptionsOpen = signal(false);
+  readonly frameShapes = BORDER_FRAME_SHAPES;
+  readonly frameShape = computed(() => this.store.borderFrameOptions().shape ?? 'square');
+  readonly frameCornerDepth = computed(() => this.store.borderFrameOptions().cornerDepth ?? DEFAULT_FRAME_CORNER_DEPTH);
+  readonly minFrameCornerDepth = MIN_FRAME_CORNER_DEPTH;
+  readonly maxFrameCornerDepth = MAX_FRAME_CORNER_DEPTH;
+  private readonly frameOptions = viewChild<ElementRef<HTMLElement>>('frameOptions');
+  private readonly framePreviews = viewChildren<ElementRef<HTMLCanvasElement>>('framePreview');
+  readonly frameDesigns = computed(() => {
+    const storedStyle = this.store.borderFrameStyle();
+    const { ornament, ...options } = this.store.borderFrameOptions();
+    const hasCustomDesign = storedStyle !== 'floral' && ornament !== undefined && ornament !== frameOrnament(storedStyle);
+    const designs = BORDER_FRAME_STYLES.map(({ id, label }) => ({
+      id, style: id, label, options, selected: !hasCustomDesign && storedStyle === id,
+    }));
+    return hasCustomDesign
+      ? [...designs, { id: 'saved' as const, style: storedStyle, label: 'Saved design', options: { ...options, ornament }, selected: true }]
+      : designs;
+  });
+  private readonly standardBorderColorFields = [
+    { key: 'outer', label: 'Outer line' },
+    { key: 'inner', label: 'Inner line' },
+    { key: 'margin', label: 'Margin' },
+  ] as const;
+  readonly borderColorFields = computed(() => {
+    const style = this.store.borderFrameStyle();
+    if (style === 'floral') return [
+      { key: 'outer', label: 'Frame line' },
+      { key: 'ornamentColor', label: 'Leaves and scrolls' },
+      { key: 'margin', label: 'Margin' },
+    ] as const;
+    return frameOrnament(style, this.store.borderFrameOptions()) === 'none'
+      ? this.standardBorderColorFields
+      : [...this.standardBorderColorFields, { key: 'ornamentColor', label: 'Ornament' }] as const;
+  });
   readonly compassStyles = COMPASS_STYLES;
+
+  onFrameDesignPointerDown(event: PointerEvent): void {
+    if (this.frameOptionsOpen() && !this.frameOptions()?.nativeElement.contains(event.target as Node)) {
+      this.frameOptionsOpen.set(false);
+    }
+  }
+
+  onFrameDesignEscape(event: Event, button: HTMLButtonElement): void {
+    if (!this.frameOptionsOpen()) return;
+    event.stopPropagation();
+    this.frameOptionsOpen.set(false);
+    button.focus();
+  }
+
+  borderColor(key: BorderColorKey): string {
+    const palette = mapThemePalette(this.store.theme());
+    const options = this.store.borderFrameOptions();
+    if (options[key] !== undefined) return options[key];
+    if (key === 'margin') return palette.terrainColors[TerrainCode.Land];
+    if (key === 'ornamentColor' && this.store.borderFrameStyle() === 'floral') return options.outer ?? palette.ink;
+    return palette.ink;
+  }
 
   onCompassMoveKey(event: KeyboardEvent): void {
     if (!this.store.movingCompass()) return;
@@ -279,7 +344,7 @@ export class Toolbar implements TextureMessageSink {
     if (!dx && !dy) return;
     event.preventDefault();
     const project = this.store.project;
-    const compass = compassLayout(project, this.store.borderFrame(), project.settings.compassPosition);
+    const compass = compassLayout(project, projectFrameLayout(project), project.settings.compassPosition);
     if (compass) this.store.moveCompass({ x: compass.centerX + dx, y: compass.centerY + dy });
   }
 
@@ -359,6 +424,22 @@ export class Toolbar implements TextureMessageSink {
   private readToken = 0;
 
   constructor() {
+    afterRenderEffect({ write: () => {
+      const designs = this.frameDesigns();
+      const theme = this.store.theme();
+      const paper = this.borderColor('margin');
+      this.framePreviews().forEach(({ nativeElement }, index) => {
+        const design = designs[index];
+        const ctx = nativeElement.getContext('2d');
+        if (!ctx || !design) return;
+        const layout = { ...FRAME_PREVIEW_LAYOUT, outline: frameLayout(FRAME_PREVIEW_LAYOUT, design.options)?.outline };
+        ctx.fillStyle = mapThemePalette(theme).terrainColors[TerrainCode.Sea];
+        ctx.fillRect(0, 0, nativeElement.width, nativeElement.height);
+        drawFrameMargin(ctx, layout, theme, null, null, paper);
+        drawFrameLines(ctx, layout, theme, design.style, design.options);
+        finishFrameSilhouette(ctx, layout);
+      });
+    } });
     if (this.navigation.storageReadFailed()) {
       this.message.set('Could not read navigation preferences from local storage. Unreadable settings use their defaults.');
     }

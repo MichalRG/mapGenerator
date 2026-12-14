@@ -547,6 +547,14 @@ const sailingShip: SymbolArt = [
   shape([M(3, 58), Q(9, 54, 16, 58), Q(23, 62, 30, 58), M(37, 58), Q(43, 54, 50, 58), Q(56, 61, 61, 57)], null, WATER, 1.6),
 ];
 
+const pirateShip: SymbolArt = [
+  ...sailingShip.map((part) => part.fill === SAIL || part.fill === ROOF ? { ...part, fill: INK } : part),
+  shape([M(19, 19), Q(19, 15, 23, 15), Q(27, 15, 27, 19), Q(27, 22, 25, 22),
+    L(25, 24), L(21, 24), L(21, 22), Q(19, 22, 19, 19), Z], SAIL, null),
+  shape([M(21.3, 19), L(21.9, 19), M(24.1, 19), L(24.7, 19)], null, INK, 1.2),
+  shape([M(19.5, 24.5), L(26.5, 28.5), M(26.5, 24.5), L(19.5, 28.5)], null, SAIL, 1.1),
+];
+
 const bigFish: SymbolArt = [
   shape([M(29, 18), L(34, 7), Q(35, 14, 41, 16), Z], WATER, INK, 1.6),
   shape([M(18, 33), Q(20, 16, 38, 15), Q(53, 12, 59, 27), Q(61, 35, 50, 39), Q(38, 45, 24, 36), L(15, 44), L(16, 34), L(5, 26), Q(13, 22, 18, 33), Z], WATER, INK, 2),
@@ -1235,6 +1243,7 @@ export const SYMBOL_ART: Readonly<Record<BaseSymbolKind, SymbolArt>> = {
   hamlet,
   town,
   'sailing-ship': sailingShip,
+  'pirate-ship': pirateShip,
   'big-fish': bigFish,
   whirlpool,
   'jungle-tree': jungleTree,

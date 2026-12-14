@@ -36,6 +36,16 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   hills and dunes. The same seed and options reproduce the same orientations.
   Its size picker has the same presets, units and bounds as New, but starts at the active
   map's exact dimensions every time.
+- Choose **Themed atlases** in **Generate…** to create an editable **1600 × 1120** map. The **Atlas
+  style** sets the type of geography, climate, symbols, and decorations. **New seed** creates new
+  terrain and settlements in the same style. Use **Map palette** to change the colours. The same
+  style and seed reproduce the map's layout. Unsaved changes require confirmation before the atlas
+  replaces the current map.
+  Some **Lanternwake Isles** seeds scatter wave symbols over open sea. About two in three seeds
+  have a foggy pirate bay whose harbour is the island's only settlement. When the bay appears,
+  there is a 30% chance of one Kraken or Leviathan in nearby open water. Dragon Isle has its own
+  30% chance and takes a separate, uninhabited island whenever both landmarks appear. Its dragon
+  can be flying or perched. **Places** lists these landmarks and **Select symbol** can edit the artwork.
 - **Generator** offers **World** (the new default) and **Classic**. Classic reproduces the previous
   algorithm for the same seed, dimensions and options. Both retain all four landmass styles,
   Mountain style, size, Land amount, Seed, New seed, Decorations and Keep existing.
@@ -75,7 +85,7 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   not saved and do not edit the map by themselves. Generate captures them before confirmation;
   controls are disabled during confirmation and generation. Project files store the final
   terrain, biomes and items plus the generation settings described below; no file migration is needed.
-- **Generation settings are saved with the map.** Every applied Generate result (same size or
+- **Custom generation settings are saved with the map.** Every applied World or Classic result (same size or
   resized, and the `generateMap` API) records the generator version and every option, seed
   included, in the project file. Undo of that generation restores the previous settings; later
   manual edits keep them. **Map details** shows "Generated with seed S (generator vN)". In the
@@ -996,8 +1006,13 @@ Invalid style fields on Open leave your current map and Undo history intact.
   theme reject files saved with it. Saving under a legacy theme keeps its original colour normalization.
 - **Textures**: in both Parchment choices and Monochrome, the Properties panel's **Textures** section imports your own
   PNG textures for Land and for Sea and water.
-- **Border frame** adds a decorative double frame with a paper margin; **Compass rose** adds a compass in
-  the bottom-right corner. Choose **Classic**, **Nautical**, **Star**, or **North arrow** next to the checkbox.
+- **Border frame** adds a paper margin. Open **Frame design…** to set the outline, decoration,
+  and colours. Choose **Rounded**, **Chamfered**, **Scalloped**, or **Ogee** and adjust **Corner depth**
+  to shape the frame and its outer silhouette. Combine any outline with a decoration such as
+  **Floral scrollwork**. The settings are saved with the map. Shaped corners are transparent in
+  PNG and SVG exports and white in JPEG.
+- **Compass rose** adds a compass in the bottom-right corner. Choose **Classic**, **Nautical**,
+  **Star**, or **North arrow** next to the checkbox.
   Select **Move compass**, then drag the rose to a new spot. You can also use the arrow keys while the
   Move compass button has focus. The style and position are saved with the map and used in exports.
 - **Map scale**: in **Map details…**, *Map width represents* takes a distance (0.001 to 1 000 000) and a

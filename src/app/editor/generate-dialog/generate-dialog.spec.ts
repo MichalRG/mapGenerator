@@ -304,12 +304,12 @@ describe('GenerateDialog', () => {
       expect(button('Close')).toBeTruthy();
     });
 
-    it('gives every dialog button type button and no aria-pressed', () => {
+    it('uses pressed state only for the generation mode buttons', () => {
       const buttons = Array.from(dialog().querySelectorAll('button'));
       expect(buttons.length).toBeGreaterThanOrEqual(4);
-      for (const b of buttons) {
-        expect(b.getAttribute('type')).toBe('button');
-        expect(b.hasAttribute('aria-pressed')).toBe(false);
+      for (const button of buttons) {
+        expect(button.getAttribute('type')).toBe('button');
+        expect(button.hasAttribute('aria-pressed')).toBe(button.closest('.generation-mode') !== null);
       }
     });
 

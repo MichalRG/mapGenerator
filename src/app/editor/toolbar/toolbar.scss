@@ -105,6 +105,118 @@
   max-width: 100%;
 }
 
+.frame-options {
+  position: relative;
+
+  .frame-panel {
+    position: absolute;
+    z-index: 5;
+    inset: calc(100% + 0.3rem) auto auto 0;
+    box-sizing: border-box;
+    width: min(20rem, calc(100vw - 1rem));
+    max-height: 65vh;
+    overflow: auto;
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid #676767;
+    border-radius: 0.4rem;
+    background: #2b2b2b;
+    box-shadow: 0 0.4rem 1.2rem #0008;
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0 0 0.4rem;
+    font-weight: 600;
+  }
+
+  .frame-shapes, .frame-designs {
+    button {
+      padding: 0.35rem;
+      border: 1px solid #656565;
+      border-radius: 0.25rem;
+      background: #393939;
+      color: inherit;
+      cursor: pointer;
+      text-align: center;
+      white-space: normal;
+    }
+
+    button:not(:disabled):hover { background: #494949; }
+    button[aria-pressed='true'] {
+      border-color: #e6c277;
+      background: #564729;
+    }
+    button:focus-visible { outline: 2px solid #e6c277; }
+    button:disabled { cursor: default; }
+  }
+
+  .frame-shapes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .frame-depth {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) 2em;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.45rem;
+
+    input { width: 100%; }
+    output { text-align: right; }
+  }
+
+  .frame-designs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+    gap: 0.35rem;
+
+    button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 0.15rem;
+    }
+  }
+
+  .frame-colours {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+  }
+
+  input[type='color'] {
+    width: 2rem;
+    height: 1.35rem;
+    padding: 0.1rem;
+  }
+}
+
+@media (max-width: 620px) {
+  .frame-options {
+    position: static;
+
+    .frame-panel { inset-inline-start: 0.5rem; inset-block-start: 100%; }
+  }
+}
+
 .compass-move[aria-pressed='true'] {
   outline: 1px solid #ffd34d;
 }

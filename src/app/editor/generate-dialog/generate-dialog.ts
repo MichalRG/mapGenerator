@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { ATLAS_THEMES, type AtlasGeneration, type AtlasThemeId } from '../../map/atlas-themes';
 import {
   LAND_AMOUNT_STEP,
   DEFAULT_LAKES,
@@ -27,6 +28,7 @@ import { MAP_GENERATOR_VERSION, type GenerationProvenance } from '../../map/gene
 import { hasPaintedTerrain, hasPlacedItems } from '../../map/map-content';
 import type { MapProject } from '../../map/map-project';
 import type { MapSize } from '../../map/map-size';
+import { isMapTheme, MAP_THEME_CATALOG, type MapTheme } from '../../map/themes';
 import type { ClimateShares } from '../../map/world-climate-options';
 import { EditorStore } from '../editor-store';
 import {
@@ -46,13 +48,13 @@ const CONFIRM_REMOVE_TEXT =
   'Replace the terrain and biomes of this map? Symbols, paths, labels and regions are removed too. Undo restores the previous map.';
 
 /** A Generate press waiting for 'Replace terrain': its options and the keep choice captured at the press. */
-interface PendingGenerate {
-  options: GenerationOptions;
-  keepExisting: boolean;
-  size?: MapSize;
+type PendingGenerate = {
   project: MapProject;
   revision: number;
-}
+} & (
+  { options: GenerationOptions; keepExisting: boolean; size?: MapSize } |
+  { atlas: AtlasGeneration }
+);
 
 /**
  * The modal Generate map dialog (S5b). The Toolbar renders it only while the store's dialog-open flag
@@ -79,6 +81,13 @@ export class GenerateDialog {
   readonly closed = output<void>();
 
   readonly styles = LANDMASS_STYLE_CATALOG;
+  readonly atlasThemes = ATLAS_THEMES;
+  readonly atlasStyles = MAP_THEME_CATALOG;
+  private readonly currentAtlas = this.store.project.settings.generation
+    ? undefined : this.store.project.settings.atlasGeneration;
+  readonly atlasMode = signal(this.currentAtlas !== undefined);
+  readonly atlasTheme = signal<AtlasThemeId>(this.currentAtlas?.theme ?? ATLAS_THEMES[0].id);
+  readonly atlasStyle = signal<MapTheme | undefined>(this.currentAtlas?.style);
   readonly minLandAmount = MIN_LAND_AMOUNT;
   readonly maxLandAmount = MAX_LAND_AMOUNT;
   readonly landAmountStep = LAND_AMOUNT_STEP;
@@ -127,8 +136,9 @@ export class GenerateDialog {
   readonly canSavePreset = computed(() =>
     !this.locked() && normalizePresetName(this.presetNameDraft()) !== null && !this.presetLimitReached());
 
-  /** The seed shown in the Seed field: a fresh one from the seed source for every opening. */
-  readonly seed = signal(normalizeSeed(this.seedSource.next(), MIN_SEED));
+  private customSeed = normalizeSeed(this.seedSource.next(), MIN_SEED);
+  private atlasSeed = this.currentAtlas?.seed;
+  readonly seed = signal(this.atlasSeed ?? this.customSeed);
   readonly initialSize = signal<MapSize>({ width: this.store.project.width, height: this.store.project.height });
   readonly changedSize = computed(() => {
     const draft = this.sizePicker()?.draftSize();
@@ -138,12 +148,17 @@ export class GenerateDialog {
   /** The options and keep choice captured at a Generate press that is waiting for 'Replace terrain', or null. */
   readonly pendingConfirm = signal<PendingGenerate | null>(null);
   readonly confirming = computed(() => this.pendingConfirm() !== null);
+  readonly replacesDocument = computed(() => {
+    const pending = this.pendingConfirm();
+    return pending !== null && ('atlas' in pending || pending.size !== undefined);
+  });
   /** The confirmation text follows the keep choice captured at the press, not the live checkbox. */
-  readonly confirmText = computed(() =>
-    this.pendingConfirm()?.size
-      ? 'Discard unsaved changes and generate a fresh map? No items or settings carry over.'
-      : this.pendingConfirm()?.keepExisting ? CONFIRM_KEEP_TEXT : CONFIRM_REMOVE_TEXT,
-  );
+  readonly confirmText = computed(() => {
+    const pending = this.pendingConfirm();
+    if (pending && 'atlas' in pending) return 'Discard unsaved changes and generate a new atlas?';
+    if (pending?.size) return 'Discard unsaved changes and generate a fresh map? No items or settings carry over.';
+    return pending?.keepExisting ? CONFIRM_KEEP_TEXT : CONFIRM_REMOVE_TEXT;
+  });
   /** The option controls and Generate are disabled while a request runs or the confirmation is shown. */
   readonly locked = computed(() => this.store.generating() || this.confirming());
   private readonly hasSettlements = computed(() =>
@@ -166,7 +181,7 @@ export class GenerateDialog {
 
   private readonly section = viewChild.required<ElementRef<HTMLElement>>('section');
   private readonly sizePicker = viewChild(MapSizePicker);
-  private readonly styleSelect = viewChild.required<ElementRef<HTMLSelectElement>>('styleSelect');
+  private readonly styleSelect = viewChild<ElementRef<HTMLSelectElement>>('styleSelect');
   private readonly landSlider = viewChild.required<ElementRef<HTMLInputElement>>('landSlider');
   private readonly landBox = viewChild.required<ElementRef<HTMLInputElement>>('landBox');
   private readonly seedInput = viewChild.required<ElementRef<HTMLInputElement>>('seedInput');
@@ -203,6 +218,22 @@ export class GenerateDialog {
     const select = event.target as HTMLSelectElement;
     this.store.setGenerationStyle(select.value);
     select.value = this.store.generationStyle();
+  }
+
+  setAtlasMode(enabled: boolean): void {
+    if (this.locked() || enabled === this.atlasMode()) return;
+    this.commitSeed(this.seedInput().nativeElement.value);
+    if (enabled) this.customSeed = this.seed();
+    else this.atlasSeed = this.seed();
+    this.atlasMode.set(enabled);
+    this.seed.set(enabled ? (this.atlasSeed ?? this.customSeed) : this.customSeed);
+    this.seedInput().nativeElement.value = String(this.seed());
+  }
+
+  onAtlasStyle(event: Event): void {
+    if (this.locked()) return;
+    const value = (event.target as HTMLSelectElement).value;
+    this.atlasStyle.set(isMapTheme(value) ? value : undefined);
   }
 
   onMountainStyle(event: Event): void {
@@ -461,6 +492,22 @@ export class GenerateDialog {
 
   generate(): void {
     if (this.locked()) return;
+    if (this.atlasMode()) {
+      this.commitSeed(this.seedInput().nativeElement.value);
+      const style = this.atlasStyle();
+      const atlas: AtlasGeneration = {
+        theme: this.atlasTheme(),
+        seed: this.seed(),
+        ...(style === undefined ? {} : { style }),
+      };
+      if (this.store.documentDirty()) {
+        this.pendingConfirm.set({ atlas, project: this.store.project, revision: this.store.documentRevision() });
+        this.afterRender(() => this.backButton()?.nativeElement.focus());
+      } else {
+        void this.store.generateAtlasFromDialog(atlas);
+      }
+      return;
+    }
     const result = this.sizePicker()?.readSize();
     if (!result?.ok) return;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -575,8 +622,12 @@ export class GenerateDialog {
     const pending = this.pendingConfirm();
     if (!pending) return;
     this.pendingConfirm.set(null);
-    if (pending.project !== this.store.project ||
-        (pending.size && pending.revision !== this.store.documentRevision())) return;
+    if (pending.project !== this.store.project) return;
+    if ('atlas' in pending) {
+      if (pending.revision === this.store.documentRevision()) void this.store.generateAtlasFromDialog(pending.atlas);
+      return;
+    }
+    if (pending.size && pending.revision !== this.store.documentRevision()) return;
     if (pending.size) void this.store.generateMapFromDialog(pending.options, pending.keepExisting, pending.size);
     else void this.store.generateMapFromDialog(pending.options, pending.keepExisting);
   }
@@ -632,9 +683,10 @@ export class GenerateDialog {
   }
 
   private focusInitial(): void {
-    const select = this.styleSelect().nativeElement;
-    if (!select.disabled) {
-      select.focus();
+    const control = this.styleSelect()?.nativeElement ??
+      this.section().nativeElement.querySelector<HTMLInputElement>('input[name="atlas-theme"]:checked');
+    if (control && !control.disabled) {
+      control.focus();
       return;
     }
     this.focusables()[0]?.focus();

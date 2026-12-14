@@ -5,221 +5,257 @@
     <button type="button" class="dismiss" tabindex="-1" aria-label="Close dialog" title="Close" (click)="close()">×</button>
   </header>
 
-  <div class="field">
-    <label for="generate-style">Style</label>
-    <select id="generate-style" #styleSelect [disabled]="locked()" (change)="onStyle($event)">
-      @for (s of styles; track s.id) {
-        <option [value]="s.id" [selected]="store.generationStyle() === s.id">{{ s.label }}</option>
+  <div class="generation-mode" role="group" aria-label="Generation mode">
+    <button type="button" [attr.aria-pressed]="!atlasMode()" [disabled]="locked()"
+      (click)="setAtlasMode(false)">Custom</button>
+    <button type="button" [attr.aria-pressed]="atlasMode()" [disabled]="locked()"
+      (click)="setAtlasMode(true)">Themed atlases</button>
+  </div>
+
+  @if (atlasMode()) {
+    <fieldset class="atlas-options">
+      <legend>Atlas style</legend>
+      @for (theme of atlasThemes; track theme.id) {
+        <label class="atlas-choice">
+          <input type="radio" name="atlas-theme" [value]="theme.id"
+            [checked]="atlasTheme() === theme.id" [disabled]="locked()"
+            [attr.aria-labelledby]="'atlas-name-' + theme.id"
+            [attr.aria-describedby]="'atlas-summary-' + theme.id"
+            (change)="atlasTheme.set(theme.id)" />
+          <span>
+            <strong [id]="'atlas-name-' + theme.id">{{ theme.name }}</strong>
+            <span class="atlas-summary" [id]="'atlas-summary-' + theme.id">{{ theme.summary }}</span>
+          </span>
+        </label>
       }
-    </select>
-  </div>
-
-  <div class="field">
-    <label for="generate-generator">Generator</label>
-    <select id="generate-generator" [disabled]="locked()" (change)="onGenerator($event)">
-      <option value="world" [selected]="store.generationGenerator() === 'world'">World</option>
-      <option value="classic" [selected]="store.generationGenerator() === 'classic'">Classic</option>
-    </select>
-  </div>
-
-  @if (store.generationGenerator() === 'world') {
+    </fieldset>
     <div class="field">
-      <label for="generate-settlements">Settlements</label>
-      <select id="generate-settlements" [disabled]="locked()" (change)="onSettlements($event)">
-        @for (choice of climateAreas; track choice.id) {
-          <option [value]="choice.id" [selected]="store.generationSettlements() === choice.id">{{ choice.label }}</option>
+      <label for="generate-atlas-style">Map palette</label>
+      <select id="generate-atlas-style" [disabled]="locked()" (change)="onAtlasStyle($event)">
+        <option value="" [selected]="atlasStyle() === undefined">Atlas default</option>
+        @for (style of atlasStyles; track style.id) {
+          <option [value]="style.id" [selected]="atlasStyle() === style.id">{{ style.label }}</option>
         }
       </select>
     </div>
+  } @else {
     <div class="field">
-      <label for="generate-settlement-style">Settlement style</label>
-      <select id="generate-settlement-style" [disabled]="locked() || store.generationSymbols3d()"
-        [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-settlement-style-hint' : null" (change)="onSettlementStyle($event)">
-        <option value="illustrated" [selected]="store.generationSettlementStyle() === 'illustrated'">Illustrated</option>
-        <option value="markers" [selected]="store.generationSettlementStyle() === 'markers'">Markers</option>
-        <option value="3d" [selected]="store.generationSettlementStyle() === '3d'">3D</option>
+      <label for="generate-style">Style</label>
+      <select id="generate-style" #styleSelect [disabled]="locked()" (change)="onStyle($event)">
+        @for (s of styles; track s.id) {
+          <option [value]="s.id" [selected]="store.generationStyle() === s.id">{{ s.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="generate-generator">Generator</label>
+      <select id="generate-generator" [disabled]="locked()" (change)="onGenerator($event)">
+        <option value="world" [selected]="store.generationGenerator() === 'world'">World</option>
+        <option value="classic" [selected]="store.generationGenerator() === 'classic'">Classic</option>
+      </select>
+    </div>
+
+    @if (store.generationGenerator() === 'world') {
+      <div class="field">
+        <label for="generate-settlements">Settlements</label>
+        <select id="generate-settlements" [disabled]="locked()" (change)="onSettlements($event)">
+          @for (choice of climateAreas; track choice.id) {
+            <option [value]="choice.id" [selected]="store.generationSettlements() === choice.id">{{ choice.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-settlement-style">Settlement style</label>
+        <select id="generate-settlement-style" [disabled]="locked() || store.generationSymbols3d()"
+          [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-settlement-style-hint' : null" (change)="onSettlementStyle($event)">
+          <option value="illustrated" [selected]="store.generationSettlementStyle() === 'illustrated'">Illustrated</option>
+          <option value="markers" [selected]="store.generationSettlementStyle() === 'markers'">Markers</option>
+          <option value="3d" [selected]="store.generationSettlementStyle() === '3d'">3D</option>
+        </select>
+      </div>
+      @if (store.generationSymbols3d()) {
+        <p id="generate-settlement-style-hint" class="hint">Set by Symbols: 3D</p>
+      }
+      <div class="field">
+        <label for="generate-roads">Roads</label>
+        <select id="generate-roads" [disabled]="locked()" (change)="onRoads($event)">
+          <option value="none" [selected]="store.generationRoads() === 'none'">None</option>
+          <option value="main" [selected]="store.generationRoads() === 'main'">Main</option>
+          <option value="all" [selected]="store.generationRoads() === 'all'">All</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-name-settlements">Name settlements</label>
+        <input id="generate-name-settlements" type="checkbox" [checked]="store.generationNameSettlements()"
+          [disabled]="locked()" (change)="onNameSettlements($event)" />
+      </div>
+      <div class="field">
+        <label for="generate-rivers">Rivers</label>
+        <select id="generate-rivers" [disabled]="locked()" (change)="onRivers($event)">
+          @for (choice of climateAreas; track choice.id) {
+            <option [value]="choice.id" [selected]="store.generationRivers() === choice.id">{{ choice.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-climate-preset">Climate preset</label>
+        <select id="generate-climate-preset" [disabled]="locked()" (change)="onClimatePreset($event)">
+          @for (preset of climatePresets; track preset.id) {
+            <option [value]="preset.id" [selected]="store.generationClimatePreset() === preset.id">{{ preset.label }}</option>
+          }
+        </select>
+      </div>
+      @if (store.generationClimatePreset() === 'custom') {
+        @for (share of climateShares; track share.id) {
+          <div class="field">
+            <label [for]="'generate-share-' + share.id">{{ share.label }} {{ store.generationCustomShares()[share.id] }}%</label>
+            <input
+              [id]="'generate-share-' + share.id"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              [value]="store.generationCustomShares()[share.id]"
+              [disabled]="locked()"
+              (input)="onClimateShare(share.id, $event)"
+            />
+          </div>
+        }
+        <p class="hint">Shares are normalized over land excluding beaches, Rocks and Hills. None area choices exclude their biome.</p>
+      }
+      <div class="field">
+        <label for="generate-desert-areas">Desert areas</label>
+        <select id="generate-desert-areas" [disabled]="locked()" (change)="onDesertAreas($event)">
+          @for (area of climateAreas; track area.id) {
+            <option [value]="area.id" [selected]="store.generationDesertAreas() === area.id">{{ area.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-swamp-areas">Swamp areas</label>
+        <select id="generate-swamp-areas" [disabled]="locked()" (change)="onSwampAreas($event)">
+          @for (area of climateAreas; track area.id) {
+            <option [value]="area.id" [selected]="store.generationSwampAreas() === area.id">{{ area.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-cold-north">Cold north</label>
+        <input id="generate-cold-north" type="checkbox" [checked]="store.generationColdNorth()"
+          [disabled]="locked()" (change)="onColdNorth($event)" />
+      </div>
+      <div class="field">
+        <label for="generate-mountains">Mountains</label>
+        <select id="generate-mountains" [disabled]="locked()" (change)="onMountains($event)">
+          <option value="none" [selected]="store.generationMountains() === 'none'">None</option>
+          <option value="few" [selected]="store.generationMountains() === 'few'">Few</option>
+          <option value="normal" [selected]="store.generationMountains() === 'normal'">Normal</option>
+          <option value="many" [selected]="store.generationMountains() === 'many'">Many</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-mountain-passes">Mountain passes</label>
+        <select id="generate-mountain-passes" [disabled]="locked()" (change)="onMountainPasses($event)">
+          <option value="none" [selected]="store.generationMountainPasses() === 'none'">None</option>
+          <option value="some" [selected]="store.generationMountainPasses() === 'some'">Some</option>
+          <option value="many" [selected]="store.generationMountainPasses() === 'many'">Many</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-coastline">Coastline</label>
+        <select id="generate-coastline" [disabled]="locked()" (change)="onCoastline($event)">
+          <option value="mixed" [selected]="store.generationCoastline() === 'mixed'">Mixed</option>
+          <option value="smooth" [selected]="store.generationCoastline() === 'smooth'">Smooth</option>
+          <option value="normal" [selected]="store.generationCoastline() === 'normal'">Normal</option>
+          <option value="rugged" [selected]="store.generationCoastline() === 'rugged'">Rugged</option>
+        </select>
+      </div>
+    }
+
+    <div class="field">
+      <label for="generate-mountain-style">Mountain style</label>
+      <select id="generate-mountain-style" [disabled]="locked() || store.generationSymbols3d()"
+        [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-mountain-style-hint' : null" (change)="onMountainStyle($event)">
+        <option value="classic" [selected]="store.generationMountainStyle() === 'classic'">Classic</option>
+        <option value="blended" [selected]="store.generationMountainStyle() === 'blended'">Blended</option>
+        <option value="sketched" [selected]="store.generationMountainStyle() === 'sketched'">Sketched</option>
+        <option value="3d" [selected]="store.generationMountainStyle() === '3d'">3D</option>
+        <option value="3d-outlined" [selected]="store.generationMountainStyle() === '3d-outlined'">3D outlined</option>
       </select>
     </div>
     @if (store.generationSymbols3d()) {
-      <p id="generate-settlement-style-hint" class="hint">Set by Symbols: 3D</p>
+      <p id="generate-mountain-style-hint" class="hint">Set by Symbols: 3D</p>
     }
-    <div class="field">
-      <label for="generate-roads">Roads</label>
-      <select id="generate-roads" [disabled]="locked()" (change)="onRoads($event)">
-        <option value="none" [selected]="store.generationRoads() === 'none'">None</option>
-        <option value="main" [selected]="store.generationRoads() === 'main'">Main</option>
-        <option value="all" [selected]="store.generationRoads() === 'all'">All</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="generate-name-settlements">Name settlements</label>
-      <input id="generate-name-settlements" type="checkbox" [checked]="store.generationNameSettlements()"
-        [disabled]="locked()" (change)="onNameSettlements($event)" />
-    </div>
-    <div class="field">
-      <label for="generate-rivers">Rivers</label>
-      <select id="generate-rivers" [disabled]="locked()" (change)="onRivers($event)">
-        @for (choice of climateAreas; track choice.id) {
-          <option [value]="choice.id" [selected]="store.generationRivers() === choice.id">{{ choice.label }}</option>
-        }
-      </select>
-    </div>
-    <div class="field">
-      <label for="generate-climate-preset">Climate preset</label>
-      <select id="generate-climate-preset" [disabled]="locked()" (change)="onClimatePreset($event)">
-        @for (preset of climatePresets; track preset.id) {
-          <option [value]="preset.id" [selected]="store.generationClimatePreset() === preset.id">{{ preset.label }}</option>
-        }
-      </select>
-    </div>
-    @if (store.generationClimatePreset() === 'custom') {
-      @for (share of climateShares; track share.id) {
-        <div class="field">
-          <label [for]="'generate-share-' + share.id">{{ share.label }} {{ store.generationCustomShares()[share.id] }}%</label>
-          <input
-            [id]="'generate-share-' + share.id"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            [value]="store.generationCustomShares()[share.id]"
-            [disabled]="locked()"
-            (input)="onClimateShare(share.id, $event)"
-          />
-        </div>
-      }
-      <p class="hint">Shares are normalized over land excluding beaches, Rocks and Hills. None area choices exclude their biome.</p>
+
+    <app-map-size-picker [initialSize]="initialSize()" [disabled]="locked()" />
+    @if (changedSize()) {
+      <p class="hint">Generate a fresh map: no existing items or settings carry over. Keep existing does not apply.</p>
     }
+
     <div class="field">
-      <label for="generate-desert-areas">Desert areas</label>
-      <select id="generate-desert-areas" [disabled]="locked()" (change)="onDesertAreas($event)">
-        @for (area of climateAreas; track area.id) {
-          <option [value]="area.id" [selected]="store.generationDesertAreas() === area.id">{{ area.label }}</option>
-        }
+      <label for="generate-sea-coverage">Sea coverage</label>
+      <select id="generate-sea-coverage" [disabled]="locked()" (change)="onSeaCoverage($event)">
+        <option value="standard" [selected]="store.generationSeaCoverage() === 'standard'">Standard</option>
+        <option value="narrow" [selected]="store.generationSeaCoverage() === 'narrow'">Narrow coastal sea</option>
+        <option value="central" [selected]="store.generationSeaCoverage() === 'central'">Central sea</option>
+        <option value="varied" [selected]="store.generationSeaCoverage() === 'varied'">Varied</option>
+        <option value="none" [selected]="store.generationSeaCoverage() === 'none'">No sea</option>
       </select>
     </div>
     <div class="field">
-      <label for="generate-swamp-areas">Swamp areas</label>
-      <select id="generate-swamp-areas" [disabled]="locked()" (change)="onSwampAreas($event)">
-        @for (area of climateAreas; track area.id) {
-          <option [value]="area.id" [selected]="store.generationSwampAreas() === area.id">{{ area.label }}</option>
-        }
+      <label for="generate-coast-brush" title="Apply the terrain brush to the generated shoreline.">Brush shape</label>
+      <select id="generate-coast-brush" [disabled]="locked() || store.generationSeaCoverage() === 'none'"
+        (change)="onCoastBrush($event)">
+        <option value="original" [selected]="store.generationCoastBrush() === 'original'">Original</option>
+        <option value="hard" [selected]="store.generationCoastBrush() === 'hard'">Hard circle</option>
+        <option value="soft" [selected]="store.generationCoastBrush() === 'soft'">Soft</option>
+        <option value="rough" [selected]="store.generationCoastBrush() === 'rough'">Rough</option>
+        <option value="mixed" [selected]="store.generationCoastBrush() === 'mixed'">Soft and rough</option>
       </select>
     </div>
     <div class="field">
-      <label for="generate-cold-north">Cold north</label>
-      <input id="generate-cold-north" type="checkbox" [checked]="store.generationColdNorth()"
-        [disabled]="locked()" (change)="onColdNorth($event)" />
+      <label for="generate-land-amount">Land amount</label>
+      <span class="pair">
+        <input
+          id="generate-land-amount"
+          #landSlider
+          type="range"
+          [min]="minLandAmount"
+          [max]="maxLandAmount"
+          [step]="landAmountStep"
+          [value]="store.generationLandAmount()"
+          [disabled]="locked() || (store.generationSeaCoverage() !== 'standard' && store.generationSeaCoverage() !== 'varied')"
+          (input)="onLandAmount($event)"
+        />
+        <input
+          id="generate-land-amount-value"
+          #landBox
+          type="number"
+          aria-label="Land amount value"
+          [min]="minLandAmount"
+          [max]="maxLandAmount"
+          [step]="landAmountStep"
+          [value]="store.generationLandAmount()"
+          [disabled]="locked() || (store.generationSeaCoverage() !== 'standard' && store.generationSeaCoverage() !== 'varied')"
+          (change)="onLandAmount($event)"
+        />
+      </span>
     </div>
+
     <div class="field">
-      <label for="generate-mountains">Mountains</label>
-      <select id="generate-mountains" [disabled]="locked()" (change)="onMountains($event)">
-        <option value="none" [selected]="store.generationMountains() === 'none'">None</option>
-        <option value="few" [selected]="store.generationMountains() === 'few'">Few</option>
-        <option value="normal" [selected]="store.generationMountains() === 'normal'">Normal</option>
-        <option value="many" [selected]="store.generationMountains() === 'many'">Many</option>
+      <label for="generate-lakes">Lakes</label>
+      <select id="generate-lakes" aria-describedby="generate-lakes-hint" [disabled]="locked()" (change)="onLakes($event)">
+        <option value="natural" [selected]="store.generationLakes() === 'natural'">Natural</option>
+        <option value="none" [selected]="store.generationLakes() === 'none'">None</option>
+        <option value="few" [selected]="store.generationLakes() === 'few'">Few</option>
+        <option value="some" [selected]="store.generationLakes() === 'some'">Some</option>
+        <option value="many" [selected]="store.generationLakes() === 'many'">Many</option>
       </select>
     </div>
-    <div class="field">
-      <label for="generate-mountain-passes">Mountain passes</label>
-      <select id="generate-mountain-passes" [disabled]="locked()" (change)="onMountainPasses($event)">
-        <option value="none" [selected]="store.generationMountainPasses() === 'none'">None</option>
-        <option value="some" [selected]="store.generationMountainPasses() === 'some'">Some</option>
-        <option value="many" [selected]="store.generationMountainPasses() === 'many'">Many</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="generate-coastline">Coastline</label>
-      <select id="generate-coastline" [disabled]="locked()" (change)="onCoastline($event)">
-        <option value="mixed" [selected]="store.generationCoastline() === 'mixed'">Mixed</option>
-        <option value="smooth" [selected]="store.generationCoastline() === 'smooth'">Smooth</option>
-        <option value="normal" [selected]="store.generationCoastline() === 'normal'">Normal</option>
-        <option value="rugged" [selected]="store.generationCoastline() === 'rugged'">Rugged</option>
-      </select>
-    </div>
+    <p id="generate-lakes-hint" class="hint">Natural keeps existing basins. Few, Some, and Many add inland Water.</p>
+
   }
-
-  <div class="field">
-    <label for="generate-mountain-style">Mountain style</label>
-    <select id="generate-mountain-style" [disabled]="locked() || store.generationSymbols3d()"
-      [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-mountain-style-hint' : null" (change)="onMountainStyle($event)">
-      <option value="classic" [selected]="store.generationMountainStyle() === 'classic'">Classic</option>
-      <option value="blended" [selected]="store.generationMountainStyle() === 'blended'">Blended</option>
-      <option value="sketched" [selected]="store.generationMountainStyle() === 'sketched'">Sketched</option>
-      <option value="3d" [selected]="store.generationMountainStyle() === '3d'">3D</option>
-      <option value="3d-outlined" [selected]="store.generationMountainStyle() === '3d-outlined'">3D outlined</option>
-    </select>
-  </div>
-  @if (store.generationSymbols3d()) {
-    <p id="generate-mountain-style-hint" class="hint">Set by Symbols: 3D</p>
-  }
-
-  <app-map-size-picker [initialSize]="initialSize()" [disabled]="locked()" />
-  @if (changedSize()) {
-    <p class="hint">Generate a fresh map: no existing items or settings carry over. Keep existing does not apply.</p>
-  }
-
-  <div class="field">
-    <label for="generate-sea-coverage">Sea coverage</label>
-    <select id="generate-sea-coverage" [disabled]="locked()" (change)="onSeaCoverage($event)">
-      <option value="standard" [selected]="store.generationSeaCoverage() === 'standard'">Standard</option>
-      <option value="narrow" [selected]="store.generationSeaCoverage() === 'narrow'">Narrow coastal sea</option>
-      <option value="central" [selected]="store.generationSeaCoverage() === 'central'">Central sea</option>
-      <option value="varied" [selected]="store.generationSeaCoverage() === 'varied'">Varied</option>
-      <option value="none" [selected]="store.generationSeaCoverage() === 'none'">No sea</option>
-    </select>
-  </div>
-  <div class="field">
-    <label for="generate-coast-brush" title="Apply the terrain brush to the generated shoreline.">Brush shape</label>
-    <select id="generate-coast-brush" [disabled]="locked() || store.generationSeaCoverage() === 'none'"
-      (change)="onCoastBrush($event)">
-      <option value="original" [selected]="store.generationCoastBrush() === 'original'">Original</option>
-      <option value="hard" [selected]="store.generationCoastBrush() === 'hard'">Hard circle</option>
-      <option value="soft" [selected]="store.generationCoastBrush() === 'soft'">Soft</option>
-      <option value="rough" [selected]="store.generationCoastBrush() === 'rough'">Rough</option>
-      <option value="mixed" [selected]="store.generationCoastBrush() === 'mixed'">Soft and rough</option>
-    </select>
-  </div>
-  <div class="field">
-    <label for="generate-land-amount">Land amount</label>
-    <span class="pair">
-      <input
-        id="generate-land-amount"
-        #landSlider
-        type="range"
-        [min]="minLandAmount"
-        [max]="maxLandAmount"
-        [step]="landAmountStep"
-        [value]="store.generationLandAmount()"
-        [disabled]="locked() || (store.generationSeaCoverage() !== 'standard' && store.generationSeaCoverage() !== 'varied')"
-        (input)="onLandAmount($event)"
-      />
-      <input
-        id="generate-land-amount-value"
-        #landBox
-        type="number"
-        aria-label="Land amount value"
-        [min]="minLandAmount"
-        [max]="maxLandAmount"
-        [step]="landAmountStep"
-        [value]="store.generationLandAmount()"
-        [disabled]="locked() || (store.generationSeaCoverage() !== 'standard' && store.generationSeaCoverage() !== 'varied')"
-        (change)="onLandAmount($event)"
-      />
-    </span>
-  </div>
-
-  <div class="field">
-    <label for="generate-lakes">Lakes</label>
-    <select id="generate-lakes" aria-describedby="generate-lakes-hint" [disabled]="locked()" (change)="onLakes($event)">
-      <option value="natural" [selected]="store.generationLakes() === 'natural'">Natural</option>
-      <option value="none" [selected]="store.generationLakes() === 'none'">None</option>
-      <option value="few" [selected]="store.generationLakes() === 'few'">Few</option>
-      <option value="some" [selected]="store.generationLakes() === 'some'">Some</option>
-      <option value="many" [selected]="store.generationLakes() === 'many'">Many</option>
-    </select>
-  </div>
-  <p id="generate-lakes-hint" class="hint">Natural keeps existing basins. Few, Some, and Many add inland Water.</p>
 
   <div class="field">
     <label for="generate-seed">Seed</label>
@@ -240,162 +276,167 @@
     </span>
   </div>
 
-  <div class="field">
-    <label for="generate-decorate">Decorations</label>
-    <input
-      id="generate-decorate"
-      type="checkbox"
-      aria-describedby="generate-decorate-hint"
-      [checked]="store.generationDecorate()"
-      [disabled]="locked()"
-      (change)="onDecorate($event)"
-    />
-  </div>
-  <p id="generate-decorate-hint" class="hint">Auto-place biome decorations and a few symbols in open seas</p>
-  <div class="field">
-    <label for="generate-terrain-relief">Hills and dunes</label>
-    <input id="generate-terrain-relief" type="checkbox" aria-describedby="generate-terrain-relief-hint"
-      [checked]="store.generationTerrainRelief()" [disabled]="locked() || !store.generationDecorate()"
-      (change)="onTerrainRelief($event)" />
-  </div>
-  <p id="generate-terrain-relief-hint" class="hint">Green hills on Grass, Forest and Hills; dunes on Sand</p>
-  <div class="field">
-    <label for="generate-mirror-decorations">Mirror decorations</label>
-    <input id="generate-mirror-decorations" type="checkbox" #mirrorDecorations
-      [checked]="store.generationMirrorDecorations()" [disabled]="locked() || !store.generationDecorate()"
-      (change)="store.setGenerationMirrorDecorations(mirrorDecorations.checked)" />
-  </div>
+  @if (atlasMode()) {
+    <p class="hint">Use New seed to generate new terrain and settlements in the same style.</p>
+  } @else {
+    <div class="field">
+      <label for="generate-decorate">Decorations</label>
+      <input
+        id="generate-decorate"
+        type="checkbox"
+        aria-describedby="generate-decorate-hint"
+        [checked]="store.generationDecorate()"
+        [disabled]="locked()"
+        (change)="onDecorate($event)"
+      />
+    </div>
+    <p id="generate-decorate-hint" class="hint">Auto-place biome decorations and a few symbols in open seas</p>
+    <div class="field">
+      <label for="generate-terrain-relief">Hills and dunes</label>
+      <input id="generate-terrain-relief" type="checkbox" aria-describedby="generate-terrain-relief-hint"
+        [checked]="store.generationTerrainRelief()" [disabled]="locked() || !store.generationDecorate()"
+        (change)="onTerrainRelief($event)" />
+    </div>
+    <p id="generate-terrain-relief-hint" class="hint">Green hills on Grass, Forest and Hills; dunes on Sand</p>
+    <div class="field">
+      <label for="generate-mirror-decorations">Mirror decorations</label>
+      <input id="generate-mirror-decorations" type="checkbox" #mirrorDecorations
+        [checked]="store.generationMirrorDecorations()" [disabled]="locked() || !store.generationDecorate()"
+        (change)="store.setGenerationMirrorDecorations(mirrorDecorations.checked)" />
+    </div>
 
-  <fieldset class="extras" aria-labelledby="generate-extras-title">
-    <legend id="generate-extras-title">Extras</legend>
-    <div class="field">
-      <label for="generate-symbols-3d">Symbols</label>
-      <select id="generate-symbols-3d" aria-describedby="generate-symbols-3d-hint" [disabled]="locked()" (change)="onSymbols3d($event)">
-        <option value="2d" [selected]="!store.generationSymbols3d()">2D</option>
-        <option value="3d" [selected]="store.generationSymbols3d()">3D</option>
-      </select>
-    </div>
-    <p id="generate-symbols-3d-hint" class="hint">3D turns generated mountains, trees, settlements, landmarks, ships and clouds into 3D symbols</p>
-    <div class="field">
-      <label for="generate-cliffs">Cliffs</label>
-      <select id="generate-cliffs" [disabled]="locked()" (change)="onCliffs($event)">
-        <option value="none" [selected]="store.generationCliffs() === 'none'">None</option>
-        <option value="few" [selected]="store.generationCliffs() === 'few'">Few</option>
-        <option value="some" [selected]="store.generationCliffs() === 'some'">Some</option>
-        <option value="many" [selected]="store.generationCliffs() === 'many'">Many</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="generate-wilds">Wilds</label>
-      <select id="generate-wilds" [disabled]="locked()" (change)="onWilds($event)">
-        <option value="none" [selected]="store.generationWilds() === 'none'">None</option>
-        <option value="light" [selected]="store.generationWilds() === 'light'">Light</option>
-        <option value="heavy" [selected]="store.generationWilds() === 'heavy'">Heavy</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="generate-tree-style">Tree style</label>
-      <select id="generate-tree-style" [disabled]="locked() || store.generationSymbols3d()"
-        [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-tree-style-hint' : null" (change)="onTreeStyle($event)">
-        <option value="classic" [selected]="store.generationTreeStyle() === 'classic'">Classic</option>
-        <option value="flat" [selected]="store.generationTreeStyle() === 'flat'">Flat</option>
-        <option value="3d" [selected]="store.generationTreeStyle() === '3d'">3D</option>
-      </select>
-    </div>
-    @if (store.generationSymbols3d()) {
-      <p id="generate-tree-style-hint" class="hint">Set by Symbols: 3D</p>
-    }
-    <div class="field">
-      <label for="generate-sea-creatures">Sea creatures</label>
-      <input id="generate-sea-creatures" type="checkbox" aria-describedby="generate-sea-creatures-hint"
-        [checked]="store.generationSeaCreatures()" [disabled]="locked()" (change)="onSeaCreatures($event)" />
-    </div>
-    <p id="generate-sea-creatures-hint" class="hint">Sea serpents and sea snakes in open sea (with Decorations on)</p>
-    <div class="field">
-      <label for="generate-resources">Resources</label>
-      <select id="generate-resources" aria-describedby="generate-resources-hint" [disabled]="locked()" (change)="onResources($event)">
-        <option value="none" [selected]="store.generationResources() === 'none'">None</option>
-        <option value="few" [selected]="store.generationResources() === 'few'">Few</option>
-        <option value="some" [selected]="store.generationResources() === 'some'">Some</option>
-        <option value="many" [selected]="store.generationResources() === 'many'">Many</option>
-      </select>
-    </div>
-    <p id="generate-resources-hint" class="hint">Wood, stone, ores, crops, fish and more on matching terrain (Resources layer)</p>
-    <div class="field">
-      <label for="generate-resource-placement">Resource placement</label>
-      <select id="generate-resource-placement" aria-describedby="generate-resource-placement-hint"
-        [disabled]="locked() || store.generationResources() === 'none'" (change)="onResourcePlacement($event)">
-        <option value="map" [selected]="store.generationResourcePlacement() === 'map'">Whole map</option>
-        <option value="settlements" [selected]="store.generationResourcePlacement() === 'settlements'">Near settlements</option>
-      </select>
-    </div>
-    <p id="generate-resource-placement-hint" class="hint">{{ resourcePlacementHint() }}</p>
-    <div class="field">
-      <label for="generate-crests">Crests</label>
-      <select id="generate-crests" aria-describedby="generate-crests-hint" [disabled]="locked()" (change)="onCrests($event)">
-        <option value="off" [selected]="store.generationCrests() === 'off'">Off</option>
-        <option value="cities" [selected]="store.generationCrests() === 'cities'">Cities</option>
-        <option value="regions" [selected]="store.generationCrests() === 'regions'">Regions</option>
-      </select>
-    </div>
-    <p id="generate-crests-hint" class="hint">{{ crestsHint() }}</p>
-  </fieldset>
+    <fieldset class="extras" aria-labelledby="generate-extras-title">
+      <legend id="generate-extras-title">Extras</legend>
+      <div class="field">
+        <label for="generate-symbols-3d">Symbols</label>
+        <select id="generate-symbols-3d" aria-describedby="generate-symbols-3d-hint" [disabled]="locked()" (change)="onSymbols3d($event)">
+          <option value="2d" [selected]="!store.generationSymbols3d()">2D</option>
+          <option value="3d" [selected]="store.generationSymbols3d()">3D</option>
+        </select>
+      </div>
+      <p id="generate-symbols-3d-hint" class="hint">3D turns generated mountains, trees, settlements, landmarks, ships and clouds into 3D symbols</p>
+      <div class="field">
+        <label for="generate-cliffs">Cliffs</label>
+        <select id="generate-cliffs" [disabled]="locked()" (change)="onCliffs($event)">
+          <option value="none" [selected]="store.generationCliffs() === 'none'">None</option>
+          <option value="few" [selected]="store.generationCliffs() === 'few'">Few</option>
+          <option value="some" [selected]="store.generationCliffs() === 'some'">Some</option>
+          <option value="many" [selected]="store.generationCliffs() === 'many'">Many</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-wilds">Wilds</label>
+        <select id="generate-wilds" [disabled]="locked()" (change)="onWilds($event)">
+          <option value="none" [selected]="store.generationWilds() === 'none'">None</option>
+          <option value="light" [selected]="store.generationWilds() === 'light'">Light</option>
+          <option value="heavy" [selected]="store.generationWilds() === 'heavy'">Heavy</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="generate-tree-style">Tree style</label>
+        <select id="generate-tree-style" [disabled]="locked() || store.generationSymbols3d()"
+          [attr.aria-describedby]="store.generationSymbols3d() ? 'generate-tree-style-hint' : null" (change)="onTreeStyle($event)">
+          <option value="classic" [selected]="store.generationTreeStyle() === 'classic'">Classic</option>
+          <option value="flat" [selected]="store.generationTreeStyle() === 'flat'">Flat</option>
+          <option value="3d" [selected]="store.generationTreeStyle() === '3d'">3D</option>
+        </select>
+      </div>
+      @if (store.generationSymbols3d()) {
+        <p id="generate-tree-style-hint" class="hint">Set by Symbols: 3D</p>
+      }
+      <div class="field">
+        <label for="generate-sea-creatures">Sea creatures</label>
+        <input id="generate-sea-creatures" type="checkbox" aria-describedby="generate-sea-creatures-hint"
+          [checked]="store.generationSeaCreatures()" [disabled]="locked()" (change)="onSeaCreatures($event)" />
+      </div>
+      <p id="generate-sea-creatures-hint" class="hint">Sea serpents and sea snakes in open sea (with Decorations on)</p>
+      <div class="field">
+        <label for="generate-resources">Resources</label>
+        <select id="generate-resources" aria-describedby="generate-resources-hint" [disabled]="locked()" (change)="onResources($event)">
+          <option value="none" [selected]="store.generationResources() === 'none'">None</option>
+          <option value="few" [selected]="store.generationResources() === 'few'">Few</option>
+          <option value="some" [selected]="store.generationResources() === 'some'">Some</option>
+          <option value="many" [selected]="store.generationResources() === 'many'">Many</option>
+        </select>
+      </div>
+      <p id="generate-resources-hint" class="hint">Wood, stone, ores, crops, fish and more on matching terrain (Resources layer)</p>
+      <div class="field">
+        <label for="generate-resource-placement">Resource placement</label>
+        <select id="generate-resource-placement" aria-describedby="generate-resource-placement-hint"
+          [disabled]="locked() || store.generationResources() === 'none'" (change)="onResourcePlacement($event)">
+          <option value="map" [selected]="store.generationResourcePlacement() === 'map'">Whole map</option>
+          <option value="settlements" [selected]="store.generationResourcePlacement() === 'settlements'">Near settlements</option>
+        </select>
+      </div>
+      <p id="generate-resource-placement-hint" class="hint">{{ resourcePlacementHint() }}</p>
+      <div class="field">
+        <label for="generate-crests">Crests</label>
+        <select id="generate-crests" aria-describedby="generate-crests-hint" [disabled]="locked()" (change)="onCrests($event)">
+          <option value="off" [selected]="store.generationCrests() === 'off'">Off</option>
+          <option value="cities" [selected]="store.generationCrests() === 'cities'">Cities</option>
+          <option value="regions" [selected]="store.generationCrests() === 'regions'">Regions</option>
+        </select>
+      </div>
+      <p id="generate-crests-hint" class="hint">{{ crestsHint() }}</p>
+    </fieldset>
 
-  <div class="field">
-    <label for="generate-keep">Keep existing symbols, paths, labels and regions</label>
-    <input
-      id="generate-keep"
-      type="checkbox"
-      [checked]="store.generationKeepExisting()"
-      [disabled]="locked() || changedSize()"
-      (change)="onKeepExisting($event)"
-    />
-  </div>
-
-  <div class="field">
-    <label for="generate-preset">Presets</label>
-    <span class="pair preset-row">
-      <select id="generate-preset" [disabled]="locked()" (change)="onPresetSelect($event)">
-        <option value="" [selected]="selectedPreset() === ''">Choose a preset…</option>
-        @for (preset of presets.presets(); track preset.name) {
-          <option [value]="preset.name" [selected]="selectedPreset() === preset.name">{{ preset.name }}</option>
-        }
-      </select>
-      <button type="button" [disabled]="locked() || !selectedPreset()" (click)="applyPreset()">Apply</button>
-      <button type="button" #saveAsButton [disabled]="locked() || presetNameDraft() !== null" (click)="startSavePreset()">Save as…</button>
-      <button type="button" [disabled]="locked() || !selectedPreset()" (click)="deletePreset()">Delete</button>
-    </span>
-  </div>
-  @if (presetNameDraft() !== null) {
     <div class="field">
-      <label for="generate-preset-name">Preset name</label>
+      <label for="generate-keep">Keep existing symbols, paths, labels and regions</label>
+      <input
+        id="generate-keep"
+        type="checkbox"
+        [checked]="store.generationKeepExisting()"
+        [disabled]="locked() || changedSize()"
+        (change)="onKeepExisting($event)"
+      />
+    </div>
+
+    <div class="field">
+      <label for="generate-preset">Presets</label>
       <span class="pair preset-row">
-        <input id="generate-preset-name" #presetNameInput type="text" [maxLength]="maxPresetNameLength"
-          [value]="presetNameDraft()" [disabled]="locked()" aria-describedby="generate-preset-hint"
-          (input)="onPresetName($event)" (keydown)="onPresetNameKeydown($event)" />
-        <button type="button" [disabled]="!canSavePreset()" (click)="savePreset()">Save</button>
-        <button type="button" (click)="cancelSavePreset()">Cancel</button>
+        <select id="generate-preset" [disabled]="locked()" (change)="onPresetSelect($event)">
+          <option value="" [selected]="selectedPreset() === ''">Choose a preset…</option>
+          @for (preset of presets.presets(); track preset.name) {
+            <option [value]="preset.name" [selected]="selectedPreset() === preset.name">{{ preset.name }}</option>
+          }
+        </select>
+        <button type="button" [disabled]="locked() || !selectedPreset()" (click)="applyPreset()">Apply</button>
+        <button type="button" #saveAsButton [disabled]="locked() || presetNameDraft() !== null" (click)="startSavePreset()">Save as…</button>
+        <button type="button" [disabled]="locked() || !selectedPreset()" (click)="deletePreset()">Delete</button>
       </span>
     </div>
-    <p id="generate-preset-hint" class="hint">{{ presetLimitReached() ? presetLimitHint : 'Saves every option below and the seed, not the map size.' }}</p>
-  }
-  @if (store.generationProvenance()) {
-    <div class="use-map">
-      <button type="button" [disabled]="locked()" (click)="useMapSettings()">Use this map's settings</button>
-    </div>
-  }
-  @if (presetMessage()) {
-    <p class="hint" role="status" aria-live="polite">{{ presetMessage() }}</p>
-  }
-  @if (versionNote()) {
-    <p class="hint" role="status" aria-live="polite">{{ versionNote() }}</p>
+    @if (presetNameDraft() !== null) {
+      <div class="field">
+        <label for="generate-preset-name">Preset name</label>
+        <span class="pair preset-row">
+          <input id="generate-preset-name" #presetNameInput type="text" [maxLength]="maxPresetNameLength"
+            [value]="presetNameDraft()" [disabled]="locked()" aria-describedby="generate-preset-hint"
+            (input)="onPresetName($event)" (keydown)="onPresetNameKeydown($event)" />
+          <button type="button" [disabled]="!canSavePreset()" (click)="savePreset()">Save</button>
+          <button type="button" (click)="cancelSavePreset()">Cancel</button>
+        </span>
+      </div>
+      <p id="generate-preset-hint" class="hint">{{ presetLimitReached() ? presetLimitHint : 'Saves every option below and the seed, not the map size.' }}</p>
+    }
+    @if (store.generationProvenance()) {
+      <div class="use-map">
+        <button type="button" [disabled]="locked()" (click)="useMapSettings()">Use this map's settings</button>
+      </div>
+    }
+    @if (presetMessage()) {
+      <p class="hint" role="status" aria-live="polite">{{ presetMessage() }}</p>
+    }
+    @if (versionNote()) {
+      <p class="hint" role="status" aria-live="polite">{{ versionNote() }}</p>
+    }
+
   }
 
   @if (confirming()) {
     <div class="confirm">
       <p>{{ confirmText() }}</p>
       <div class="actions">
-        <button type="button" (click)="confirmReplace()">{{ pendingConfirm()?.size ? 'Discard changes' : 'Replace terrain' }}</button>
+        <button type="button" (click)="confirmReplace()">{{ replacesDocument() ? 'Discard changes' : 'Replace terrain' }}</button>
         <button type="button" #backButton (click)="back()">Back</button>
       </div>
     </div>
@@ -403,7 +444,7 @@
 
   <div class="actions">
     <button type="button" #generateButton [disabled]="locked()" (click)="generate()">
-      {{ store.generating() ? 'Generating…' : 'Generate' }}
+      {{ store.generating() ? 'Generating…' : (atlasMode() ? 'Generate atlas' : 'Generate') }}
     </button>
     <button type="button" #closeButton (click)="close()">Close</button>
   </div>

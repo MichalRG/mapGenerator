@@ -34,6 +34,56 @@ input[type='checkbox'] {
   overflow-y: auto;
 }
 
+.generation-mode {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+
+  button {
+    flex: 1;
+  }
+
+  button[aria-pressed='true'] {
+    border-color: #e2bf7b;
+    background: #433929;
+  }
+}
+
+.atlas-options {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+  }
+}
+
+.atlas-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.55rem;
+  padding: 0.5rem 0;
+  cursor: pointer;
+
+  input[type='radio'] {
+    width: auto;
+    margin: 0.22rem 0 0;
+    accent-color: #e2bf7b;
+  }
+}
+
+.atlas-summary {
+  display: block;
+  margin-top: 0.12rem;
+  color: #ddd6c9;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
 .preset-row {
   flex-wrap: wrap;
 

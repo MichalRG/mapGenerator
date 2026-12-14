@@ -47,6 +47,7 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['hamlet', 'Hamlet'],
   ['town', 'Town'],
   ['sailing-ship', 'Sailing ship'],
+  ['pirate-ship', 'Pirate ship'],
   ['big-fish', 'Big fish'],
   ['whirlpool', 'Whirlpool'],
   ['jungle-tree', 'Jungle tree'],

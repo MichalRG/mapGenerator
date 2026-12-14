@@ -33,8 +33,8 @@ import { hitTestLabel, labelArc, labelBounds, labelOutline } from '../../map/lab
 import { drawLabels } from '../../map/label-render';
 import { LABEL_HIT_TOLERANCE_PX, type PlacedLabel } from '../../map/labels';
 import { terrainVisibility, type TerrainVisibility } from '../../map/layers';
-import { compassLayout, frameLayout, projectBorderFrame, projectCompassRose } from '../../map/map-decorations';
-import { drawCompassRose, drawFrameLines, drawFrameMargin, type MarginGrain } from '../../map/map-decorations-render';
+import { compassLayout, projectCompassRose, projectFrameLayout } from '../../map/map-decorations';
+import { drawCompassRose, drawFrameLines, drawFrameMargin, traceFrameOutline, type MarginGrain } from '../../map/map-decorations-render';
 import { drawGrid, projectGrid } from '../../map/map-grid';
 import { drawMeasurement, drawScaleBar, projectMapScale, projectScaleBar, scaleBarLayout } from '../../map/map-scale';
 import type { CellRect, MapProject } from '../../map/map-project';
@@ -763,7 +763,7 @@ export class MapCanvas {
   private drawCompassLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
     const position = this.compassDrag?.preview ?? project.settings.compassPosition;
-    const compass = projectCompassRose(project) ? compassLayout(project, projectBorderFrame(project), position) : null;
+    const compass = projectCompassRose(project) ? compassLayout(project, projectFrameLayout(project), position) : null;
     drawCompassRose(ctx, compass, this.store.theme(), project.settings.compassStyle);
   }
 
@@ -771,7 +771,7 @@ export class MapCanvas {
   private drawGridLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
     try {
-      drawGrid(ctx, projectGrid(project), project.width, project.height, this.store.theme(), projectBorderFrame(project));
+      drawGrid(ctx, projectGrid(project), project.width, project.height, this.store.theme(), projectFrameLayout(project));
     } catch {
       this.store.reportCanvasProblem('The grid could not be drawn.');
     }
@@ -781,7 +781,7 @@ export class MapCanvas {
   private drawScaleBarLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
     try {
-      const layout = projectScaleBar(project) ? scaleBarLayout(project, projectMapScale(project), projectBorderFrame(project)) : null;
+      const layout = projectScaleBar(project) ? scaleBarLayout(project, projectMapScale(project), projectFrameLayout(project)) : null;
       drawScaleBar(ctx, layout, this.store.theme());
     } catch {
       this.store.reportCanvasProblem('The scale bar could not be drawn.');
@@ -792,18 +792,18 @@ export class MapCanvas {
   private drawMarginLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
     const theme = this.store.theme();
-    const frame = projectBorderFrame(project) ? frameLayout(project) : null;
+    const frame = projectFrameLayout(project);
     if (!frame) return;
     const look = this.paperLook;
     const landTexture: TextureFill | null | undefined = look ? this.textureFills(ctx, look.width, look.height)?.land : null;
-    if (landTexture) drawFrameMargin(ctx, frame, theme, this.marginGrain(ctx), landTexture);
-    else drawFrameMargin(ctx, frame, theme, this.marginGrain(ctx));
+    drawFrameMargin(ctx, frame, theme, this.marginGrain(ctx), landTexture, project.settings.borderFrameOptions?.margin);
   }
 
   /** The two frame lines above the labels. */
   private drawFrameLayer(ctx: CanvasRenderingContext2D): void {
     const project = this.store.project;
-    drawFrameLines(ctx, projectBorderFrame(project) ? frameLayout(project) : null, this.store.theme());
+    drawFrameLines(ctx, projectFrameLayout(project), this.store.theme(),
+      project.settings.borderFrameStyle, project.settings.borderFrameOptions);
   }
 
   /** The on-screen-only marks above everything: selection outlines, draft markers, path handles. */
@@ -1396,7 +1396,20 @@ export class MapCanvas {
       layer.clipWidth(undefined);
       layer.clipHeight(undefined);
     }
+    this.syncFrameClip(project);
     layer.batchDraw();
+  }
+
+  private frameClipActive = false;
+
+  private syncFrameClip(project: MapProject): void {
+    const frame = projectFrameLayout(project);
+    if (!frame?.outline && !this.frameClipActive) return;
+    const clip = frame?.outline
+      ? (ctx: Parameters<typeof traceFrameOutline>[0]) => traceFrameOutline(ctx, frame)
+      : undefined;
+    for (const layer of [this.layer, this.coastlineLayer, this.itemLayer]) layer?.setAttr('clipFunc', clip);
+    this.frameClipActive = !!clip;
   }
 
   onKeydown(e: KeyboardEvent): void {
@@ -1720,7 +1733,7 @@ export class MapCanvas {
     const mapPoint = screenToMap(this.store.view(), p);
     if (this.movingCompass()) {
       const project = this.store.project;
-      const compass = compassLayout(project, this.store.borderFrame(), project.settings.compassPosition);
+      const compass = compassLayout(project, projectFrameLayout(project), project.settings.compassPosition);
       if (compass && this.store.canMoveCompass() &&
           mapPoint.x >= compass.left && mapPoint.x <= compass.left + compass.size &&
           mapPoint.y >= compass.top && mapPoint.y <= compass.top + compass.size) {

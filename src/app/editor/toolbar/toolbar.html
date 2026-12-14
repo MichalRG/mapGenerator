@@ -27,6 +27,58 @@
   <div class="menu-decorations">
     <input type="checkbox" id="map-frame" [checked]="store.borderFrame()" (change)="onBorderFrameChange($event)" />
     <label for="map-frame">Border frame</label>
+    <div #frameOptions class="frame-options" (keydown.escape)="onFrameDesignEscape($event, frameDesignButton)">
+      <button #frameDesignButton type="button" [disabled]="!store.borderFrame() || store.generating()"
+        [attr.aria-expanded]="frameOptionsOpen() && store.borderFrame()" aria-controls="frame-design-panel"
+        (click)="frameOptionsOpen.set(!frameOptionsOpen())">Frame design…</button>
+      @if (frameOptionsOpen() && store.borderFrame()) {
+        <div class="frame-panel" id="frame-design-panel">
+          <fieldset [disabled]="store.generating()">
+            <legend>Frame outline</legend>
+            <div class="frame-shapes">
+              @for (shape of frameShapes; track shape.id) {
+                <button type="button" [attr.aria-pressed]="frameShape() === shape.id"
+                  (click)="store.setBorderFrameShape(shape.id)">{{ shape.label }}</button>
+              }
+            </div>
+            @if (frameShape() !== 'square') {
+              <div class="frame-depth">
+                <label for="frame-corner-depth">Corner depth</label>
+                <input #cornerDepth type="range" id="frame-corner-depth" [min]="minFrameCornerDepth"
+                  [max]="maxFrameCornerDepth" [value]="frameCornerDepth()"
+                  [attr.aria-valuetext]="frameCornerDepth() + '%'" (change)="store.setBorderFrameCornerDepth(cornerDepth.valueAsNumber)" />
+                <output for="frame-corner-depth">{{ frameCornerDepth() }}%</output>
+              </div>
+            }
+          </fieldset>
+          <fieldset [disabled]="store.generating()">
+            <legend>Frame decoration</legend>
+            <div class="frame-designs">
+              @for (design of frameDesigns(); track design.id) {
+                <button type="button" [attr.aria-pressed]="design.selected" [disabled]="design.id === 'saved'"
+                  (click)="store.setBorderFrameStyle(design.style)">
+                  <canvas #framePreview width="192" height="128" aria-hidden="true"></canvas>
+                  {{ design.label }}
+                </button>
+              }
+            </div>
+          </fieldset>
+          <fieldset [disabled]="store.generating()">
+            <legend>Frame colours</legend>
+            <div class="frame-colours">
+              @for (field of borderColorFields(); track field.key) {
+                <label [for]="'frame-colour-' + field.key">{{ field.label }}</label>
+                <input #frameColor type="color" [id]="'frame-colour-' + field.key" [value]="borderColor(field.key)"
+                  (change)="store.setBorderFrameColor(field.key, frameColor.value)" />
+                <button type="button" [attr.aria-label]="'Reset ' + field.label.toLowerCase()"
+                  [disabled]="store.borderFrameOptions()[field.key] === undefined"
+                  (click)="store.setBorderFrameColor(field.key, null)">Reset</button>
+              }
+            </div>
+          </fieldset>
+        </div>
+      }
+    </div>
     <input type="checkbox" id="map-compass" [checked]="store.compassRose()" (change)="onCompassRoseChange($event)" />
     <label for="map-compass">Compass rose</label>
     <select #compassStyle aria-label="Compass rose style" [disabled]="!store.compassRose() || store.generating()"

@@ -35,6 +35,21 @@ const KEY_ORDER = [
 const FRAME_ERROR = 'settings.borderFrame must be a boolean';
 const COMPASS_ERROR = 'settings.compassRose must be a boolean';
 
+it('round-trips separate frame colours and ornaments while the frame is hidden', () => {
+  const project = parsed(withSettings({ name: 'x', borderFrame: false, borderFrameStyle: 'inlaid',
+    borderFrameOptions: { outer: '#5E653D', inner: '#685639', margin: '#d7ccaa', ornamentColor: '#685e42', ornament: 'knotwork' },
+  }));
+  expect(project.settings.borderFrameOptions).toEqual({
+    outer: '#5e653d', inner: '#685639', margin: '#d7ccaa', ornamentColor: '#685e42', ornament: 'knotwork',
+  });
+  expect(parsed(serializeProject(project)).settings).toEqual(project.settings);
+  expect(rejected(withSettings({ name: 'x', borderFrameOptions: { outer: '#bad' } }))).toContain('six-digit RGB');
+  expect(rejected(withSettings({ name: 'x', borderFrameOptions: { ornament: 'lace' } }))).toContain('ornament is unknown');
+  expect(rejected(withSettings({ name: 'x', borderFrameOptions: { shape: 'triangle' } }))).toContain('shape is unknown');
+  expect(rejected(withSettings({ name: 'x', borderFrameOptions: { cornerDepth: 20 } }))).toContain('cornerDepth is out of range');
+  expect(rejected(withSettings({ name: 'x', borderFrameOptions: { other: '#aabbcc' } }))).toContain('unknown key');
+});
+
 function projectWith(theme: MapTheme, frame: boolean, compass: boolean): MapProject {
   const project = createMapProject({ width: 20, height: 8 });
   project.settings.name = 'Decorated';

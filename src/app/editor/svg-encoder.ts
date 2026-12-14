@@ -1,4 +1,6 @@
 import { Injectable } from '@angular/core';
+import { projectFrameLayout } from '../map/map-decorations';
+import { traceFrameOutline } from '../map/map-decorations-render';
 import type { MapAsset } from '../map/assets';
 import type { MapProject } from '../map/map-project';
 import type { PaperGrain } from '../map/paper-look';
@@ -177,8 +179,19 @@ export class SvgEncoder {
         if (!pattern) throw new Error(PAPER_FAILED);
         drawGrain = texturePatternFill(ctx, pattern as unknown as CanvasPattern, width, height);
       }
-      recorder.drawEmbeddedImage(raster, 0, 0, width, height, { pixelated: true });
-      drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers, drawGrain, biomes, ...(water ? { water } : {}) });
+      const frame = projectFrameLayout(project);
+      if (frame?.outline) {
+        recorder.save();
+        recorder.beginPath();
+        traceFrameOutline(recorder, frame);
+        recorder.clip();
+      }
+      try {
+        recorder.drawEmbeddedImage(raster, 0, 0, width, height, { pixelated: true });
+        drawMapLayers(ctx, { project, theme, visibility, lookup, loaded, ...layers, drawGrain, biomes, ...(water ? { water } : {}) });
+      } finally {
+        if (frame?.outline) recorder.restore();
+      }
       return new Blob(writer.finish(), { type: SVG_MIME });
     } catch (error) {
       // The cap error is raised inside the drawing, whose steps rethrow their own messages.

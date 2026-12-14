@@ -1,6 +1,6 @@
 import { TerrainCode } from './catalog';
 import { labelFontEntry } from './labels';
-import { compassLayout, COMPASS_STYLES, frameLayout, type CompassLayout, type FrameLayout } from './map-decorations';
+import { BORDER_FRAME_STYLES, compassLayout, COMPASS_STYLES, frameLayout, type CompassLayout, type FrameLayout } from './map-decorations';
 import {
   drawCompassRose,
   drawFrameLines,
@@ -779,6 +779,66 @@ describe('drawFrameMargin', () => {
 // Border frame lines
 
 describe('drawFrameLines', () => {
+  it('uses separate line, margin, and ornament colours when a preset is customised', () => {
+    const layout = frameFor(SQUARE);
+    const options = { outer: '#56613d', inner: '#716346', margin: '#d9cfad', ornamentColor: '#746c47', ornament: 'botanical' } as const;
+    const { ctx, ops } = makeSurface();
+    drawFrameMargin(ctx, layout, 'parchment', null, null, options.margin);
+    drawFrameLines(ctx, layout, 'parchment', 'nautical', options);
+    expect(ops.filter(([method]) => method === 'set:strokeStyle').map(([, color]) => color))
+      .toEqual([options.outer, options.inner, options.ornamentColor]);
+    expect(ops).toContainEqual(['set:fillStyle', options.margin]);
+    expect(ops.some(([method]) => method === 'quadraticCurveTo')).toBe(true);
+    expect(ops.some(([method]) => method === 'fillRect')).toBe(false);
+    const braided = makeSurface();
+    drawFrameLines(braided.ctx, layout, 'parchment', 'nautical', { ...options, ornament: 'knotwork' });
+    expect(braided.ops.some(([method]) => method === 'quadraticCurveTo')).toBe(true);
+    expect(braided.ops.some(([method]) => method === 'arc')).toBe(false);
+    const plain = makeSurface();
+    drawFrameLines(plain.ctx, layout, 'parchment', 'ornate', { ornament: 'none' });
+    expect(plain.ops.filter(([method]) => method === 'strokeRect')).toHaveLength(2);
+  });
+
+  it('draws distinct in-band ornament for each frame choice', () => {
+    const layout = frameFor({ width: 1680, height: 1240 });
+    const traces = BORDER_FRAME_STYLES.map(({ id }) => {
+      const { ctx, ops } = makeSurface();
+      drawFrameLines(ctx, layout, 'parchment-tinted', id);
+      expect(ops[0]).toEqual(['save']);
+      expect(ops.at(-1)).toEqual(['restore']);
+      return ops;
+    });
+    expect(new Set(traces.map((trace) => JSON.stringify(trace))).size).toBe(BORDER_FRAME_STYLES.length);
+    expect(traces[1].some(([method]) => method === 'quadraticCurveTo')).toBe(true);
+    expect(traces[2].some(([method]) => method === 'fillRect')).toBe(true);
+    expect(traces[3].some(([method]) => method === 'fill')).toBe(true);
+    for (const trace of traces) {
+      for (const [method, ...coordinates] of trace) {
+        if (method !== 'moveTo' && method !== 'lineTo' && method !== 'quadraticCurveTo') continue;
+        for (let i = 0; i < coordinates.length; i += 2) {
+          const x = num(coordinates[i]), y = num(coordinates[i + 1]);
+          expect(Math.min(x, layout.width - x, y, layout.height - y)).toBeGreaterThan(0);
+          expect(Math.min(x, layout.width - x, y, layout.height - y)).toBeLessThan(layout.margin);
+        }
+      }
+    }
+  });
+
+  it('draws floral scrollwork as a single broken frame and mirrors the corner curves', () => {
+    const layout = frameFor({ width: 1440, height: 960 });
+    const { ctx, ops } = makeSurface();
+    drawFrameLines(ctx, layout, 'parchment', 'floral', { outer: '#424530', ornamentColor: '#112233' });
+    expect(ops.some(([method]) => method === 'strokeRect')).toBe(false);
+    expect(ops.filter(([method]) => method === 'lineTo')).toHaveLength(4);
+    expect(ops).toContainEqual(['set:strokeStyle', '#424530']);
+    expect(ops).toContainEqual(['set:fillStyle', '#112233']);
+    const curves = ops.filter(([method]) => method === 'bezierCurveTo');
+    expect(curves.length).toBeGreaterThan(32);
+    const first = curves[0].slice(1).map(num);
+    const reflected = curves[curves.length / 4].slice(1).map(num);
+    reflected.forEach((value, i) => expect(value).toBeCloseTo(i % 2 === 0 ? layout.width - first[i] : first[i]));
+  });
+
   const SIZES: MapSize[] = [
     { width: 2048, height: 2048 },
     { width: 128, height: 128 },

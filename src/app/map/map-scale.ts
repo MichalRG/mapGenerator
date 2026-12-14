@@ -1,5 +1,5 @@
 import { LABEL_FONT_CATALOG } from './labels';
-import { COMPASS_PADDING_RATIO, DECORATIONS_MIN_MAP_SIZE, FRAME_MARGIN_RATIO, type DecorationSize } from './map-decorations';
+import { COMPASS_PADDING_RATIO, DECORATIONS_MIN_MAP_SIZE, FRAME_MARGIN_RATIO, type DecorationSize, type FrameLayout } from './map-decorations';
 import type { DecorationContext } from './map-decorations-render';
 import type { MapProject } from './map-project';
 import { mapThemePalette } from './themes';
@@ -171,7 +171,8 @@ export interface ScaleBarLayout {
  * The scale bar in the bottom-left corner, inset like the compass rose (inside the frame when it is
  * on). Null without a valid scale, for an invalid size, or on a map whose smaller side is under 128.
  */
-export function scaleBarLayout(size: DecorationSize | null | undefined, scale: MapScale | null | undefined, frameOn: boolean): ScaleBarLayout | null {
+export function scaleBarLayout(size: DecorationSize | null | undefined, scale: MapScale | null | undefined,
+  frame: boolean | FrameLayout | null): ScaleBarLayout | null {
   if (typeof size !== 'object' || size === null) return null;
   const { width, height } = size;
   if (typeof width !== 'number' || typeof height !== 'number' || !Number.isFinite(width) || !Number.isFinite(height)) return null;
@@ -180,10 +181,11 @@ export function scaleBarLayout(size: DecorationSize | null | undefined, scale: M
   const value = niceScaleBarValue(scale, width);
   const perPixel = unitsPerPixel(scale, width);
   if (value === null || perPixel === null || !scale) return null;
-  const inset = COMPASS_PADDING_RATIO * side + (frameOn === true ? FRAME_MARGIN_RATIO * side : 0);
+  const inset = COMPASS_PADDING_RATIO * side + (typeof frame === 'object' && frame
+    ? frame.margin : frame === true ? FRAME_MARGIN_RATIO * side : 0);
   const barHeight = SCALE_BAR_HEIGHT_RATIO * side;
   return {
-    left: inset,
+    left: inset + (typeof frame === 'object' ? frame?.outline?.depth ?? 0 : 0),
     top: height - inset - barHeight,
     length: value / perPixel,
     height: barHeight,

@@ -1,4 +1,5 @@
 import { TerrainCode } from './catalog';
+import type { Point } from './coordinates';
 import { CELL_SIZE } from './map-project';
 import { createPrng, hash2 } from './prng';
 import type { PlacedSymbol, SymbolKind } from './symbols';
@@ -29,36 +30,82 @@ const SEA_CREATURE_SCALE = 0.7;
  */
 export function placeSeaCreatures(
   seed: number,
-  grid: { columns: number; rows: number; terrain: Uint8Array },
+  grid: SeaGrid,
   existing: readonly PlacedSymbol[],
 ): PlacedSymbol[] {
-  const { columns, rows, terrain } = grid;
-  const open = openSeaCells(terrain, columns, rows);
-  if (open.length === 0) return [];
-  const prng = createPrng(hash2(seed, SEA_CREATURE_SALT, 0));
+  const open = openSeaCells(grid, SEA_CREATURE_LAND_CLEARANCE);
   const count = Math.min(MAX_SEA_CREATURES, Math.max(1, Math.floor(open.length / CELLS_PER_CREATURE)));
-  const creatures: PlacedSymbol[] = [];
+  return placeOpenSeaSymbols(hash2(seed, SEA_CREATURE_SALT, 0), grid.columns, open, existing, {
+    count, kinds: SEA_CREATURE_KINDS, scale: SEA_CREATURE_SCALE,
+  });
+}
+
+interface SeaGrid {
+  columns: number;
+  rows: number;
+  terrain: Uint8Array;
+}
+
+export function placePirateShips(seed: number, grid: SeaGrid, existing: readonly PlacedSymbol[]): PlacedSymbol[] {
+  return placeOpenSeaSymbols(hash2(seed, 152, 0), grid.columns, openSeaCells(grid, 9, 17), existing, {
+    count: 2 + hash2(seed, 152, 1) % 2, kinds: ['pirate-ship'], scale: 0.95,
+  });
+}
+
+export function placeSeaWaves(seed: number, grid: SeaGrid, existing: readonly PlacedSymbol[]): PlacedSymbol[] {
+  if (hash2(seed, 154, 0) % 5 === 0) return [];
+  return placeOpenSeaSymbols(hash2(seed, 154, 1), grid.columns, openSeaCells(grid, 7, 17), existing, {
+    count: 4 + hash2(seed, 154, 2) % 6, kinds: ['sea-waves'], scale: 0.85, spacing: 110,
+  });
+}
+
+export function findCoveEncounter(seed: number, grid: SeaGrid, harbour: Point, existing: readonly PlacedSymbol[]) {
+  const rng = createPrng(hash2(seed, 155, 0));
+  if (rng.next() >= 0.3) return undefined;
+  const creature = rng.next() < 0.5 ? 'kraken' : 'leviathan';
+  const candidates = openSeaCells(grid, 15, 20).map((cell) => seaPoint(cell, grid.columns))
+    .filter((point) => {
+      const distance = Math.hypot(point.x - harbour.x, point.y - harbour.y);
+      return distance >= 125 && distance <= 275;
+    });
+  if (!candidates.length) return undefined;
+  const start = rng.nextUint32() % candidates.length;
+  for (let i = 0; i < candidates.length; i++) {
+    const point = candidates[(start + i) % candidates.length];
+    if (existing.every((symbol) => Math.hypot(symbol.x - point.x, symbol.y - point.y) >= 55 + 21 * symbol.scale))
+      return { creature, ...point };
+  }
+  return undefined;
+}
+
+function seaPoint(cell: number, columns: number): Point {
+  return { x: (cell % columns + 0.5) * CELL_SIZE, y: (Math.floor(cell / columns) + 0.5) * CELL_SIZE };
+}
+
+function placeOpenSeaSymbols(
+  seed: number, columns: number, open: readonly number[], existing: readonly PlacedSymbol[],
+  { count, kinds, scale, spacing = CREATURE_SPACING }:
+    { count: number; kinds: readonly SymbolKind[]; scale: number; spacing?: number },
+): PlacedSymbol[] {
+  if (!open.length) return [];
+  const prng = createPrng(seed);
+  const placed: PlacedSymbol[] = [];
   const near = (x: number, y: number, list: readonly PlacedSymbol[], spacing: number): boolean =>
     list.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < spacing * spacing);
-  for (let attempt = 0; attempt < ATTEMPTS && creatures.length < count; attempt++) {
+  for (let attempt = 0; attempt < ATTEMPTS && placed.length < count; attempt++) {
     // Two draws per attempt, so later attempts do not depend on earlier outcomes.
     const pick = prng.nextUint32() % open.length;
     const variant = prng.next();
-    const cell = open[pick];
-    const c = cell % columns;
-    const x = (c + 0.5) * CELL_SIZE;
-    const y = ((cell - c) / columns + 0.5) * CELL_SIZE;
-    if (near(x, y, existing, SEA_CREATURE_SYMBOL_SPACING) || near(x, y, creatures, CREATURE_SPACING)) continue;
-    const kind = SEA_CREATURE_KINDS[Math.floor(variant * SEA_CREATURE_KINDS.length)];
-    creatures.push({ kind, x, y, scale: SEA_CREATURE_SCALE });
+    const { x, y } = seaPoint(open[pick], columns);
+    if (near(x, y, existing, SEA_CREATURE_SYMBOL_SPACING) || near(x, y, placed, spacing)) continue;
+    placed.push({ kind: kinds[Math.floor(variant * kinds.length)], x, y, scale });
   }
-  return creatures;
+  return placed;
 }
 
-/** Sea cells at least SEA_CREATURE_LAND_CLEARANCE cells from every non-Sea cell and from the frame. */
-function openSeaCells(terrain: Uint8Array, columns: number, rows: number): number[] {
-  const d = SEA_CREATURE_LAND_CLEARANCE;
-  if (columns <= 2 * d || rows <= 2 * d) return [];
+/** Sea cells with the required clearance from land and the map frame. */
+function openSeaCells({ terrain, columns, rows }: SeaGrid, d: number, frame = d): number[] {
+  if (columns <= 2 * frame || rows <= 2 * frame) return [];
   // Chebyshev distance to the nearest non-Sea cell by a separable two-pass row/column transform.
   const across = new Int32Array(columns * rows);
   const far = columns + rows;
@@ -75,8 +122,8 @@ function openSeaCells(terrain: Uint8Array, columns: number, rows: number): numbe
     }
   }
   const out: number[] = [];
-  for (let r = d; r < rows - d; r++) {
-    for (let c = d; c < columns - d; c++) {
+  for (let r = frame; r < rows - frame; r++) {
+    for (let c = frame; c < columns - frame; c++) {
       let clear = true;
       for (let y = r - d + 1; y <= r + d - 1 && clear; y++) if (across[y * columns + c] < d) clear = false;
       if (clear) out.push(r * columns + c);

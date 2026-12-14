@@ -19,7 +19,7 @@ export type {
 
 export const LANDMASS_STYLES = ['continents', 'islands', 'archipelago', 'pangaea'] as const;
 export type LandmassStyle = (typeof LANDMASS_STYLES)[number];
-export type SeaCoverage = 'standard' | 'narrow' | 'central' | 'varied' | 'none';
+export type SeaCoverage = 'standard' | 'narrow' | 'central' | 'varied' | 'island-chain' | 'none';
 export type CoastBrushShape = BrushShape | 'mixed';
 export type CoastBrushChoice = CoastBrushShape | 'original';
 
@@ -28,7 +28,8 @@ export function isCoastBrushChoice(value: unknown): value is CoastBrushChoice {
 }
 
 export function isSeaCoverage(value: unknown): value is SeaCoverage {
-  return value === 'standard' || value === 'narrow' || value === 'central' || value === 'varied' || value === 'none';
+  return value === 'standard' || value === 'narrow' || value === 'central' || value === 'varied' ||
+    value === 'island-chain' || value === 'none';
 }
 
 export type MountainStyle = 'classic' | 'blended' | 'sketched' | '3d' | '3d-outlined';
@@ -384,7 +385,7 @@ export function validateGenerationOptions(input: unknown): GenerationOptionsResu
   }
   if (hasOwn(obj, 'seaCoverage')) {
     const value = obj['seaCoverage'];
-    if (!isSeaCoverage(value)) return { ok: false, reason: 'seaCoverage must be standard, narrow, central, varied or none' };
+    if (!isSeaCoverage(value)) return { ok: false, reason: 'seaCoverage must be standard, narrow, central, varied, island-chain or none' };
     if (value !== 'standard') options.seaCoverage = value;
   }
   if (hasOwn(obj, 'lakes')) {

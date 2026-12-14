@@ -19,14 +19,15 @@ import type { GeneratedRoadLink } from './world-road-network';
 import { buildWorldRoads } from './world-roads';
 import { generateCliffs } from './generated-cliffs';
 import { generateWilds } from './generated-wilds';
-import { placeSeaCreatures } from './generated-sea-creatures';
+import { placePirateShips, placeSeaCreatures, placeSeaWaves } from './generated-sea-creatures';
 import { placeResources, placeSettlementResources, type ResourceSettlement } from './generated-resources';
 import { placeCrests, placeRegionCrests, type RegionAnchor } from './generated-crests';
 import { placeTerrainRelief } from './generated-terrain-relief';
 import { generateLakes } from './generated-lakes';
 import { carveCentralSea } from './regional-sea';
+import { carvePirateCove, connectedIslandCells, DRAGON_ISLE_NAME, paintIslandChain, PIRATE_HARBOUR_NAME } from './island-chain';
 import { lakeDecorationClearance, riverDecorationClearance, type DecorationClearance } from './land-decoration-clearance';
-import type { Point } from './coordinates';
+import { mapToCellIndex, type Point } from './coordinates';
 import type { GeneratedCliff } from './paths';
 
 /**
@@ -289,14 +290,24 @@ function generate2dLandmass(
   const edgeToEdge = seaCoverage !== 'standard';
   const coast = elevationField(seed, style, columns, rows, world?.coastline, edgeToEdge);
   let threshold = 0;
-  if (edgeToEdge) fillEdgeToEdgeTerrain(seed, terrain, columns, rows, seaCoverage, world?.coastline);
-  else threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
+  const islandFeatures = edgeToEdge
+    ? fillEdgeToEdgeTerrain(seed, terrain, columns, rows, seaCoverage, world?.coastline) : undefined;
+  if (!edgeToEdge) threshold = classifyTerrain(coast, terrain, columns, rows, landAmount);
   const coastBrush = checked.options.coastBrushShape;
   if (seaCoverage !== 'none' && coastBrush) {
     paintCoastFringe(seed, terrain, columns, rows, coastBrush);
   }
+  const cove = islandFeatures?.cove && carvePirateCove(terrain, columns, rows, islandFeatures.cove);
+  const hideout = cove && decorate && world && world.settlements !== 'none' ? cove : undefined;
   const lakes = checked.options.lakes ?? DEFAULT_LAKES;
   generateLakes(seed, terrain, coast, columns, rows, lakes);
+  const dragonSite = islandFeatures?.dragon;
+  const dragonIndex = dragonSite
+    ? mapToCellIndex({ width, height, columns, cellSize: CELL_SIZE }, dragonSite.x, dragonSite.y) : -1;
+  const dragon = decorate && terrain[dragonIndex] === TerrainCode.Land ? dragonSite : undefined;
+  const reservedSites = [...(hideout ? [hideout.harbour] : []), ...(dragon ? [dragon] : [])];
+  const excludedSettlementCells = reservedSites.length
+    ? connectedIslandCells(terrain, columns, rows, reservedSites) : undefined;
   const passCells: number[] = [];
   const elevation = world ? buildWorldRelief(seed, terrain, columns, rows, world, passCells) : coast;
   let rivers: WorldRiverNetwork = { paths: [] };
@@ -340,7 +351,9 @@ function generate2dLandmass(
     );
     if (world.settlements !== 'none') {
       settlementGrid = { ...grid, ...fields, width, height, cellSize: CELL_SIZE, beachLevel,
-        rivers: rivers.paths, riverCells: rivers.riverCells };
+        rivers: rivers.paths, riverCells: rivers.riverCells,
+        ...(seaCoverage === 'island-chain' ? { settlementMargin: 0.08 } : {}),
+        ...(excludedSettlementCells ? { excludedSettlementCells } : {}) };
     }
   }
   const symbols = decorate ? placeDecorations(seed, elevation, terrain, biome, columns, rows, width, height, rivers.riverCells) : [];
@@ -361,6 +374,12 @@ function generate2dLandmass(
   if (decorate && checked.options.seaCreatures) {
     const room = Math.max(0, MAX_DECORATIONS - symbols.length);
     symbols.push(...placeSeaCreatures(seed, { columns, rows, terrain }, symbols).slice(0, room));
+  }
+  if (decorate && seaCoverage === 'island-chain') {
+    const seaGrid = { columns, rows, terrain };
+    symbols.push(...placePirateShips(seed, seaGrid, symbols).slice(0, MAX_DECORATIONS - symbols.length));
+    symbols.push(...placeSeaWaves(seed, seaGrid, hideout ? [...symbols, ...hideout.fog] : symbols)
+      .slice(0, MAX_DECORATIONS - symbols.length));
   }
   mirrorDecorations(symbols);
   // The extras come last, each from its own seed salt, so the outputs above never depend on them.
@@ -387,19 +406,43 @@ function generate2dLandmass(
   const layout = settlementGrid && world
     ? planWorldSettlements(seed, settlementGrid, world.settlements ?? 'some', nameBounds) : { sites: [], labels: [] };
   const sites = layout.sites;
+  const decorationSites = reservedSites.length ? [...sites, ...reservedSites] : sites;
   const clearsRiver = riverDecorationClearance(decorate ? rivers.paths : []);
   const clearsLake = decorate ? lakeDecorationClearance(terrain, columns, rows) : () => true;
   const clearsWater: DecorationClearance = (symbol) => clearsRiver(symbol) && clearsLake(symbol);
   // Filter after initial placement so other decorations don't shift. Resource eligibility must
   // see the remaining mountains and hills, but the optional accent pass must not move any badges.
-  const visibleSymbols = symbols.filter((symbol) => {
+  const visibleSymbols = clearSettlementDecorations(symbols.filter((symbol) => {
     const cell = Math.floor(symbol.y / CELL_SIZE) * columns + Math.floor(symbol.x / CELL_SIZE);
+    if (dragon && Math.hypot(symbol.x - dragon.x, symbol.y - dragon.y) < 52) return false;
     return terrain[cell] !== TerrainCode.Land || clearsWater(symbol);
-  });
+  }), decorationSites);
+  const islandSymbols: PlacedSymbol[] = [];
+  if (hideout) {
+    const port: PlacedSymbol = {
+      kind: world?.settlementStyle === '3d' ? 'iso-port' : 'harbour-town',
+      ...hideout.harbour, scale: 0.9,
+      name: PIRATE_HARBOUR_NAME,
+      description: 'A pirate harbour behind two headlands. Crews wait for the fog to slip through the narrow entrance.',
+    };
+    islandSymbols.push(port, ...hideout.fog);
+  }
+  if (dragon) {
+    islandSymbols.push({
+      kind: 'flying-dragon', ...dragon, scale: 1.65,
+      name: DRAGON_ISLE_NAME, description: 'Sailors give this island a wide berth. A dragon has made its home here.',
+    });
+  }
+  if (islandSymbols.length) {
+    // Keep island landmarks and the fog bank together at the decoration cap.
+    visibleSymbols.length = Math.min(visibleSymbols.length, MAX_DECORATIONS - islandSymbols.length);
+    visibleSymbols.push(...islandSymbols);
+  }
   const withRelief = (result: GeneratedLandmass): GeneratedLandmass => {
     if (!decorate || !checked.options.terrainRelief) return result;
     const relief = placeTerrainRelief(seed, { width, height, columns, rows, terrain, biome, riverCells: rivers.riverCells },
-      symbols, sites, MAX_DECORATIONS - symbols.length, DECORATION_MIN_SPACING, SETTLEMENT_CLEARANCE, clearsWater);
+      symbols, decorationSites, MAX_DECORATIONS - Math.max(symbols.length, visibleSymbols.length),
+      DECORATION_MIN_SPACING, SETTLEMENT_CLEARANCE, clearsWater);
     mirrorDecorations(relief);
     return relief.length ? { ...result, symbols: [...result.symbols, ...relief] } : result;
   };
@@ -416,7 +459,7 @@ function generate2dLandmass(
     : crestsMode === 'regions' ? regionCrests(settlements, labels) : [];
   const towns = settlements.map((town, i) => ({ x: town.x, y: town.y, large: sites[i].tier === 'capital' || sites[i].tier === 'large' }));
   return withRelief(withResources({ columns, rows, terrain, biome,
-    symbols: [...settlements, ...clearSettlementDecorations(visibleSymbols, sites)],
+    symbols: [...settlements, ...visibleSymbols],
     settlementCount: settlements.length,
     ...(paths.length ? { paths } : {}),
     ...extras(paths, sites),
@@ -529,7 +572,10 @@ function coastlineRoughness(noise: Noise2D, x: number, y: number): number {
 function fillEdgeToEdgeTerrain(
   seed: number, terrain: Uint8Array, columns: number, rows: number,
   coverage: Exclude<SeaCoverage, 'standard' | 'varied'>, coastline?: Coastline,
-): void {
+): ReturnType<typeof paintIslandChain> | undefined {
+  if (coverage === 'island-chain') {
+    return paintIslandChain(seed, terrain, columns, rows);
+  }
   if (coverage === 'central') {
     carveCentralSea(seed, terrain, columns, rows, coastline);
     floodSea(terrain, columns, rows, new Int32Array(terrain.length));
@@ -555,6 +601,7 @@ function fillEdgeToEdgeTerrain(
       terrain[horizontal ? across * columns + along : along * columns + across] = TerrainCode.Sea;
     }
   }
+  return undefined;
 }
 
 function narrowCoastProfile(noise: Noise2D, position: number, coastline: 'smooth' | 'mixed' | 'rugged'): number {

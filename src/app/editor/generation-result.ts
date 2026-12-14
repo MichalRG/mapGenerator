@@ -44,6 +44,7 @@ import { normalizeGeneratedRoads } from '../map/world-road-overlap';
 import { MAX_WILDS_CODE, anyWilds } from '../map/wilds';
 import { isResourceKind } from '../map/resources';
 import { isCrestKind } from '../map/crests';
+import { isNoteDescription, isNoteName } from '../map/place-notes';
 
 /**
  * Strict check of a generation result before the store applies it. The result comes from a worker,
@@ -241,7 +242,12 @@ function checkSymbol(
     return null;
   const mirror = entry['mirror'];
   if (mirror !== undefined && typeof mirror !== 'boolean') return null;
-  return { kind, x, y, scale, ...(mirror ? { mirror } : {}) };
+  const name = entry['name'];
+  const description = entry['description'];
+  if (name !== undefined && !isNoteName(name)) return null;
+  if (description !== undefined && !isNoteDescription(description)) return null;
+  return { kind, x, y, scale, ...(mirror ? { mirror } : {}),
+    ...(name ? { name } : {}), ...(description ? { description } : {}) };
 }
 
 /**

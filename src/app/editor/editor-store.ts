@@ -6,6 +6,7 @@ import { FreehandPathSamples, type PathWobble } from '../map/freehand-path';
 import { builtInShade, copyBiomeLooks, isBiomeColor, isBiomeShade, shadeColor, isPaintableBiome, isTextureBiome, projectBiomeLook, setProjectBiomeLooks, type BiomeLook, type BiomeLookEdit } from '../map/biome-looks';
 import { mapThemePalette } from '../map/themes';
 import { createPrng } from '../map/prng';
+import { readAtlasGeneration } from '../map/atlas-themes';
 import { randomisePlacedSymbol, type SymbolRandomisation, type SymbolPlacementShade } from '../map/symbol-placement';
 import { parseNumericInput } from '../map/numeric-input';
 import { ScatterRandomCursor, SymbolScatterStroke, type SymbolScatterSettings } from '../map/symbol-scatter';
@@ -159,11 +160,19 @@ import {
 } from '../map/labels';
 import {
   compassLayout,
+  isBorderFrameShape,
+  isBorderFrameStyle,
   isCompassStyle,
+  isFrameCornerDepth,
+  normalizeBorderColor,
   projectBorderFrame,
   projectCompassRose,
+  projectFrameLayout,
   setProjectBorderFrame,
   setProjectCompassRose,
+  type BorderFrameStyle,
+  type BorderColorKey,
+  type BorderFrameOptions,
   type CompassStyle,
 } from '../map/map-decorations';
 import { formatMeasurement, measureLength, normalizeMapScale, projectMapScale, projectScaleBar, setProjectMapScale, setProjectScaleBar, type MapScale, type MeasurementMark } from '../map/map-scale';
@@ -285,7 +294,7 @@ import {
   DEFAULT_SYMBOL_ATTRIBUTES, SYMBOL_ATTRIBUTES, isSymbolAttributeValue, setSymbolAttributeField, symbolAttribute,
   type SymbolAttributeKey, type SymbolAttributeValues,
 } from '../map/symbol-attributes';
-import type { GenerationClient } from './generation-client';
+import type { GenerationClient, GenerationClientRequest } from './generation-client';
 import { labelFontMetrics } from './label-fonts';
 import { viewForPlace, type PlaceTarget, type PlaceNavigationOutcome } from './place-navigation';
 import { admitGenerationItems, checkGenerationResult, generationResultMatchesRequest, type CheckedGenerationResult } from './generation-result';
@@ -601,6 +610,12 @@ export interface ThemeChoice {
 export interface MapDecorationsChoice {
   /** settings.borderFrame of the current project; New gives false and Open the file's value. */
   readonly borderFrame: Signal<boolean>;
+  readonly borderFrameStyle: Signal<BorderFrameStyle>;
+  readonly borderFrameOptions: Signal<BorderFrameOptions>;
+  setBorderFrameStyle(input: unknown): void;
+  setBorderFrameShape(input: unknown): void;
+  setBorderFrameCornerDepth(input: unknown): void;
+  setBorderFrameColor(key: BorderColorKey, input: unknown): void;
   /** settings.compassRose of the current project; New gives false and Open the file's value. */
   readonly compassRose: Signal<boolean>;
   /**
@@ -1498,6 +1513,10 @@ export class EditorStore
   // Mirror projectBorderFrame and projectCompassRose, because settings is mutated in place by the setters.
   private readonly borderFrameState = signal<boolean>(projectBorderFrame(this.projectState()));
   readonly borderFrame: Signal<boolean> = this.borderFrameState.asReadonly();
+  private readonly borderFrameStyleState = signal<BorderFrameStyle>('classic');
+  readonly borderFrameStyle = this.borderFrameStyleState.asReadonly();
+  private readonly borderFrameOptionsState = signal<BorderFrameOptions>({});
+  readonly borderFrameOptions = this.borderFrameOptionsState.asReadonly();
   private readonly compassRoseState = signal<boolean>(projectCompassRose(this.projectState()));
   readonly compassRose: Signal<boolean> = this.compassRoseState.asReadonly();
   private readonly compassStyleState = signal<CompassStyle>('classic');
@@ -1517,6 +1536,49 @@ export class EditorStore
     this.borderFrameState.set(input);
     this.decorationsSubject.next();
     return true;
+  }
+
+  setBorderFrameStyle(input: unknown): void {
+    if (!isBorderFrameStyle(input) || this.generating()) return;
+    const options = { ...this.borderFrameOptions() };
+    if (input === this.borderFrameStyle() && options.ornament === undefined) return;
+    if (input === 'classic') delete this.project.settings.borderFrameStyle;
+    else this.project.settings.borderFrameStyle = input;
+    this.borderFrameStyleState.set(input);
+    delete options.ornament;
+    this.updateBorderFrameOptions(options);
+  }
+
+  setBorderFrameColor(key: BorderColorKey, input: unknown): void {
+    const color = input === null ? undefined : normalizeBorderColor(input);
+    if (color === null || color === this.borderFrameOptions()[key] || this.generating()) return;
+    const options = { ...this.borderFrameOptions() };
+    if (color === undefined) delete options[key];
+    else options[key] = color;
+    this.updateBorderFrameOptions(options);
+  }
+
+  setBorderFrameShape(input: unknown): void {
+    if (!isBorderFrameShape(input) || this.generating()) return;
+    const options = { ...this.borderFrameOptions() };
+    const shape = input === 'square' ? undefined : input;
+    if (options.shape === shape) return;
+    if (shape === undefined) delete options.shape;
+    else options.shape = shape;
+    this.updateBorderFrameOptions(options);
+  }
+
+  setBorderFrameCornerDepth(input: unknown): void {
+    if (!isFrameCornerDepth(input) || input === this.borderFrameOptions().cornerDepth || this.generating()) return;
+    this.updateBorderFrameOptions({ ...this.borderFrameOptions(), cornerDepth: input });
+  }
+
+  private updateBorderFrameOptions(options: BorderFrameOptions): void {
+    if (Object.keys(options).length) this.project.settings.borderFrameOptions = options;
+    else delete this.project.settings.borderFrameOptions;
+    this.borderFrameOptionsState.set(options);
+    this.documentChanged();
+    this.decorationsSubject.next();
   }
 
   setCompassRose(input: unknown): boolean {
@@ -1544,8 +1606,9 @@ export class EditorStore
 
   moveCompass(position: Point): void {
     if (!this.canMoveCompass() || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
-    const current = compassLayout(this.project, this.borderFrame(), this.project.settings.compassPosition);
-    const next = compassLayout(this.project, this.borderFrame(), position);
+    const frame = projectFrameLayout(this.project);
+    const current = compassLayout(this.project, frame, this.project.settings.compassPosition);
+    const next = compassLayout(this.project, frame, position);
     if (!current || !next || (next.centerX === current.centerX && next.centerY === current.centerY)) return;
     this.project.settings.compassPosition = { x: next.centerX, y: next.centerY };
     this.documentChanged();
@@ -4184,6 +4247,43 @@ export class EditorStore
     return this.runGeneration(options, true, keepExisting === false, size);
   }
 
+  /** Generates a complete atlas as a fresh document, the same way a size-changing generation does. */
+  async generateAtlasFromDialog(options: unknown): Promise<GenerationOutcome> {
+    if (this.pendingGeneration) return 'busy';
+    const atlas = readAtlasGeneration(options);
+    if (!atlas) {
+      this.generationMessageState.set('Map not generated: choose a valid atlas theme and seed.');
+      return 'invalid';
+    }
+
+    const source = this.project;
+    const revision = this.documentRevision();
+    const token = this.beginGeneration();
+    try {
+      const { prepareAtlas, finishAtlasDetails } = await import('./atlas-generation');
+      if (!this.isCurrentGeneration(token, source) || revision !== this.documentRevision()) {
+        return this.failGeneration(token, source, revision);
+      }
+      const { project, options } = prepareAtlas(atlas);
+      const size = { width: project.width, height: project.height };
+      const result = await this.requestGeneration({ options, ...size });
+      return await this.finishSizedGeneration(token, source, revision, size, result, options, {
+        project, finishDetails: finishAtlasDetails,
+      });
+    } catch {
+      return this.failGeneration(token, source, revision);
+    }
+  }
+
+  private beginGeneration(): object {
+    const token = {};
+    this.pendingGeneration = token;
+    this.generatingState.set(true);
+    this.generationMessageState.set('');
+    this.dialogGenerationAppliedState.set(false);
+    return token;
+  }
+
   private runGeneration(options: unknown, fromDialog: boolean, clearItems: boolean, size?: MapSize): Promise<GenerationOutcome> {
     if (this.pendingGeneration) return Promise.resolve('busy');
     const validated = validateGenerationOptions(options);
@@ -4205,22 +4305,16 @@ export class EditorStore
       this.generationMessageState.set(generationLockedMessage(blocking));
       return Promise.resolve('locked');
     }
-    const token = {};
     const revision = this.documentRevision();
-    this.pendingGeneration = token;
-    this.generatingState.set(true);
-    this.generationMessageState.set('');
-    this.dialogGenerationAppliedState.set(false);
+    const token = this.beginGeneration();
 
     let request: Promise<unknown>;
     try {
-      const client =
-        this.customGenerationClient ?? (this.defaultGenerationClient ??= createDefaultGenerationClient());
       // Regions survive a generation that keeps the items on the same map; their centres anchor 'regions' crests.
       const anchors = crestsModeOf(validated.options) === 'regions' && !clearItems && !replacing
         ? regionAnchors(project.regions, targetSize) : [];
       request = Promise.resolve(
-        client.generate({ options: validated.options, ...targetSize, ...(anchors.length ? { regionAnchors: anchors } : {}) }),
+        this.requestGeneration({ options: validated.options, ...targetSize, ...(anchors.length ? { regionAnchors: anchors } : {}) }),
       );
     } catch (error) {
       request = Promise.reject(error);
@@ -4235,16 +4329,22 @@ export class EditorStore
       .catch(() => this.failGeneration(token, project, replacing ? revision : undefined));
   }
 
-  private finishSizedGeneration(
+  private requestGeneration(request: GenerationClientRequest) {
+    const client = this.customGenerationClient ?? (this.defaultGenerationClient ??= createDefaultGenerationClient());
+    return client.generate(request);
+  }
+
+  private async finishSizedGeneration(
     token: object, source: MapProject, revision: number, size: MapSize, result: unknown, options: GenerationOptions,
-  ): GenerationOutcome {
+    atlas?: { project: MapProject; finishDetails: (project: MapProject) => Promise<void> },
+  ): Promise<GenerationOutcome> {
     if (!this.isCurrentGeneration(token, source)) return 'stale';
     if (revision !== this.documentRevision()) {
       this.pendingGeneration = null;
       this.generatingState.set(false);
       return 'stale';
     }
-    const target = createMapProject(size);
+    const target = atlas?.project ?? createMapProject(size);
     const checked = checkGenerationResult(result, target);
     if (!checked || !generationResultMatchesRequest(checked, options)) {
       this.pendingGeneration = null;
@@ -4259,7 +4359,14 @@ export class EditorStore
     target.symbols = admitted.symbols;
     target.paths = admitted.paths.map(copyPlacedPath);
     target.labels = admitted.labels.map(copyPlacedLabel);
-    target.settings.generation = { generatorVersion: MAP_GENERATOR_VERSION, options: copyGenerationOptions(options) };
+    if (atlas) {
+      await atlas.finishDetails(target);
+      if (!this.isCurrentGeneration(token, source) || revision !== this.documentRevision()) {
+        return this.failGeneration(token, source, revision);
+      }
+    } else {
+      target.settings.generation = { generatorVersion: MAP_GENERATOR_VERSION, options: copyGenerationOptions(options) };
+    }
     this.replaceProject(target, true);
     this.generationMessageState.set(admitted.message);
     this.dialogGenerationAppliedState.set(true);
@@ -4498,6 +4605,8 @@ export class EditorStore
     // The theme follows the new project silently; projectReplaced tells the canvas.
     this.themeState.set(projectTheme(project));
     this.borderFrameState.set(projectBorderFrame(project));
+    this.borderFrameStyleState.set(project.settings.borderFrameStyle ?? 'classic');
+    this.borderFrameOptionsState.set({ ...project.settings.borderFrameOptions });
     this.compassRoseState.set(projectCompassRose(project));
     this.compassStyleState.set(project.settings.compassStyle ?? 'classic');
     this.movingCompassState.set(false);

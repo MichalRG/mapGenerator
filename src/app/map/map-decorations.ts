@@ -26,6 +26,73 @@ export const COMPASS_DIAMETER_RATIO = 0.12;
 export const COMPASS_MAX_DIAMETER = 320;
 /** The compass padding from the inner frame line (frame on) or the map edge (frame off). */
 export const COMPASS_PADDING_RATIO = 0.02;
+export const BORDER_FRAME_STYLES = [
+  { id: 'classic', label: 'Classic' },
+  { id: 'ornate', label: 'Ornate corners' },
+  { id: 'nautical', label: 'Nautical chart' },
+  { id: 'inlaid', label: 'Diamond inlay' },
+  { id: 'floral', label: 'Floral scrollwork' },
+  { id: 'botanical', label: 'Botanical vine' },
+  { id: 'knotwork', label: 'Knotwork' },
+] as const;
+export type BorderFrameStyle = typeof BORDER_FRAME_STYLES[number]['id'];
+
+export function isBorderFrameStyle(value: unknown): value is BorderFrameStyle {
+  return BORDER_FRAME_STYLES.some(({ id }) => id === value);
+}
+
+export const BORDER_ORNAMENTS = [
+  { id: 'none', label: 'None' },
+  { id: 'ornate', label: 'Corner scrolls' },
+  { id: 'nautical', label: 'Chart markings' },
+  { id: 'inlaid', label: 'Diamonds' },
+  { id: 'botanical', label: 'Botanical vine' },
+  { id: 'knotwork', label: 'Knotwork' },
+] as const;
+export type BorderOrnament = typeof BORDER_ORNAMENTS[number]['id'];
+
+export function isBorderOrnament(value: unknown): value is BorderOrnament {
+  return BORDER_ORNAMENTS.some(({ id }) => id === value);
+}
+
+export const BORDER_COLOR_KEYS = ['outer', 'inner', 'margin', 'ornamentColor'] as const;
+export type BorderColorKey = typeof BORDER_COLOR_KEYS[number];
+export const BORDER_FRAME_SHAPES = [
+  { id: 'square', label: 'Square' },
+  { id: 'rounded', label: 'Rounded' },
+  { id: 'chamfered', label: 'Chamfered' },
+  { id: 'scalloped', label: 'Scalloped' },
+  { id: 'ogee', label: 'Ogee' },
+] as const;
+export type BorderFrameShape = typeof BORDER_FRAME_SHAPES[number]['id'];
+export const MIN_FRAME_CORNER_DEPTH = 2;
+export const MAX_FRAME_CORNER_DEPTH = 8;
+export const DEFAULT_FRAME_CORNER_DEPTH = 5;
+
+export type BorderFrameOptions = Partial<Record<BorderColorKey, string>> & {
+  ornament?: BorderOrnament;
+  shape?: BorderFrameShape;
+  /** Corner depth as a percentage of the shorter map side. */
+  cornerDepth?: number;
+};
+
+export function isBorderFrameShape(value: unknown): value is BorderFrameShape {
+  return BORDER_FRAME_SHAPES.some(({ id }) => id === value);
+}
+
+export function isFrameCornerDepth(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) &&
+    value >= MIN_FRAME_CORNER_DEPTH && value <= MAX_FRAME_CORNER_DEPTH;
+}
+
+export function frameOrnament(style: BorderFrameStyle, options?: BorderFrameOptions): BorderOrnament {
+  return options?.ornament ?? (style === 'classic' || style === 'floral' ? 'none' : style);
+}
+
+export function normalizeBorderColor(value: unknown): string | null {
+  return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+}
+
 export const COMPASS_STYLES = [
   { id: 'classic', label: 'Classic' },
   { id: 'nautical', label: 'Nautical' },
@@ -90,6 +157,7 @@ export interface FrameLayout {
   readonly outerInset: number;
   /** margin - innerWidth / 2: the inner stroke is flush with the inner edge of the band. */
   readonly innerInset: number;
+  readonly outline?: { shape: Exclude<BorderFrameShape, 'square'>; depth: number };
 }
 
 /** The compass rose box in map units. */
@@ -116,12 +184,13 @@ function validSize(size: DecorationSize | null | undefined): { width: number; he
 }
 
 /** The frame layout, or null for an invalid size or a map whose smaller side is under 128 units. */
-export function frameLayout(size: DecorationSize | null | undefined): FrameLayout | null {
+export function frameLayout(size: DecorationSize | null | undefined, options?: BorderFrameOptions): FrameLayout | null {
   const valid = validSize(size);
   if (!valid) return null;
   const margin = FRAME_MARGIN_RATIO * valid.side;
   const outerWidth = Math.min(FRAME_OUTER_LINE_WIDTH, margin * FRAME_OUTER_WIDTH_RATIO);
   const innerWidth = Math.min(FRAME_INNER_LINE_WIDTH, margin * FRAME_INNER_WIDTH_RATIO);
+  const shape = options?.shape;
   return {
     width: valid.width,
     height: valid.height,
@@ -130,7 +199,14 @@ export function frameLayout(size: DecorationSize | null | undefined): FrameLayou
     innerWidth,
     outerInset: outerWidth / 2,
     innerInset: margin - innerWidth / 2,
+    ...(shape && shape !== 'square' ? {
+      outline: { shape, depth: valid.side * (options.cornerDepth ?? DEFAULT_FRAME_CORNER_DEPTH) / 100 },
+    } : {}),
   };
+}
+
+export function projectFrameLayout(project: DecorationSize & SettingsHolder): FrameLayout | null {
+  return projectBorderFrame(project) ? frameLayout(project, project.settings.borderFrameOptions) : null;
 }
 
 /**
@@ -139,14 +215,17 @@ export function frameLayout(size: DecorationSize | null | undefined): FrameLayou
  */
 export function compassLayout(
   size: DecorationSize | null | undefined,
-  frameOn: boolean,
+  frame: boolean | FrameLayout | null,
   position?: Point,
 ): CompassLayout | null {
   const valid = validSize(size);
   if (!valid) return null;
   const s = valid.side;
   const diameter = Math.min(COMPASS_DIAMETER_RATIO * s, COMPASS_MAX_DIAMETER);
-  const inset = COMPASS_PADDING_RATIO * s + (frameOn === true ? FRAME_MARGIN_RATIO * s : 0);
+  const frameInset = typeof frame === 'object' && frame
+    ? frame.margin + (frame.outline?.depth ?? 0) / 2
+    : frame === true ? FRAME_MARGIN_RATIO * s : 0;
+  const inset = COMPASS_PADDING_RATIO * s + frameInset;
   const radius = diameter / 2;
   const defaultLeft = valid.width - inset - diameter;
   const defaultTop = valid.height - inset - diameter;

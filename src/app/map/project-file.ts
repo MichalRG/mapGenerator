@@ -13,6 +13,7 @@ import {
 } from './assets';
 import { base64Length, decodeBase64, encodeBase64 } from './base64';
 import { copyGenerationProvenance, validateGenerationProvenance } from './generation-provenance';
+import { readAtlasGeneration } from './atlas-themes';
 import { copyBiomeLooks, isBiomeColor, isBiomeShade, isTextureBiome, type BiomeLook } from './biome-looks';
 import { BIOME_TYPES, BiomeCode, TERRAIN_TYPES, TerrainCode } from './catalog';
 import {
@@ -36,7 +37,10 @@ import { MAP_LAYERS, isMapLayer, projectHiddenLayers, projectLockedLayers, type 
 import { ITEM_LAYERS, compactLayerOrder, isDefaultLayerOrder, isItemLayer, isLayerOrder, projectLayerOrder, type ItemLayer } from './layer-order';
 import { copyPlacedRegion, isRegionKind, isRegionColor, isRegionBorderStyle, isRegionCustomColor, isRegionBorderWidth, isRegionFillOpacity, regionPaletteColor, DEFAULT_REGION_BORDER_WIDTH, DEFAULT_REGION_FILL_OPACITY, MAX_REGIONS, MIN_REGION_POINTS, MAX_REGION_POINTS, type PlacedRegion } from './regions';
 import { regionThemeBorderColor } from './region-render';
-import { isCompassStyle, projectBorderFrame, projectCompassRose } from './map-decorations';
+import {
+  BORDER_COLOR_KEYS, isBorderFrameShape, isBorderFrameStyle, isBorderOrnament, isCompassStyle, isFrameCornerDepth, normalizeBorderColor,
+  projectBorderFrame, projectCompassRose, type BorderFrameOptions,
+} from './map-decorations';
 import { isWaterColor, isWaterTextureVariant, projectWaterColors, projectWaterTextureRandomise, projectWaterTextures, WATER_TEXTURE_VARIANTS, type WaterTextureVariant } from './water-textures';
 import { MAX_SCALE_DISTANCE, MAX_SCALE_UNIT_LENGTH, MIN_SCALE_DISTANCE, isScaleDistance, isScaleUnit, projectMapScale, projectScaleBar } from './map-scale';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE, GRID_SHAPES, isGridShape, isGridSize, projectGrid } from './map-grid';
@@ -152,10 +156,10 @@ const TERRAIN_ALLOWED = allowedCodes(TERRAIN_TYPES);
 const BIOME_ALLOWED = allowedCodes(BIOME_TYPES);
 
 /** The allow-listed keys of the settings object. */
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'compassRose', 'compassStyle', 'compassPosition', 'softCoast', 'biomeTextures', 'smoothBiomeTransitions', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['name', 'theme', 'borderFrame', 'borderFrameStyle', 'borderFrameOptions', 'compassRose', 'compassStyle', 'compassPosition', 'softCoast', 'biomeTextures', 'smoothBiomeTransitions', 'biomeLooks', 'hiddenLayers', 'lockedLayers', 'layerOrder']);
 const SYMBOL_METADATA_KEYS = new Set([...SYMBOL_KEY_SET, 'name', 'description']);
 const LABEL_METADATA_KEYS = new Set([...LABEL_KEY_SET, 'name', 'description']);
-const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'waterTextureRandomise', 'softCoastStyle', 'coastlineColor', 'waterColors']);
+const SETTINGS_METADATA_KEYS = new Set([...SETTINGS_KEYS, 'description', 'generation', 'atlasGeneration', 'mapScale', 'scaleBar', 'grid', 'waterTextures', 'waterTextureRandomise', 'softCoastStyle', 'coastlineColor', 'waterColors']);
 
 /**
  * settings.theme is written only when the theme is not Coloured, after the name; then borderFrame and
@@ -167,6 +171,10 @@ function serializeSettings(project: MapProject): MapSettings {
   const description = projectDescription(project);
   if (description) settings.description = description;
   if (projectBorderFrame(project)) settings.borderFrame = true;
+  const frameStyle = project.settings.borderFrameStyle;
+  if (isBorderFrameStyle(frameStyle) && frameStyle !== 'classic') settings.borderFrameStyle = frameStyle;
+  const frameOptions = project.settings.borderFrameOptions;
+  if (frameOptions && Object.keys(frameOptions).length) settings.borderFrameOptions = { ...frameOptions };
   if (projectCompassRose(project)) settings.compassRose = true;
   if (project.settings.compassStyle && project.settings.compassStyle !== 'classic') settings.compassStyle = project.settings.compassStyle;
   if (project.settings.compassPosition) settings.compassPosition = { ...project.settings.compassPosition };
@@ -208,7 +216,38 @@ function serializeSettings(project: MapProject): MapSettings {
   if (project.settings.detailOf) settings.detailOf = { ...project.settings.detailOf };
   if (project.settings.detailSeed !== undefined) settings.detailSeed = project.settings.detailSeed;
   if (project.settings.generation) settings.generation = copyGenerationProvenance(project.settings.generation);
+  if (project.settings.atlasGeneration) settings.atlasGeneration = { ...project.settings.atlasGeneration };
   return settings;
+}
+
+function parseBorderFrameOptions(raw: unknown): BorderFrameOptions | undefined {
+  if (raw === undefined) return undefined;
+  if (!isPlainObject(raw)) reject('settings.borderFrameOptions must be an object');
+  const options: BorderFrameOptions = {};
+  for (const key of BORDER_COLOR_KEYS) {
+    const color = own(raw, key);
+    if (color === undefined) continue;
+    const normalized = normalizeBorderColor(color);
+    if (!normalized) reject(`settings.borderFrameOptions.${key} must be a six-digit RGB colour`);
+    options[key] = normalized;
+  }
+  const ornament = own(raw, 'ornament');
+  if (ornament !== undefined) {
+    if (!isBorderOrnament(ornament)) reject('settings.borderFrameOptions.ornament is unknown');
+    options.ornament = ornament;
+  }
+  const shape = own(raw, 'shape');
+  if (shape !== undefined) {
+    if (!isBorderFrameShape(shape)) reject('settings.borderFrameOptions.shape is unknown');
+    options.shape = shape;
+  }
+  const depth = own(raw, 'cornerDepth');
+  if (depth !== undefined) {
+    if (!isFrameCornerDepth(depth)) reject('settings.borderFrameOptions.cornerDepth is out of range');
+    options.cornerDepth = depth;
+  }
+  if (Object.keys(raw).length !== Object.keys(options).length) reject('settings.borderFrameOptions has an unknown key');
+  return Object.keys(options).length ? options : undefined;
 }
 
 function serializeSymbol(s: PlacedSymbol): Record<string, unknown> {
@@ -1038,6 +1077,9 @@ function parseOrReject(text: string): MapProject {
   // Optional map decorations (P1 THEME T3); an explicit false is accepted and normalised away.
   const rawFrame = own(settings, 'borderFrame');
   if (rawFrame !== undefined && typeof rawFrame !== 'boolean') reject('settings.borderFrame must be a boolean');
+  const frameStyle = own(settings, 'borderFrameStyle');
+  if (frameStyle !== undefined && !isBorderFrameStyle(frameStyle)) reject('settings.borderFrameStyle is unknown');
+  const frameOptions = parseBorderFrameOptions(own(settings, 'borderFrameOptions'));
   const rawCompass = own(settings, 'compassRose');
   if (rawCompass !== undefined && typeof rawCompass !== 'boolean') reject('settings.compassRose must be a boolean');
   const compassStyle = own(settings, 'compassStyle');
@@ -1066,6 +1108,8 @@ function parseOrReject(text: string): MapProject {
   const parsedSettings: MapSettings = theme === 'coloured' ? { name } : { name, theme };
   if (description) parsedSettings.description = description;
   if (rawFrame === true) parsedSettings.borderFrame = true;
+  if (isBorderFrameStyle(frameStyle) && frameStyle !== 'classic') parsedSettings.borderFrameStyle = frameStyle;
+  if (frameOptions) parsedSettings.borderFrameOptions = frameOptions;
   if (rawCompass === true) parsedSettings.compassRose = true;
   if (isCompassStyle(compassStyle) && compassStyle !== 'classic') parsedSettings.compassStyle = compassStyle;
   if (compassPosition !== undefined) {
@@ -1132,6 +1176,12 @@ function parseOrReject(text: string): MapProject {
     const checked = validateGenerationProvenance(generation);
     if (!checked.ok) reject(`settings.generation ${checked.reason}`);
     parsedSettings.generation = checked.provenance;
+  }
+  const atlas = own(settings, 'atlasGeneration');
+  if (atlas !== undefined) {
+    const checked = readAtlasGeneration(atlas);
+    if (!checked) reject('settings.atlasGeneration must contain a supported theme, an unsigned 32-bit seed, and a valid style if specified');
+    parsedSettings.atlasGeneration = checked;
   }
 
   const project: MapProject = {
