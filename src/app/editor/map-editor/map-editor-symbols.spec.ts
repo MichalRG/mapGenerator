@@ -203,11 +203,19 @@ describe('MapEditor Delete and Backspace for the selected symbol', () => {
 
     it('ignores other keys with a symbol selected', () => {
       selectSymbolAt({ x: 500, y: 500 });
-      for (const k of ['a', 'Enter', 'Escape', 'x', 'ArrowLeft']) {
+      for (const k of ['a', 'Enter', 'x', 'ArrowLeft']) {
         expect(key({ key: k }).defaultPrevented, k).toBe(false);
       }
       expect(listed()).toEqual([A, B, C]);
       expect(store.selectedSymbolIndex()).toBe(0);
+    });
+
+    it('returns to Pan from Select symbol without editing the map', () => {
+      selectSymbolAt({ x: 500, y: 500 });
+      expect(key({ key: 'Escape' }).defaultPrevented).toBe(true);
+      expect(store.activeToolId()).toBe('pan');
+      expect(listed()).toEqual([A, B, C]);
+      expect(store.canUndo()).toBe(false);
     });
 
     it('ignores Delete and Backspace typed into #brush-size', () => {

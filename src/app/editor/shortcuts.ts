@@ -57,7 +57,7 @@ export function isPathFinishKey(e: PathKeyEvent): boolean {
   return isPlainKey(e, 'Enter');
 }
 
-/** Escape with no Ctrl, Meta or Alt held, outside a typing target: cancel the path draft. */
-export function isPathCancelKey(e: PathKeyEvent): boolean {
-  return isPlainKey(e, 'Escape');
+/** Escape returns to Pan when no field or dialog owns the key. */
+export function isPanShortcut(e: PlainKeyEvent & Pick<KeyboardEvent, 'defaultPrevented' | 'isComposing'>): boolean {
+  return !e.defaultPrevented && !e.isComposing && isPlainKey(e, 'Escape');
 }

@@ -1416,12 +1416,6 @@ export class MapCanvas {
   onKeydown(e: KeyboardEvent): void {
     // While the Generate or Export dialog is open, Space must not arm a pan hold (keyup still resets it).
     if (this.store.modalDialogOpen()) return;
-    if (e.key === 'Escape' && this.movingCompass()) {
-      this.store.setMovingCompass(false);
-      this.stopInteraction();
-      e.preventDefault();
-      return;
-    }
     if (this.spacePan.keydown(e) === 'hold-prevent') e.preventDefault();
     this.previewPanning.set(this.panning || this.spacePan.held);
   }
@@ -1431,6 +1425,12 @@ export class MapCanvas {
     // After a Space-pan, cancelling the keyup keeps a focused button from being pressed.
     if (this.spacePan.keyup(e)) e.preventDefault();
     this.previewPanning.set(this.panning);
+  }
+
+  endToolInteraction(): void {
+    this.spacePan.reset();
+    this.previewPointer.set(null);
+    this.stopInteraction();
   }
 
   onBlur(): void {

@@ -157,6 +157,8 @@ describe('W1 mounted canvas drawing contracts', () => {
     key('Escape');
     expect(store.draftPath()).toBeNull();
     expect(store.project.paths.length).toBe(2);
+    expect(store.activeToolId()).toBe('pan');
+    store.selectTool('draw-path');
     for (const point of [from, to]) {
       pointer('pointerdown', point); pointer('pointerup', point);
     }
@@ -248,6 +250,10 @@ describe('W1 mounted canvas drawing contracts', () => {
       expect(store.project.paths, ending).toEqual([]);
       expect(store.canUndo(), ending).toBe(false);
       expect(store.documentDirty(), ending).toBe(false);
+      if (ending === 'Escape') {
+        expect(store.activeToolId()).toBe('pan');
+        store.selectTool('draw-path');
+      }
     }
     pointer('pointerdown', from);
     pointer('pointerup', to);

@@ -117,21 +117,21 @@ describe('MapEditor path keys (Enter, Escape, Delete, Backspace, Undo, Redo)', (
   });
 
   describe('Escape', () => {
-    it('cancels the draft without adding a path and prevents the default', () => {
+    it('cancels the draft without adding a path and switches to Pan', () => {
       openDraft(pt(100, 100), pt(300, 100));
       const event = key({ key: 'Escape' });
       expect(event.defaultPrevented).toBe(true);
+      expect(store.activeToolId()).toBe('pan');
       expect(p.draftPath()).toBeNull();
       expect(store.project.paths).toEqual([]);
       expect(store.canUndo()).toBe(false);
     });
 
-    it('does not prevent the default when there is no draft', () => {
-      openDraft(pt(100, 100), pt(300, 100));
-      const cancel = vi.spyOn(p, 'cancelPath');
+    it.each(['draw-path', 'land', 'place-symbol', 'measure'] as const)('switches from %s to Pan without a draft', (tool) => {
+      store.selectTool(tool);
       expect(key({ key: 'Escape' }).defaultPrevented).toBe(true);
+      expect(store.activeToolId()).toBe('pan');
       expect(key({ key: 'Escape' }).defaultPrevented).toBe(false);
-      expect(cancel).toHaveBeenCalledTimes(2);
     });
 
     it('is ignored with Ctrl, Meta or Alt held and when aimed at typing elements', () => {

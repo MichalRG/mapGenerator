@@ -1,7 +1,9 @@
-import { isPathCancelKey, isPathFinishKey, isSymbolDeleteKey, shortcutAction } from './shortcuts';
+import { isPanShortcut, isPathFinishKey, isSymbolDeleteKey, shortcutAction } from './shortcuts';
 
 type KeyInit = {
   key: string;
+  defaultPrevented?: boolean;
+  isComposing?: boolean;
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
@@ -9,9 +11,11 @@ type KeyInit = {
 };
 
 /** Plain key doubles: the helpers are duck-typed, so no DOM event is needed. */
-function ev(init: KeyInit): Parameters<typeof isPathFinishKey>[0] {
+function ev(init: KeyInit): Parameters<typeof isPanShortcut>[0] {
   return {
     key: init.key,
+    defaultPrevented: init.defaultPrevented ?? false,
+    isComposing: init.isComposing ?? false,
     ctrlKey: init.ctrlKey ?? false,
     metaKey: init.metaKey ?? false,
     altKey: init.altKey ?? false,
@@ -19,25 +23,30 @@ function ev(init: KeyInit): Parameters<typeof isPathFinishKey>[0] {
   };
 }
 
-describe('isPathFinishKey and isPathCancelKey', () => {
-  it('treats a plain Enter as finish and a plain Escape as cancel', () => {
+describe('isPathFinishKey and isPanShortcut', () => {
+  it('treats a plain Enter as finish and a plain Escape as Pan', () => {
     expect(isPathFinishKey(ev({ key: 'Enter' }))).toBe(true);
-    expect(isPathCancelKey(ev({ key: 'Escape' }))).toBe(true);
+    expect(isPanShortcut(ev({ key: 'Escape' }))).toBe(true);
+  });
+
+  it('leaves Escape to the composing field or control that already handled it', () => {
+    expect(isPanShortcut(ev({ key: 'Escape', isComposing: true }))).toBe(false);
+    expect(isPanShortcut(ev({ key: 'Escape', defaultPrevented: true }))).toBe(false);
   });
 
   it('does not mix the two keys up and ignores every other key', () => {
     expect(isPathFinishKey(ev({ key: 'Escape' }))).toBe(false);
-    expect(isPathCancelKey(ev({ key: 'Enter' }))).toBe(false);
+    expect(isPanShortcut(ev({ key: 'Enter' }))).toBe(false);
     for (const key of ['a', ' ', 'Tab', 'Delete', 'Backspace', 'ArrowLeft', 'z', '']) {
       expect(isPathFinishKey(ev({ key })), key).toBe(false);
-      expect(isPathCancelKey(ev({ key })), key).toBe(false);
+      expect(isPanShortcut(ev({ key })), key).toBe(false);
     }
   });
 
   it('returns false for Enter and Escape with Ctrl, Meta or Alt held', () => {
     for (const mod of ['ctrlKey', 'metaKey', 'altKey'] as const) {
       expect(isPathFinishKey(ev({ key: 'Enter', [mod]: true })), mod).toBe(false);
-      expect(isPathCancelKey(ev({ key: 'Escape', [mod]: true })), mod).toBe(false);
+      expect(isPanShortcut(ev({ key: 'Escape', [mod]: true })), mod).toBe(false);
     }
   });
 
@@ -52,7 +61,7 @@ describe('isPathFinishKey and isPathCancelKey', () => {
     ];
     for (const target of targets) {
       expect(isPathFinishKey(ev({ key: 'Enter', target })), JSON.stringify(target)).toBe(false);
-      expect(isPathCancelKey(ev({ key: 'Escape', target })), JSON.stringify(target)).toBe(false);
+      expect(isPanShortcut(ev({ key: 'Escape', target })), JSON.stringify(target)).toBe(false);
     }
   });
 
@@ -66,7 +75,7 @@ describe('isPathFinishKey and isPathCancelKey', () => {
     ];
     for (const target of targets) {
       expect(isPathFinishKey(ev({ key: 'Enter', target })), String(target)).toBe(true);
-      expect(isPathCancelKey(ev({ key: 'Escape', target })), String(target)).toBe(true);
+      expect(isPanShortcut(ev({ key: 'Escape', target })), String(target)).toBe(true);
     }
   });
 

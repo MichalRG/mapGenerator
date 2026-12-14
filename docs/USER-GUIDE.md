@@ -13,7 +13,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
 - **Layers list** (top left): Labels, Crests, Resources, Symbols, Paths, Regions, Land and Water, each with
   show/hide and lock; the six item layers can also be moved up and down.
 - **Tools strip** (left): View (Pan and Measure), Terrain, Biomes, Symbols, Resources (Resource and
-  Crest), Paths, Regions and Labels tools.
+  Crest), Paths, Regions and Labels tools. Press **Esc** outside an input or dialog to discard any
+  unfinished path or region and return to **Pan**.
 - **Map canvas** (centre) with pan and zoom.
 - **Properties panel** (right): the settings of the active tool or the selected item, including place notes.
 - **Status bar** (bottom): the active tool and its settings, and the pointer's map coordinates.

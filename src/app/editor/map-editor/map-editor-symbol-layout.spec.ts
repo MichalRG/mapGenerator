@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EditorStore } from '../editor-store';
 import { SYMBOL_TOOLS, TOOLS, WILDS_TOOLS } from '../tools';
+import { revealSymbolCategory } from '../toolbar/symbol-picker-test-helpers';
 import { MapEditor } from './map-editor';
 
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -40,6 +41,7 @@ describe('Editor layout with the symbol tools (MapEditor mounted, no 2D context)
   const pressed = (): HTMLButtonElement[] => all<HTMLButtonElement>('button[aria-pressed]', tools());
   const palettes = (): HTMLElement[] => all('[role="group"][aria-label="Symbol palette"]');
   async function openFortifications(): Promise<void> {
+    revealSymbolCategory(fixture, 'Fortifications');
     const category = all<HTMLButtonElement>('button', palettes()[0]).find(
       (b) => (b.getAttribute('aria-label') ?? text(b)) === 'Fortifications',
     );

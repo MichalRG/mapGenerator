@@ -126,6 +126,8 @@ describe('CL1 Places draft hint lifetime', () => {
     assertHintGone();
     expect(store.project.paths).toHaveLength(0);
     expect(store.canRedo()).toBe(true);
+    expect(store.activeToolId()).toBe('pan');
+    store.selectTool('draw-path');
     addPoint('path', points[0]);
     await update();
     expect(draft('path')).not.toBeNull();
