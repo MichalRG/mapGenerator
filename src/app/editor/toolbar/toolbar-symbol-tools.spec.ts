@@ -448,7 +448,7 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
       }
     });
 
-    it('opens the dragon controls and saves the chosen pose and colour on the next stamp', async () => {
+    it('recolours all dragon thumbnails and saves the chosen pose and colour on the next stamp', async () => {
       vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
         const bytes = Uint8Array.from(readFileSync(`public${url.pathname}`));
         return new Response(bytes.buffer);
@@ -458,18 +458,24 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         const dragon = radios().find((button) => button.getAttribute('aria-label') === 'Dragon')!;
         dragon.click();
         await settle(fixture);
-        const pose = root.querySelector<HTMLSelectElement>('#dragon-pose')!;
-        const colour = root.querySelector<HTMLSelectElement>('#dragon-colour')!;
-        expect([...pose.options].map((option) => option.value)).toEqual([
-          'perched-dragon', 'flying-dragon', 'fire-dragon',
+        const poses = all<HTMLButtonElement>('[aria-label="Dragon pose"] [role="radio"]');
+        const previews = () => poses.map((pose) => pose.querySelector('img')!);
+        const colours = all<HTMLButtonElement>('[aria-label="Dragon colour"] [role="radio"]');
+        expect(previews().map((preview) => preview.getAttribute('src'))).toEqual([
+          'atlas/perched-dragon.png', 'atlas/flying-dragon.png', 'atlas/fire-dragon.png',
         ]);
-        pose.value = 'fire-dragon';
-        pose.dispatchEvent(new Event('change'));
-        colour.value = 'ice-blue';
-        colour.dispatchEvent(new Event('change'));
+        expect(previews().every((preview) => preview.style.filter === 'none')).toBe(true);
+        colours[1].click();
+        await settle(fixture);
+        expect(previews().every((preview) => preview.style.filter.includes('hue-rotate(77deg)'))).toBe(true);
+        poses[2].click();
+        colours[2].click();
         await vi.waitFor(() => expect(store.icons().find((icon) => icon.id === store.activeIconId())?.name)
           .toBe('Fire-breathing Dragon (Ice Blue)'));
         await settle(fixture);
+        expect(previews().every((preview) => preview.style.filter.includes('hue-rotate(171deg)'))).toBe(true);
+        expect(poses[2].getAttribute('aria-checked')).toBe('true');
+        expect(colours[2].getAttribute('aria-checked')).toBe('true');
         expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon.png');
         store.placeSymbol({ x: 80, y: 80 });
         const saved = parseProjectFile(serializeProject(store.project));
@@ -478,6 +484,8 @@ describe('Toolbar symbol tools, palette and scale (Toolbar mounted alone)', () =
         store.setTheme('monochrome');
         await settle(fixture);
         expect(dragon.querySelector('img')?.getAttribute('src')).toBe('atlas/fire-dragon-monochrome.png');
+        expect(previews().every((preview) => preview.style.filter.includes('hue-rotate(171deg)'))).toBe(true);
+        expect(root.querySelector('.dragon-ink-note')?.textContent).toContain('Monochrome artwork');
       } finally {
         vi.unstubAllGlobals();
       }

@@ -338,18 +338,30 @@
         @if (openSymbolCategory() === 'creatures' && dragonOptionsOpen()) {
           <fieldset class="dragon-options">
             <legend>Dragon</legend>
-            <label for="dragon-pose">Pose</label>
-            <select id="dragon-pose" (change)="onDragonPose($event)">
+            <div class="dragon-choices dragon-poses" role="radiogroup" aria-label="Dragon pose"
+              (keydown)="onSymbolArrow($event)">
               @for (pose of dragonPoses; track pose.slug) {
-                <option [value]="pose.slug" [selected]="dragonPose().slug === pose.slug">{{ pose.name }}</option>
+                <button type="button" role="radio" [attr.aria-label]="pose.name"
+                  [attr.aria-checked]="dragonPose().slug === pose.slug"
+                  [tabIndex]="dragonPose().slug === pose.slug ? 0 : -1" (click)="selectDragonPose(pose)">
+                  <img [src]="creatureIconPath(pose, dragonPreviewTheme())" [style.filter]="dragonPreviewFilter()" alt="" />
+                  <span>{{ pose.label }}</span>
+                </button>
               }
-            </select>
-            <label for="dragon-colour">Colour</label>
-            <select id="dragon-colour" (change)="onDragonColour($event)">
+            </div>
+            <div class="dragon-choices dragon-colours" role="radiogroup" aria-label="Dragon colour"
+              (keydown)="onSymbolArrow($event)">
               @for (colour of dragonColours; track colour.id) {
-                <option [value]="colour.id" [selected]="dragonColour() === colour.id">{{ colour.label }}</option>
+                <button type="button" role="radio" [attr.aria-checked]="dragonColour() === colour.id"
+                  [tabIndex]="dragonColour() === colour.id ? 0 : -1" (click)="selectDragonColour(colour.id)">
+                  <span class="dragon-swatch" [style.background-color]="colour.swatch" aria-hidden="true"></span>
+                  <span>{{ colour.label }}</span>
+                </button>
               }
-            </select>
+            </div>
+            @if (dragonPreviewTheme() !== store.theme()) {
+              <p class="dragon-ink-note">The map uses {{ store.theme() === 'monochrome' ? 'Monochrome' : 'Parchment' }} artwork.</p>
+            }
           </fieldset>
         }
         <div

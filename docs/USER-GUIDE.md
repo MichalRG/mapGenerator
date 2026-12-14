@@ -529,9 +529,10 @@ final confirmation. These candidate measurements are not guarantees for other ha
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
   At the top of **Creatures**, select **Kraken**, **Leviathan**, or **Dragon**, then click the map
   to place it. Their Coloured, Parchment, and Monochrome artwork follows the map theme in the picker,
-  on the canvas, and in exports. **Dragon** opens **Pose** and **Colour** controls. Pick perched,
-  flying, or fire-breathing, then choose Copper, Forest Green, or Ice Blue. The colour shows in
-  Coloured and Parchment (tinted). The project embeds the original stamp like an imported icon.
+  on the canvas, and in exports. **Dragon** opens three pose thumbnails and colour swatches. Choose
+  Copper, Forest Green, or Ice Blue to update all three previews, then pick the perched, flying, or
+  fire-breathing pose. The placed dragon shows the chosen colour in Coloured and Parchment (tinted).
+  The project embeds the original stamp like an imported icon.
   **Sea creatures** in Generate's Extras adds Sea serpents and Sea snakes. The **Lanternwake Isles**
   atlas can also generate the three illustrated creatures as encounters.
   To scatter Sea serpent, Sea snake, Flying dragon, Griffin or Eagle over sea, explicitly uncheck **Only on land**.

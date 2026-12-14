@@ -50,7 +50,7 @@ import { IconImporter, type IconFile } from '../icon-import';
 import {
   BUNDLED_CREATURES, DRAGON_COLOURS, DRAGON_POSES, creatureAppearance, creatureIconPath,
   dragonColourFilter, dragonIconName, loadCreatureIcon,
-  type BundledCreature, type BundledCreatureSlug, type DragonColour,
+  type BundledCreature, type BundledCreatureSlug, type DragonColour, type DragonPose,
 } from '../bundled-creatures';
 import { messageReason as reason, messageSentence as sentence } from '../error-text';
 import { PngEncoder, snapshotProject } from '../png-export';
@@ -169,10 +169,15 @@ export class Toolbar implements TextureMessageSink {
   readonly creatureIconPath = creatureIconPath;
   readonly dragonPoses = DRAGON_POSES;
   readonly dragonColours = DRAGON_COLOURS;
-  readonly dragonPose = signal<typeof DRAGON_POSES[number]>(DRAGON_POSES[0]);
+  readonly dragonPose = signal<DragonPose>(DRAGON_POSES[0]);
   readonly dragonColour = signal<DragonColour>('copper');
   readonly dragonOptionsOpen = signal(false);
   readonly dragonFilter = computed(() => dragonColourFilter(this.dragonColour(), this.store.theme()));
+  readonly dragonPreviewTheme = computed(() => {
+    const theme = this.store.theme();
+    return theme === 'monochrome' || theme === 'parchment' ? 'coloured' : theme;
+  });
+  readonly dragonPreviewFilter = computed(() => dragonColourFilter(this.dragonColour(), this.dragonPreviewTheme()));
   private readonly creatureIcons = signal<Partial<Record<BundledCreatureSlug, MapAsset>>>({});
   private creatureRequest = 0;
   readonly selectedCreature = computed(() => {
@@ -631,17 +636,13 @@ export class Toolbar implements TextureMessageSink {
     return isDragon ? this.selectDragonArtwork() : this.selectCreatureArtwork(creature);
   }
 
-  onDragonPose(event: Event): void {
-    const pose = DRAGON_POSES.find(({ slug }) => slug === (event.target as HTMLSelectElement).value);
-    if (!pose) return;
+  selectDragonPose(pose: DragonPose): void {
     this.dragonPose.set(pose);
     void this.selectDragonArtwork();
   }
 
-  onDragonColour(event: Event): void {
-    const colour = DRAGON_COLOURS.find(({ id }) => id === (event.target as HTMLSelectElement).value);
-    if (!colour) return;
-    this.dragonColour.set(colour.id);
+  selectDragonColour(colour: DragonColour): void {
+    this.dragonColour.set(colour);
     void this.selectDragonArtwork();
   }
 

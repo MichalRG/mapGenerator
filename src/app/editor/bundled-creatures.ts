@@ -2,9 +2,9 @@ import { iconDataUrl, isPngSignature, MAX_ICON_FILE_BYTES, type MapAsset } from 
 import type { MapTheme } from '../map/themes';
 
 export const DRAGON_POSES = [
-  { slug: 'perched-dragon', name: 'Perched Dragon' },
-  { slug: 'flying-dragon', name: 'Flying Dragon' },
-  { slug: 'fire-dragon', name: 'Fire-breathing Dragon' },
+  { slug: 'perched-dragon', name: 'Perched Dragon', label: 'Perched' },
+  { slug: 'flying-dragon', name: 'Flying Dragon', label: 'Flying' },
+  { slug: 'fire-dragon', name: 'Fire-breathing Dragon', label: 'Fire breath' },
 ] as const;
 
 export const BUNDLED_CREATURES = [
@@ -14,9 +14,9 @@ export const BUNDLED_CREATURES = [
 ] as const;
 
 export const DRAGON_COLOURS = [
-  { id: 'copper', label: 'Copper' },
-  { id: 'forest-green', label: 'Forest Green' },
-  { id: 'ice-blue', label: 'Ice Blue' },
+  { id: 'copper', label: 'Copper', swatch: '#ab6337' },
+  { id: 'forest-green', label: 'Forest Green', swatch: '#5a793e' },
+  { id: 'ice-blue', label: 'Ice Blue', swatch: '#69a9cf' },
 ] as const;
 
 export type DragonPose = typeof DRAGON_POSES[number];
