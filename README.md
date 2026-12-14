@@ -182,9 +182,11 @@ Generator.app`). Because the app is unsigned, open it the first time with right-
 
 ## Support the project
 
-If you find this project useful, you can support its development by buying me a coffee.
+I build and maintain Fantasy Map Generator in my spare time. If it helps you bring a world to life,
+consider a one-time contribution to support future development. The editor and all features are free.
 
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/michalrg)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/michalrg)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-One--time%20support-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/MichalRG?frequency=one-time)
 
 ## Development
 
