@@ -2,12 +2,14 @@ import { mapToCellIndex, type Point } from './coordinates';
 import { openSeaCells } from './generated-sea-creatures';
 import { connectedIslandCells, PIRATE_HARBOUR_NAME } from './island-chain';
 import type { MapProject } from './map-project';
+import { sampleStyledPath } from './path-geometry';
 import { MAX_PATH_POINTS, type PlacedPath } from './paths';
 import { ISO_SETTLEMENT_KINDS } from './symbol-categories';
 import type { SymbolKind } from './symbols';
 
 const MAX_ROUTES = 5;
 const SHORE_CLEARANCE = 4;
+const CURVE_SHORE_CLEARANCE = 2;
 const MAX_APPROACH_DISTANCE = 64;
 const SECRET_BAY_CLEARANCE = 120;
 const SETTLEMENTS = new Set<SymbolKind>(ISO_SETTLEMENT_KINDS);
@@ -20,11 +22,16 @@ export function generateSeaRoutes(project: MapProject): PlacedPath[] {
     y: (Math.floor(cell / columns) + 0.5) * cellSize,
   });
   const harbour = symbols.find(({ name }) => name === PIRATE_HARBOUR_NAME);
-  const open = openSeaCells(project, SHORE_CLEARANCE, 9);
-  const navigable = new Uint8Array(terrain.length);
-  for (const cell of open) {
-    if (!harbour || distanceSquared(point(cell), harbour) >= SECRET_BAY_CLEARANCE ** 2) navigable[cell] = 1;
-  }
+  const seaMask = (clearance: number, bayClearance: number): Uint8Array => {
+    const mask = new Uint8Array(terrain.length);
+    for (const cell of openSeaCells(project, clearance, 9)) {
+      if (!harbour || distanceSquared(point(cell), harbour) >= bayClearance ** 2) mask[cell] = 1;
+    }
+    return mask;
+  };
+  // Leave room between the route search and the minimum clearance for curves.
+  const navigable = seaMask(SHORE_CLEARANCE, SECRET_BAY_CLEARANCE + 2 * cellSize);
+  const curveWater = seaMask(CURVE_SHORE_CLEARANCE, SECRET_BAY_CLEARANCE);
 
   const settlements = symbols.filter(({ kind, name }) =>
     kind !== 'custom' && SETTLEMENTS.has(kind) && name !== PIRATE_HARBOUR_NAME);
@@ -56,7 +63,7 @@ export function generateSeaRoutes(project: MapProject): PlacedPath[] {
     const points = simplifyRoute(project, navigable, path.map(point));
     if (points.length < 2 || points.length > MAX_PATH_POINTS) continue;
 
-    routes.push({ kind: 'sea-route', geometry: 'linear', lineStyle: 'dashed', width: 4, points });
+    routes.push(curveSeaRoute(project, curveWater, points));
     if (routes.length === Math.min(MAX_ROUTES, stops.length - 1)) break;
     for (let i = 0; i < network.length; i++) if (network[i] === target) network[i] = source;
   }
@@ -121,6 +128,52 @@ function simplifyRoute(project: MapProject, sea: Uint8Array, points: readonly Po
     anchor = next;
   }
   return result;
+}
+
+function curveSeaRoute(project: MapProject, sea: Uint8Array, points: Point[]): PlacedPath {
+  const route: PlacedPath = { kind: 'sea-route', width: 4, points };
+  const fits = (candidate: Point[]): boolean => {
+    if (candidate.length > MAX_PATH_POINTS) return false;
+    const samples = sampleStyledPath({ ...route, points: candidate });
+    return samples.slice(1).every((point, i) => crossesOnlySea(project, sea, samples[i], point));
+  };
+
+  if (points.length === 2) {
+    const [a, b] = points;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    const bow = Math.min(42, length * 0.1);
+    // Give open crossings a shallow arc, trying either side before making it smaller.
+    for (const bend of [1, -1, 0.5, -0.5, 0.25, -0.25]) {
+      const offset = bend * bow / length;
+      const candidate = [a, { x: (a.x + b.x) / 2 - dy * offset, y: (a.y + b.y) / 2 + dx * offset }, b];
+      if (fits(candidate)) return { ...route, points: candidate };
+    }
+  } else {
+    if (fits(points)) return route;
+    for (const radius of [64, 32, 16, 8, 4]) {
+      const candidate = roundBends(points, radius);
+      if (fits(candidate)) return { ...route, points: candidate };
+    }
+  }
+  return points.length === 2 ? route : { ...route, geometry: 'linear' };
+}
+
+/** Trim tight corners so the spline can follow the water around them. */
+function roundBends(points: readonly Point[], radius: number): Point[] {
+  return points.flatMap((corner, i) => {
+    if (i === 0 || i === points.length - 1) return [corner];
+    const trim = (toward: Point): Point => {
+      const dx = toward.x - corner.x, dy = toward.y - corner.y;
+      const fraction = Math.min(1 / 3, radius / Math.hypot(dx, dy));
+      return { x: corner.x + dx * fraction, y: corner.y + dy * fraction };
+    };
+    const before = trim(points[i - 1]), after = trim(points[i + 1]);
+    return [before, {
+      x: (before.x + 2 * corner.x + after.x) / 4,
+      y: (before.y + 2 * corner.y + after.y) / 4,
+    }, after];
+  });
 }
 
 function crossesOnlySea(project: MapProject, sea: Uint8Array, a: Point, b: Point): boolean {

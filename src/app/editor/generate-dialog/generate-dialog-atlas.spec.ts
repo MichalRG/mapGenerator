@@ -7,6 +7,7 @@ import { mapToCellIndex } from '../../map/coordinates';
 import { connectedIslandCells, DRAGON_ISLE_NAME, PIRATE_HARBOUR_NAME } from '../../map/island-chain';
 import { generateLandmass } from '../../map/landmass';
 import { createMapProject } from '../../map/map-project';
+import { sampleStyledPath } from '../../map/path-geometry';
 import { parseProjectFile, serializeProject } from '../../map/project-file';
 import { ISO_SETTLEMENT_KINDS } from '../../map/symbol-categories';
 import { projectTheme } from '../../map/themes';
@@ -76,7 +77,7 @@ describe('themed atlas generation', () => {
     expect(restored.settings.atlasGeneration).toEqual({ ...atlas, style: 'monochrome' });
   });
 
-  it('generates editable routes through the sea and leaves the hidden harbour off the chart', async () => {
+  it('generates editable curved routes through the sea and leaves the hidden harbour off the chart', async () => {
     TestBed.configureTestingModule({ providers: [EditorStore] });
     const store = TestBed.inject(EditorStore);
     store.setGenerationClient({
@@ -97,9 +98,12 @@ describe('themed atlas generation', () => {
       let allInSea = true;
       let clearOfHarbour = true;
       for (const route of routes) {
-        expect(route.geometry).toBe('linear');
-        for (const [i, a] of route.points.slice(0, -1).entries()) {
-          const b = route.points[i + 1];
+        expect(route.geometry).toBeUndefined();
+        expect(route.points.length).toBeGreaterThanOrEqual(3);
+        const samples = sampleStyledPath(route);
+        expect(samples.length).toBeGreaterThan(route.points.length);
+        for (const [i, a] of samples.slice(0, -1).entries()) {
+          const b = samples[i + 1];
           const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
           for (let step = 0; step <= steps; step++) {
             const x = a.x + (b.x - a.x) * step / steps;
