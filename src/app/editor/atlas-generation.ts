@@ -1,9 +1,11 @@
 import { projectAssets } from '../map/assets';
 import { ATLAS_THEMES, type AtlasGeneration, type AtlasThemeId } from '../map/atlas-themes';
 import { findCoveEncounter } from '../map/generated-sea-creatures';
+import { generateSeaRoutes } from '../map/generated-sea-routes';
 import type { WorldGenerationOptions } from '../map/generation-options';
 import { DRAGON_ISLE_NAME, PIRATE_HARBOUR_NAME } from '../map/island-chain';
 import { createMapProject, type MapProject } from '../map/map-project';
+import { MAX_PATHS } from '../map/paths';
 import { hash2 } from '../map/prng';
 import { parseProjectFile } from '../map/project-file';
 import { MAX_SYMBOLS } from '../map/symbols';
@@ -65,6 +67,9 @@ export function prepareAtlas(atlas: AtlasGeneration) {
 export async function finishAtlasDetails(project: MapProject): Promise<void> {
   const atlas = project.settings.atlasGeneration;
   if (atlas?.theme !== 'lanternwake-isles') return;
+
+  const pathSlots = MAX_PATHS - project.paths.length;
+  if (pathSlots > 0) project.paths.push(...generateSeaRoutes(project).slice(0, pathSlots));
 
   const dragonIndex = project.symbols.findIndex(({ kind, name }) => kind === 'flying-dragon' && name === DRAGON_ISLE_NAME);
   if (dragonIndex >= 0) {

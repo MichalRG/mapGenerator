@@ -59,8 +59,9 @@ export function creatureArtworkId(creature: BundledCreature, colour: DragonColou
 }
 
 export function creatureIconPath(creature: BundledCreature, theme: MapTheme = 'coloured', colour: DragonColour = 'copper'): string {
-  const suffix = theme === 'coloured' ? '' : theme === 'parchment-tinted' && colour === 'copper'
-    ? '-parchment' : `-${theme}`;
+  const seaCreature = creature.slug === 'kraken' || creature.slug === 'leviathan';
+  const original = theme === 'coloured' || (theme === 'parchment-tinted' && seaCreature);
+  const suffix = original ? '' : theme === 'parchment-tinted' && colour === 'copper' ? '-parchment' : `-${theme}`;
   return `atlas/${creatureArtworkId(creature, colour)}${suffix}.png`;
 }
 

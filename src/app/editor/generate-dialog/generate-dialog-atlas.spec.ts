@@ -76,6 +76,49 @@ describe('themed atlas generation', () => {
     expect(restored.settings.atlasGeneration).toEqual({ ...atlas, style: 'monochrome' });
   });
 
+  it('generates editable routes through the sea and leaves the hidden harbour off the chart', async () => {
+    TestBed.configureTestingModule({ providers: [EditorStore] });
+    const store = TestBed.inject(EditorStore);
+    store.setGenerationClient({
+      generate: async ({ options, width, height }) => generateLandmass(options, { width, height }),
+      dispose() {},
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async (url: URL) =>
+      new Response(Uint8Array.from(readFileSync(`public${url.pathname}`)).buffer)));
+
+    for (const seed of [1, 2, 71]) {
+      expect(await store.generateAtlasFromDialog({ theme: 'lanternwake-isles', seed })).toBe('applied');
+      const map = parseMap(serializeProject(store.project));
+      const routes = map.paths.filter(({ kind }) => kind === 'sea-route');
+      expect(routes.length).toBeGreaterThan(0);
+      expect(routes.length).toBeLessThanOrEqual(5);
+      const harbour = map.symbols.find(({ name }) => name === PIRATE_HARBOUR_NAME);
+      let allInSea = true;
+      let clearOfHarbour = true;
+      for (const route of routes) {
+        expect(route.geometry).toBe('linear');
+        for (const [i, a] of route.points.slice(0, -1).entries()) {
+          const b = route.points[i + 1];
+          const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+          for (let step = 0; step <= steps; step++) {
+            const x = a.x + (b.x - a.x) * step / steps;
+            const y = a.y + (b.y - a.y) * step / steps;
+            allInSea &&= map.terrain[mapToCellIndex(map, x, y)] === TerrainCode.Sea;
+            if (harbour) clearOfHarbour &&= Math.hypot(x - harbour.x, y - harbour.y) >= 116;
+          }
+        }
+      }
+      expect(allInSea).toBe(true);
+      expect(clearOfHarbour).toBe(true);
+    }
+
+    expect(await store.generateAtlasFromDialog({ theme: 'lanternwake-isles', seed: 1, style: 'monochrome' })).toBe('applied');
+    const inkRoutes = store.project.paths.filter(({ kind }) => kind === 'sea-route');
+    expect(await store.generateAtlasFromDialog({ theme: 'lanternwake-isles', seed: 1 })).toBe('applied');
+    expect(store.project.paths.filter(({ kind }) => kind === 'sea-route')).toEqual(inkRoutes);
+  });
+
   it('leaves the pirate harbour as the sole settlement on its foggy island', async () => {
     TestBed.configureTestingModule({ providers: [EditorStore] });
     const store = TestBed.inject(EditorStore);

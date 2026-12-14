@@ -106,7 +106,7 @@ function placeOpenSeaSymbols(
 }
 
 /** Sea cells with the required clearance from land and the map frame. */
-function openSeaCells({ terrain, columns, rows }: SeaGrid, d: number, frame = d): number[] {
+export function openSeaCells({ terrain, columns, rows }: SeaGrid, d: number, frame = d): number[] {
   if (columns <= 2 * frame || rows <= 2 * frame) return [];
   // Chebyshev distance to the nearest non-Sea cell by a separable two-pass row/column transform.
   const across = new Int32Array(columns * rows);

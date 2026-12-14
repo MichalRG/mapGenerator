@@ -2,7 +2,7 @@ import { MAX_SEED, MIN_SEED } from './generation-options';
 import { isMapTheme, type MapTheme } from './themes';
 
 export const ATLAS_THEMES = [
-  { id: 'lanternwake-isles', name: 'The Lanternwake Isles', summary: 'Island chains with pirate bays, sea creatures and dragon roosts.' },
+  { id: 'lanternwake-isles', name: 'The Lanternwake Isles', summary: 'Island chains with sea routes, pirate bays, sea creatures and dragon roosts.' },
   { id: 'frostglass-crown', name: 'The Frostglass Crown', summary: 'Snowy mountains, pine forests and 3D settlements.' },
   { id: 'saffron-basin', name: 'The Saffron Basin', summary: 'Desert cliffs, scattered lakes and caravan roads.' },
 ] as const;

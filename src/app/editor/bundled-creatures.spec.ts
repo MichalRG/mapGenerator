@@ -24,6 +24,13 @@ describe('bundled creature appearance', () => {
     }
   });
 
+  it('uses the original sea creature colours for tinted parchment and separate ink artwork for parchment', () => {
+    for (const creature of BUNDLED_CREATURES.slice(0, 2)) {
+      expect(creatureIconPath(creature, 'parchment-tinted')).toBe(creatureIconPath(creature));
+      expect(creatureIconPath(creature, 'parchment')).toBe(`atlas/${creature.slug}-parchment.png`);
+    }
+  });
+
   it('loads the selected palette for a placed creature while preserving a same-name import', async () => {
     const kraken = BUNDLED_CREATURES[0];
     vi.stubGlobal('fetch', vi.fn(async (url: URL) => new Response(artwork(url.pathname.slice(1)).buffer)));

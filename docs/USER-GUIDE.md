@@ -44,7 +44,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   terrain and settlements in the same style. Use **Map palette** to change the colours. The same
   style and seed reproduce the map's layout. Unsaved changes require confirmation before the atlas
   replaces the current map.
-  Some **Lanternwake Isles** seeds scatter wave symbols over open sea. About two in three seeds
+  **Lanternwake Isles** charts dashed sea routes between public harbours on different islands.
+  Some seeds scatter wave symbols over open sea. About two in three seeds
   have a foggy pirate bay whose harbour is the island's only settlement. When the bay appears,
   there is a 30% chance of one Kraken or Leviathan in nearby open water. Dragon Isle has its own
   30% chance and takes a separate, uninhabited island whenever both landmarks appear. Its dragon
@@ -532,7 +533,8 @@ final confirmation. These candidate measurements are not guarantees for other ha
   browsing another category. Canvas, PNG, joined tiles and vector SVG share their artwork and shadow.
   At the top of **Creatures**, select **Kraken**, **Leviathan**, or **Dragon**, then click the map
   to place it. Their Coloured, Parchment, and Monochrome artwork follows the map theme in the picker,
-  on the canvas, and in exports. **Dragon** opens three pose thumbnails and colour swatches. Choose
+  on the canvas, and in exports. Kraken and Leviathan use warm ink on Parchment and keep their
+  original colours on Parchment (tinted). **Dragon** opens three pose thumbnails and colour swatches. Choose
   Copper, Forest Green, or Ice Blue to browse each dragon's own artwork. Choose a resting, flying, or
   breath attack pose. Copper breathes fire, Forest Green breathes acid, and Ice Blue breathes frost.
   The placed dragon shows the chosen colour in Coloured and Parchment (tinted).
