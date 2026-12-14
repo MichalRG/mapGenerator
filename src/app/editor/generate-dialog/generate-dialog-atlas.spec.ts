@@ -77,7 +77,7 @@ describe('themed atlas generation', () => {
     expect(restored.settings.atlasGeneration).toEqual({ ...atlas, style: 'monochrome' });
   });
 
-  it('uses snowy hills and foothills in Frostglass Crown while keeping their placement', async () => {
+  it('uses Frostglass Crown hill artwork suited to the biome without moving it', async () => {
     TestBed.configureTestingModule({ providers: [EditorStore] });
     const store = TestBed.inject(EditorStore);
     const atlas = { theme: 'frostglass-crown', seed: 71 } as const;
@@ -91,11 +91,41 @@ describe('themed atlas generation', () => {
     expect(await store.generateAtlasFromDialog(atlas)).toBe('applied');
     const map = parseMap(serializeProject(store.project));
     const hills = result.symbols.filter(({ kind }) => kind === 'iso-hill' || kind === 'iso-foothills');
-    expect(hills.length).toBeGreaterThan(0);
-    expect(map.symbols.filter(({ kind }) => kind === 'iso-hill' || kind === 'iso-foothills')).toEqual([]);
-    expect(map.symbols.filter(({ kind }) => kind === 'iso-snowy-hill' || kind === 'iso-snowy-foothills')).toEqual(
-      hills.map((hill) => ({ ...hill, kind: hill.kind === 'iso-hill' ? 'iso-snowy-hill' : 'iso-snowy-foothills' })),
-    );
+    const biomeAt = ({ x, y }: { x: number; y: number }) => map.biome[mapToCellIndex(map, x, y)];
+    const hillKinds = new Set(['iso-hill', 'iso-foothills', 'iso-snowy-hill', 'iso-snowy-foothills']);
+    const duneKinds = new Set(['dune', 'dune-pair', 'dune-field']);
+    const positions = new Map(map.symbols.filter(({ kind }) => hillKinds.has(kind) || duneKinds.has(kind))
+      .map((symbol) => [`${symbol.x},${symbol.y}`, symbol]));
+    const allKinds = new Set<string>();
+    for (const hill of hills) {
+      const after = positions.get(`${hill.x},${hill.y}`)!;
+      expect(after).toEqual({ ...hill, kind: after.kind });
+      allKinds.add(after.kind);
+
+      const nearby = new Uint16Array(BiomeCode.Hills + 1);
+      const radius = Math.ceil(24 * hill.scale / map.cellSize) * map.cellSize;
+      for (let y = -radius; y <= radius; y += map.cellSize) {
+        for (let x = -radius; x <= radius; x += map.cellSize) {
+          if (x * x + y * y > radius * radius) continue;
+          const biome = biomeAt({ x: hill.x + x, y: hill.y + y });
+          if (biome !== undefined) nearby[biome]++;
+        }
+      }
+      const green = nearby[BiomeCode.Grass] + nearby[BiomeCode.Forest] + nearby[BiomeCode.Swamp];
+      const snow = nearby[BiomeCode.Snow];
+      const sand = nearby[BiomeCode.Sand];
+      if (snow > green + sand) {
+        expect(after.kind).toBe(hill.kind === 'iso-hill' ? 'iso-snowy-hill' : 'iso-snowy-foothills');
+      } else if (sand > green + snow) {
+        expect(after.kind).toBe(hill.kind === 'iso-hill' ? 'dune' : 'dune-field');
+      } else {
+        expect(after.kind).toBe(hill.kind);
+      }
+    }
+    expect(allKinds).toContain('iso-hill');
+    expect(allKinds).toContain('iso-snowy-hill');
+    expect(allKinds).toContain('dune');
+    expect(map.symbols.some((symbol) => duneKinds.has(symbol.kind) && biomeAt(symbol) === BiomeCode.Sand)).toBe(true);
     expect(map.terrain).toEqual(result.terrain);
     expect(map.biome).toEqual(result.biome);
   });

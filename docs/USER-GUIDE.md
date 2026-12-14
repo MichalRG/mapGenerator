@@ -45,8 +45,8 @@ The editor runs in the browser (`npm start`, then http://localhost:4800) or as a
   terrain and settlements in the same style. Use **Map palette** to change the colours. The same
   style and seed reproduce the map's layout. Unsaved changes require confirmation before the atlas
   replaces the current map.
-  **Frostglass Crown** uses snow-covered 3D hills and foothills between its mountain ranges. These
-  symbols are also available under **Terrain & plants → Mountains → Hills**.
+  **Frostglass Crown** uses snowy hills and foothills near snowfields, green hills in forest and
+  grassland, and dunes on sandy ground. Find the snowy symbols under **Terrain & plants → Mountains → Hills**.
   **Lanternwake Isles** charts curved, dashed sea routes between public harbours on different islands.
   Some seeds scatter wave symbols over open sea. About two in three seeds
   have a foggy pirate bay whose harbour is the island's only settlement. When the bay appears,

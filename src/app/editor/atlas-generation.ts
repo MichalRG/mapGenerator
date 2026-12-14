@@ -1,5 +1,7 @@
 import { projectAssets } from '../map/assets';
 import { ATLAS_THEMES, type AtlasGeneration, type AtlasThemeId } from '../map/atlas-themes';
+import { BiomeCode } from '../map/catalog';
+import { mapToCellIndex, type Point } from '../map/coordinates';
 import { findCoveEncounter } from '../map/generated-sea-creatures';
 import { generateSeaRoutes } from '../map/generated-sea-routes';
 import type { WorldGenerationOptions } from '../map/generation-options';
@@ -32,7 +34,7 @@ const ATLAS_PROFILES: Record<
   'frostglass-crown': {
     style: 'continents', landAmount: 0.55, seaCoverage: 'none', climatePreset: 'cold',
     mountains: 'many', lakes: 'some', rivers: 'many', settlements: 'some', roads: 'main',
-    symbols3d: true, treeStyle: '3d',
+    symbols3d: true, treeStyle: '3d', terrainRelief: true,
   },
   'saffron-basin': {
     style: 'pangaea', landAmount: 0.65, seaCoverage: 'none', climatePreset: 'arid',
@@ -68,8 +70,11 @@ export async function finishAtlasDetails(project: MapProject): Promise<void> {
   const atlas = project.settings.atlasGeneration;
   if (atlas?.theme === 'frostglass-crown') {
     for (const symbol of project.symbols) {
-      if (symbol.kind === 'iso-hill') symbol.kind = 'iso-snowy-hill';
-      if (symbol.kind === 'iso-foothills') symbol.kind = 'iso-snowy-foothills';
+      const foothills = symbol.kind === 'iso-foothills';
+      if (!foothills && symbol.kind !== 'iso-hill') continue;
+      const biome = frostglassHillBiome(project, symbol);
+      if (biome === BiomeCode.Snow) symbol.kind = foothills ? 'iso-snowy-foothills' : 'iso-snowy-hill';
+      if (biome === BiomeCode.Sand) symbol.kind = foothills ? 'dune-field' : 'dune';
     }
     return;
   }
@@ -100,6 +105,31 @@ export async function finishAtlasDetails(project: MapProject): Promise<void> {
   const { creature, x, y } = encounter;
   const { id, name } = await addCreatureToAtlas(project, creature);
   project.symbols.push({ kind: 'custom', asset: id, name, x, y, scale: 1.65 });
+}
+
+/** The Hills biome records relief. Nearby land cover supplies the surface shown on it. */
+function frostglassHillBiome(project: MapProject, hill: Point & { scale: number }): number {
+  const { biome, columns, rows, cellSize } = project;
+  const cell = mapToCellIndex(project, hill.x, hill.y);
+  if (biome[cell] !== BiomeCode.Hills) return biome[cell];
+
+  // Sample the area around the mound, ignoring Hills and Rocks as they describe elevation.
+  const radius = Math.max(1, Math.ceil(24 * hill.scale / cellSize));
+  const col = cell % columns;
+  const row = Math.floor(cell / columns);
+  let snow = 0, sand = 0, green = 0;
+  for (let y = Math.max(0, row - radius); y <= Math.min(rows - 1, row + radius); y++) {
+    for (let x = Math.max(0, col - radius); x <= Math.min(columns - 1, col + radius); x++) {
+      if ((x - col) ** 2 + (y - row) ** 2 > radius ** 2) continue;
+      const cover = biome[y * columns + x];
+      if (cover === BiomeCode.Snow) snow++;
+      else if (cover === BiomeCode.Sand) sand++;
+      else if (cover === BiomeCode.Forest || cover === BiomeCode.Grass || cover === BiomeCode.Swamp) green++;
+    }
+  }
+  if (snow > sand + green) return BiomeCode.Snow;
+  if (sand > snow + green) return BiomeCode.Sand;
+  return BiomeCode.Hills;
 }
 
 async function addCreatureToAtlas(project: MapProject, slug: typeof BUNDLED_CREATURES[number]['slug']) {
