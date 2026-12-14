@@ -114,6 +114,8 @@ const EXPECTED_CATALOG: readonly (readonly [string, string])[] = [
   ['iso-hill-outlined', '3D hill (outlined)'],
   ['iso-foothills', '3D foothills'],
   ['iso-foothills-outlined', '3D foothills (outlined)'],
+  ['iso-snowy-hill', '3D snowy hill'],
+  ['iso-snowy-foothills', '3D snowy foothills'],
   ['iso-tower', '3D tower'],
   ['iso-bastion', '3D bastion'],
   ['iso-ruins', '3D ruins'],

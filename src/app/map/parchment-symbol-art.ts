@@ -9,7 +9,8 @@ import { isCrestKind } from './crests';
 export function parchmentSymbolArt(kind: SymbolKind, source: SymbolArt, theme: 'parchment' | 'parchment-tinted' = 'parchment'): SymbolArt {
   if (isMonochromeSymbolKind(kind)) return source;
   const tinted = theme === 'parchment-tinted' &&
-    (kind === 'ice-mountains' || kind === 'rock-mountains' || !mountains.has(kind));
+    (kind === 'ice-mountains' || kind === 'rock-mountains' || kind === 'iso-snowy-hill' ||
+      kind === 'iso-snowy-foothills' || !mountains.has(kind));
   const artCache = tinted ? tintedCache : cache;
   let prepared = artCache.get(source);
   if (!prepared) artCache.set(source, (prepared = new Map()));

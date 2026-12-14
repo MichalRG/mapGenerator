@@ -66,6 +66,13 @@ export function prepareAtlas(atlas: AtlasGeneration) {
 
 export async function finishAtlasDetails(project: MapProject): Promise<void> {
   const atlas = project.settings.atlasGeneration;
+  if (atlas?.theme === 'frostglass-crown') {
+    for (const symbol of project.symbols) {
+      if (symbol.kind === 'iso-hill') symbol.kind = 'iso-snowy-hill';
+      if (symbol.kind === 'iso-foothills') symbol.kind = 'iso-snowy-foothills';
+    }
+    return;
+  }
   if (atlas?.theme !== 'lanternwake-isles') return;
 
   const pathSlots = MAX_PATHS - project.paths.length;

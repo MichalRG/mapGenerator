@@ -14,6 +14,7 @@ export const ISO_SETTLEMENT_KINDS = ['iso-hamlet', 'iso-village', 'iso-town', 'i
 export const ISO_TREE_KINDS: readonly SymbolKind[] = ['iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'];
 export const ISO_MOUNTAIN_KINDS: readonly SymbolKind[] = [
   'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined',
+  'iso-snowy-hill', 'iso-snowy-foothills',
 ];
 export const ISO_FORTIFICATION_KINDS = ['iso-tower', 'iso-bastion'] as const;
 export const ISO_LANDMARK_KINDS: readonly SymbolKind[] = ['iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis'];
@@ -233,7 +234,7 @@ export const MOUNTAIN_SYMBOL_GROUPS = [
   ] },
   { id: 'hills', label: 'Hills', kinds: [
     'hill', 'foothills', 'iso-hill', 'iso-hill-outlined', 'iso-foothills',
-    'iso-foothills-outlined', 'hill-pair', 'hill-range', 'desert-hill',
+    'iso-foothills-outlined', 'hill-pair', 'hill-range', 'desert-hill', 'iso-snowy-hill', 'iso-snowy-foothills',
   ] },
   { id: 'dunes', label: 'Dunes', kinds: ['dune', 'dune-pair', 'dune-field'] },
   { id: 'mixed', label: 'Mixed', kinds: ['mountain-hills', 'mountain-dunes'] },
@@ -245,7 +246,7 @@ export const SYMBOL_CATEGORIES = [
   {
     id: 'mountains',
     label: 'Mountains',
-    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', ...TERRAIN_RELIEF_KIND_IDS, 'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined', 'iso-foothills', 'iso-foothills-outlined'],
+    kinds: ['mountain', 'mountain-range', 'mountain-trio', 'snowy-peak', 'ice-mountains', 'rock-mountains', 'hill', 'blended-peak', 'blended-range', 'foothills', 'shaded-peak', 'sketched-peak', 'sketched-range', 'sketched-ridge', ...TERRAIN_RELIEF_KIND_IDS, ...ISO_MOUNTAIN_KINDS],
   },
   { id: 'trees', label: 'Trees', kinds: ['conifer', 'deciduous', 'conifer-group', 'deciduous-group', 'dead-tree', 'jungle-tree', 'palm-tree', 'bush', 'desert-bush', ...FRUIT_TREE_KIND_IDS, 'flat-conifer', 'flat-conifer-group', 'flat-deciduous', 'flat-deciduous-group', 'iso-deciduous', 'iso-deciduous-group', 'iso-conifer', 'iso-conifer-group'] },
   {

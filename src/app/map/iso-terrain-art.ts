@@ -359,6 +359,7 @@ export interface Mound {
   readonly w: number;
   readonly h: number;
   readonly tone?: IsoTone;
+  readonly snowy?: boolean;
   readonly seed?: number;
 }
 
@@ -388,7 +389,7 @@ function tuft(w: number, [tx, ty]: Pt, size = 1): PathCommand[] {
  * over a soft shadow. Returns what goes on top of the highlight and tufts: the thinning outline and the
  * tufts along the base.
  */
-function blendedMoundBody(s: Scene, { x, y, w, h, tone = ISO_GRASS, seed = 1 }: Mound, shadow: boolean, outline: number): () => void {
+function blendedMoundBody(s: Scene, { x, y, w, h, tone = ISO_GRASS, seed = 1, snowy }: Mound, shadow: boolean, outline: number): () => void {
   const rx = w / 2, ry = w * 0.17;
   // A point on the dome at level f (share of the height; below 0 just beyond the base), at angle a round
   // its front: 0 on the right side, PI / 2 in front, PI on the left.
@@ -431,6 +432,7 @@ function blendedMoundBody(s: Scene, { x, y, w, h, tone = ISO_GRASS, seed = 1 }: 
     s.add(polyline(sides(0.16)), null, s.ink, outline);
     s.add([...polyline(side(left, 0.07, 0.16, 3)), ...polyline(side(right, 0.07, 0.16, 3))], null, s.ink, outline * 0.85, 0.4);
     s.add([...polyline(side(left, 0, 0.07, 2)), ...polyline(side(right, 0, 0.07, 2))], null, s.ink, outline * 0.7, 0.14);
+    if (snowy) return;
     // Tufts along the base stitch the mound into the ground around it.
     const base = range(6).map((t, n) => at(-0.02 + (jitter(seed, n, 70) + 0.5) * 0.08, Math.PI * (0.12 + 0.76 * t + jitter(seed, n, 71) * 0.08)));
     s.add(base.flatMap((p, n) => tuft(w, p, 0.7 + (jitter(seed, n, 72) + 0.5) * 0.4)), null, tone.shade, 0.5, 0.85);
@@ -476,7 +478,7 @@ export function mound(s: Scene, spec: Mound, shadow = true, look: IsoLook = 'ble
   const hx = x - rx * 0.35, hy = y - h * (1 - 0.35 ** 2) ** 0.62;
   s.add(ellipseCap(hx + rx * 0.02, hy + h * 0.2, rx * 0.34, h * 0.15), tone.top, null, 1, 0.85);
   // Grass tufts on the lit side.
-  s.add(([[-0.55, 0.45], [-0.15, 0.62], [-0.68, 0.18]] as const).flatMap(([t, f]) => tuft(w, [x + rx * t, y - h * f * 0.7])), null, tone.shade, 0.55, 0.9);
+  if (!spec.snowy) s.add(([[-0.55, 0.45], [-0.15, 0.62], [-0.68, 0.18]] as const).flatMap(([t, f]) => tuft(w, [x + rx * t, y - h * f * 0.7])), null, tone.shade, 0.55, 0.9);
   finish();
 }
 
@@ -509,17 +511,18 @@ function isoRange(ink: string, look: IsoLook): SymbolArt {
   return s.art({ width: 60, height: 54, bottom: 59 });
 }
 
-function isoHill(ink: string, look: IsoLook): SymbolArt {
+function isoHill(ink: string, look: IsoLook, snowy = false): SymbolArt {
   const s = scene(ink);
-  mound(s, { x: 31, y: 50, w: 54, h: 19 }, true, look);
+  mound(s, { x: 31, y: 50, w: 54, h: 19, snowy, tone: snowy ? ISO_SNOW : ISO_GRASS }, true, look);
   return s.art({ width: 56, height: 32, bottom: 55 });
 }
 
-function isoFoothills(ink: string, look: IsoLook): SymbolArt {
+function isoFoothills(ink: string, look: IsoLook, snowy = false): SymbolArt {
   const s = scene(ink);
-  mound(s, { x: 19, y: 43, w: 30, h: 10, tone: ISO_GRASS_FAR, seed: 2 }, true, look);
-  mound(s, { x: 44, y: 41, w: 32, h: 12, tone: ISO_GRASS_FAR, seed: 3 }, true, look);
-  mound(s, { x: 30, y: 52, w: 38, h: 12, seed: 4 }, true, look);
+  const farTone = snowy ? ISO_SNOW : ISO_GRASS_FAR;
+  mound(s, { x: 19, y: 43, w: 30, h: 10, snowy, tone: farTone, seed: 2 }, true, look);
+  mound(s, { x: 44, y: 41, w: 32, h: 12, snowy, tone: farTone, seed: 3 }, true, look);
+  mound(s, { x: 30, y: 52, w: 38, h: 12, snowy, tone: snowy ? ISO_SNOW : ISO_GRASS, seed: 4 }, true, look);
   return s.art({ width: 58, height: 34, bottom: 55 });
 }
 
@@ -528,7 +531,8 @@ export type IsoTerrainKind =
   | 'iso-snowy-peak' | 'iso-snowy-peak-outlined'
   | 'iso-range' | 'iso-range-outlined'
   | 'iso-hill' | 'iso-hill-outlined'
-  | 'iso-foothills' | 'iso-foothills-outlined';
+  | 'iso-foothills' | 'iso-foothills-outlined'
+  | 'iso-snowy-hill' | 'iso-snowy-foothills';
 
 export function createIsoTerrainArt(ink: string): Readonly<Record<IsoTerrainKind, SymbolArt>> {
   return {
@@ -542,5 +546,7 @@ export function createIsoTerrainArt(ink: string): Readonly<Record<IsoTerrainKind
     'iso-hill-outlined': isoHill(ink, 'outlined'),
     'iso-foothills': isoFoothills(ink, 'blended'),
     'iso-foothills-outlined': isoFoothills(ink, 'outlined'),
+    'iso-snowy-hill': isoHill(ink, 'blended', true),
+    'iso-snowy-foothills': isoFoothills(ink, 'blended', true),
   };
 }

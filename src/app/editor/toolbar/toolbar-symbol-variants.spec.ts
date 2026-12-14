@@ -133,6 +133,7 @@ describe('S2 expanded symbol palette public behavior', () => {
       ['iso-range', '3D mountain range'], ['iso-range-outlined', '3D mountain range (outlined)'],
       ['iso-hill', '3D hill'], ['iso-hill-outlined', '3D hill (outlined)'],
       ['iso-foothills', '3D foothills'], ['iso-foothills-outlined', '3D foothills (outlined)'],
+      ['iso-snowy-hill', '3D snowy hill'], ['iso-snowy-foothills', '3D snowy foothills'],
     ] : [];
     await click(category.label);
     expect(radios().map((entry) => entry.getAttribute('aria-label'))).toEqual([

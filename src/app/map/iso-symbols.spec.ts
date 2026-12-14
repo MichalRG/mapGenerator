@@ -213,6 +213,8 @@ const BODY_TONE: Readonly<Record<string, IsoTone>> = {
   'iso-hill-outlined': ISO_GRASS,
   'iso-foothills': ISO_GRASS,
   'iso-foothills-outlined': ISO_GRASS,
+  'iso-snowy-hill': ISO_SNOW,
+  'iso-snowy-foothills': ISO_SNOW,
   'iso-tower': ISO_STONE,
   'iso-bastion': ISO_STONE,
   'iso-ruins': ISO_STONE,
@@ -233,9 +235,9 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
 
   it('adds each 3D kind at the end of its category', () => {
     const kinds = (id: string) => [...SYMBOL_CATEGORIES.find((category) => category.id === id)!.kinds];
-    expect(kinds('mountains').slice(-10)).toEqual([
+    expect(kinds('mountains').slice(-12)).toEqual([
       'iso-peak', 'iso-peak-outlined', 'iso-snowy-peak', 'iso-snowy-peak-outlined', 'iso-range', 'iso-range-outlined', 'iso-hill', 'iso-hill-outlined',
-      'iso-foothills', 'iso-foothills-outlined',
+      'iso-foothills', 'iso-foothills-outlined', 'iso-snowy-hill', 'iso-snowy-foothills',
     ]);
     expect(kinds('fortifications').slice(-2)).toEqual(['iso-tower', 'iso-bastion']);
     expect(kinds('landmarks').slice(-8)).toEqual(['iso-ruins', 'iso-temple', 'iso-cave', 'iso-cave-outlined', 'iso-mine', 'iso-mine-outlined', 'iso-bridge', 'iso-oasis']);
@@ -243,7 +245,7 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
     expect(kinds('weather').slice(-1)).toEqual(['iso-cloud']);
     expect(added.map((kind) => symbolEntry(kind)!.label)).toEqual([
       '3D peak', '3D peak (outlined)', '3D snowy peak', '3D snowy peak (outlined)', '3D mountain range', '3D mountain range (outlined)',
-      '3D hill', '3D hill (outlined)', '3D foothills', '3D foothills (outlined)', '3D tower', '3D bastion', '3D ruins', '3D temple',
+      '3D hill', '3D hill (outlined)', '3D foothills', '3D foothills (outlined)', '3D snowy hill', '3D snowy foothills', '3D tower', '3D bastion', '3D ruins', '3D temple',
       '3D cave', '3D cave (outlined)', '3D mine', '3D mine (outlined)', '3D bridge', '3D oasis', '3D ship', '3D sailing ship', '3D cloud',
     ]);
   });
@@ -273,10 +275,10 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
     }
   });
 
-  it('caps only the snowy peaks with snow, shaded on the right like the rock, and draws a range\'s back peaks lighter and first', () => {
+  it('uses the shared snow tones on snowy terrain, shaded on the right like the rock, and draws a range\'s back peaks lighter and first', () => {
     for (const kind of added) {
       const fills = art(kind).map((shape) => shape.fill);
-      expect(fills.includes(ISO_SNOW.lit), `${kind} snow`).toBe(['iso-snowy-peak', 'iso-range'].includes(kind.replace(/-outlined$/, '')));
+      expect(fills.includes(ISO_SNOW.lit), `${kind} snow`).toBe(['iso-snowy-peak', 'iso-range', 'iso-snowy-hill', 'iso-snowy-foothills'].includes(kind.replace(/-outlined$/, '')));
     }
     const snowy = art('iso-snowy-peak').map((shape) => shape.fill);
     expect(snowy.indexOf(ISO_SNOW.shade)).toBeGreaterThan(snowy.indexOf(ISO_ROCK.shade));
@@ -292,7 +294,11 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
       const source = art(kind).map((shape) => ({ ...shape }));
       const tinted = parchmentSymbolArt(kind, source, 'parchment-tinted');
       const plain = parchmentSymbolArt(kind, source, 'parchment');
-      expect(tinted, kind).toBe(plain);
+      if (kind === 'iso-snowy-hill' || kind === 'iso-snowy-foothills') {
+        expect(tinted, kind).not.toEqual(plain);
+      } else {
+        expect(tinted, kind).toBe(plain);
+      }
       for (const fill of plain.map((shape) => shape.fill).filter((value): value is string => value !== null)) {
         const [r, g, b] = [1, 3, 5].map((start) => parseInt(fill.slice(start, start + 2), 16));
         expect(r >= g && g > b, `${kind}: ${fill} is sepia`).toBe(true);
@@ -345,7 +351,7 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
     });
 
     it('fades each body into the ground in translucent bands, densest first, drawn after its opaque rock and reaching below it', () => {
-      const bodies: Partial<Record<SymbolKind, number>> = { 'iso-peak': 1, 'iso-snowy-peak': 1, 'iso-range': 4, 'iso-hill': 1, 'iso-foothills': 3, 'iso-cave': 1, 'iso-mine': 1 };
+      const bodies: Partial<Record<SymbolKind, number>> = { 'iso-peak': 1, 'iso-snowy-peak': 1, 'iso-range': 4, 'iso-hill': 1, 'iso-foothills': 3, 'iso-snowy-hill': 1, 'iso-snowy-foothills': 3, 'iso-cave': 1, 'iso-mine': 1 };
       for (const kind of GROUND_KINDS) {
         const shapes = art(kind);
         // Runs of bands: a run ends where the alpha rises again, at the next body.
@@ -372,14 +378,15 @@ describe('3D mountains, fortifications, landmarks, ships and cloud', () => {
       }
     });
 
-    it('stitches each base into the ground with scree or grass tufts below the opaque rock', () => {
+    it('uses scree and grass around the bases of exposed terrain but leaves snow clear', () => {
       for (const kind of GROUND_KINDS) {
         const tone = BODY_TONE[kind];
         const shapes = art(kind).slice(shadowOpacities(kind).length);
         const base = opaqueBase(shapes);
         const detail = shapes.filter((shape) => !isBand(shape) && shape.stroke !== INK
           && [shape.fill, shape.stroke].some((color) => color === tone.shade || color === tone.top) && lowest([shape]) > base);
-        expect(detail.length, kind).toBeGreaterThan(0);
+        if (kind === 'iso-snowy-hill' || kind === 'iso-snowy-foothills') expect(detail, kind).toEqual([]);
+        else expect(detail.length, kind).toBeGreaterThan(0);
       }
     });
   });

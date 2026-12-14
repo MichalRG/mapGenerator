@@ -77,6 +77,29 @@ describe('themed atlas generation', () => {
     expect(restored.settings.atlasGeneration).toEqual({ ...atlas, style: 'monochrome' });
   });
 
+  it('uses snowy hills and foothills in Frostglass Crown while keeping their placement', async () => {
+    TestBed.configureTestingModule({ providers: [EditorStore] });
+    const store = TestBed.inject(EditorStore);
+    const atlas = { theme: 'frostglass-crown', seed: 71 } as const;
+    const { project, options } = prepareAtlas(atlas);
+    const result = generateLandmass(options, project);
+    store.setGenerationClient({
+      generate: async () => result,
+      dispose() {},
+    });
+
+    expect(await store.generateAtlasFromDialog(atlas)).toBe('applied');
+    const map = parseMap(serializeProject(store.project));
+    const hills = result.symbols.filter(({ kind }) => kind === 'iso-hill' || kind === 'iso-foothills');
+    expect(hills.length).toBeGreaterThan(0);
+    expect(map.symbols.filter(({ kind }) => kind === 'iso-hill' || kind === 'iso-foothills')).toEqual([]);
+    expect(map.symbols.filter(({ kind }) => kind === 'iso-snowy-hill' || kind === 'iso-snowy-foothills')).toEqual(
+      hills.map((hill) => ({ ...hill, kind: hill.kind === 'iso-hill' ? 'iso-snowy-hill' : 'iso-snowy-foothills' })),
+    );
+    expect(map.terrain).toEqual(result.terrain);
+    expect(map.biome).toEqual(result.biome);
+  });
+
   it('generates editable curved routes through the sea and leaves the hidden harbour off the chart', async () => {
     TestBed.configureTestingModule({ providers: [EditorStore] });
     const store = TestBed.inject(EditorStore);
