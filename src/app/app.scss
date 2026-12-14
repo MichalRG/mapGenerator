@@ -6,12 +6,37 @@
   color: #e6e6e6;
 }
 
-h1 {
-  margin: 0;
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   padding: 0.25rem 0.5rem;
-  font-size: 0.95rem;
-  font-weight: 600;
   color: #d8d8d8;
   background: #232323;
   border-bottom: 1px solid #1a1a1a;
+}
+
+h1 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.support-link {
+  display: grid;
+  place-items: center;
+  min-width: 1.75rem;
+  min-height: 1.25rem;
+  border-radius: 0.25rem;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    background: #393939;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #dcbf87;
+    outline-offset: 2px;
+  }
 }

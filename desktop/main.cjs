@@ -1,9 +1,10 @@
 'use strict';
-const { app, BrowserWindow, protocol, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, Menu, shell } = require('electron');
 const path = require('node:path');
 const { APP_URL, serveApp } = require('./app-protocol.cjs');
 const { ProjectFiles } = require('./file-access.cjs');
 const { trustedSender, exactRecord, installMenus, WindowActions } = require('./window-actions.cjs');
+const KOFI_URL = 'https://ko-fi.com/michalrg';
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'app',
@@ -32,7 +33,12 @@ function createWindow() {
   contents.on('will-navigate', (event) => event.preventDefault());
   contents.on('will-redirect', (event) => event.preventDefault());
   contents.on('will-attach-webview', (event) => event.preventDefault());
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url === KOFI_URL) {
+      void shell.openExternal(KOFI_URL).catch(() => console.warn('Could not open Ko-fi.'));
+    }
+    return { action: 'deny' };
+  });
   contents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   contents.session.setPermissionCheckHandler(() => false);
   contents.session.on('will-download', (event) => event.preventDefault());
